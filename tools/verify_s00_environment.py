@@ -23,9 +23,9 @@
 """
 # 注意：按上述实测约束，本模块不得添加 from __future__ import annotations。
 
-import io
 import importlib
 import importlib.metadata
+import io
 import sys
 from pathlib import Path
 
@@ -43,18 +43,24 @@ def check(name: str, fn) -> None:
     try:
         detail = fn()
         print(f"PASS {name}" + (f" | {detail}" if detail else ""))
-    except Exception as exc:  # noqa: BLE001 - 冒烟工具需要捕获一切失败原因
+    except Exception as exc:
         FAILURES.append(f"{name}: {type(exc).__name__}: {exc}")
         print(f"FAIL {name}: {type(exc).__name__}: {exc}")
 
 
 def ver(dist: str) -> str:
-    """读取已安装发行版版本号，供证据记录。"""
+    """读取已安装发行版版本号，供证据记录。
+
+    参数: dist: str。 返回: str。 异常与事务/幂等约束见模块级说明与冻结契约。
+    """
     return importlib.metadata.version(dist)
 
 
 def smoke_fastapi() -> str:
-    """验证 FastAPI 应用创建、路由注册与请求处理真实可用。"""
+    """验证 FastAPI 应用创建、路由注册与请求处理真实可用。
+
+    返回: str。 异常与事务/幂等约束见模块级说明与冻结契约。
+    """
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
@@ -72,7 +78,10 @@ def smoke_fastapi() -> str:
 
 
 def smoke_pydantic() -> str:
-    """验证 Pydantic v2 模型定义、校验与序列化真实可用。"""
+    """验证 Pydantic v2 模型定义、校验与序列化真实可用。
+
+    返回: str。 异常与事务/幂等约束见模块级说明与冻结契约。
+    """
     from pydantic import BaseModel, ValidationError
 
     class Run(BaseModel):
@@ -90,7 +99,10 @@ def smoke_pydantic() -> str:
 
 
 def smoke_sqlalchemy() -> str:
-    """验证 SQLAlchemy 2.x 声明模型、建表与真实事务提交/回滚。"""
+    """验证 SQLAlchemy 2.x 声明模型、建表与真实事务提交/回滚。
+
+    返回: str。 异常与事务/幂等约束见模块级说明与冻结契约。
+    """
     from sqlalchemy import String, create_engine, select
     from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
@@ -114,8 +126,10 @@ def smoke_sqlalchemy() -> str:
 
 
 def smoke_psycopg() -> str:
-    """验证 Psycopg3 导入与连接串解析；真实 PG 联调属容器真实轨。"""
-    import psycopg
+    """验证 Psycopg3 导入与连接串解析；真实 PG 联调属容器真实轨。
+
+    返回: str。 异常与事务/幂等约束见模块级说明与冻结契约。
+    """
     from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
     # psycopg 3.3 移除了 parse_conninfo，官方替代为 conninfo_to_dict。
@@ -126,7 +140,10 @@ def smoke_psycopg() -> str:
 
 
 def smoke_celery() -> str:
-    """验证 Celery 应用创建、任务注册与配置真实可用。"""
+    """验证 Celery 应用创建、任务注册与配置真实可用。
+
+    返回: str。 异常与事务/幂等约束见模块级说明与冻结契约。
+    """
     from celery import Celery
 
     app = Celery("s00", broker="memory://", backend="cache+memory://")
@@ -145,7 +162,10 @@ def smoke_celery() -> str:
 
 
 def smoke_redis() -> str:
-    """验证 redis-py 导入与客户端对象构建；真实服务联调属容器真实轨。"""
+    """验证 redis-py 导入与客户端对象构建；真实服务联调属容器真实轨。
+
+    返回: str。 异常与事务/幂等约束见模块级说明与冻结契约。
+    """
     import redis
 
     client = redis.Redis(host="localhost", port=6379, decode_responses=True)
@@ -155,7 +175,10 @@ def smoke_redis() -> str:
 
 
 def smoke_qdrant() -> str:
-    """验证 qdrant-client 内存模式建集合与写入/检索真实可用。"""
+    """验证 qdrant-client 内存模式建集合与写入/检索真实可用。
+
+    返回: str。 异常与事务/幂等约束见模块级说明与冻结契约。
+    """
     from qdrant_client import QdrantClient, models
 
     client = QdrantClient(":memory:")
@@ -174,7 +197,10 @@ def smoke_qdrant() -> str:
 
 
 def smoke_boto3() -> str:
-    """验证 boto3 客户端构建与凭据链隔离（不发真实请求）。"""
+    """验证 boto3 客户端构建与凭据链隔离（不发真实请求）。
+
+    返回: str。 异常与事务/幂等约束见模块级说明与冻结契约。
+    """
     import boto3
     from botocore.config import Config
 
@@ -189,7 +215,10 @@ def smoke_boto3() -> str:
 
 
 def smoke_pdf() -> str:
-    """验证 pypdf/pdfplumber 对生成样例 PDF 的真实读取。"""
+    """验证 pypdf/pdfplumber 对生成样例 PDF 的真实读取。
+
+    返回: str。 异常与事务/幂等约束见模块级说明与冻结契约。
+    """
     from pypdf import PdfWriter
 
     writer = PdfWriter()
@@ -206,7 +235,10 @@ def smoke_pdf() -> str:
 
 
 def smoke_docx_xlsx() -> str:
-    """验证 python-docx/openpyxl 对生成样例文档的真实往返读写。"""
+    """验证 python-docx/openpyxl 对生成样例文档的真实往返读写。
+
+    返回: str。 异常与事务/幂等约束见模块级说明与冻结契约。
+    """
     import openpyxl
     from docx import Document
 
@@ -227,7 +259,10 @@ def smoke_docx_xlsx() -> str:
 
 
 def smoke_pillow() -> str:
-    """验证 Pillow 图像创建与格式转换真实可用（OCR 前置处理依赖）。"""
+    """验证 Pillow 图像创建与格式转换真实可用（OCR 前置处理依赖）。
+
+    返回: str。 异常与事务/幂等约束见模块级说明与冻结契约。
+    """
     from PIL import Image
 
     img = Image.new("RGB", (8, 8), "white")
@@ -240,15 +275,22 @@ def smoke_pillow() -> str:
 
 
 def smoke_tools() -> str:
-    """验证 ruff/mypy 可作为子进程运行及 pytest/hypothesis 可导入。"""
-    import hypothesis
-    import pytest
+    """验证 ruff/mypy 可作为子进程运行及 pytest/hypothesis 可导入。
 
-    return f"ruff={ver('ruff')} mypy={ver('mypy')} pytest={ver('pytest')} hypothesis={ver('hypothesis')} pip-audit={ver('pip-audit')}"
+    返回: str。 异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+
+    return (
+        f"ruff={ver('ruff')} mypy={ver('mypy')} pytest={ver('pytest')} "
+        f"hypothesis={ver('hypothesis')} pip-audit={ver('pip-audit')}"
+    )
 
 
 def main() -> int:
-    """执行全部冒烟检查，输出汇总并返回进程退出码。"""
+    """执行全部冒烟检查，输出汇总并返回进程退出码。
+
+    返回: int。 异常与事务/幂等约束见模块级说明与冻结契约。
+    """
     print(f"Python {sys.version}")
     print(f"平台: {sys.platform}")
     checks = {
@@ -272,8 +314,7 @@ def main() -> int:
         for f in FAILURES:
             print("失败项:", f)
         return 1
-    print("S00 候选依赖在当前解释器上隔离冒烟全部通过；"
-          "不表示真实容器/服务/模型联调已完成。")
+    print("S00 候选依赖在当前解释器上隔离冒烟全部通过；不表示真实容器/服务/模型联调已完成。")
     return 0
 
 

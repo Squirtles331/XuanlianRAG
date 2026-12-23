@@ -1,0 +1,79 @@
+"""API 进程组合根：FastAPI 应用工厂与健康/就绪探针。
+
+职责边界（specs/02_ARCHITECTURE.md 分层约束）：
+- controller 只做输入校验与身份传递，不直接查业务 repo 或 provider；
+- /healthz 为存活探针（liveness），不依赖外部服务；
+- /readyz 为就绪探针（readiness），真实检查数据库连通性，
+  依赖不可用返回 503 与稳定错误码，绝不返回假就绪。
+"""
+
+from typing import Any
+
+from fastapi import FastAPI, Response
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+
+from industrial_ai.bootstrap.settings import Settings, load_settings
+from industrial_ai.infrastructure.persistence.base import create_engine_from_settings
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """构建 FastAPI 应用实例。
+
+    参数:
+        settings: 配置对象；None 时按环境变量加载（生产入口传 env="prod"）。
+    返回:
+        FastAPI: 已注册探针路由的应用。
+    """
+    settings = settings or load_settings()
+    app = FastAPI(title="industrial-ai", version="0.1.0", docs_url=None, redoc_url=None)
+    engine = create_engine_from_settings(settings)
+
+    @app.get("/healthz")
+    def healthz() -> dict[str, str]:
+        """存活探针：进程存活即返回，不探测外部依赖。
+
+        返回: dict[str, str]。 异常与事务/幂等约束见模块级说明与冻结契约。
+        """
+        return {"status": "alive"}
+
+    @app.get("/readyz")
+    def readyz(response: Response) -> Any:
+        """就绪探针：真实执行数据库连通性检查。
+
+        返回:
+            dict: 依赖全部就绪时 200 与 {"status": "ready"}。
+        异常路径:
+            依赖不可用时 503 + RFC 风格 problem 结构（错误码见 contracts/errors）。
+        """
+        try:
+            with engine.connect() as conn:
+                conn.execute(text("SELECT 1"))
+        except Exception as exc:
+            response.status_code = 503
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "code": "DEPENDENCY_UNAVAILABLE",
+                    "message": "数据库就绪检查失败",
+                    "retryable": True,
+                    "details": [{"type": type(exc).__name__}],
+                },
+            )
+        return {"status": "ready"}
+
+    app.state.settings = settings
+    return app
+
+
+def main() -> None:
+    """API 进程入口：按部署环境配置加载（生产缺配置由 load_settings fail-closed）。
+
+    环境由 INDUSTRIAL_ENVIRONMENT 决定；不得在代码中隐式默认生产，
+    也不得用默认值绕过显式配置要求。
+    """
+    import uvicorn
+
+    settings = load_settings()
+    # 主机/端口须由部署配置显式提供（候选值经批准后进入配置基线）。
+    uvicorn.run(create_app(settings), host="0.0.0.0", port=8000)

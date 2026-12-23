@@ -1,0 +1,220 @@
+"""真实 PostgreSQL 集成测试（TC-009-INTEGRATION-1）。
+
+内容：真实 PG 迁移升级/降级/再升级演练、并发 session 与 CAS 竞争、
+租户隔离约束、真实 PG 上的 Outbox 投递。
+前提：INDUSTRIAL_TEST_PG_URL 指向可达的真实 PG 实例；不可达时显式 skip。
+"""
+
+import os
+from uuid import UUID
+
+import pytest
+from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
+
+from industrial_ai.bootstrap.settings import Environment, Settings
+from industrial_ai.infrastructure.outbox import MemoryTransport, OutboxRelay
+from industrial_ai.infrastructure.persistence.base import (
+    create_engine_from_settings,
+    make_session_factory,
+    session_scope,
+)
+from industrial_ai.infrastructure.persistence.models import (
+    Base,
+    OutboxDelivery,
+    OutboxStatus,
+    RunStatus,
+    Task,
+    TaskRun,
+)
+from industrial_ai.infrastructure.persistence.uow import RunStateCAS
+
+# 本文件全部用例属 INTEGRATION 轨（默认离线门禁不执行）。
+pytestmark = pytest.mark.integration
+
+
+def _clean_tables(engine) -> None:
+    """清空运行时与投递表：集成库跨运行持久，保证用例幂等可重跑。"""
+    from sqlalchemy import text
+
+    with engine.begin() as conn:
+        for table in (
+            "inbox_receipt",
+            "outbox_delivery",
+            "outbox_event",
+            "execution_receipt",
+            "human_action_request",
+            "task_event",
+            "runtime_variable",
+            "step_attempt",
+            "step_run",
+            "task_run",
+            "task",
+        ):
+            conn.execute(text(f"TRUNCATE TABLE {table} CASCADE"))
+
+
+PG_URL = os.environ.get(
+    "INDUSTRIAL_TEST_PG_URL",
+    "postgresql+psycopg://postgres@localhost:54329/s01_migration_test",
+)
+TENANT = UUID("11111111-1111-1111-1111-111111111111")
+OWNER = UUID("22222222-2222-2222-2222-222222222222")
+
+
+def _pg_engine():
+    """构建真实 PG 引擎；实例不可达时显式 skip（等价 BLOCKED，不假成功）。"""
+    settings = Settings(environment=Environment.TEST, database_url=PG_URL)
+    engine = create_engine_from_settings(settings)
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+    except Exception as exc:
+        pytest.skip(f"真实 PG 实例不可达（{type(exc).__name__}），集成轨 BLOCKED")
+    return engine
+
+
+def test_pg_migration_upgrade_downgrade_upgrade() -> None:
+    """POS：真实 PG 上执行完整迁移演练（升级→降级→再升级）。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    from alembic import command
+    from alembic.config import Config
+
+    engine = _pg_engine()
+    _clean_tables(engine)
+    _clean_tables(engine)
+    _clean_tables(engine)
+    engine.dispose()
+    cfg = Config("alembic.ini")
+    cfg.set_main_option("sqlalchemy.url", PG_URL)
+    command.upgrade(cfg, "head")
+    command.downgrade(cfg, "base")
+    command.upgrade(cfg, "head")
+    # 升级后校验 alembic 版本与权威表真实存在。
+    engine2 = create_engine_from_settings(
+        Settings(environment=Environment.TEST, database_url=PG_URL)
+    )
+    with engine2.connect() as conn:
+        version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+        tables = {
+            row[0]
+            for row in conn.execute(
+                text("SELECT tablename FROM pg_tables WHERE schemaname='public'")
+            )
+        }
+    assert version == "0002"
+    assert {
+        "task",
+        "task_run",
+        "step_run",
+        "step_attempt",
+        "outbox_delivery",
+        "inbox_receipt",
+    } <= tables
+
+
+def test_pg_concurrent_cas_single_winner() -> None:
+    """NEG：两个并发 session 对同一 run 的 CAS 竞争只有一方成功。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    engine = _pg_engine()
+    Base.metadata.create_all(engine)
+    factory = make_session_factory(engine)
+    with session_scope(factory) as s:
+        task = Task(
+            tenant_id=TENANT,
+            idempotency_key="pg-cas-1",
+            payload_hash="0" * 64,
+            owner=OWNER,
+            request_type="qa",
+        )
+        s.add(task)
+        s.flush()
+        s.add(
+            TaskRun(
+                tenant_id=TENANT,
+                task_id=task.id,
+                root_run_id=task.id,
+                run_kind="workflow",
+                status=RunStatus.CREATED,
+            )
+        )
+    run_id = None
+    with session_scope(factory) as s:
+        run_id = s.execute(select(TaskRun.id)).scalars().first()
+    # 会话 A 成功转移 CREATED→QUEUED。
+    with session_scope(factory) as a:
+        ok_a = RunStateCAS.transition(a, run_id, RunStatus.CREATED, RunStatus.QUEUED)
+        assert ok_a is True
+    # 会话 B 携带过期期望状态（CREATED）必须失败（乐观锁拒绝）。
+    with session_scope(factory) as b:
+        ok_b = RunStateCAS.transition(b, run_id, RunStatus.CREATED, RunStatus.QUEUED)
+        assert ok_b is False
+
+
+def test_pg_tenant_unique_constraint_real() -> None:
+    """NEG：真实 PG 唯一索引拒绝同租户重复幂等键。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    engine = _pg_engine()
+    Base.metadata.create_all(engine)
+    factory = make_session_factory(engine)
+    with session_scope(factory) as s:
+        s.add(
+            Task(
+                tenant_id=TENANT,
+                idempotency_key="pg-idem-1",
+                payload_hash="0" * 64,
+                owner=OWNER,
+                request_type="qa",
+            )
+        )
+    with session_scope(factory) as s:
+        with pytest.raises(IntegrityError):
+            s.add(
+                Task(
+                    tenant_id=TENANT,
+                    idempotency_key="pg-idem-1",
+                    payload_hash="0" * 64,
+                    owner=OWNER,
+                    request_type="qa",
+                )
+            )
+            s.flush()
+        s.rollback()
+
+
+def test_pg_outbox_relay_real_delivery() -> None:
+    """POS：真实 PG 上的 outbox 领取/投递/状态写回。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    engine = _pg_engine()
+    Base.metadata.create_all(engine)
+    transport = MemoryTransport()
+    relay = OutboxRelay(engine, transport)
+    factory = make_session_factory(engine)
+    with session_scope(factory) as session:
+        relay.enqueue(
+            session,
+            tenant_id=TENANT,
+            event_id="pg-evt-1",
+            aggregate_type="task_run",
+            aggregate_id=TENANT,
+            aggregate_version=1,
+            operation="run.created",
+            payload={"k": "v"},
+            target="interactive",
+        )
+    count = relay.deliver_batch(session_scope)
+    assert count == 1
+    assert transport.delivered == [("pg-evt-1", "interactive")]
+    with session_scope(factory) as session:
+        row = session.execute(
+            select(OutboxDelivery).where(OutboxDelivery.event_id == "pg-evt-1")
+        ).scalar_one()
+        assert row.status == OutboxStatus.DELIVERED

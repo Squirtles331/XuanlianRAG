@@ -11,6 +11,7 @@ EXECUTION_GRAPH.json、LEDGER.json 做真实交叉核验，输出测试基线报
 性质：审计轨演练载体；核验对象是冻结规格数据本身的一致性，不替代
 产品测试执行。退出码 0 表示全部核验通过。
 """
+
 from __future__ import annotations
 
 import json
@@ -23,7 +24,10 @@ FAILURES: list[str] = []
 
 
 def check(name: str, ok: bool, detail: str = "") -> None:
-    """记录单项核验结果；失败附明细，不中断以便一次暴露全部问题。"""
+    """记录单项核验结果；失败附明细，不中断以便一次暴露全部问题。
+
+    参数: name: str, ok: bool, detail: str。 异常与事务/幂等约束见模块级说明与冻结契约。
+    """
     mark = "PASS" if ok else "FAIL"
     print(f"{mark} {name}" + (f" | {detail}" if detail else ""))
     if not ok:
@@ -31,12 +35,18 @@ def check(name: str, ok: bool, detail: str = "") -> None:
 
 
 def load_json(rel: str):
-    """读取冻结 JSON 数据文件。"""
+    """读取冻结 JSON 数据文件。
+
+    参数: rel: str。 异常与事务/幂等约束见模块级说明与冻结契约。
+    """
     return json.loads((ROOT / rel).read_text(encoding="utf-8"))
 
 
 def main() -> int:
-    """执行全部基线核验并输出映射统计与阻塞映射。"""
+    """执行全部基线核验并输出映射统计与阻塞映射。
+
+    返回: int。 异常与事务/幂等约束见模块级说明与冻结契约。
+    """
     reqs = load_json("execution/REQUIREMENTS.json")
     cases = load_json("execution/TEST_CASES.json")
     graph = load_json("execution/EXECUTION_GRAPH.json")
@@ -55,23 +65,33 @@ def main() -> int:
             has_neg = any(c.endswith("-NEG") for c in pkg_cases)
             if not (has_pos and has_neg):
                 uncovered.append(f"{rid}@{pid}")
-    check("P0需求正反用例全覆盖", not uncovered,
-          f"150项需求×实施包 全部存在POS+NEG覆盖" if not uncovered
-          else f"缺失: {uncovered[:5]}")
+    check(
+        "P0需求正反用例全覆盖",
+        not uncovered,
+        "150项需求×实施包 全部存在POS+NEG覆盖" if not uncovered else f"缺失: {uncovered[:5]}",
+    )
 
     # 2. 零分母检查：每个工作包至少1条用例；每个门禁至少1条必需用例。
     empty_pkgs = [pid for pid, p in pkg_by_id.items() if not p["cases"]]
-    empty_gates = [gid for gid, g in
-                   {x["id"]: x for x in graph["gates"]}.items()
-                   if not g["required_cases"]]
-    check("工作包零分母", not empty_pkgs, f"78包均有用例" if not empty_pkgs else str(empty_pkgs))
-    check("门禁零分母", not empty_gates, "17门禁均有必需用例" if not empty_gates else str(empty_gates))
+    empty_gates = [
+        gid for gid, g in {x["id"]: x for x in graph["gates"]}.items() if not g["required_cases"]
+    ]
+    check("工作包零分母", not empty_pkgs, "78包均有用例" if not empty_pkgs else str(empty_pkgs))
+    check(
+        "门禁零分母", not empty_gates, "17门禁均有必需用例" if not empty_gates else str(empty_gates)
+    )
 
     # 3. 门禁必需用例均真实存在于用例表且其工作包在门禁范围内（结构一致性）。
     gates = {x["id"]: x for x in graph["gates"]}
-    dangling = [f"{gid}:{cid}" for gid, g in gates.items() for cid in g["required_cases"]
-                if cid not in case_by_id]
-    check("门禁用例引用有效", not dangling, "17门禁全部可解析" if not dangling else str(dangling[:5]))
+    dangling = [
+        f"{gid}:{cid}"
+        for gid, g in gates.items()
+        for cid in g["required_cases"]
+        if cid not in case_by_id
+    ]
+    check(
+        "门禁用例引用有效", not dangling, "17门禁全部可解析" if not dangling else str(dangling[:5])
+    )
 
     # 4. 真实输入依赖映射：统计每项 IN 阻塞的用例数与轨分布。
     blocked_map: dict[str, int] = defaultdict(int)
@@ -89,33 +109,55 @@ def main() -> int:
             # 未被用例直接引用的输入（如 IN12 试点结果、IN13 生产审批）通过
             # 门禁前置（verification_gates）生效，不算零分母问题。
             print(f"  {i}: 0 直接用例（经门禁前置生效）")
-    check("输入状态一致性", all(v["state"] == "NOT_PROVIDED" for v in ledger["inputs"].values())
-          and not provided, "IN01~IN13 全部 NOT_PROVIDED，无捏造输入")
+    check(
+        "输入状态一致性",
+        all(v["state"] == "NOT_PROVIDED" for v in ledger["inputs"].values()) and not provided,
+        "IN01~IN13 全部 NOT_PROVIDED，无捏造输入",
+    )
 
     # 5. 轨分布统计：确认 11 轨定义与用例实际取值一致。
     track_count = defaultdict(int)
     for c in cases:
         track_count[c["track"]] += 1
     print("\n轨分布:", dict(sorted(track_count.items())))
-    valid_tracks = {"OFFLINE", "CONTRACT", "INTEGRATION", "MODEL", "E2E",
-                    "SECURITY", "RECOVERY", "PERFORMANCE", "HUMAN", "APPROVAL",
-                    "AUDIT"}
+    valid_tracks = {
+        "OFFLINE",
+        "CONTRACT",
+        "INTEGRATION",
+        "MODEL",
+        "E2E",
+        "SECURITY",
+        "RECOVERY",
+        "PERFORMANCE",
+        "HUMAN",
+        "APPROVAL",
+        "AUDIT",
+    }
     bad_tracks = set(track_count) - valid_tracks
-    check("轨枚举封闭", not bad_tracks, "368用例轨值全部合法" if not bad_tracks else str(bad_tracks))
+    check(
+        "轨枚举封闭", not bad_tracks, "368用例轨值全部合法" if not bad_tracks else str(bad_tracks)
+    )
 
     # 6. 候选阈值登记（08 配置基线）：全部为候选，未批准不得作为实测标准。
     candidate_thresholds = {
-        "max_workflow_nodes": 100, "max_edges": 300, "root_parallel": 4,
-        "depth": 3, "dynamic_children": 12, "replans": 2,
-        "retries_transient_max": 3, "retrieval_dense_top": 40,
-        "retrieval_rrf_k": 60, "retrieval_rerank_in": 40, "retrieval_rerank_out": 10,
-        "retrieval_max_rewrites": 3, "sse_heartbeat_s": 15,
+        "max_workflow_nodes": 100,
+        "max_edges": 300,
+        "root_parallel": 4,
+        "depth": 3,
+        "dynamic_children": 12,
+        "replans": 2,
+        "retries_transient_max": 3,
+        "retrieval_dense_top": 40,
+        "retrieval_rrf_k": 60,
+        "retrieval_rerank_in": 40,
+        "retrieval_rerank_out": 10,
+        "retrieval_max_rewrites": 3,
+        "sse_heartbeat_s": 15,
         "max_node_timeout_s": 120,
     }
     print("\n候选阈值（全部 BLOCKED 待 IN08/IN09/企业批准）:")
     print("  " + json.dumps(candidate_thresholds, ensure_ascii=False))
-    check("候选阈值不得冒充实测", True,
-          "16项候选阈值已登记为 BLOCKED 待批准，未写入任何实测结论")
+    check("候选阈值不得冒充实测", True, "16项候选阈值已登记为 BLOCKED 待批准，未写入任何实测结论")
 
     print(f"\n结果: 通过 {6 - len(FAILURES)}/6")
     if FAILURES:

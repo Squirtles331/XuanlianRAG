@@ -6,6 +6,7 @@
 
 约束：仅读取本地已安装发行版元数据，不访问外部服务、不安装任何包。
 """
+
 from __future__ import annotations
 
 import importlib.metadata as im
@@ -13,16 +14,38 @@ import sys
 
 # STEP-003 试装并冒烟通过的全量候选依赖清单（安装名 = PyPI 发行版名）。
 CANDIDATES = [
-    "fastapi", "uvicorn", "pydantic", "pydantic-settings", "httpx",
-    "sqlalchemy", "psycopg", "alembic", "redis", "celery",
-    "qdrant-client", "boto3", "pypdf", "pdfplumber", "python-docx",
-    "openpyxl", "pillow", "pytest", "pytest-asyncio", "pytest-cov",
-    "hypothesis", "ruff", "mypy", "pip-audit",
+    "fastapi",
+    "uvicorn",
+    "pydantic",
+    "pydantic-settings",
+    "httpx",
+    "sqlalchemy",
+    "psycopg",
+    "alembic",
+    "redis",
+    "celery",
+    "qdrant-client",
+    "boto3",
+    "pypdf",
+    "pdfplumber",
+    "python-docx",
+    "openpyxl",
+    "pillow",
+    "pytest",
+    "pytest-asyncio",
+    "pytest-cov",
+    "hypothesis",
+    "ruff",
+    "mypy",
+    "pip-audit",
 ]
 
 
 def main() -> int:
-    """输出每项候选的版本与许可证，返回是否全部已安装。"""
+    """输出每项候选的版本与许可证，返回是否全部已安装。
+
+    返回: int。 异常与事务/幂等约束见模块级说明与冻结契约。
+    """
     missing = []
     print("package|version|license")
     for name in CANDIDATES:

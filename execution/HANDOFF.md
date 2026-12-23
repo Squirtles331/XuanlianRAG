@@ -1,22 +1,27 @@
-# 开发交接台账（S00 完成，S01 待开始）
-- Git HEAD: 6088c96（S00 后半阶段：WP-004~006）；历史：675bf48（台账绑定）、b8c5723（V3.0 基线+WP-001~003）
-- 阶段状态：**S00 全部 12 步 ENGINEERING_PASS；G-S00-E 工程门禁 PASS（13/13 必需 Case 通过）**
-- Case 状态：13 项 PASS（TC-001/002/003/004/005/006 全部 POS/NEG/INTEGRATION）；其余 355 项 NOT_RUN
-- 缺陷状态：DEF-001/003 已关闭；DEF-002 非阻塞登记（冻结项待授权）
-- 关键决策：D-001 校验器整改；D-002 非冻结文件处置；D-003 Python 3.14.5 基线（docs/adr/ADR-S00-001-python-baseline.md）
-- 协议冻结结论：6 份契约语义自洽；状态决策表（Run 12/Step 12/Attempt 7 态、协同硬上限 depth=3/children=12/replans=2/parallel=4、merge 四模式、effect_key 幂等）编码于 tools/verify_s00_protocol_matrix.py，16/16 通过
-- 测试基线结论：150 P0 需求全部 POS+NEG 覆盖、78 包/17 门禁零分母、轨分布实测（OFFLINE136/E2E49/SECURITY41/CONTRACT47/INTEGRATION24/AUDIT22/RECOVERY15/HUMAN13/MODEL18/APPROVAL2/PERFORMANCE1）、16 项候选阈值全部 BLOCKED 待批准
-- 环境事实：Windows 10 企业版 19045 / Python 3.14.5（实测定版）/ uv 0.11.18 / Docker 未安装（容器真实轨 BLOCKED 隔离）
-- 下一可执行 STEP：STEP-013（S01/WP-007 工程与质量底座实施：pyproject.toml+权威 uv.lock、src/industrial_ai 分层骨架、Alembic），E=G-S00-E 已 PASS
-- 外部阻塞 IN：IN01~IN13 全部 NOT_PROVIDED（阻塞映射见 evidence/step-009-test-baseline.md），不阻塞 S01 工程轨
-- 受影响 tests：MODEL 18（IN02）、真实资料/人审 13+12（IN03/04/05/06/08）、E2E 4（IN01/07）、性能 1+恢复（IN09）、staging 3（IN10）、审批 5（IN11~13）
-- 复测命令：
-  - `python tools/validate_starter.py --self-test`（静态+台账合法性）
-  - `python tools\verify_s00_protocol_matrix.py`（协议决策表 16/16）
-  - `python tools\verify_s00_test_baseline.py`（基线核验 6/6）
-  - `.venv-s00\Scripts\python.exe tools\verify_s00_environment.py`（依赖冒烟 12/12）
-- S01 注意事项：
-  - ORM 模块禁用 `from __future__ import annotations`（SQLAlchemy 2.1.10 PEP 649 约束）
-  - psycopg 3.3 用 conninfo_to_dict
-  - 现有根目录 uv.lock 为历史部分产物，S01 以 pyproject.toml 重建权威锁
-  - 中文多行 Docstring 门禁（AST+tokenize + 失败 fixture）为 WP-009 核心交付
+# 开发交接台账（S01 完成，S02 待开始）
+- Git HEAD: 见 git log（S01 提交序列记录于 LEDGER commit 字段）
+- 阶段状态：**S00+S01 全部 24 步 ENGINEERING_PASS；G-S00-E、G-S01-E 门禁均 PASS**
+- Case 状态：28 项 PASS（S00 13 + S01 15）；其余 340 项 NOT_RUN；集成轨 15 项全部真实执行
+- 缺陷状态：DEF-001/003/004 已关闭；DEF-002 非阻塞登记（冻结项待授权）
+- 关键决策：D-001~D-006（校验器整改/文件处置/Python3.14.5 基线/冻结哈希保护/本地真实服务替代容器/psycopg LGPL）
+- 工程底座事实：
+  - pyproject.toml + uv.lock 权威锁（95 包，--locked 可复现）
+  - src/industrial_ai 分层：bootstrap/contracts/domain/infrastructure/interfaces
+  - 11 张权威表 ORM + Alembic 0001/0002（真实 PG 演练可逆）
+  - UoW + RunStateCAS（状态机决策表对齐）、Outbox/Inbox/lease-fence/Redis 传输
+  - 三道质量门禁 + expand_docstrings 维护工具 + CI（quality/integration 双作业）
+  - 结构化日志脱敏 + OTel 指标基元 + compose 编排
+- 本机真实测试环境：PostgreSQL 16.4（localhost:54329，独立二进制安装）+ Redis 5.0.14（localhost:6399）；无 Docker（compose 文件供容器环境复现）
+- 复测命令（全部退出码 0）：
+  - `uv run pytest tests/unit -q`（38 passed）
+  - `uv run pytest tests/integration -q -m integration`（12 passed）
+  - `uv run ruff check src tests tools` / `uv run mypy`
+  - `python tools/check_comments.py` / `check_architecture.py` / `check_secrets.py`
+  - `python tools/validate_starter.py --self-test`
+- 下一可执行 STEP：STEP-025（S02/WP-013 治理模块实施：身份/权限/审计基座），E=G-S01-E 已 PASS
+- 外部阻塞 IN：IN01~IN13 全部 NOT_PROVIDED（阻塞映射见 evidence/step-009-test-baseline.md），不阻塞 S02 安全工程轨
+- S02 注意事项：
+  - 身份契约（IN01）缺失：M01 身份基座按 05 冻结语义实现"身份再校验/凭据引用"，真实 Java issuer 联调 BLOCKED
+  - 模型网关（M03）真实 provider 需 IN02：实现网关协议/预算/限流/降级工程轨，真实调用 BLOCKED
+  - ORM 模块禁用 future annotations；psycopg 用 conninfo_to_dict
+  - 冻结文件已由 ruff extend-exclude + .gitattributes 保护，格式化工具勿触碰

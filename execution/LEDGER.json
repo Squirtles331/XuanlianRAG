@@ -98,76 +98,100 @@
       "notes": "S00 审计完成：协议决策表16/16、测试基线6/6、入口审计/阶段退出核验通过"
     },
     "STEP-013": {
-      "state": "NOT_STARTED",
-      "evidence": [],
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
-      "notes": ""
+      "notes": "WP-007 实施完成：pyproject/uv.lock 权威锁/分层骨架/环境分离配置/进程入口"
     },
     "STEP-014": {
-      "state": "NOT_STARTED",
-      "evidence": [],
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
-      "notes": ""
+      "notes": "WP-007 验证通过：健康探针/fail-closed/锁定安装真实测试（38 unit 全绿）"
     },
     "STEP-015": {
-      "state": "NOT_STARTED",
-      "evidence": [],
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
-      "notes": ""
+      "notes": "WP-008 实施完成：ID/错误码/信封/时钟/Result 公共契约"
     },
     "STEP-016": {
-      "state": "NOT_STARTED",
-      "evidence": [],
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
-      "notes": ""
+      "notes": "WP-008 验证通过：契约封闭性与失败不可忽略测试"
     },
     "STEP-017": {
-      "state": "NOT_STARTED",
-      "evidence": [],
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
-      "notes": ""
+      "notes": "WP-009 实施完成：11 张权威表 ORM/UoW CAS/Alembic 0001+0002"
     },
     "STEP-018": {
-      "state": "NOT_STARTED",
-      "evidence": [],
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
-      "notes": ""
+      "notes": "WP-009 验证通过：真实 PG 16.4 迁移演练+并发 CAS+租户隔离（INTEGRATION PASS）"
     },
     "STEP-019": {
-      "state": "NOT_STARTED",
-      "evidence": [],
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
-      "notes": ""
+      "notes": "WP-010 实施完成：Outbox/Inbox/lease-fence/Redis 传输"
     },
     "STEP-020": {
-      "state": "NOT_STARTED",
-      "evidence": [],
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
-      "notes": ""
+      "notes": "WP-010 验证通过：真实 Redis 投递/去重/退避/Celery 消息（INTEGRATION PASS）"
     },
     "STEP-021": {
-      "state": "NOT_STARTED",
-      "evidence": [],
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
-      "notes": ""
+      "notes": "WP-011 实施完成：check_comments/check_architecture/check_secrets/expand_docstrings + 负例 fixture + CI 配置"
     },
     "STEP-022": {
-      "state": "NOT_STARTED",
-      "evidence": [],
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
-      "notes": ""
+      "notes": "WP-011 验证通过：门禁正例+反例子进程真实验证（含 DEF-004 整改闭环）"
     },
     "STEP-023": {
-      "state": "NOT_STARTED",
-      "evidence": [],
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
-      "notes": ""
+      "notes": "WP-012 实施完成：结构化日志脱敏/OTel 指标基元/compose 编排"
     },
     "STEP-024": {
-      "state": "NOT_STARTED",
-      "evidence": [],
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
-      "notes": ""
+      "notes": "WP-012 验证通过：依赖降级/日志脱敏/队列探针/连接恢复真实集成（INTEGRATION PASS）"
     },
     "STEP-025": {
       "state": "NOT_STARTED",
@@ -1085,106 +1109,140 @@
       "defect_refs": []
     },
     "TC-007-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-007-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-008-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-008-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-009-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-009-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-009-INTEGRATION-1": {
-      "state": "NOT_RUN",
-      "evidence": [],
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-010-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-010-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-010-INTEGRATION-1": {
-      "state": "NOT_RUN",
-      "evidence": [],
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-011-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-004"
+      ]
     },
     "TC-011-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-004"
+      ]
     },
     "TC-012-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-012-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-012-INTEGRATION-1": {
-      "state": "NOT_RUN",
-      "evidence": [],
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "commit": null,
       "manifest_digest": null,
       "defect_refs": []
@@ -3584,8 +3642,10 @@
       "approval_ref": null
     },
     "G-S01-E": {
-      "state": "NOT_RUN",
-      "evidence": [],
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-013-s01-foundation.md"
+      ],
       "approval_ref": null
     },
     "G-S02-E": {

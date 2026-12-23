@@ -1,0 +1,66 @@
+# CI 流水线（WP-011 交付物）：与本地门禁完全一致的命令序列。
+# 真实性说明：本文件为配置交付物；本阶段所有门禁命令已在本地真实执行
+# 并留存证据（evidence/step-013-*.md）。CI 服务上的集成作业需服务侧
+# PG/Redis（services 段），与本机独立实例等价。
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with:
+          python-version: "3.14"
+      - name: 锁定安装（可复现）
+        run: uv sync --locked
+      - name: 静态检查 ruff
+        run: uv run ruff check src tests tools
+      - name: ruff 格式检查
+        run: uv run ruff format --check src tests tools
+      - name: 类型检查 mypy
+        run: uv run mypy
+      - name: 中文注释门禁
+        run: uv run python tools/check_comments.py
+      - name: 分层架构门禁
+        run: uv run python tools/check_architecture.py
+      - name: 密钥扫描门禁
+        run: uv run python tools/check_secrets.py
+      - name: 离线测试（unit+contract）
+        run: uv run pytest tests/unit tests/contract -q
+
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16.4
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: s01_migration_test
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7.2
+        ports:
+          - 6399:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with:
+          python-version: "3.14"
+      - run: uv sync --locked
+      - name: 真实容器集成测试
+        env:
+          INDUSTRIAL_TEST_PG_URL: postgresql+psycopg://postgres@localhost:54329/s01_migration_test
+          INDUSTRIAL_TEST_REDIS_URL: redis://localhost:6399/0
+        run: uv run pytest tests/integration -q -m integration
