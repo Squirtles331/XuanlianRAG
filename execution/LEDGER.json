@@ -50,40 +50,52 @@
       "notes": "S00 审计实施/验证完成，静态校验与隔离冒烟真实通过；缺陷DEF-001已整改关闭"
     },
     "STEP-007": {
-      "state": "NOT_STARTED",
-      "evidence": [],
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/step-007-protocol-freeze.md"
+      ],
       "commit": null,
-      "notes": ""
+      "notes": "S00 审计完成：协议决策表16/16、测试基线6/6、入口审计/阶段退出核验通过"
     },
     "STEP-008": {
-      "state": "NOT_STARTED",
-      "evidence": [],
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/step-007-protocol-freeze.md"
+      ],
       "commit": null,
-      "notes": ""
+      "notes": "S00 审计完成：协议决策表16/16、测试基线6/6、入口审计/阶段退出核验通过"
     },
     "STEP-009": {
-      "state": "NOT_STARTED",
-      "evidence": [],
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/step-009-test-baseline.md"
+      ],
       "commit": null,
-      "notes": ""
+      "notes": "S00 审计完成：协议决策表16/16、测试基线6/6、入口审计/阶段退出核验通过"
     },
     "STEP-010": {
-      "state": "NOT_STARTED",
-      "evidence": [],
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/step-009-test-baseline.md"
+      ],
       "commit": null,
-      "notes": ""
+      "notes": "S00 审计完成：协议决策表16/16、测试基线6/6、入口审计/阶段退出核验通过"
     },
     "STEP-011": {
-      "state": "NOT_STARTED",
-      "evidence": [],
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/step-011-entry-audit.md"
+      ],
       "commit": null,
-      "notes": ""
+      "notes": "S00 审计完成：协议决策表16/16、测试基线6/6、入口审计/阶段退出核验通过"
     },
     "STEP-012": {
-      "state": "NOT_STARTED",
-      "evidence": [],
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/step-011-entry-audit.md"
+      ],
       "commit": null,
-      "notes": ""
+      "notes": "S00 审计完成：协议决策表16/16、测试基线6/6、入口审计/阶段退出核验通过"
     },
     "STEP-013": {
       "state": "NOT_STARTED",
@@ -1019,43 +1031,55 @@
       "defect_refs": []
     },
     "TC-004-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-007-protocol-freeze.md"
+      ],
       "commit": null,
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-004-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-007-protocol-freeze.md"
+      ],
       "commit": null,
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-005-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-009-test-baseline.md"
+      ],
       "commit": null,
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-005-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-009-test-baseline.md"
+      ],
       "commit": null,
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-006-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-011-entry-audit.md"
+      ],
       "commit": null,
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-006-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-011-entry-audit.md"
+      ],
       "commit": null,
       "manifest_digest": null,
       "defect_refs": []
@@ -3548,8 +3572,15 @@
   },
   "gates": {
     "G-S00-E": {
-      "state": "NOT_RUN",
-      "evidence": [],
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-001-spec-audit.md",
+        "evidence/step-003-env-version.md",
+        "evidence/step-005-enterprise-inputs.md",
+        "evidence/step-007-protocol-freeze.md",
+        "evidence/step-009-test-baseline.md",
+        "evidence/step-011-entry-audit.md"
+      ],
       "approval_ref": null
     },
     "G-S01-E": {
