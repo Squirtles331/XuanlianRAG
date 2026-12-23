@@ -1,6 +1,15 @@
-# 开发交接台账（初始化）
-- 当前研发：NOT_STARTED，尚无产品仓库实现、测试结果、部署或真实业务验收。
-- 首个行动：运行只读启动校验，完整读取规格，从 STEP-001 审查。
-- 所有企业外部输入 NOT_PROVIDED，具体见 ENTERPRISE_INPUTS.md；先登记，按授权实施。
-- 所有Case NOT_RUN，所有门禁 NOT_RUN；LEDGER为状态真源。
-- 版本：V3.0 新基线；首次研发时核查实际Git/环境，填写HEAD。
+# 开发交接台账（S00 进行中）
+- Git HEAD: b8c5723（master 首个提交：V3.0 基线 + S00 WP-001~WP-003 证据；V2 遗留文件从未入库，按"不兼容V2"原则不入历史）
+- 最新执行步：STEP-001~STEP-006 全部 ENGINEERING_PASS（LEDGER 已绑定 commit b8c5723）
+- Case 状态：TC-001-POS/NEG、TC-002-POS/NEG/INTEGRATION-1、TC-003-POS/NEG 共 7 项 PASS；其余 361 项 NOT_RUN
+- 缺陷状态：DEF-001（校验器 Windows 缺陷）已关闭；DEF-003（负例自测退化）已关闭；DEF-002（执行图 Case 引用冗余，冻结项）已登记非阻塞
+- 关键决策：D-001 校验器整改授权记录；D-002 非冻结文件处置；D-003 Python 3.14.5 基线（docs/adr/ADR-S00-001-python-baseline.md）
+- 环境事实：Windows 10 企业版 19045 / Python 3.14.5 / uv 0.11.18 / **Docker 未安装**（容器真实轨 BLOCKED，见 step-003-env-version.md）；隔离试装环境 .venv-s00（可复跑 tools/verify_s00_environment.py）
+- 下一可执行 STEP：STEP-007（WP-004 协议冻结实施——审查 Agent/Node/Workflow/Task/Tool schema、状态、授权、回执及跨端契约），E 依赖 WP-001 已满足；STEP-009/011 亦满足 E（WP-005 需 WP-003/004 完成）
+- 外部阻塞 IN：IN01~IN13 全部 NOT_PROVIDED；影响 MODEL/HUMAN/APPROVAL/PERFORMANCE 轨及容器真实轨，不阻塞工程轨（依据 EXECUTION_RULES）
+- 受影响 tests：所有 MODEL 轨（IN02）、真实资料轨（IN03）、真实接口轨（IN07）、性能轨（IN09）、审批轨（IN11~13）
+- 复测命令：
+  - `python tools/validate_starter.py --self-test`（静态+台账合法性，退出码 0）
+  - `.venv-s00\Scripts\python.exe tools\verify_s00_environment.py`（隔离冒烟 12/12，退出码 0）
+  - `.venv-s00\Scripts\python.exe tools\report_s00_licenses.py`（许可报告，退出码 0）
+- S00 剩余：STEP-007~012（WP-004 协议冻结、WP-005 测试基线、WP-006 阶段规划与审计 + G-S00-E 工程门禁）

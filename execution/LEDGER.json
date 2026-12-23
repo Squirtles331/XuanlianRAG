@@ -6,7 +6,7 @@
       "evidence": [
         "evidence/step-001-spec-audit.md"
       ],
-      "commit": null,
+      "commit": "b8c5723",
       "notes": "S00 审计实施/验证完成，静态校验与隔离冒烟真实通过；缺陷DEF-001已整改关闭"
     },
     "STEP-002": {
@@ -14,7 +14,7 @@
       "evidence": [
         "evidence/step-001-spec-audit.md"
       ],
-      "commit": null,
+      "commit": "b8c5723",
       "notes": "S00 审计实施/验证完成，静态校验与隔离冒烟真实通过；缺陷DEF-001已整改关闭"
     },
     "STEP-003": {
@@ -22,7 +22,7 @@
       "evidence": [
         "evidence/step-003-env-version.md"
       ],
-      "commit": null,
+      "commit": "b8c5723",
       "notes": "S00 审计实施/验证完成，静态校验与隔离冒烟真实通过；缺陷DEF-001已整改关闭"
     },
     "STEP-004": {
@@ -30,7 +30,7 @@
       "evidence": [
         "evidence/step-003-env-version.md"
       ],
-      "commit": null,
+      "commit": "b8c5723",
       "notes": "S00 审计实施/验证完成，静态校验与隔离冒烟真实通过；缺陷DEF-001已整改关闭"
     },
     "STEP-005": {
@@ -38,7 +38,7 @@
       "evidence": [
         "evidence/step-005-enterprise-inputs.md"
       ],
-      "commit": null,
+      "commit": "b8c5723",
       "notes": "S00 审计实施/验证完成，静态校验与隔离冒烟真实通过；缺陷DEF-001已整改关闭"
     },
     "STEP-006": {
@@ -46,7 +46,7 @@
       "evidence": [
         "evidence/step-005-enterprise-inputs.md"
       ],
-      "commit": null,
+      "commit": "b8c5723",
       "notes": "S00 审计实施/验证完成，静态校验与隔离冒烟真实通过；缺陷DEF-001已整改关闭"
     },
     "STEP-007": {
@@ -956,7 +956,7 @@
       "evidence": [
         "evidence/step-001-spec-audit.md"
       ],
-      "commit": null,
+      "commit": "b8c5723",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-001"
@@ -967,7 +967,7 @@
       "evidence": [
         "evidence/step-001-spec-audit.md"
       ],
-      "commit": null,
+      "commit": "b8c5723",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-001"
@@ -978,7 +978,7 @@
       "evidence": [
         "evidence/step-003-env-version.md"
       ],
-      "commit": null,
+      "commit": "b8c5723",
       "manifest_digest": null,
       "defect_refs": []
     },
@@ -987,7 +987,7 @@
       "evidence": [
         "evidence/step-003-env-version.md"
       ],
-      "commit": null,
+      "commit": "b8c5723",
       "manifest_digest": null,
       "defect_refs": []
     },
@@ -996,7 +996,7 @@
       "evidence": [
         "evidence/step-003-env-version.md"
       ],
-      "commit": null,
+      "commit": "b8c5723",
       "manifest_digest": null,
       "defect_refs": []
     },
@@ -1005,7 +1005,7 @@
       "evidence": [
         "evidence/step-005-enterprise-inputs.md"
       ],
-      "commit": null,
+      "commit": "b8c5723",
       "manifest_digest": null,
       "defect_refs": []
     },
@@ -1014,7 +1014,7 @@
       "evidence": [
         "evidence/step-005-enterprise-inputs.md"
       ],
-      "commit": null,
+      "commit": "b8c5723",
       "manifest_digest": null,
       "defect_refs": []
     },
