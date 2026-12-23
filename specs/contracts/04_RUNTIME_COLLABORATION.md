@@ -1,0 +1,15 @@
+# Task Runtime 与多Agent协同协议
+## 状态机
+Task只记录用户请求/类型/关联，具体执行状态以Run为权威，Task详情投影。Run: CREATED→QUEUED→RUNNING→WAITING_CHILD/WAITING_HUMAN/PAUSED→QUEUED或RUNNING→SUCCEEDED/PARTIAL_SUCCEEDED/FAILED/CANCELLED；CANCEL_REQUESTED中间态，unknown external effect→WAITING_RECONCILIATION，不能视为成功或自动重试。终态不复活，人工重试创建新run或明确新的节点attempt（尚未终态的run），保留关联。Step: PENDING→READY→DISPATCHED→RUNNING→WAITING_CHILD/WAITING_HUMAN/RETRY_WAIT/WAITING_RECONCILIATION→READY或SUCCEEDED/FAILED/SKIPPED/CANCELLED。Attempt: CLAIMED→RUNNING→COMMITTED/FAILED/EXPIRED/UNKNOWN/CANCELLED。超时有单独error_code，Run失败原因细分。PAUSED仅在安全checkpoint，已执行外部动作不回滚；停止调度不等于撤回已外发数据。子任务完成唤醒父run，禁止占据worker等待。
+- 创建：可信principal/request_id/idempotency_key+canonical payload hash，重复相同返回已有ID，异payload 409。事务写Run/Step准备、事件、Outbox。M09调度仅READY经CAS，broker重复或早到使用权威查询。领取Lease有expiry、monotonic fencing token、attempt_no；所有任务提交检查当前fence/取消/权限。短事务，长网络调用不持锁。
+- 副作用：effect_key由tenant+root_run+logical_step+effect_slot+canonical args生成，**不含attempt_no**；同一effect输入不能改变；变化须新逻辑动作/审批。调用前持久intent；支持外部幂等键和状态查询才自动重试写。未知超时、请求已发/回执失联先查receipt/外部状态；无确定性时人工对账。外部供应商不支持 exactly-once 不承诺；本地事务变更唯一且晚到fence拒绝。
+- commit: 校验权限、lease、输入/版本；同事务输出引用、状态、事件、投影outbox，回执和费用按去重键处理。对象文件先到临时路径验证hash，再登记权威。旧worker写入不得覆盖当前权威；外部副作用由幂等/未知对账兜底。
+- checkpoint: 固定IR及依赖manifest、step input/output refs、branch决策、变量版本、pending children、retry timestamp、token budget receipt；禁止原始秘密明文，变更依赖失效的下游要重验。
+- 恢复：scheduler查READY/expired lease/missed outbox/child terminal；重取工作权前重新权限/版本/预算，安全停用立即阻止。cancel root向下传播并fence阻止后续提交；允许可解释已完成部分，未知外部动作进入对账，不伪装取消成功；可模拟worker kill/重复调度/DB短断/程序重启。
+- 人工待办 HumanActionRequest(id,subject_type,subject_revision,digest,allowed_actions, required_role,nonce,expires_at,state,actor,decision,decided_at)。凭身份授权、nonce、expected_revision CAS；重放/过期/撤销拒绝；审批对准确版本，不可用模型输出代签。
+
+## 多智能体协同
+四种入口：单Agent、用户指定固定工作流、自动路由至已发布Agent、固定流程中collaboration动态节点。master做任务说明、能力匹配、计划/汇总，不是平台管理员。候选 AgentRelease 白名单在节点发布配置内；可以调用非LLM确定性能力。Plan(id,revision,root_run,goal,allowed_agent_releases,items,dependencies,limits,budget,decision_ref,digest)；Assignment(plan_item_id,child_run_id,agent_release,input_ref,expected_schema,authorized_scope,budget_limit)，状态从M09投影。Plan在统一M07校验下形成独立IR，所有限额取父与子较严值。建议初始 max_depth=3、max_children=12、max_replans=2、max_parallel=4（S00确认，均硬上限有限）；每步剩余deadline。禁止递归Agent/子工作流循环；不得通过重规划刷新总费用或深度。
+黑板 BlackboardEntry(key,scope,version,writer_assignment,kind,content_ref,evidence_refs,expiry)只存显式共享结构化结论及授权引用，不能自动读取其他Agent私有记忆/full prompt；CAS写入，合并冲突以专门候选形式保留；父/子逐次重新授权（tenant/user/workspace/agent/tool/customer/purpose），发布白名单不是数据授权。Replan仅修改未执行的剩余计划，若改变已完成输入则创建新逻辑步骤并标记失效下游；审批与成本用量不可删。不得改变外层图、固定节点、正式发布规则。失败分类：可重试、替代候选（相同许可和方案）、部分非关键、人工升级、失败；所有方案有界。汇总不按字数投票，按结构化输出/evidence/fact状态、冲突策略和人工决定。
+## 事件
+PG root run 单调 seq（事务内分配），event_id=root:seq、event_version、type、root_run_id、run_id、task_id、parent_run_id、step_id、attempt_id、agent_release_id、trace_id、occurred_at UTC、sanitized data。状态/审批/子任务/产物关键事件持久；token_delta可短期有界流，不保证持久，界面以权威结果替换。Redis通知只优化，SSE从PG读取、Last-Event-ID恢复；客户端去重，超保留范围给RESET_REQUIRED+snapshot cursor；每批授权，心跳、限速、背压；无模型隐式思维过程、原始secret或内部prompt。

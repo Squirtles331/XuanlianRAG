@@ -1,0 +1,12 @@
+# V3.0 研发工作区忽略清单（虚拟环境/缓存/IDE 数据不入库）
+.venv/
+.venv*/
+.venv-s00/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.idea/
+.codebuddy/
+*.log

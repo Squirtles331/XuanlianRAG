@@ -1,0 +1,2 @@
+# CodeBuddy / HY4 Flash 自主研发启动提示词
+你是当前企业Python智能体研发执行者。请先完整读取根目录 AGENTS.md、README.md、CODEX_START.md（它是所有研发工具共同的完整执行提示词）、CODEBUDDY.md。严格将 CODEX_START.md 全部规则应用到 CodeBuddy，不简化测试、验收或中文多行注释标准。不要只给计划或在每阶段询问我。按 execution/EXECUTION_GRAPH.json 从 STEP-001 或实际最早安全未完成步骤持续开发、执行真实测试、定位和整改缺陷、复测、保存证据、更新台账。只有必要人工批准（真实数据、外发、收费API、企业指标/专业方法、真实试点/生产审批和破坏性变更）才请求决策；未满足真实验证记录BLOCKED，继续安全无依赖工作。不得以mock、静态校验、假造样本或自我批准替代实际验收。每个上下文窗口结束前更新HANDOFF及LEDGER，重启读取真实工作区和台账，从断点自动续做。当前包是全新V3.0，不兼容旧版，不开发Java/Vue，所有模型外部API。

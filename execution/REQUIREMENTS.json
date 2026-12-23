@@ -1,0 +1,1624 @@
+[
+  {
+    "id": "M01-R01",
+    "priority": "P0",
+    "title": "安全与治理功能要求及实现逻辑",
+    "source": "specs/modules/M01_安全与治理.md",
+    "packages": [
+      "WP-003",
+      "WP-013",
+      "WP-014",
+      "WP-037",
+      "WP-050",
+      "WP-069",
+      "WP-074"
+    ]
+  },
+  {
+    "id": "M01-R02",
+    "priority": "P0",
+    "title": "安全与治理边界、异常及验收断言",
+    "source": "specs/modules/M01_安全与治理.md",
+    "packages": [
+      "WP-003",
+      "WP-013",
+      "WP-014",
+      "WP-037",
+      "WP-050",
+      "WP-069",
+      "WP-074"
+    ]
+  },
+  {
+    "id": "M02-R01",
+    "priority": "P0",
+    "title": "资源配额与费用功能要求及实现逻辑",
+    "source": "specs/modules/M02_资源配额与费用.md",
+    "packages": [
+      "WP-015",
+      "WP-032",
+      "WP-070"
+    ]
+  },
+  {
+    "id": "M02-R02",
+    "priority": "P0",
+    "title": "资源配额与费用边界、异常及验收断言",
+    "source": "specs/modules/M02_资源配额与费用.md",
+    "packages": [
+      "WP-015",
+      "WP-032",
+      "WP-070"
+    ]
+  },
+  {
+    "id": "M03-R01",
+    "priority": "P0",
+    "title": "模型网关功能要求及实现逻辑",
+    "source": "specs/modules/M03_模型网关.md",
+    "packages": [
+      "WP-016",
+      "WP-017",
+      "WP-041",
+      "WP-044",
+      "WP-068"
+    ]
+  },
+  {
+    "id": "M03-R02",
+    "priority": "P0",
+    "title": "模型网关边界、异常及验收断言",
+    "source": "specs/modules/M03_模型网关.md",
+    "packages": [
+      "WP-016",
+      "WP-017",
+      "WP-041",
+      "WP-044",
+      "WP-068"
+    ]
+  },
+  {
+    "id": "M04-R01",
+    "priority": "P0",
+    "title": "配置与发布功能要求及实现逻辑",
+    "source": "specs/modules/M04_配置与发布.md",
+    "packages": [
+      "WP-018",
+      "WP-029",
+      "WP-054",
+      "WP-072",
+      "WP-074"
+    ]
+  },
+  {
+    "id": "M04-R02",
+    "priority": "P0",
+    "title": "配置与发布边界、异常及验收断言",
+    "source": "specs/modules/M04_配置与发布.md",
+    "packages": [
+      "WP-018",
+      "WP-029",
+      "WP-054",
+      "WP-072",
+      "WP-074"
+    ]
+  },
+  {
+    "id": "M05-R01",
+    "priority": "P0",
+    "title": "智能体定义与注册功能要求及实现逻辑",
+    "source": "specs/modules/M05_智能体定义与注册.md",
+    "packages": [
+      "WP-004",
+      "WP-019",
+      "WP-024",
+      "WP-036",
+      "WP-061"
+    ]
+  },
+  {
+    "id": "M05-R02",
+    "priority": "P0",
+    "title": "智能体定义与注册边界、异常及验收断言",
+    "source": "specs/modules/M05_智能体定义与注册.md",
+    "packages": [
+      "WP-004",
+      "WP-019",
+      "WP-024",
+      "WP-036",
+      "WP-061"
+    ]
+  },
+  {
+    "id": "M06-R01",
+    "priority": "P0",
+    "title": "智能体运行功能要求及实现逻辑",
+    "source": "specs/modules/M06_智能体运行.md",
+    "packages": [
+      "WP-004",
+      "WP-022",
+      "WP-024",
+      "WP-028",
+      "WP-032",
+      "WP-036",
+      "WP-046",
+      "WP-061"
+    ]
+  },
+  {
+    "id": "M06-R02",
+    "priority": "P0",
+    "title": "智能体运行边界、异常及验收断言",
+    "source": "specs/modules/M06_智能体运行.md",
+    "packages": [
+      "WP-004",
+      "WP-022",
+      "WP-024",
+      "WP-028",
+      "WP-032",
+      "WP-036",
+      "WP-046",
+      "WP-061"
+    ]
+  },
+  {
+    "id": "M07-R01",
+    "priority": "P0",
+    "title": "工作流定义与编译功能要求及实现逻辑",
+    "source": "specs/modules/M07_工作流定义与编译.md",
+    "packages": [
+      "WP-004",
+      "WP-025",
+      "WP-026",
+      "WP-029",
+      "WP-030",
+      "WP-031",
+      "WP-065"
+    ]
+  },
+  {
+    "id": "M07-R02",
+    "priority": "P0",
+    "title": "工作流定义与编译边界、异常及验收断言",
+    "source": "specs/modules/M07_工作流定义与编译.md",
+    "packages": [
+      "WP-004",
+      "WP-025",
+      "WP-026",
+      "WP-029",
+      "WP-030",
+      "WP-031",
+      "WP-065"
+    ]
+  },
+  {
+    "id": "M08-R01",
+    "priority": "P0",
+    "title": "工作流执行功能要求及实现逻辑",
+    "source": "specs/modules/M08_工作流执行.md",
+    "packages": [
+      "WP-004",
+      "WP-027",
+      "WP-028",
+      "WP-029",
+      "WP-030",
+      "WP-035",
+      "WP-065"
+    ]
+  },
+  {
+    "id": "M08-R02",
+    "priority": "P0",
+    "title": "工作流执行边界、异常及验收断言",
+    "source": "specs/modules/M08_工作流执行.md",
+    "packages": [
+      "WP-004",
+      "WP-027",
+      "WP-028",
+      "WP-029",
+      "WP-030",
+      "WP-035",
+      "WP-065"
+    ]
+  },
+  {
+    "id": "M09-R01",
+    "priority": "P0",
+    "title": "任务与持久化运行功能要求及实现逻辑",
+    "source": "specs/modules/M09_任务与持久化运行.md",
+    "packages": [
+      "WP-004",
+      "WP-009",
+      "WP-010",
+      "WP-020",
+      "WP-021",
+      "WP-023",
+      "WP-024",
+      "WP-027",
+      "WP-028",
+      "WP-030",
+      "WP-032",
+      "WP-034",
+      "WP-042",
+      "WP-051",
+      "WP-070",
+      "WP-074"
+    ]
+  },
+  {
+    "id": "M09-R02",
+    "priority": "P0",
+    "title": "任务与持久化运行边界、异常及验收断言",
+    "source": "specs/modules/M09_任务与持久化运行.md",
+    "packages": [
+      "WP-004",
+      "WP-009",
+      "WP-010",
+      "WP-020",
+      "WP-021",
+      "WP-023",
+      "WP-024",
+      "WP-027",
+      "WP-028",
+      "WP-030",
+      "WP-032",
+      "WP-034",
+      "WP-042",
+      "WP-051",
+      "WP-070",
+      "WP-074"
+    ]
+  },
+  {
+    "id": "M10-R01",
+    "priority": "P0",
+    "title": "多智能体协同功能要求及实现逻辑",
+    "source": "specs/modules/M10_多智能体协同.md",
+    "packages": [
+      "WP-004",
+      "WP-031",
+      "WP-032",
+      "WP-033",
+      "WP-034",
+      "WP-035",
+      "WP-036",
+      "WP-063",
+      "WP-065"
+    ]
+  },
+  {
+    "id": "M10-R02",
+    "priority": "P0",
+    "title": "多智能体协同边界、异常及验收断言",
+    "source": "specs/modules/M10_多智能体协同.md",
+    "packages": [
+      "WP-004",
+      "WP-031",
+      "WP-032",
+      "WP-033",
+      "WP-034",
+      "WP-035",
+      "WP-036",
+      "WP-063",
+      "WP-065"
+    ]
+  },
+  {
+    "id": "M11-R01",
+    "priority": "P0",
+    "title": "知识目录与资料空间功能要求及实现逻辑",
+    "source": "specs/modules/M11_知识目录与资料空间.md",
+    "packages": [
+      "WP-009",
+      "WP-037",
+      "WP-042",
+      "WP-062"
+    ]
+  },
+  {
+    "id": "M11-R02",
+    "priority": "P0",
+    "title": "知识目录与资料空间边界、异常及验收断言",
+    "source": "specs/modules/M11_知识目录与资料空间.md",
+    "packages": [
+      "WP-009",
+      "WP-037",
+      "WP-042",
+      "WP-062"
+    ]
+  },
+  {
+    "id": "M12-R01",
+    "priority": "P0",
+    "title": "文档解析功能要求及实现逻辑",
+    "source": "specs/modules/M12_文档解析.md",
+    "packages": [
+      "WP-038",
+      "WP-062"
+    ]
+  },
+  {
+    "id": "M12-R02",
+    "priority": "P0",
+    "title": "文档解析边界、异常及验收断言",
+    "source": "specs/modules/M12_文档解析.md",
+    "packages": [
+      "WP-038",
+      "WP-062"
+    ]
+  },
+  {
+    "id": "M13-R01",
+    "priority": "P0",
+    "title": "数据清洗功能要求及实现逻辑",
+    "source": "specs/modules/M13_数据清洗.md",
+    "packages": [
+      "WP-039"
+    ]
+  },
+  {
+    "id": "M13-R02",
+    "priority": "P0",
+    "title": "数据清洗边界、异常及验收断言",
+    "source": "specs/modules/M13_数据清洗.md",
+    "packages": [
+      "WP-039"
+    ]
+  },
+  {
+    "id": "M14-R01",
+    "priority": "P0",
+    "title": "父子切片功能要求及实现逻辑",
+    "source": "specs/modules/M14_父子切片.md",
+    "packages": [
+      "WP-040"
+    ]
+  },
+  {
+    "id": "M14-R02",
+    "priority": "P0",
+    "title": "父子切片边界、异常及验收断言",
+    "source": "specs/modules/M14_父子切片.md",
+    "packages": [
+      "WP-040"
+    ]
+  },
+  {
+    "id": "M15-R01",
+    "priority": "P0",
+    "title": "向量索引与对账功能要求及实现逻辑",
+    "source": "specs/modules/M15_向量索引与对账.md",
+    "packages": [
+      "WP-010",
+      "WP-041",
+      "WP-042",
+      "WP-048",
+      "WP-074"
+    ]
+  },
+  {
+    "id": "M15-R02",
+    "priority": "P0",
+    "title": "向量索引与对账边界、异常及验收断言",
+    "source": "specs/modules/M15_向量索引与对账.md",
+    "packages": [
+      "WP-010",
+      "WP-041",
+      "WP-042",
+      "WP-048",
+      "WP-074"
+    ]
+  },
+  {
+    "id": "M16-R01",
+    "priority": "P0",
+    "title": "RAG检索功能要求及实现逻辑",
+    "source": "specs/modules/M16_RAG检索.md",
+    "packages": [
+      "WP-043",
+      "WP-044",
+      "WP-046",
+      "WP-061"
+    ]
+  },
+  {
+    "id": "M16-R02",
+    "priority": "P0",
+    "title": "RAG检索边界、异常及验收断言",
+    "source": "specs/modules/M16_RAG检索.md",
+    "packages": [
+      "WP-043",
+      "WP-044",
+      "WP-046",
+      "WP-061"
+    ]
+  },
+  {
+    "id": "M17-R01",
+    "priority": "P0",
+    "title": "上下文编排功能要求及实现逻辑",
+    "source": "specs/modules/M17_上下文编排.md",
+    "packages": [
+      "WP-045",
+      "WP-046",
+      "WP-048",
+      "WP-061"
+    ]
+  },
+  {
+    "id": "M17-R02",
+    "priority": "P0",
+    "title": "上下文编排边界、异常及验收断言",
+    "source": "specs/modules/M17_上下文编排.md",
+    "packages": [
+      "WP-045",
+      "WP-046",
+      "WP-048",
+      "WP-061"
+    ]
+  },
+  {
+    "id": "M18-R01",
+    "priority": "P0",
+    "title": "记忆引擎功能要求及实现逻辑",
+    "source": "specs/modules/M18_记忆引擎.md",
+    "packages": [
+      "WP-047",
+      "WP-048",
+      "WP-066"
+    ]
+  },
+  {
+    "id": "M18-R02",
+    "priority": "P0",
+    "title": "记忆引擎边界、异常及验收断言",
+    "source": "specs/modules/M18_记忆引擎.md",
+    "packages": [
+      "WP-047",
+      "WP-048",
+      "WP-066"
+    ]
+  },
+  {
+    "id": "M19-R01",
+    "priority": "P0",
+    "title": "技能引擎功能要求及实现逻辑",
+    "source": "specs/modules/M19_技能引擎.md",
+    "packages": [
+      "WP-049",
+      "WP-054"
+    ]
+  },
+  {
+    "id": "M19-R02",
+    "priority": "P0",
+    "title": "技能引擎边界、异常及验收断言",
+    "source": "specs/modules/M19_技能引擎.md",
+    "packages": [
+      "WP-049",
+      "WP-054"
+    ]
+  },
+  {
+    "id": "M20-R01",
+    "priority": "P0",
+    "title": "工具引擎功能要求及实现逻辑",
+    "source": "specs/modules/M20_工具引擎.md",
+    "packages": [
+      "WP-004",
+      "WP-050",
+      "WP-051",
+      "WP-054"
+    ]
+  },
+  {
+    "id": "M20-R02",
+    "priority": "P0",
+    "title": "工具引擎边界、异常及验收断言",
+    "source": "specs/modules/M20_工具引擎.md",
+    "packages": [
+      "WP-004",
+      "WP-050",
+      "WP-051",
+      "WP-054"
+    ]
+  },
+  {
+    "id": "M21-R01",
+    "priority": "P0",
+    "title": "工业公共资产功能要求及实现逻辑",
+    "source": "specs/modules/M21_工业公共资产.md",
+    "packages": [
+      "WP-003",
+      "WP-052",
+      "WP-053",
+      "WP-054",
+      "WP-056",
+      "WP-063",
+      "WP-064",
+      "WP-066"
+    ]
+  },
+  {
+    "id": "M21-R02",
+    "priority": "P0",
+    "title": "工业公共资产边界、异常及验收断言",
+    "source": "specs/modules/M21_工业公共资产.md",
+    "packages": [
+      "WP-003",
+      "WP-052",
+      "WP-053",
+      "WP-054",
+      "WP-056",
+      "WP-063",
+      "WP-064",
+      "WP-066"
+    ]
+  },
+  {
+    "id": "M22-R01",
+    "priority": "P0",
+    "title": "事实引擎功能要求及实现逻辑",
+    "source": "specs/modules/M22_事实引擎.md",
+    "packages": [
+      "WP-055",
+      "WP-056",
+      "WP-062",
+      "WP-063"
+    ]
+  },
+  {
+    "id": "M22-R02",
+    "priority": "P0",
+    "title": "事实引擎边界、异常及验收断言",
+    "source": "specs/modules/M22_事实引擎.md",
+    "packages": [
+      "WP-055",
+      "WP-056",
+      "WP-062",
+      "WP-063"
+    ]
+  },
+  {
+    "id": "M23-R01",
+    "priority": "P0",
+    "title": "编写引擎功能要求及实现逻辑",
+    "source": "specs/modules/M23_编写引擎.md",
+    "packages": [
+      "WP-057",
+      "WP-058",
+      "WP-064"
+    ]
+  },
+  {
+    "id": "M23-R02",
+    "priority": "P0",
+    "title": "编写引擎边界、异常及验收断言",
+    "source": "specs/modules/M23_编写引擎.md",
+    "packages": [
+      "WP-057",
+      "WP-058",
+      "WP-064"
+    ]
+  },
+  {
+    "id": "M24-R01",
+    "priority": "P0",
+    "title": "审核引擎功能要求及实现逻辑",
+    "source": "specs/modules/M24_审核引擎.md",
+    "packages": [
+      "WP-059",
+      "WP-064"
+    ]
+  },
+  {
+    "id": "M24-R02",
+    "priority": "P0",
+    "title": "审核引擎边界、异常及验收断言",
+    "source": "specs/modules/M24_审核引擎.md",
+    "packages": [
+      "WP-059",
+      "WP-064"
+    ]
+  },
+  {
+    "id": "M25-R01",
+    "priority": "P0",
+    "title": "成果交付功能要求及实现逻辑",
+    "source": "specs/modules/M25_成果交付.md",
+    "packages": [
+      "WP-060",
+      "WP-065",
+      "WP-074"
+    ]
+  },
+  {
+    "id": "M25-R02",
+    "priority": "P0",
+    "title": "成果交付边界、异常及验收断言",
+    "source": "specs/modules/M25_成果交付.md",
+    "packages": [
+      "WP-060",
+      "WP-065",
+      "WP-074"
+    ]
+  },
+  {
+    "id": "M26-R01",
+    "priority": "P0",
+    "title": "评测引擎功能要求及实现逻辑",
+    "source": "specs/modules/M26_评测引擎.md",
+    "packages": [
+      "WP-003",
+      "WP-005",
+      "WP-011",
+      "WP-053",
+      "WP-066",
+      "WP-067",
+      "WP-068",
+      "WP-069",
+      "WP-072"
+    ]
+  },
+  {
+    "id": "M26-R02",
+    "priority": "P0",
+    "title": "评测引擎边界、异常及验收断言",
+    "source": "specs/modules/M26_评测引擎.md",
+    "packages": [
+      "WP-003",
+      "WP-005",
+      "WP-011",
+      "WP-053",
+      "WP-066",
+      "WP-067",
+      "WP-068",
+      "WP-069",
+      "WP-072"
+    ]
+  },
+  {
+    "id": "M27-R01",
+    "priority": "P0",
+    "title": "可观测性功能要求及实现逻辑",
+    "source": "specs/modules/M27_可观测性.md",
+    "packages": [
+      "WP-005",
+      "WP-009",
+      "WP-011",
+      "WP-012",
+      "WP-070",
+      "WP-071",
+      "WP-072"
+    ]
+  },
+  {
+    "id": "M27-R02",
+    "priority": "P0",
+    "title": "可观测性边界、异常及验收断言",
+    "source": "specs/modules/M27_可观测性.md",
+    "packages": [
+      "WP-005",
+      "WP-009",
+      "WP-011",
+      "WP-012",
+      "WP-070",
+      "WP-071",
+      "WP-072"
+    ]
+  },
+  {
+    "id": "B01",
+    "priority": "P0",
+    "title": "工作台",
+    "source": "specs/01_PRD.md",
+    "packages": [
+      "WP-019",
+      "WP-061"
+    ]
+  },
+  {
+    "id": "B02",
+    "priority": "P0",
+    "title": "问答",
+    "source": "specs/01_PRD.md",
+    "packages": [
+      "WP-043",
+      "WP-044",
+      "WP-045",
+      "WP-046",
+      "WP-061"
+    ]
+  },
+  {
+    "id": "B03",
+    "priority": "P0",
+    "title": "资料空间",
+    "source": "specs/01_PRD.md",
+    "packages": [
+      "WP-037",
+      "WP-038"
+    ]
+  },
+  {
+    "id": "B04",
+    "priority": "P0",
+    "title": "知识中心",
+    "source": "specs/01_PRD.md",
+    "packages": [
+      "WP-037",
+      "WP-041",
+      "WP-042"
+    ]
+  },
+  {
+    "id": "B05",
+    "priority": "P0",
+    "title": "资料分析",
+    "source": "specs/01_PRD.md",
+    "packages": [
+      "WP-055",
+      "WP-062"
+    ]
+  },
+  {
+    "id": "B06",
+    "priority": "P0",
+    "title": "数字化诊断",
+    "source": "specs/01_PRD.md",
+    "packages": [
+      "WP-053",
+      "WP-056",
+      "WP-063"
+    ]
+  },
+  {
+    "id": "B07",
+    "priority": "P0",
+    "title": "建设规划",
+    "source": "specs/01_PRD.md",
+    "packages": [
+      "WP-063",
+      "WP-064"
+    ]
+  },
+  {
+    "id": "B08",
+    "priority": "P0",
+    "title": "材料编写",
+    "source": "specs/01_PRD.md",
+    "packages": [
+      "WP-057",
+      "WP-058",
+      "WP-064"
+    ]
+  },
+  {
+    "id": "B09",
+    "priority": "P0",
+    "title": "模板及审核",
+    "source": "specs/01_PRD.md",
+    "packages": [
+      "WP-053",
+      "WP-059",
+      "WP-064"
+    ]
+  },
+  {
+    "id": "B10",
+    "priority": "P0",
+    "title": "成果中心",
+    "source": "specs/01_PRD.md",
+    "packages": [
+      "WP-060",
+      "WP-065"
+    ]
+  },
+  {
+    "id": "B11",
+    "priority": "P0",
+    "title": "记忆技能工具",
+    "source": "specs/01_PRD.md",
+    "packages": [
+      "WP-047",
+      "WP-048",
+      "WP-049",
+      "WP-050",
+      "WP-051"
+    ]
+  },
+  {
+    "id": "B12",
+    "priority": "P0",
+    "title": "任务中心",
+    "source": "specs/01_PRD.md",
+    "packages": [
+      "WP-020",
+      "WP-021",
+      "WP-023",
+      "WP-024"
+    ]
+  },
+  {
+    "id": "B13",
+    "priority": "P0",
+    "title": "Agent中心",
+    "source": "specs/01_PRD.md",
+    "packages": [
+      "WP-019",
+      "WP-022",
+      "WP-054"
+    ]
+  },
+  {
+    "id": "B14",
+    "priority": "P0",
+    "title": "工作流中心",
+    "source": "specs/01_PRD.md",
+    "packages": [
+      "WP-025",
+      "WP-026",
+      "WP-027",
+      "WP-028",
+      "WP-029",
+      "WP-030",
+      "WP-065"
+    ]
+  },
+  {
+    "id": "B15",
+    "priority": "P0",
+    "title": "协同",
+    "source": "specs/01_PRD.md",
+    "packages": [
+      "WP-031",
+      "WP-032",
+      "WP-033",
+      "WP-034",
+      "WP-035",
+      "WP-036",
+      "WP-065"
+    ]
+  },
+  {
+    "id": "B16",
+    "priority": "P0",
+    "title": "工业资产",
+    "source": "specs/01_PRD.md",
+    "packages": [
+      "WP-052",
+      "WP-053",
+      "WP-054"
+    ]
+  },
+  {
+    "id": "B17",
+    "priority": "P0",
+    "title": "治理管理",
+    "source": "specs/01_PRD.md",
+    "packages": [
+      "WP-013",
+      "WP-014",
+      "WP-015",
+      "WP-016",
+      "WP-017",
+      "WP-018",
+      "WP-069",
+      "WP-071"
+    ]
+  },
+  {
+    "id": "B18",
+    "priority": "P0",
+    "title": "反馈改进",
+    "source": "specs/01_PRD.md",
+    "packages": [
+      "WP-066",
+      "WP-067",
+      "WP-068",
+      "WP-072"
+    ]
+  },
+  {
+    "id": "R-001",
+    "priority": "P0",
+    "title": "规格审查",
+    "source": "execution/phases/S00.md",
+    "packages": [
+      "WP-001"
+    ]
+  },
+  {
+    "id": "R-002",
+    "priority": "P0",
+    "title": "环境与版本",
+    "source": "execution/phases/S00.md",
+    "packages": [
+      "WP-002"
+    ]
+  },
+  {
+    "id": "R-003",
+    "priority": "P0",
+    "title": "业务输入登记",
+    "source": "execution/phases/S00.md",
+    "packages": [
+      "WP-003"
+    ]
+  },
+  {
+    "id": "R-004",
+    "priority": "P0",
+    "title": "协议冻结",
+    "source": "execution/phases/S00.md",
+    "packages": [
+      "WP-004"
+    ]
+  },
+  {
+    "id": "R-005",
+    "priority": "P0",
+    "title": "测试基线",
+    "source": "execution/phases/S00.md",
+    "packages": [
+      "WP-005"
+    ]
+  },
+  {
+    "id": "R-006",
+    "priority": "P0",
+    "title": "阶段规划与审计",
+    "source": "execution/phases/S00.md",
+    "packages": [
+      "WP-006"
+    ]
+  },
+  {
+    "id": "R-007",
+    "priority": "P0",
+    "title": "工程骨架",
+    "source": "execution/phases/S01.md",
+    "packages": [
+      "WP-007"
+    ]
+  },
+  {
+    "id": "R-008",
+    "priority": "P0",
+    "title": "共享合同与异常",
+    "source": "execution/phases/S01.md",
+    "packages": [
+      "WP-008"
+    ]
+  },
+  {
+    "id": "R-009",
+    "priority": "P0",
+    "title": "底层持久化",
+    "source": "execution/phases/S01.md",
+    "packages": [
+      "WP-009"
+    ]
+  },
+  {
+    "id": "R-010",
+    "priority": "P0",
+    "title": "队列与Outbox基座",
+    "source": "execution/phases/S01.md",
+    "packages": [
+      "WP-010"
+    ]
+  },
+  {
+    "id": "R-011",
+    "priority": "P0",
+    "title": "测试及自动门禁",
+    "source": "execution/phases/S01.md",
+    "packages": [
+      "WP-011"
+    ]
+  },
+  {
+    "id": "R-012",
+    "priority": "P0",
+    "title": "可观测与开发环境",
+    "source": "execution/phases/S01.md",
+    "packages": [
+      "WP-012"
+    ]
+  },
+  {
+    "id": "R-013",
+    "priority": "P0",
+    "title": "可信身份与授权",
+    "source": "execution/phases/S02.md",
+    "packages": [
+      "WP-013"
+    ]
+  },
+  {
+    "id": "R-014",
+    "priority": "P0",
+    "title": "数据分类与外发",
+    "source": "execution/phases/S02.md",
+    "packages": [
+      "WP-014"
+    ]
+  },
+  {
+    "id": "R-015",
+    "priority": "P0",
+    "title": "额度与计费",
+    "source": "execution/phases/S02.md",
+    "packages": [
+      "WP-015"
+    ]
+  },
+  {
+    "id": "R-016",
+    "priority": "P0",
+    "title": "网关与LLM",
+    "source": "execution/phases/S02.md",
+    "packages": [
+      "WP-016"
+    ]
+  },
+  {
+    "id": "R-017",
+    "priority": "P0",
+    "title": "Embedding及Reranker",
+    "source": "execution/phases/S02.md",
+    "packages": [
+      "WP-017"
+    ]
+  },
+  {
+    "id": "R-018",
+    "priority": "P0",
+    "title": "联合发布与配置",
+    "source": "execution/phases/S02.md",
+    "packages": [
+      "WP-018"
+    ]
+  },
+  {
+    "id": "R-019",
+    "priority": "P0",
+    "title": "Agent Registry",
+    "source": "execution/phases/S03.md",
+    "packages": [
+      "WP-019"
+    ]
+  },
+  {
+    "id": "R-020",
+    "priority": "P0",
+    "title": "权威Run/Step状态",
+    "source": "execution/phases/S03.md",
+    "packages": [
+      "WP-020"
+    ]
+  },
+  {
+    "id": "R-021",
+    "priority": "P0",
+    "title": "派发、重试与恢复",
+    "source": "execution/phases/S03.md",
+    "packages": [
+      "WP-021"
+    ]
+  },
+  {
+    "id": "R-022",
+    "priority": "P0",
+    "title": "Agent Runtime",
+    "source": "execution/phases/S03.md",
+    "packages": [
+      "WP-022"
+    ]
+  },
+  {
+    "id": "R-023",
+    "priority": "P0",
+    "title": "事件流与人工待办",
+    "source": "execution/phases/S03.md",
+    "packages": [
+      "WP-023"
+    ]
+  },
+  {
+    "id": "R-024",
+    "priority": "P0",
+    "title": "运行纵向验收",
+    "source": "execution/phases/S03.md",
+    "packages": [
+      "WP-024"
+    ]
+  },
+  {
+    "id": "R-025",
+    "priority": "P0",
+    "title": "工作流定义及节点",
+    "source": "execution/phases/S04.md",
+    "packages": [
+      "WP-025"
+    ]
+  },
+  {
+    "id": "R-026",
+    "priority": "P0",
+    "title": "变量和编译校验",
+    "source": "execution/phases/S04.md",
+    "packages": [
+      "WP-026"
+    ]
+  },
+  {
+    "id": "R-027",
+    "priority": "P0",
+    "title": "图执行与分支",
+    "source": "execution/phases/S04.md",
+    "packages": [
+      "WP-027"
+    ]
+  },
+  {
+    "id": "R-028",
+    "priority": "P0",
+    "title": "子流程与节点调用",
+    "source": "execution/phases/S04.md",
+    "packages": [
+      "WP-028"
+    ]
+  },
+  {
+    "id": "R-029",
+    "priority": "P0",
+    "title": "调试和发布",
+    "source": "execution/phases/S04.md",
+    "packages": [
+      "WP-029"
+    ]
+  },
+  {
+    "id": "R-030",
+    "priority": "P0",
+    "title": "工作流端到端",
+    "source": "execution/phases/S04.md",
+    "packages": [
+      "WP-030"
+    ]
+  },
+  {
+    "id": "R-031",
+    "priority": "P0",
+    "title": "协同计划协议",
+    "source": "execution/phases/S05.md",
+    "packages": [
+      "WP-031"
+    ]
+  },
+  {
+    "id": "R-032",
+    "priority": "P0",
+    "title": "委派与预算",
+    "source": "execution/phases/S05.md",
+    "packages": [
+      "WP-032"
+    ]
+  },
+  {
+    "id": "R-033",
+    "priority": "P0",
+    "title": "黑板及结果汇总",
+    "source": "execution/phases/S05.md",
+    "packages": [
+      "WP-033"
+    ]
+  },
+  {
+    "id": "R-034",
+    "priority": "P0",
+    "title": "重规划及异常",
+    "source": "execution/phases/S05.md",
+    "packages": [
+      "WP-034"
+    ]
+  },
+  {
+    "id": "R-035",
+    "priority": "P0",
+    "title": "协同节点及调试",
+    "source": "execution/phases/S05.md",
+    "packages": [
+      "WP-035"
+    ]
+  },
+  {
+    "id": "R-036",
+    "priority": "P0",
+    "title": "多Agent隔离验收",
+    "source": "execution/phases/S05.md",
+    "packages": [
+      "WP-036"
+    ]
+  },
+  {
+    "id": "R-037",
+    "priority": "P0",
+    "title": "知识目录及上传",
+    "source": "execution/phases/S06.md",
+    "packages": [
+      "WP-037"
+    ]
+  },
+  {
+    "id": "R-038",
+    "priority": "P0",
+    "title": "多格式解析",
+    "source": "execution/phases/S06.md",
+    "packages": [
+      "WP-038"
+    ]
+  },
+  {
+    "id": "R-039",
+    "priority": "P0",
+    "title": "清洗质量",
+    "source": "execution/phases/S06.md",
+    "packages": [
+      "WP-039"
+    ]
+  },
+  {
+    "id": "R-040",
+    "priority": "P0",
+    "title": "父子切片",
+    "source": "execution/phases/S06.md",
+    "packages": [
+      "WP-040"
+    ]
+  },
+  {
+    "id": "R-041",
+    "priority": "P0",
+    "title": "Embedding索引代际",
+    "source": "execution/phases/S06.md",
+    "packages": [
+      "WP-041"
+    ]
+  },
+  {
+    "id": "R-042",
+    "priority": "P0",
+    "title": "索引一致性及删除",
+    "source": "execution/phases/S06.md",
+    "packages": [
+      "WP-042"
+    ]
+  },
+  {
+    "id": "R-043",
+    "priority": "P0",
+    "title": "Query及混合检索",
+    "source": "execution/phases/S07.md",
+    "packages": [
+      "WP-043"
+    ]
+  },
+  {
+    "id": "R-044",
+    "priority": "P0",
+    "title": "Reranker及父块",
+    "source": "execution/phases/S07.md",
+    "packages": [
+      "WP-044"
+    ]
+  },
+  {
+    "id": "R-045",
+    "priority": "P0",
+    "title": "Context槽与预算",
+    "source": "execution/phases/S07.md",
+    "packages": [
+      "WP-045"
+    ]
+  },
+  {
+    "id": "R-046",
+    "priority": "P0",
+    "title": "引用核验与问答",
+    "source": "execution/phases/S07.md",
+    "packages": [
+      "WP-046"
+    ]
+  },
+  {
+    "id": "R-047",
+    "priority": "P0",
+    "title": "Memory生命周期",
+    "source": "execution/phases/S07.md",
+    "packages": [
+      "WP-047"
+    ]
+  },
+  {
+    "id": "R-048",
+    "priority": "P0",
+    "title": "Memory召回及回归",
+    "source": "execution/phases/S07.md",
+    "packages": [
+      "WP-048"
+    ]
+  },
+  {
+    "id": "R-049",
+    "priority": "P0",
+    "title": "技能注册及版本",
+    "source": "execution/phases/S08.md",
+    "packages": [
+      "WP-049"
+    ]
+  },
+  {
+    "id": "R-050",
+    "priority": "P0",
+    "title": "工具注册及风险",
+    "source": "execution/phases/S08.md",
+    "packages": [
+      "WP-050"
+    ]
+  },
+  {
+    "id": "R-051",
+    "priority": "P0",
+    "title": "调用回执与业务连接器",
+    "source": "execution/phases/S08.md",
+    "packages": [
+      "WP-051"
+    ]
+  },
+  {
+    "id": "R-052",
+    "priority": "P0",
+    "title": "工业资产目录",
+    "source": "execution/phases/S08.md",
+    "packages": [
+      "WP-052"
+    ]
+  },
+  {
+    "id": "R-053",
+    "priority": "P0",
+    "title": "工业资产卡及方法",
+    "source": "execution/phases/S08.md",
+    "packages": [
+      "WP-053"
+    ]
+  },
+  {
+    "id": "R-054",
+    "priority": "P0",
+    "title": "独立优化及共享验收",
+    "source": "execution/phases/S08.md",
+    "packages": [
+      "WP-054"
+    ]
+  },
+  {
+    "id": "R-055",
+    "priority": "P0",
+    "title": "事实候选和证据",
+    "source": "execution/phases/S09.md",
+    "packages": [
+      "WP-055"
+    ]
+  },
+  {
+    "id": "R-056",
+    "priority": "P0",
+    "title": "指标与事实快照",
+    "source": "execution/phases/S09.md",
+    "packages": [
+      "WP-056"
+    ]
+  },
+  {
+    "id": "R-057",
+    "priority": "P0",
+    "title": "材料提纲及生成",
+    "source": "execution/phases/S09.md",
+    "packages": [
+      "WP-057"
+    ]
+  },
+  {
+    "id": "R-058",
+    "priority": "P0",
+    "title": "编辑与候选补丁",
+    "source": "execution/phases/S09.md",
+    "packages": [
+      "WP-058"
+    ]
+  },
+  {
+    "id": "R-059",
+    "priority": "P0",
+    "title": "审核规则及独立确认",
+    "source": "execution/phases/S09.md",
+    "packages": [
+      "WP-059"
+    ]
+  },
+  {
+    "id": "R-060",
+    "priority": "P0",
+    "title": "成果与正式发布",
+    "source": "execution/phases/S09.md",
+    "packages": [
+      "WP-060"
+    ]
+  },
+  {
+    "id": "R-061",
+    "priority": "P0",
+    "title": "智能工厂工作台及问答",
+    "source": "execution/phases/S10.md",
+    "packages": [
+      "WP-061"
+    ]
+  },
+  {
+    "id": "R-062",
+    "priority": "P0",
+    "title": "资料分析与事实确认",
+    "source": "execution/phases/S10.md",
+    "packages": [
+      "WP-062"
+    ]
+  },
+  {
+    "id": "R-063",
+    "priority": "P0",
+    "title": "数字化诊断",
+    "source": "execution/phases/S10.md",
+    "packages": [
+      "WP-063"
+    ]
+  },
+  {
+    "id": "R-064",
+    "priority": "P0",
+    "title": "建设规划及材料",
+    "source": "execution/phases/S10.md",
+    "packages": [
+      "WP-064"
+    ]
+  },
+  {
+    "id": "R-065",
+    "priority": "P0",
+    "title": "协同工作流与交付",
+    "source": "execution/phases/S10.md",
+    "packages": [
+      "WP-065"
+    ]
+  },
+  {
+    "id": "R-066",
+    "priority": "P0",
+    "title": "经验沉淀与跨域联调",
+    "source": "execution/phases/S10.md",
+    "packages": [
+      "WP-066"
+    ]
+  },
+  {
+    "id": "R-067",
+    "priority": "P0",
+    "title": "评测集及指标执行器",
+    "source": "execution/phases/S11.md",
+    "packages": [
+      "WP-067"
+    ]
+  },
+  {
+    "id": "R-068",
+    "priority": "P0",
+    "title": "真实模型与质量实验",
+    "source": "execution/phases/S11.md",
+    "packages": [
+      "WP-068"
+    ]
+  },
+  {
+    "id": "R-069",
+    "priority": "P0",
+    "title": "安全专项及回归",
+    "source": "execution/phases/S11.md",
+    "packages": [
+      "WP-069"
+    ]
+  },
+  {
+    "id": "R-070",
+    "priority": "P0",
+    "title": "容量及可靠性",
+    "source": "execution/phases/S11.md",
+    "packages": [
+      "WP-070"
+    ]
+  },
+  {
+    "id": "R-071",
+    "priority": "P0",
+    "title": "监控与故障手册",
+    "source": "execution/phases/S11.md",
+    "packages": [
+      "WP-071"
+    ]
+  },
+  {
+    "id": "R-072",
+    "priority": "P0",
+    "title": "发布质量及整改",
+    "source": "execution/phases/S11.md",
+    "packages": [
+      "WP-072"
+    ]
+  },
+  {
+    "id": "R-073",
+    "priority": "P0",
+    "title": "可部署制品",
+    "source": "execution/phases/S12.md",
+    "packages": [
+      "WP-073"
+    ]
+  },
+  {
+    "id": "R-074",
+    "priority": "P0",
+    "title": "备份灾备及回滚",
+    "source": "execution/phases/S12.md",
+    "packages": [
+      "WP-074"
+    ]
+  },
+  {
+    "id": "R-075",
+    "priority": "P0",
+    "title": "技术与业务准入",
+    "source": "execution/phases/S12.md",
+    "packages": [
+      "WP-075"
+    ]
+  },
+  {
+    "id": "R-076",
+    "priority": "P0",
+    "title": "试点批准",
+    "source": "execution/phases/S12.md",
+    "packages": [
+      "WP-076"
+    ]
+  },
+  {
+    "id": "R-077",
+    "priority": "P0",
+    "title": "真实试点及复盘",
+    "source": "execution/phases/S12.md",
+    "packages": [
+      "WP-077"
+    ]
+  },
+  {
+    "id": "R-078",
+    "priority": "P0",
+    "title": "正式生产批准与移交",
+    "source": "execution/phases/S12.md",
+    "packages": [
+      "WP-078"
+    ]
+  }
+]

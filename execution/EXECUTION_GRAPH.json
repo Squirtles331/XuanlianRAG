@@ -1,0 +1,7104 @@
+{
+  "version": "3.0",
+  "phases": [
+    {
+      "id": "S00",
+      "title": "规格与输入审计"
+    },
+    {
+      "id": "S01",
+      "title": "工程与质量底座"
+    },
+    {
+      "id": "S02",
+      "title": "治理、资源、网关及发布"
+    },
+    {
+      "id": "S03",
+      "title": "统一智能体与持久任务"
+    },
+    {
+      "id": "S04",
+      "title": "可编排工作流"
+    },
+    {
+      "id": "S05",
+      "title": "多智能体协同"
+    },
+    {
+      "id": "S06",
+      "title": "文档与知识索引"
+    },
+    {
+      "id": "S07",
+      "title": "RAG、Context与Memory"
+    },
+    {
+      "id": "S08",
+      "title": "技能、工具及工业资产"
+    },
+    {
+      "id": "S09",
+      "title": "事实、材料、审核成果"
+    },
+    {
+      "id": "S10",
+      "title": "智能工厂业务集成"
+    },
+    {
+      "id": "S11",
+      "title": "评测与生产质量"
+    },
+    {
+      "id": "S12",
+      "title": "部署、试点及正式准入"
+    }
+  ],
+  "packages": [
+    {
+      "id": "WP-001",
+      "phase": "S00",
+      "title": "规格审查",
+      "modules": [
+        "M01",
+        "M02",
+        "M03",
+        "M04",
+        "M05",
+        "M06",
+        "M07",
+        "M08",
+        "M09",
+        "M10",
+        "M11",
+        "M12",
+        "M13",
+        "M14",
+        "M15",
+        "M16",
+        "M17",
+        "M18",
+        "M19",
+        "M20",
+        "M21",
+        "M22",
+        "M23",
+        "M24",
+        "M25",
+        "M26",
+        "M27"
+      ],
+      "implementation": "冻结PRD、27模块、ADR、协议、P0/1/2与安全边界；运行静态校验",
+      "verification": "比较规格与执行图、查重复状态/循环/未绑定需求；缺陷记入DECISIONS，未授权不得改冻结项",
+      "acceptance": "manifest、需求及步骤全部覆盖，冲突有处理结论或明确阻塞",
+      "requirements": [
+        "R-001"
+      ],
+      "cases": [
+        "TC-001-POS",
+        "TC-001-NEG"
+      ],
+      "steps": [
+        "STEP-001",
+        "STEP-002"
+      ],
+      "engineering_dependencies": [],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-002",
+      "phase": "S00",
+      "title": "环境与版本",
+      "modules": [
+        "M01",
+        "M02",
+        "M03",
+        "M04",
+        "M05",
+        "M06",
+        "M07",
+        "M08",
+        "M09",
+        "M10",
+        "M11",
+        "M12",
+        "M13",
+        "M14",
+        "M15",
+        "M16",
+        "M17",
+        "M18",
+        "M19",
+        "M20",
+        "M21",
+        "M22",
+        "M23",
+        "M24",
+        "M25",
+        "M26",
+        "M27"
+      ],
+      "implementation": "盘点OS/Python/容器/依赖；验证3.14，失败按证据转3.13；试装候选并生成依赖锁决策",
+      "verification": "验证数据库/Redis/Qdrant/Celery/解析库兼容、许可、CVE、锁定安装，隔离测试",
+      "acceptance": "真实命令输出和版本/选型ADR，不把候选版本写成实测",
+      "requirements": [
+        "R-002"
+      ],
+      "cases": [
+        "TC-002-POS",
+        "TC-002-NEG",
+        "TC-002-INTEGRATION-1"
+      ],
+      "steps": [
+        "STEP-003",
+        "STEP-004"
+      ],
+      "engineering_dependencies": [
+        "WP-001"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-003",
+      "phase": "S00",
+      "title": "业务输入登记",
+      "modules": [
+        "M01",
+        "M21",
+        "M26"
+      ],
+      "implementation": "收集身份契约、provider授权、数据等级、业务样本、指标方法模板、容量及审批负责人",
+      "verification": "逐项标状态与阻塞轨，区分虚构fixture与真实材料",
+      "acceptance": "无授权调用/数据均未执行；明确真实验收缺口",
+      "requirements": [
+        "M01-R01",
+        "M01-R02",
+        "M21-R01",
+        "M21-R02",
+        "M26-R01",
+        "M26-R02",
+        "R-003"
+      ],
+      "cases": [
+        "TC-003-POS",
+        "TC-003-NEG"
+      ],
+      "steps": [
+        "STEP-005",
+        "STEP-006"
+      ],
+      "engineering_dependencies": [
+        "WP-001"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-004",
+      "phase": "S00",
+      "title": "协议冻结",
+      "modules": [
+        "M05",
+        "M06",
+        "M07",
+        "M08",
+        "M09",
+        "M10",
+        "M20"
+      ],
+      "implementation": "审查Agent/Node/Workflow/Task/Tool schema、状态、授权、回执及跨端契约",
+      "verification": "构建状态及依赖决策表，用反例检查递归、skip/merge/CAS/未知副作用",
+      "acceptance": "统一权威及禁止规则无冲突；评审合同版本",
+      "requirements": [
+        "M05-R01",
+        "M05-R02",
+        "M06-R01",
+        "M06-R02",
+        "M07-R01",
+        "M07-R02",
+        "M08-R01",
+        "M08-R02",
+        "M09-R01",
+        "M09-R02",
+        "M10-R01",
+        "M10-R02",
+        "M20-R01",
+        "M20-R02",
+        "R-004"
+      ],
+      "cases": [
+        "TC-004-POS",
+        "TC-004-NEG"
+      ],
+      "steps": [
+        "STEP-007",
+        "STEP-008"
+      ],
+      "engineering_dependencies": [
+        "WP-001"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-005",
+      "phase": "S00",
+      "title": "测试基线",
+      "modules": [
+        "M26",
+        "M27"
+      ],
+      "implementation": "确认测试轨、候选阈值、用例数据治理、真实模型重复运行及客户划分",
+      "verification": "建立需求/用例/门禁映射及真实输入依赖；核对零分母及样本污染",
+      "acceptance": "全部P0要求有正反用例，真实阈值未确认标阻塞",
+      "requirements": [
+        "M26-R01",
+        "M26-R02",
+        "M27-R01",
+        "M27-R02",
+        "R-005"
+      ],
+      "cases": [
+        "TC-005-POS",
+        "TC-005-NEG"
+      ],
+      "steps": [
+        "STEP-009",
+        "STEP-010"
+      ],
+      "engineering_dependencies": [
+        "WP-001",
+        "WP-003",
+        "WP-004"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-006",
+      "phase": "S00",
+      "title": "阶段规划与审计",
+      "modules": [
+        "M01",
+        "M02",
+        "M03",
+        "M04",
+        "M05",
+        "M06",
+        "M07",
+        "M08",
+        "M09",
+        "M10",
+        "M11",
+        "M12",
+        "M13",
+        "M14",
+        "M15",
+        "M16",
+        "M17",
+        "M18",
+        "M19",
+        "M20",
+        "M21",
+        "M22",
+        "M23",
+        "M24",
+        "M25",
+        "M26",
+        "M27"
+      ],
+      "implementation": "运行入口审计，确定代码路径、Git现状、依赖可行性和安全开始清单",
+      "verification": "检查冻结包hash、E/V图、阶段门禁、状态源；记录剩余风险",
+      "acceptance": "阶段0退出只证明审查；外部缺项登记，不阻塞安全独立工程",
+      "requirements": [
+        "R-006"
+      ],
+      "cases": [
+        "TC-006-POS",
+        "TC-006-NEG"
+      ],
+      "steps": [
+        "STEP-011",
+        "STEP-012"
+      ],
+      "engineering_dependencies": [
+        "WP-002",
+        "WP-003",
+        "WP-004",
+        "WP-005"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-007",
+      "phase": "S01",
+      "title": "工程骨架",
+      "modules": [
+        "M01",
+        "M02",
+        "M03",
+        "M04",
+        "M05",
+        "M06",
+        "M07",
+        "M08",
+        "M09",
+        "M10",
+        "M11",
+        "M12",
+        "M13",
+        "M14",
+        "M15",
+        "M16",
+        "M17",
+        "M18",
+        "M19",
+        "M20",
+        "M21",
+        "M22",
+        "M23",
+        "M24",
+        "M25",
+        "M26",
+        "M27"
+      ],
+      "implementation": "src布局/pyproject/uv.lock/环境入口、应用进程、API/worker/scheduler基础，配置装配",
+      "verification": "真实启动健康检查，锁安装、不同环境配置分离",
+      "acceptance": "可复现安装，生产缺secret失败；无空接口冒充功能",
+      "requirements": [
+        "R-007"
+      ],
+      "cases": [
+        "TC-007-POS",
+        "TC-007-NEG"
+      ],
+      "steps": [
+        "STEP-013",
+        "STEP-014"
+      ],
+      "engineering_dependencies": [
+        "WP-006"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-008",
+      "phase": "S01",
+      "title": "共享合同与异常",
+      "modules": [
+        "M01",
+        "M02",
+        "M03",
+        "M04",
+        "M05",
+        "M06",
+        "M07",
+        "M08",
+        "M09",
+        "M10",
+        "M11",
+        "M12",
+        "M13",
+        "M14",
+        "M15",
+        "M16",
+        "M17",
+        "M18",
+        "M19",
+        "M20",
+        "M21",
+        "M22",
+        "M23",
+        "M24",
+        "M25",
+        "M26",
+        "M27"
+      ],
+      "implementation": "公共ID、错误/Result、CommandEnvelope、Clock、trace、schema工具、OpenAPI和配置",
+      "verification": "单元、契约、非法输入、错误脱敏与版本兼容",
+      "acceptance": "领域层无框架/ORM import；返回稳定错误结构",
+      "requirements": [
+        "R-008"
+      ],
+      "cases": [
+        "TC-008-POS",
+        "TC-008-NEG"
+      ],
+      "steps": [
+        "STEP-015",
+        "STEP-016"
+      ],
+      "engineering_dependencies": [
+        "WP-007"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-009",
+      "phase": "S01",
+      "title": "底层持久化",
+      "modules": [
+        "M09",
+        "M11",
+        "M27"
+      ],
+      "implementation": "PG UoW、repo port、Alembic初始schema、约束、事务隔离、对象适配器",
+      "verification": "在真实容器PG迁移/逆迁演练、并发session、对象hash和孤儿模拟",
+      "acceptance": "原子提交回滚，租户隔离，禁止破坏性生产迁移",
+      "requirements": [
+        "M09-R01",
+        "M09-R02",
+        "M11-R01",
+        "M11-R02",
+        "M27-R01",
+        "M27-R02",
+        "R-009"
+      ],
+      "cases": [
+        "TC-009-POS",
+        "TC-009-NEG",
+        "TC-009-INTEGRATION-1"
+      ],
+      "steps": [
+        "STEP-017",
+        "STEP-018"
+      ],
+      "engineering_dependencies": [
+        "WP-007",
+        "WP-008"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-010",
+      "phase": "S01",
+      "title": "队列与Outbox基座",
+      "modules": [
+        "M09",
+        "M15"
+      ],
+      "implementation": "Redis/Celery传输、inbox/outbox/delivery、lease/fence基元、scheduler",
+      "verification": "真实broker重复/乱序、重启、失败目标分离；以虚构动作验证",
+      "acceptance": "至少一次投递，业务去重，失败可恢复，非broker权威",
+      "requirements": [
+        "M09-R01",
+        "M09-R02",
+        "M15-R01",
+        "M15-R02",
+        "R-010"
+      ],
+      "cases": [
+        "TC-010-POS",
+        "TC-010-NEG",
+        "TC-010-INTEGRATION-1"
+      ],
+      "steps": [
+        "STEP-019",
+        "STEP-020"
+      ],
+      "engineering_dependencies": [
+        "WP-009"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-011",
+      "phase": "S01",
+      "title": "测试及自动门禁",
+      "modules": [
+        "M26",
+        "M27"
+      ],
+      "implementation": "pytest分类、ruff/mypy、架构/import、中文注释、secret/CVE/SBOM、证据及覆盖检查脚本",
+      "verification": "为每个检查植入违规fixture，确认非0；CI运行真实命令",
+      "acceptance": "质量门禁不是空脚本；离线测试不允许对外网络",
+      "requirements": [
+        "M26-R01",
+        "M26-R02",
+        "M27-R01",
+        "M27-R02",
+        "R-011"
+      ],
+      "cases": [
+        "TC-011-POS",
+        "TC-011-NEG"
+      ],
+      "steps": [
+        "STEP-021",
+        "STEP-022"
+      ],
+      "engineering_dependencies": [
+        "WP-007",
+        "WP-008"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-012",
+      "phase": "S01",
+      "title": "可观测与开发环境",
+      "modules": [
+        "M27"
+      ],
+      "implementation": "OTel、结构化日志trace、指标、Compose隔离依赖，readiness/liveness和测试探针",
+      "verification": "服务重启、依赖降级、日志敏感字段、队列探针",
+      "acceptance": "可定位失败且无原文/secret；开发测试环境非生产",
+      "requirements": [
+        "M27-R01",
+        "M27-R02",
+        "R-012"
+      ],
+      "cases": [
+        "TC-012-POS",
+        "TC-012-NEG",
+        "TC-012-INTEGRATION-1"
+      ],
+      "steps": [
+        "STEP-023",
+        "STEP-024"
+      ],
+      "engineering_dependencies": [
+        "WP-007",
+        "WP-008",
+        "WP-009",
+        "WP-010",
+        "WP-011"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-013",
+      "phase": "S02",
+      "title": "可信身份与授权",
+      "modules": [
+        "M01"
+      ],
+      "implementation": "认证、scope、ACL、delegation、版本撤权、权限端口",
+      "verification": "伪造claim、跨tenant/id、权限降级、worker重放测试",
+      "acceptance": "任何未授权读取/动作拒绝且审计",
+      "requirements": [
+        "M01-R01",
+        "M01-R02",
+        "B17",
+        "R-013"
+      ],
+      "cases": [
+        "TC-013-POS",
+        "TC-013-NEG",
+        "TC-013-INTEGRATION-1",
+        "TC-013-SECURITY-2",
+        "TC-013-E2E-3"
+      ],
+      "steps": [
+        "STEP-025",
+        "STEP-026"
+      ],
+      "engineering_dependencies": [
+        "WP-008",
+        "WP-009",
+        "WP-011",
+        "WP-012"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-014",
+      "phase": "S02",
+      "title": "数据分类与外发",
+      "modules": [
+        "M01"
+      ],
+      "implementation": "D1–D4、egress grant、端点白名单/重定向控制、审计、脱敏机制",
+      "verification": "构造secret、注入、非法域、过期审批、撤权测试",
+      "acceptance": "外发前policy fail-closed；无secret日志",
+      "requirements": [
+        "M01-R01",
+        "M01-R02",
+        "B17",
+        "R-014"
+      ],
+      "cases": [
+        "TC-014-POS",
+        "TC-014-NEG",
+        "TC-014-SECURITY-1",
+        "M01-FUNC",
+        "M01-FUNC",
+        "M01-EDGE",
+        "M01-EDGE"
+      ],
+      "steps": [
+        "STEP-027",
+        "STEP-028"
+      ],
+      "engineering_dependencies": [
+        "WP-013"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-015",
+      "phase": "S02",
+      "title": "额度与计费",
+      "modules": [
+        "M02"
+      ],
+      "implementation": "额度层级、reserve/settle/release/pending、限流、配额、价格版本",
+      "verification": "事务并发超额、重复receipt、子预算、超时未知费",
+      "acceptance": "根预算不超限，账本平衡，未知不伪造零",
+      "requirements": [
+        "M02-R01",
+        "M02-R02",
+        "B17",
+        "R-015"
+      ],
+      "cases": [
+        "TC-015-POS",
+        "TC-015-NEG",
+        "TC-015-INTEGRATION-1",
+        "M02-FUNC",
+        "M02-FUNC",
+        "M02-EDGE",
+        "M02-EDGE"
+      ],
+      "steps": [
+        "STEP-029",
+        "STEP-030"
+      ],
+      "engineering_dependencies": [
+        "WP-013",
+        "WP-009"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-016",
+      "phase": "S02",
+      "title": "网关与LLM",
+      "modules": [
+        "M03"
+      ],
+      "implementation": "provider/secret/profile、HTTPX adapter、chat/stream/JSON schema、路由限流回退",
+      "verification": "mock协议+批准真实LLM，401/429/5xx/断流、超窗和格式失败",
+      "acceptance": "所有调用经M01/M02，真实API轨独立",
+      "requirements": [
+        "M03-R01",
+        "M03-R02",
+        "B17",
+        "R-016"
+      ],
+      "cases": [
+        "TC-016-POS",
+        "TC-016-NEG",
+        "TC-016-MODEL-1",
+        "TC-016-SECURITY-2"
+      ],
+      "steps": [
+        "STEP-031",
+        "STEP-032"
+      ],
+      "engineering_dependencies": [
+        "WP-014",
+        "WP-015"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-017",
+      "phase": "S02",
+      "title": "Embedding及Reranker",
+      "modules": [
+        "M03"
+      ],
+      "implementation": "两类外部API适配、向量空间meta、维数、批量、重排校验",
+      "verification": "协议及批准真实Embedding/Reranker，异常索引、维数和回退",
+      "acceptance": "不得本地模型或不同空间隐式替换，费用可追",
+      "requirements": [
+        "M03-R01",
+        "M03-R02",
+        "B17",
+        "R-017"
+      ],
+      "cases": [
+        "TC-017-POS",
+        "TC-017-NEG",
+        "TC-017-MODEL-1",
+        "TC-017-INTEGRATION-2",
+        "M03-FUNC",
+        "M03-FUNC",
+        "M03-EDGE",
+        "M03-EDGE"
+      ],
+      "steps": [
+        "STEP-033",
+        "STEP-034"
+      ],
+      "engineering_dependencies": [
+        "WP-016"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-018",
+      "phase": "S02",
+      "title": "联合发布与配置",
+      "modules": [
+        "M04"
+      ],
+      "implementation": "revision、manifest、依赖解析、审批、灰度binding、回滚、config schema",
+      "verification": "并发CAS、missing refs、撤销复用、在途固定版本、权限活检",
+      "acceptance": "全依赖固定，未通过验证不能发布",
+      "requirements": [
+        "M04-R01",
+        "M04-R02",
+        "B17",
+        "R-018"
+      ],
+      "cases": [
+        "TC-018-POS",
+        "TC-018-NEG",
+        "TC-018-INTEGRATION-1",
+        "TC-018-SECURITY-2",
+        "M04-FUNC",
+        "M04-FUNC",
+        "M04-EDGE",
+        "M04-EDGE"
+      ],
+      "steps": [
+        "STEP-035",
+        "STEP-036"
+      ],
+      "engineering_dependencies": [
+        "WP-013",
+        "WP-009",
+        "WP-016",
+        "WP-017"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-019",
+      "phase": "S03",
+      "title": "Agent Registry",
+      "modules": [
+        "M05"
+      ],
+      "implementation": "定义/修订/绑定/注册、配置及代码型schema、发布适配",
+      "verification": "两个Agent不同profile/schema、无权和未发布调用、别名固定",
+      "acceptance": "同一个服务可独立版本与授权",
+      "requirements": [
+        "M05-R01",
+        "M05-R02",
+        "B01",
+        "B13",
+        "R-019"
+      ],
+      "cases": [
+        "TC-019-POS",
+        "TC-019-NEG",
+        "TC-019-INTEGRATION-1",
+        "M05-FUNC",
+        "M05-FUNC",
+        "M05-EDGE",
+        "M05-EDGE"
+      ],
+      "steps": [
+        "STEP-037",
+        "STEP-038"
+      ],
+      "engineering_dependencies": [
+        "WP-018"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-020",
+      "phase": "S03",
+      "title": "权威Run/Step状态",
+      "modules": [
+        "M09"
+      ],
+      "implementation": "Task/Run/Step/Attempt/Receipt及checkpoint schema，合法状态机、任务API",
+      "verification": "所有非法转换、CAS、终态、并发create/idempotency、trace",
+      "acceptance": "唯一权威、状态事件事务一致",
+      "requirements": [
+        "M09-R01",
+        "M09-R02",
+        "B12",
+        "R-020"
+      ],
+      "cases": [
+        "TC-020-POS",
+        "TC-020-NEG",
+        "TC-020-INTEGRATION-1"
+      ],
+      "steps": [
+        "STEP-039",
+        "STEP-040"
+      ],
+      "engineering_dependencies": [
+        "WP-009",
+        "WP-010",
+        "WP-013",
+        "WP-015",
+        "WP-018"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-021",
+      "phase": "S03",
+      "title": "派发、重试与恢复",
+      "modules": [
+        "M09"
+      ],
+      "implementation": "scheduler、ready claim、lease/fence、稳定effect、未知对账、checkpoint、取消",
+      "verification": "kill worker/DB短断、重复投递/迟到回执、取消与恢复",
+      "acceptance": "不重复提交、不盲重试未知外部动作",
+      "requirements": [
+        "M09-R01",
+        "M09-R02",
+        "B12",
+        "R-021"
+      ],
+      "cases": [
+        "TC-021-POS",
+        "TC-021-NEG",
+        "TC-021-RECOVERY-1",
+        "X-FENCE-LATE",
+        "X-FENCE-LATE",
+        "X-EFFECT-UNKNOWN",
+        "X-EFFECT-UNKNOWN"
+      ],
+      "steps": [
+        "STEP-041",
+        "STEP-042"
+      ],
+      "engineering_dependencies": [
+        "WP-020",
+        "WP-010"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-022",
+      "phase": "S03",
+      "title": "Agent Runtime",
+      "modules": [
+        "M06"
+      ],
+      "implementation": "运行上下文/输入输出、端口装配、会话、注册策略、调用网关、独立run",
+      "verification": "独立/嵌套协议、两个Agent配置/记忆scope、错误及取消",
+      "acceptance": "runtime不直接越过网关或repo，未绑定能力拒绝",
+      "requirements": [
+        "M06-R01",
+        "M06-R02",
+        "B13",
+        "R-022"
+      ],
+      "cases": [
+        "TC-022-POS",
+        "TC-022-NEG",
+        "TC-022-CONTRACT-1"
+      ],
+      "steps": [
+        "STEP-043",
+        "STEP-044"
+      ],
+      "engineering_dependencies": [
+        "WP-016",
+        "WP-019",
+        "WP-021"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-023",
+      "phase": "S03",
+      "title": "事件流与人工待办",
+      "modules": [
+        "M09"
+      ],
+      "implementation": "root seq、SSE重连、snapshot、human nonce+expiry+CAS、审批记录",
+      "verification": "断网重连、过期重复审批、历史ACL、取消/撤权流、滞后游标",
+      "acceptance": "关键事件完整无越权，等待不占worker",
+      "requirements": [
+        "M09-R01",
+        "M09-R02",
+        "B12",
+        "R-023"
+      ],
+      "cases": [
+        "TC-023-POS",
+        "TC-023-NEG",
+        "TC-023-INTEGRATION-1",
+        "TC-023-SECURITY-2",
+        "M09-FUNC",
+        "M09-FUNC",
+        "M09-EDGE",
+        "M09-EDGE",
+        "X-SSE-REVOKE",
+        "X-SSE-REVOKE"
+      ],
+      "steps": [
+        "STEP-045",
+        "STEP-046"
+      ],
+      "engineering_dependencies": [
+        "WP-020",
+        "WP-021",
+        "WP-013"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-024",
+      "phase": "S03",
+      "title": "运行纵向验收",
+      "modules": [
+        "M05",
+        "M06",
+        "M09"
+      ],
+      "implementation": "组合API→registry→task→真实或测试adapter→SSE；记录版本和成本",
+      "verification": "容器E2E双Agent、慢任务、取消、进程重启、幂等；真LLM待授权",
+      "acceptance": "独立智能体可真实调度；未完成的RAG等端口不伪装",
+      "requirements": [
+        "M05-R01",
+        "M05-R02",
+        "M06-R01",
+        "M06-R02",
+        "M09-R01",
+        "M09-R02",
+        "B12",
+        "R-024"
+      ],
+      "cases": [
+        "TC-024-POS",
+        "TC-024-NEG",
+        "TC-024-E2E-1",
+        "TC-024-MODEL-2",
+        "M06-FUNC",
+        "M06-FUNC",
+        "M06-EDGE",
+        "M06-EDGE",
+        "B12-E2E",
+        "B12-E2E"
+      ],
+      "steps": [
+        "STEP-047",
+        "STEP-048"
+      ],
+      "engineering_dependencies": [
+        "WP-022",
+        "WP-023"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-025",
+      "phase": "S04",
+      "title": "工作流定义及节点",
+      "modules": [
+        "M07"
+      ],
+      "implementation": "定义/revision/layout、NodeTypeSpec、20种P0协议/执行器注册及enable",
+      "verification": "schema/类型/version/未知key，布局不变semantic hash",
+      "acceptance": "节点目录全，未实现专业节点disabled",
+      "requirements": [
+        "M07-R01",
+        "M07-R02",
+        "B14",
+        "R-025"
+      ],
+      "cases": [
+        "TC-025-POS",
+        "TC-025-NEG",
+        "TC-025-CONTRACT-1"
+      ],
+      "steps": [
+        "STEP-049",
+        "STEP-050"
+      ],
+      "engineering_dependencies": [
+        "WP-019",
+        "WP-018",
+        "WP-024"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-026",
+      "phase": "S04",
+      "title": "变量和编译校验",
+      "modules": [
+        "M07"
+      ],
+      "implementation": "typed DSL、变量映射、DAG拓扑、类型/支配、跨子流递归检查、IR",
+      "verification": "非法环/不可达/缺变量/恶意表达式/不兼容/未经授权工具",
+      "acceptance": "错误精准定位；IR稳定hash，无eval",
+      "requirements": [
+        "M07-R01",
+        "M07-R02",
+        "B14",
+        "R-026"
+      ],
+      "cases": [
+        "TC-026-POS",
+        "TC-026-NEG",
+        "TC-026-SECURITY-1",
+        "M07-FUNC",
+        "M07-FUNC",
+        "M07-EDGE",
+        "M07-EDGE",
+        "X-DSL-INJECT",
+        "X-DSL-INJECT",
+        "X-GRAPH-CYCLE",
+        "X-GRAPH-CYCLE"
+      ],
+      "steps": [
+        "STEP-051",
+        "STEP-052"
+      ],
+      "engineering_dependencies": [
+        "WP-025"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-027",
+      "phase": "S04",
+      "title": "图执行与分支",
+      "modules": [
+        "M08",
+        "M09"
+      ],
+      "implementation": "ready决策、condition/parallel/merge/assign/transform，状态归M09",
+      "verification": "并行交错、SKIPPED、各join策略、变量写冲突、确定性顺序",
+      "acceptance": "不可错误等待跳过分支，关键不partial",
+      "requirements": [
+        "M08-R01",
+        "M08-R02",
+        "M09-R01",
+        "M09-R02",
+        "B14",
+        "R-027"
+      ],
+      "cases": [
+        "TC-027-POS",
+        "TC-027-NEG",
+        "TC-027-INTEGRATION-1",
+        "X-MERGE-SKIP",
+        "X-MERGE-SKIP"
+      ],
+      "steps": [
+        "STEP-053",
+        "STEP-054"
+      ],
+      "engineering_dependencies": [
+        "WP-026",
+        "WP-021"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-028",
+      "phase": "S04",
+      "title": "子流程与节点调用",
+      "modules": [
+        "M06",
+        "M08",
+        "M09"
+      ],
+      "implementation": "N03/N05/N17/N20及start/end，子run链接、非阻塞等待/取消",
+      "verification": "多层子run、回执、child失败、深度和循环；人审重放",
+      "acceptance": "父等待不占worker，树状态一致",
+      "requirements": [
+        "M06-R01",
+        "M06-R02",
+        "M08-R01",
+        "M08-R02",
+        "M09-R01",
+        "M09-R02",
+        "B14",
+        "R-028"
+      ],
+      "cases": [
+        "TC-028-POS",
+        "TC-028-NEG",
+        "TC-028-RECOVERY-1"
+      ],
+      "steps": [
+        "STEP-055",
+        "STEP-056"
+      ],
+      "engineering_dependencies": [
+        "WP-027",
+        "WP-022",
+        "WP-023"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-029",
+      "phase": "S04",
+      "title": "调试和发布",
+      "modules": [
+        "M04",
+        "M07",
+        "M08"
+      ],
+      "implementation": "validate/mock/real_debug、fixture输入、编译发布、历史回滚",
+      "verification": "调试写生产拒绝、授权外发、Pin manifest、在途图更新隔离",
+      "acceptance": "发布需校验和审批，debug不可冒充真验",
+      "requirements": [
+        "M04-R01",
+        "M04-R02",
+        "M07-R01",
+        "M07-R02",
+        "M08-R01",
+        "M08-R02",
+        "B14",
+        "R-029"
+      ],
+      "cases": [
+        "TC-029-POS",
+        "TC-029-NEG",
+        "TC-029-SECURITY-1",
+        "TC-029-MODEL-2"
+      ],
+      "steps": [
+        "STEP-057",
+        "STEP-058"
+      ],
+      "engineering_dependencies": [
+        "WP-026",
+        "WP-028",
+        "WP-018"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-030",
+      "phase": "S04",
+      "title": "工作流端到端",
+      "modules": [
+        "M07",
+        "M08",
+        "M09"
+      ],
+      "implementation": "串并行、条件/跳过、确认、子流、故障恢复；专业节点仍disabled",
+      "verification": "固定图跨重启、断流、重复消息、版本回退及安全",
+      "acceptance": "核心图可运行；S10全20节点启用验证",
+      "requirements": [
+        "M07-R01",
+        "M07-R02",
+        "M08-R01",
+        "M08-R02",
+        "M09-R01",
+        "M09-R02",
+        "B14",
+        "R-030"
+      ],
+      "cases": [
+        "TC-030-POS",
+        "TC-030-NEG",
+        "TC-030-E2E-1",
+        "TC-030-RECOVERY-2",
+        "M08-FUNC",
+        "M08-FUNC",
+        "M08-EDGE",
+        "M08-EDGE"
+      ],
+      "steps": [
+        "STEP-059",
+        "STEP-060"
+      ],
+      "engineering_dependencies": [
+        "WP-029"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-031",
+      "phase": "S05",
+      "title": "协同计划协议",
+      "modules": [
+        "M10",
+        "M07"
+      ],
+      "implementation": "Master候选范围、PlanRevision/Assignment、有限策略、统一IR编译",
+      "verification": "非法候选/指令注入/计划超预算/递归/深度",
+      "acceptance": "仅验证后可调度，不能改外层图",
+      "requirements": [
+        "M07-R01",
+        "M07-R02",
+        "M10-R01",
+        "M10-R02",
+        "B15",
+        "R-031"
+      ],
+      "cases": [
+        "TC-031-POS",
+        "TC-031-NEG",
+        "TC-031-SECURITY-1"
+      ],
+      "steps": [
+        "STEP-061",
+        "STEP-062"
+      ],
+      "engineering_dependencies": [
+        "WP-026",
+        "WP-030",
+        "WP-022"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-032",
+      "phase": "S05",
+      "title": "委派与预算",
+      "modules": [
+        "M10",
+        "M06",
+        "M09",
+        "M02"
+      ],
+      "implementation": "父子scope授权交集、预算划拨、child run、重复委派幂等",
+      "verification": "多子Agent并行、越权/重复委派/预算、父取消",
+      "acceptance": "子任务不提权、根预算有限",
+      "requirements": [
+        "M02-R01",
+        "M02-R02",
+        "M06-R01",
+        "M06-R02",
+        "M09-R01",
+        "M09-R02",
+        "M10-R01",
+        "M10-R02",
+        "B15",
+        "R-032"
+      ],
+      "cases": [
+        "TC-032-POS",
+        "TC-032-NEG",
+        "TC-032-INTEGRATION-1",
+        "TC-032-SECURITY-2"
+      ],
+      "steps": [
+        "STEP-063",
+        "STEP-064"
+      ],
+      "engineering_dependencies": [
+        "WP-031",
+        "WP-021",
+        "WP-015"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-033",
+      "phase": "S05",
+      "title": "黑板及结果汇总",
+      "modules": [
+        "M10"
+      ],
+      "implementation": "共享结构化ref/版本CAS、scope/TTL、冲突保留、结果聚合",
+      "verification": "两Agent冲突同时写，私有记忆、撤权、缺证据",
+      "acceptance": "黑板不泄漏，冲突不悄悄覆盖",
+      "requirements": [
+        "M10-R01",
+        "M10-R02",
+        "B15",
+        "R-033"
+      ],
+      "cases": [
+        "TC-033-POS",
+        "TC-033-NEG",
+        "TC-033-SECURITY-1"
+      ],
+      "steps": [
+        "STEP-065",
+        "STEP-066"
+      ],
+      "engineering_dependencies": [
+        "WP-031",
+        "WP-013",
+        "WP-009"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-034",
+      "phase": "S05",
+      "title": "重规划及异常",
+      "modules": [
+        "M10",
+        "M09"
+      ],
+      "implementation": "限定次数与未执行后缀、依赖失效、安全checkpoint、人工升级",
+      "verification": "子失败、晚回执、重规划、重复规划、已完成副作用",
+      "acceptance": "不清空历史/预算，不绕过人审/恢复",
+      "requirements": [
+        "M09-R01",
+        "M09-R02",
+        "M10-R01",
+        "M10-R02",
+        "B15",
+        "R-034"
+      ],
+      "cases": [
+        "TC-034-POS",
+        "TC-034-NEG",
+        "TC-034-RECOVERY-1",
+        "X-REPLAN-BOUNDS",
+        "X-REPLAN-BOUNDS"
+      ],
+      "steps": [
+        "STEP-067",
+        "STEP-068"
+      ],
+      "engineering_dependencies": [
+        "WP-032",
+        "WP-033"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-035",
+      "phase": "S05",
+      "title": "协同节点及调试",
+      "modules": [
+        "M10",
+        "M08"
+      ],
+      "implementation": "N04节点执行器、固定图中的动态计划、debug资源和输出映射",
+      "verification": "固定+动态混合、计划拒绝、平行分支、版本pin",
+      "acceptance": "只在动态节点内修改，结果统一",
+      "requirements": [
+        "M08-R01",
+        "M08-R02",
+        "M10-R01",
+        "M10-R02",
+        "B15",
+        "R-035"
+      ],
+      "cases": [
+        "TC-035-POS",
+        "TC-035-NEG",
+        "TC-035-E2E-1"
+      ],
+      "steps": [
+        "STEP-069",
+        "STEP-070"
+      ],
+      "engineering_dependencies": [
+        "WP-034",
+        "WP-029"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-036",
+      "phase": "S05",
+      "title": "多Agent隔离验收",
+      "modules": [
+        "M05",
+        "M06",
+        "M10"
+      ],
+      "implementation": "两个虚构业务Agent独立、Master统筹、多种运行模式和权限",
+      "verification": "并发跨scope/配置/成本/泄漏、异常恢复、父子事件",
+      "acceptance": "共享底座私有策略独立；尚无真实工业业务",
+      "requirements": [
+        "M05-R01",
+        "M05-R02",
+        "M06-R01",
+        "M06-R02",
+        "M10-R01",
+        "M10-R02",
+        "B15",
+        "R-036"
+      ],
+      "cases": [
+        "TC-036-POS",
+        "TC-036-NEG",
+        "TC-036-E2E-1",
+        "TC-036-MODEL-2",
+        "TC-036-SECURITY-3",
+        "M10-FUNC",
+        "M10-FUNC",
+        "M10-EDGE",
+        "M10-EDGE"
+      ],
+      "steps": [
+        "STEP-071",
+        "STEP-072"
+      ],
+      "engineering_dependencies": [
+        "WP-035"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-037",
+      "phase": "S06",
+      "title": "知识目录及上传",
+      "modules": [
+        "M11",
+        "M01"
+      ],
+      "implementation": "知识空间/项目绑定/ACL、版本原件、隔离上传、扫描、状态发布",
+      "verification": "同名跨tenant、恶意压缩/路径、撤权/删除、对象缺失",
+      "acceptance": "安全扫描前不可读，未索引不可发布",
+      "requirements": [
+        "M01-R01",
+        "M01-R02",
+        "M11-R01",
+        "M11-R02",
+        "B03",
+        "B04",
+        "R-037"
+      ],
+      "cases": [
+        "TC-037-POS",
+        "TC-037-NEG",
+        "TC-037-SECURITY-1",
+        "TC-037-INTEGRATION-2",
+        "M11-FUNC",
+        "M11-FUNC",
+        "M11-EDGE",
+        "M11-EDGE"
+      ],
+      "steps": [
+        "STEP-073",
+        "STEP-074"
+      ],
+      "engineering_dependencies": [
+        "WP-013",
+        "WP-014",
+        "WP-009",
+        "WP-011"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-038",
+      "phase": "S06",
+      "title": "多格式解析",
+      "modules": [
+        "M12"
+      ],
+      "implementation": "DocumentIR，PDF/DOCX/XLSX/CSV/TXT/MD，多表格/坐标/错误",
+      "verification": "中文表格金样本、公式缓存、损坏/加密/扫描件、超限",
+      "acceptance": "每个可解析格式出处保持；无空成功",
+      "requirements": [
+        "M12-R01",
+        "M12-R02",
+        "B03",
+        "R-038"
+      ],
+      "cases": [
+        "TC-038-POS",
+        "TC-038-NEG",
+        "TC-038-INTEGRATION-1",
+        "TC-038-HUMAN-2",
+        "M12-FUNC",
+        "M12-FUNC",
+        "M12-EDGE",
+        "M12-EDGE",
+        "B03-E2E",
+        "B03-E2E"
+      ],
+      "steps": [
+        "STEP-075",
+        "STEP-076"
+      ],
+      "engineering_dependencies": [
+        "WP-037"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-039",
+      "phase": "S06",
+      "title": "清洗质量",
+      "modules": [
+        "M13"
+      ],
+      "implementation": "确定性转换规则与血缘/质量指标、异常人工处理",
+      "verification": "负数/百分比/设备型号/页眉/重复表格、清洗对比",
+      "acceptance": "保留事实原值和位置，警告可审计",
+      "requirements": [
+        "M13-R01",
+        "M13-R02",
+        "R-039"
+      ],
+      "cases": [
+        "TC-039-POS",
+        "TC-039-NEG",
+        "TC-039-HUMAN-1",
+        "M13-FUNC",
+        "M13-FUNC",
+        "M13-EDGE",
+        "M13-EDGE"
+      ],
+      "steps": [
+        "STEP-077",
+        "STEP-078"
+      ],
+      "engineering_dependencies": [
+        "WP-038"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-040",
+      "phase": "S06",
+      "title": "父子切片",
+      "modules": [
+        "M14"
+      ],
+      "implementation": "标题/段落/表格，策略版本、token计数、稳定ID、来源",
+      "verification": "条款/跨页表、长块、空块、重复运行",
+      "acceptance": "父子关联唯一同chunkset，证据可定位",
+      "requirements": [
+        "M14-R01",
+        "M14-R02",
+        "R-040"
+      ],
+      "cases": [
+        "TC-040-POS",
+        "TC-040-NEG",
+        "TC-040-HUMAN-1",
+        "M14-FUNC",
+        "M14-FUNC",
+        "M14-EDGE",
+        "M14-EDGE"
+      ],
+      "steps": [
+        "STEP-079",
+        "STEP-080"
+      ],
+      "engineering_dependencies": [
+        "WP-039"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-041",
+      "phase": "S06",
+      "title": "Embedding索引代际",
+      "modules": [
+        "M15",
+        "M03"
+      ],
+      "implementation": "Qdrant + PG词法、授权复用、space/generation、索引构建和发布",
+      "verification": "真容器Qdrant，批准embedding、维度/失败、代际切换",
+      "acceptance": "不同space不混，PG可见性控制",
+      "requirements": [
+        "M03-R01",
+        "M03-R02",
+        "M15-R01",
+        "M15-R02",
+        "B04",
+        "R-041"
+      ],
+      "cases": [
+        "TC-041-POS",
+        "TC-041-NEG",
+        "TC-041-INTEGRATION-1",
+        "TC-041-MODEL-2"
+      ],
+      "steps": [
+        "STEP-081",
+        "STEP-082"
+      ],
+      "engineering_dependencies": [
+        "WP-040",
+        "WP-017",
+        "WP-010",
+        "WP-037"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-042",
+      "phase": "S06",
+      "title": "索引一致性及删除",
+      "modules": [
+        "M15",
+        "M11",
+        "M09"
+      ],
+      "implementation": "全分页双向对账、repair幂等、CAS/串行、tombstone、对象清理",
+      "verification": "两页以上不齐、源并发变、删除迟到、故障重建",
+      "acceptance": "无错误孤儿删除，撤销立即阻断，修复可追",
+      "requirements": [
+        "M09-R01",
+        "M09-R02",
+        "M11-R01",
+        "M11-R02",
+        "M15-R01",
+        "M15-R02",
+        "B04",
+        "R-042"
+      ],
+      "cases": [
+        "TC-042-POS",
+        "TC-042-NEG",
+        "TC-042-RECOVERY-1",
+        "TC-042-SECURITY-2",
+        "M15-FUNC",
+        "M15-FUNC",
+        "M15-EDGE",
+        "M15-EDGE",
+        "B04-E2E",
+        "B04-E2E",
+        "X-RECONCILE-PAGES",
+        "X-RECONCILE-PAGES",
+        "X-TOMBSTONE",
+        "X-TOMBSTONE"
+      ],
+      "steps": [
+        "STEP-083",
+        "STEP-084"
+      ],
+      "engineering_dependencies": [
+        "WP-041",
+        "WP-021",
+        "WP-014"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-043",
+      "phase": "S07",
+      "title": "Query及混合检索",
+      "modules": [
+        "M16"
+      ],
+      "implementation": "改写/原问、dense、PG FTS/exact、ACL、RRF、profile",
+      "verification": "政策条款/设备号/同义、注入、不同Agent检索策略",
+      "acceptance": "召回结果授权，保留原查询与排序链",
+      "requirements": [
+        "M16-R01",
+        "M16-R02",
+        "B02",
+        "R-043"
+      ],
+      "cases": [
+        "TC-043-POS",
+        "TC-043-NEG",
+        "TC-043-INTEGRATION-1",
+        "TC-043-MODEL-2"
+      ],
+      "steps": [
+        "STEP-085",
+        "STEP-086"
+      ],
+      "engineering_dependencies": [
+        "WP-042",
+        "WP-017",
+        "WP-013"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-044",
+      "phase": "S07",
+      "title": "Reranker及父块",
+      "modules": [
+        "M16",
+        "M03"
+      ],
+      "implementation": "外部rerank、候选topN、父块回填、降级策略",
+      "verification": "批准真rerank、错误索引、禁用provider、父块越权",
+      "acceptance": "回填授权及来源一致；失败明确降级",
+      "requirements": [
+        "M03-R01",
+        "M03-R02",
+        "M16-R01",
+        "M16-R02",
+        "B02",
+        "R-044"
+      ],
+      "cases": [
+        "TC-044-POS",
+        "TC-044-NEG",
+        "TC-044-MODEL-1",
+        "TC-044-SECURITY-2",
+        "X-PARENT-ACL",
+        "X-PARENT-ACL"
+      ],
+      "steps": [
+        "STEP-087",
+        "STEP-088"
+      ],
+      "engineering_dependencies": [
+        "WP-043",
+        "WP-017"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-045",
+      "phase": "S07",
+      "title": "Context槽与预算",
+      "modules": [
+        "M17"
+      ],
+      "implementation": "可信指令和引用分区、token上界、优先级、截断/拆分、证据",
+      "verification": "小窗口、注入、必需证据超额、工具schema、冲突",
+      "acceptance": "不超预算或静默删证据",
+      "requirements": [
+        "M17-R01",
+        "M17-R02",
+        "B02",
+        "R-045"
+      ],
+      "cases": [
+        "TC-045-POS",
+        "TC-045-NEG",
+        "TC-045-MODEL-1",
+        "M17-FUNC",
+        "M17-FUNC",
+        "M17-EDGE",
+        "M17-EDGE"
+      ],
+      "steps": [
+        "STEP-089",
+        "STEP-090"
+      ],
+      "engineering_dependencies": [
+        "WP-044",
+        "WP-015"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-046",
+      "phase": "S07",
+      "title": "引用核验与问答",
+      "modules": [
+        "M16",
+        "M17",
+        "M06"
+      ],
+      "implementation": "EvidenceSet、答案引用、原文校验、无答案、session QA",
+      "verification": "文档撤销/伪引用/无答案/跨租户/真实答案评测",
+      "acceptance": "每引用合法、数字核对，真实指标另验",
+      "requirements": [
+        "M06-R01",
+        "M06-R02",
+        "M16-R01",
+        "M16-R02",
+        "M17-R01",
+        "M17-R02",
+        "B02",
+        "R-046"
+      ],
+      "cases": [
+        "TC-046-POS",
+        "TC-046-NEG",
+        "TC-046-MODEL-1",
+        "TC-046-SECURITY-2",
+        "M16-FUNC",
+        "M16-FUNC",
+        "M16-EDGE",
+        "M16-EDGE"
+      ],
+      "steps": [
+        "STEP-091",
+        "STEP-092"
+      ],
+      "engineering_dependencies": [
+        "WP-045",
+        "WP-022"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-047",
+      "phase": "S07",
+      "title": "Memory生命周期",
+      "modules": [
+        "M18"
+      ],
+      "implementation": "短期/项目/偏好/长期候选、提取/确认/冲突/TTL、版本/撤销",
+      "verification": "跨用户/Agent、候选未确认、偏好变更、回忆冲突",
+      "acceptance": "无隐式共享或自动事实确认",
+      "requirements": [
+        "M18-R01",
+        "M18-R02",
+        "B11",
+        "R-047"
+      ],
+      "cases": [
+        "TC-047-POS",
+        "TC-047-NEG",
+        "TC-047-MODEL-1",
+        "TC-047-SECURITY-2"
+      ],
+      "steps": [
+        "STEP-093",
+        "STEP-094"
+      ],
+      "engineering_dependencies": [
+        "WP-013",
+        "WP-018",
+        "WP-037",
+        "WP-016"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-048",
+      "phase": "S07",
+      "title": "Memory召回及回归",
+      "modules": [
+        "M18",
+        "M15",
+        "M17"
+      ],
+      "implementation": "召回profile、上下文slot、outbox投影/对账、删除及检索回归",
+      "verification": "多页孤儿/迟到、缓存撤权、不同Agent profile独立",
+      "acceptance": "删除立即阻断，投影可重建；真实QA轨单验",
+      "requirements": [
+        "M15-R01",
+        "M15-R02",
+        "M17-R01",
+        "M17-R02",
+        "M18-R01",
+        "M18-R02",
+        "B11",
+        "R-048"
+      ],
+      "cases": [
+        "TC-048-POS",
+        "TC-048-NEG",
+        "TC-048-RECOVERY-1",
+        "TC-048-SECURITY-2",
+        "M18-FUNC",
+        "M18-FUNC",
+        "M18-EDGE",
+        "M18-EDGE",
+        "X-MEMORY-DELETE",
+        "X-MEMORY-DELETE"
+      ],
+      "steps": [
+        "STEP-095",
+        "STEP-096"
+      ],
+      "engineering_dependencies": [
+        "WP-047",
+        "WP-042",
+        "WP-045"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-049",
+      "phase": "S08",
+      "title": "技能注册及版本",
+      "modules": [
+        "M19"
+      ],
+      "implementation": "技能schema、版本依赖、scope、执行端口与准入",
+      "verification": "无版本/依赖错误/递归/未授权、私有技能升级",
+      "acceptance": "技能方法与副作用执行分离",
+      "requirements": [
+        "M19-R01",
+        "M19-R02",
+        "B11",
+        "R-049"
+      ],
+      "cases": [
+        "TC-049-POS",
+        "TC-049-NEG",
+        "TC-049-CONTRACT-1",
+        "M19-FUNC",
+        "M19-FUNC",
+        "M19-EDGE",
+        "M19-EDGE"
+      ],
+      "steps": [
+        "STEP-097",
+        "STEP-098"
+      ],
+      "engineering_dependencies": [
+        "WP-018",
+        "WP-019",
+        "WP-022"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-050",
+      "phase": "S08",
+      "title": "工具注册及风险",
+      "modules": [
+        "M20",
+        "M01"
+      ],
+      "implementation": "工具schema、连接器注册、只读/候选写风险、白名单与审批",
+      "verification": "参数注入/SSRF/任意SQL/shell、越权读/写",
+      "acceptance": "P0禁外部写，只有注册动作",
+      "requirements": [
+        "M01-R01",
+        "M01-R02",
+        "M20-R01",
+        "M20-R02",
+        "B11",
+        "R-050"
+      ],
+      "cases": [
+        "TC-050-POS",
+        "TC-050-NEG",
+        "TC-050-SECURITY-1"
+      ],
+      "steps": [
+        "STEP-099",
+        "STEP-100"
+      ],
+      "engineering_dependencies": [
+        "WP-013",
+        "WP-014",
+        "WP-018",
+        "WP-021"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-051",
+      "phase": "S08",
+      "title": "调用回执与业务连接器",
+      "modules": [
+        "M20",
+        "M09"
+      ],
+      "implementation": "幂等、超时/错误/对账，企业系统只读adapter合同",
+      "verification": "真实获批Java接口或fixture合同、网络异常/重复",
+      "acceptance": "未提供真实API标BLOCKED；不查任意业务库",
+      "requirements": [
+        "M09-R01",
+        "M09-R02",
+        "M20-R01",
+        "M20-R02",
+        "B11",
+        "R-051"
+      ],
+      "cases": [
+        "TC-051-POS",
+        "TC-051-NEG",
+        "TC-051-INTEGRATION-1",
+        "TC-051-E2E-2",
+        "M20-FUNC",
+        "M20-FUNC",
+        "M20-EDGE",
+        "M20-EDGE",
+        "B11-E2E",
+        "B11-E2E"
+      ],
+      "steps": [
+        "STEP-101",
+        "STEP-102"
+      ],
+      "engineering_dependencies": [
+        "WP-050",
+        "WP-021"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-052",
+      "phase": "S08",
+      "title": "工业资产目录",
+      "modules": [
+        "M21"
+      ],
+      "implementation": "I01–I12元数据、scope、来源、revision、bundle绑定、依赖",
+      "verification": "同名/覆盖白名单、未批准版本/跨租户",
+      "acceptance": "共享不授予权限，资产不重复执行状态",
+      "requirements": [
+        "M21-R01",
+        "M21-R02",
+        "B16",
+        "R-052"
+      ],
+      "cases": [
+        "TC-052-POS",
+        "TC-052-NEG",
+        "TC-052-INTEGRATION-1"
+      ],
+      "steps": [
+        "STEP-103",
+        "STEP-104"
+      ],
+      "engineering_dependencies": [
+        "WP-049",
+        "WP-050",
+        "WP-037",
+        "WP-018"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-053",
+      "phase": "S08",
+      "title": "工业资产卡及方法",
+      "modules": [
+        "M21",
+        "M26"
+      ],
+      "implementation": "登记事实字典/指标/规则/问卷/模板/审核及案例演示，审批流程",
+      "verification": "演示公式、缺失来源、版本冲突，实际专家资料另验",
+      "acceptance": "不虚构官方标准，实际专业方法须批准",
+      "requirements": [
+        "M21-R01",
+        "M21-R02",
+        "M26-R01",
+        "M26-R02",
+        "B06",
+        "B09",
+        "B16",
+        "R-053"
+      ],
+      "cases": [
+        "TC-053-POS",
+        "TC-053-NEG",
+        "TC-053-HUMAN-1"
+      ],
+      "steps": [
+        "STEP-105",
+        "STEP-106"
+      ],
+      "engineering_dependencies": [
+        "WP-052"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-054",
+      "phase": "S08",
+      "title": "独立优化及共享验收",
+      "modules": [
+        "M04",
+        "M19",
+        "M20",
+        "M21"
+      ],
+      "implementation": "Agent私有检索/技能/模板/策略、共享bundle版本与影响分析，注册N10/N11",
+      "verification": "两Agent固定旧/新版本，公共回归失败、权限转授拒绝",
+      "acceptance": "私有迭代独立，公共升级opt-in",
+      "requirements": [
+        "M04-R01",
+        "M04-R02",
+        "M19-R01",
+        "M19-R02",
+        "M20-R01",
+        "M20-R02",
+        "M21-R01",
+        "M21-R02",
+        "B13",
+        "B16",
+        "R-054"
+      ],
+      "cases": [
+        "TC-054-POS",
+        "TC-054-NEG",
+        "TC-054-E2E-1",
+        "TC-054-SECURITY-2",
+        "M21-FUNC",
+        "M21-FUNC",
+        "M21-EDGE",
+        "M21-EDGE",
+        "B13-E2E",
+        "B13-E2E",
+        "B16-E2E",
+        "B16-E2E",
+        "X-PROFILE-ISOLATION",
+        "X-PROFILE-ISOLATION"
+      ],
+      "steps": [
+        "STEP-107",
+        "STEP-108"
+      ],
+      "engineering_dependencies": [
+        "WP-053",
+        "WP-051",
+        "WP-048"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-055",
+      "phase": "S09",
+      "title": "事实候选和证据",
+      "modules": [
+        "M22"
+      ],
+      "implementation": "事实语义键/字典、提取/证据绑定、冲突与版本",
+      "verification": "数字、日期、单位、主体、未知/估计、不同来源冲突",
+      "acceptance": "不会把候选自动确认，来源可定位",
+      "requirements": [
+        "M22-R01",
+        "M22-R02",
+        "B05",
+        "R-055"
+      ],
+      "cases": [
+        "TC-055-POS",
+        "TC-055-NEG",
+        "TC-055-MODEL-1"
+      ],
+      "steps": [
+        "STEP-109",
+        "STEP-110"
+      ],
+      "engineering_dependencies": [
+        "WP-053",
+        "WP-046",
+        "WP-016"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-056",
+      "phase": "S09",
+      "title": "指标与事实快照",
+      "modules": [
+        "M22",
+        "M21"
+      ],
+      "implementation": "确定性Decimal公式、口径/分母、确认/撤销、快照、依赖失效",
+      "verification": "分母0、缺数据、单位不一致、冲突签核与撤销",
+      "acceptance": "关键数字精确、旧正式件标过期待复审",
+      "requirements": [
+        "M21-R01",
+        "M21-R02",
+        "M22-R01",
+        "M22-R02",
+        "B06",
+        "R-056"
+      ],
+      "cases": [
+        "TC-056-POS",
+        "TC-056-NEG",
+        "TC-056-HUMAN-1",
+        "TC-056-SECURITY-2",
+        "M22-FUNC",
+        "M22-FUNC",
+        "M22-EDGE",
+        "M22-EDGE"
+      ],
+      "steps": [
+        "STEP-111",
+        "STEP-112"
+      ],
+      "engineering_dependencies": [
+        "WP-055",
+        "WP-053",
+        "WP-023"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-057",
+      "phase": "S09",
+      "title": "材料提纲及生成",
+      "modules": [
+        "M23"
+      ],
+      "implementation": "MaterialIR、模板、outline、章节计划、版本与证据",
+      "verification": "缺事实、模型失败、长文分章、锁定章节/引用",
+      "acceptance": "带待补标识，不虚构数字，章节可恢复",
+      "requirements": [
+        "M23-R01",
+        "M23-R02",
+        "B08",
+        "R-057"
+      ],
+      "cases": [
+        "TC-057-POS",
+        "TC-057-NEG",
+        "TC-057-MODEL-1"
+      ],
+      "steps": [
+        "STEP-113",
+        "STEP-114"
+      ],
+      "engineering_dependencies": [
+        "WP-056",
+        "WP-045",
+        "WP-053"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-058",
+      "phase": "S09",
+      "title": "编辑与候选补丁",
+      "modules": [
+        "M23"
+      ],
+      "implementation": "chapter CAS、base revision、diff、人工保存/锁、再生成",
+      "verification": "并发编辑、迟到生成、不同章节修改、取消",
+      "acceptance": "不覆盖人工保留锁，冲突409",
+      "requirements": [
+        "M23-R01",
+        "M23-R02",
+        "B08",
+        "R-058"
+      ],
+      "cases": [
+        "TC-058-POS",
+        "TC-058-NEG",
+        "TC-058-INTEGRATION-1",
+        "M23-FUNC",
+        "M23-FUNC",
+        "M23-EDGE",
+        "M23-EDGE",
+        "X-HUMAN-EDIT-CAS",
+        "X-HUMAN-EDIT-CAS"
+      ],
+      "steps": [
+        "STEP-115",
+        "STEP-116"
+      ],
+      "engineering_dependencies": [
+        "WP-057",
+        "WP-021"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-059",
+      "phase": "S09",
+      "title": "审核规则及独立确认",
+      "modules": [
+        "M24"
+      ],
+      "implementation": "确定性+外部语义审核、findings/级别/整改、签核digest与依赖活性",
+      "verification": "阻断问题、模型假批准、制作人签核、重复/过期签、改稿复审",
+      "acceptance": "关键问题未关不通过，真实专家另验",
+      "requirements": [
+        "M24-R01",
+        "M24-R02",
+        "B09",
+        "R-059"
+      ],
+      "cases": [
+        "TC-059-POS",
+        "TC-059-NEG",
+        "TC-059-MODEL-1",
+        "TC-059-HUMAN-2",
+        "TC-059-SECURITY-3",
+        "M24-FUNC",
+        "M24-FUNC",
+        "M24-EDGE",
+        "M24-EDGE"
+      ],
+      "steps": [
+        "STEP-117",
+        "STEP-118"
+      ],
+      "engineering_dependencies": [
+        "WP-058",
+        "WP-056",
+        "WP-053"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-060",
+      "phase": "S09",
+      "title": "成果与正式发布",
+      "modules": [
+        "M25"
+      ],
+      "implementation": "MD/DOCX渲染、文件hash/版本、草稿标记、正式中央门禁、N08/N09/N18/N19",
+      "verification": "删审核节点、撤权/旧签、文件打开/表格、重复生成/存储故障",
+      "acceptance": "草稿非正式；正式必须验证，安全下载",
+      "requirements": [
+        "M25-R01",
+        "M25-R02",
+        "B10",
+        "R-060"
+      ],
+      "cases": [
+        "TC-060-POS",
+        "TC-060-NEG",
+        "TC-060-E2E-1",
+        "TC-060-SECURITY-2",
+        "M25-FUNC",
+        "M25-FUNC",
+        "M25-EDGE",
+        "M25-EDGE",
+        "X-FORMAL-GATE",
+        "X-FORMAL-GATE"
+      ],
+      "steps": [
+        "STEP-119",
+        "STEP-120"
+      ],
+      "engineering_dependencies": [
+        "WP-059",
+        "WP-037",
+        "WP-028"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-061",
+      "phase": "S10",
+      "title": "智能工厂工作台及问答",
+      "modules": [
+        "M05",
+        "M06",
+        "M16",
+        "M17"
+      ],
+      "implementation": "注册首批Agent及入口、profile，知识问答、资料提要/反馈接口",
+      "verification": "销售/诊断用户授权可见、中文证据、真实model/KB条件验收",
+      "acceptance": "工作台API和问答可用，不开发UI",
+      "requirements": [
+        "M05-R01",
+        "M05-R02",
+        "M06-R01",
+        "M06-R02",
+        "M16-R01",
+        "M16-R02",
+        "M17-R01",
+        "M17-R02",
+        "B01",
+        "B02",
+        "R-061"
+      ],
+      "cases": [
+        "TC-061-POS",
+        "TC-061-NEG",
+        "TC-061-MODEL-1",
+        "B01-E2E",
+        "B01-E2E",
+        "B02-E2E",
+        "B02-E2E"
+      ],
+      "steps": [
+        "STEP-121",
+        "STEP-122"
+      ],
+      "engineering_dependencies": [
+        "WP-046",
+        "WP-048",
+        "WP-054"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-062",
+      "phase": "S10",
+      "title": "资料分析与事实确认",
+      "modules": [
+        "M11",
+        "M12",
+        "M22"
+      ],
+      "implementation": "资料上传→解析→分析→候选→人工事实确认，N06/N07/N08",
+      "verification": "实际业务样本及虚构fixture分别验证，冲突及证据",
+      "acceptance": "事实、原文、状态可追；无真实样本标BLOCKED",
+      "requirements": [
+        "M11-R01",
+        "M11-R02",
+        "M12-R01",
+        "M12-R02",
+        "M22-R01",
+        "M22-R02",
+        "B05",
+        "R-062"
+      ],
+      "cases": [
+        "TC-062-POS",
+        "TC-062-NEG",
+        "TC-062-MODEL-1",
+        "TC-062-HUMAN-2",
+        "B05-E2E",
+        "B05-E2E"
+      ],
+      "steps": [
+        "STEP-123",
+        "STEP-124"
+      ],
+      "engineering_dependencies": [
+        "WP-055",
+        "WP-056",
+        "WP-038",
+        "WP-061"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-063",
+      "phase": "S10",
+      "title": "数字化诊断",
+      "modules": [
+        "M21",
+        "M22",
+        "M10"
+      ],
+      "implementation": "授权方法/范围、现状与评分候选、证据、问题清单、人工确认",
+      "verification": "真实专家确认方法及案例；缺证据、冲突、缺口",
+      "acceptance": "可复算、等级不杜撰、业务评分另验",
+      "requirements": [
+        "M10-R01",
+        "M10-R02",
+        "M21-R01",
+        "M21-R02",
+        "M22-R01",
+        "M22-R02",
+        "B06",
+        "B07",
+        "R-063"
+      ],
+      "cases": [
+        "TC-063-POS",
+        "TC-063-NEG",
+        "TC-063-HUMAN-1",
+        "B06-E2E",
+        "B06-E2E"
+      ],
+      "steps": [
+        "STEP-125",
+        "STEP-126"
+      ],
+      "engineering_dependencies": [
+        "WP-062",
+        "WP-036",
+        "WP-053"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-064",
+      "phase": "S10",
+      "title": "建设规划及材料",
+      "modules": [
+        "M21",
+        "M23",
+        "M24"
+      ],
+      "implementation": "规划依赖/路线+诊断报告/建设方案/转型/申报/售前模板，提纲/章节/审核",
+      "verification": "同项目版本、手工修稿、假设、需要批准的标准、专业人审",
+      "acceptance": "P0所有材料类型支持骨架与审批，正式模板须真实批准",
+      "requirements": [
+        "M21-R01",
+        "M21-R02",
+        "M23-R01",
+        "M23-R02",
+        "M24-R01",
+        "M24-R02",
+        "B07",
+        "B08",
+        "B09",
+        "R-064"
+      ],
+      "cases": [
+        "TC-064-POS",
+        "TC-064-NEG",
+        "TC-064-HUMAN-1",
+        "B07-E2E",
+        "B07-E2E",
+        "B08-E2E",
+        "B08-E2E",
+        "B09-E2E",
+        "B09-E2E"
+      ],
+      "steps": [
+        "STEP-127",
+        "STEP-128"
+      ],
+      "engineering_dependencies": [
+        "WP-063",
+        "WP-057",
+        "WP-058",
+        "WP-059"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-065",
+      "phase": "S10",
+      "title": "协同工作流与交付",
+      "modules": [
+        "M07",
+        "M08",
+        "M10",
+        "M25"
+      ],
+      "implementation": "完整固定/混合模板、所有N01–20执行器启用、编排发布、拆分Agent、人工签核→成果",
+      "verification": "图20节点逐节点及组合；父子恢复、formal gate、完整流程真实集成",
+      "acceptance": "无disabled P0节点，所有关键结果能追溯",
+      "requirements": [
+        "M07-R01",
+        "M07-R02",
+        "M08-R01",
+        "M08-R02",
+        "M10-R01",
+        "M10-R02",
+        "M25-R01",
+        "M25-R02",
+        "B10",
+        "B14",
+        "B15",
+        "R-065"
+      ],
+      "cases": [
+        "TC-065-POS",
+        "TC-065-NEG",
+        "TC-065-E2E-1",
+        "TC-065-MODEL-2",
+        "TC-065-HUMAN-3",
+        "TC-065-SECURITY-4",
+        "TC-065-RECOVERY-5",
+        "B10-E2E",
+        "B10-E2E",
+        "B14-E2E",
+        "B14-E2E",
+        "B15-E2E",
+        "B15-E2E",
+        "N01-EXEC",
+        "N01-EXEC",
+        "N02-EXEC",
+        "N02-EXEC",
+        "N03-EXEC",
+        "N03-EXEC",
+        "N04-EXEC",
+        "N04-EXEC",
+        "N05-EXEC",
+        "N05-EXEC",
+        "N06-EXEC",
+        "N06-EXEC",
+        "N07-EXEC",
+        "N07-EXEC",
+        "N08-EXEC",
+        "N08-EXEC",
+        "N09-EXEC",
+        "N09-EXEC",
+        "N10-EXEC",
+        "N10-EXEC",
+        "N11-EXEC",
+        "N11-EXEC",
+        "N12-EXEC",
+        "N12-EXEC",
+        "N13-EXEC",
+        "N13-EXEC",
+        "N14-EXEC",
+        "N14-EXEC",
+        "N15-EXEC",
+        "N15-EXEC",
+        "N16-EXEC",
+        "N16-EXEC",
+        "N17-EXEC",
+        "N17-EXEC",
+        "N18-EXEC",
+        "N18-EXEC",
+        "N19-EXEC",
+        "N19-EXEC",
+        "N20-EXEC",
+        "N20-EXEC"
+      ],
+      "steps": [
+        "STEP-129",
+        "STEP-130"
+      ],
+      "engineering_dependencies": [
+        "WP-064",
+        "WP-060",
+        "WP-036",
+        "WP-030",
+        "WP-051"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-066",
+      "phase": "S10",
+      "title": "经验沉淀与跨域联调",
+      "modules": [
+        "M18",
+        "M21",
+        "M26"
+      ],
+      "implementation": "纠错→候选评价→批准资产、REST/OpenAPI/SSE和上游身份/接口联调",
+      "verification": "真实Java调用方授权验；双Agent共享与隔离；业务8能力E2E",
+      "acceptance": "未有上游真实接口不称联调通过；Python合同可验",
+      "requirements": [
+        "M18-R01",
+        "M18-R02",
+        "M21-R01",
+        "M21-R02",
+        "M26-R01",
+        "M26-R02",
+        "B18",
+        "R-066"
+      ],
+      "cases": [
+        "TC-066-POS",
+        "TC-066-NEG",
+        "TC-066-E2E-1"
+      ],
+      "steps": [
+        "STEP-131",
+        "STEP-132"
+      ],
+      "engineering_dependencies": [
+        "WP-065",
+        "WP-048",
+        "WP-054"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-067",
+      "phase": "S11",
+      "title": "评测集及指标执行器",
+      "modules": [
+        "M26"
+      ],
+      "implementation": "版本化dataset、按客户/文档族拆分、标注/复核、指标分母与断言",
+      "verification": "零分母、重复案例、泄漏holdout、评测错误、离线golden",
+      "acceptance": "数据血缘、版本、指标可复算，不用mock算真准确率",
+      "requirements": [
+        "M26-R01",
+        "M26-R02",
+        "B18",
+        "R-067"
+      ],
+      "cases": [
+        "TC-067-POS",
+        "TC-067-NEG",
+        "TC-067-HUMAN-1"
+      ],
+      "steps": [
+        "STEP-133",
+        "STEP-134"
+      ],
+      "engineering_dependencies": [
+        "WP-005",
+        "WP-066"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-068",
+      "phase": "S11",
+      "title": "真实模型与质量实验",
+      "modules": [
+        "M26",
+        "M03"
+      ],
+      "implementation": "固定manifest、真实LLM/embedding/rerank重复、独立Judge校准、各Agent实验",
+      "verification": "知识段/事实/材料/协同/安全回归，基线比较；真实provider许可",
+      "acceptance": "报告分层与失败归因，真实缺项BLOCKED",
+      "requirements": [
+        "M03-R01",
+        "M03-R02",
+        "M26-R01",
+        "M26-R02",
+        "B18",
+        "R-068"
+      ],
+      "cases": [
+        "TC-068-POS",
+        "TC-068-NEG",
+        "TC-068-MODEL-1",
+        "TC-068-HUMAN-2",
+        "M26-FUNC",
+        "M26-FUNC",
+        "M26-EDGE",
+        "M26-EDGE"
+      ],
+      "steps": [
+        "STEP-135",
+        "STEP-136"
+      ],
+      "engineering_dependencies": [
+        "WP-067",
+        "WP-017",
+        "WP-065"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-069",
+      "phase": "S11",
+      "title": "安全专项及回归",
+      "modules": [
+        "M01",
+        "M26"
+      ],
+      "implementation": "对抗测试、外发网络、隔离、注入、审批、供应链、权限恢复、模型停用",
+      "verification": "可控环境注入攻击、撤权/备份恢复、权限与数据篡改",
+      "acceptance": "关键安全零已知违规，失败阻断，不允许豁免",
+      "requirements": [
+        "M01-R01",
+        "M01-R02",
+        "M26-R01",
+        "M26-R02",
+        "B17",
+        "R-069"
+      ],
+      "cases": [
+        "TC-069-POS",
+        "TC-069-NEG",
+        "TC-069-SECURITY-1",
+        "X-EXTERNAL-EGRESS",
+        "X-EXTERNAL-EGRESS"
+      ],
+      "steps": [
+        "STEP-137",
+        "STEP-138"
+      ],
+      "engineering_dependencies": [
+        "WP-066",
+        "WP-067",
+        "WP-014"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-070",
+      "phase": "S11",
+      "title": "容量及可靠性",
+      "modules": [
+        "M02",
+        "M09",
+        "M27"
+      ],
+      "implementation": "活动并发、队列背压、API/SSE/检索/索引、成本、恢复容量脚本",
+      "verification": "批准环境负载/长稳/故障注入，P95/P99/错误率、资源",
+      "acceptance": "按批准SLO真实测量；外部限制单独记录",
+      "requirements": [
+        "M02-R01",
+        "M02-R02",
+        "M09-R01",
+        "M09-R02",
+        "M27-R01",
+        "M27-R02",
+        "R-070"
+      ],
+      "cases": [
+        "TC-070-POS",
+        "TC-070-NEG",
+        "TC-070-PERFORMANCE-1",
+        "TC-070-RECOVERY-2"
+      ],
+      "steps": [
+        "STEP-139",
+        "STEP-140"
+      ],
+      "engineering_dependencies": [
+        "WP-065",
+        "WP-012",
+        "WP-015",
+        "WP-021",
+        "WP-067"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-071",
+      "phase": "S11",
+      "title": "监控与故障手册",
+      "modules": [
+        "M27"
+      ],
+      "implementation": "dashboard、告警规则、告警责任、trace定位、对账/漂移/成本、安全事故runbook",
+      "verification": "触发队列、provider、索引、费用、权限、死信告警；恢复演练",
+      "acceptance": "有效告警和脱敏；无人负责不可生产",
+      "requirements": [
+        "M27-R01",
+        "M27-R02",
+        "B17",
+        "R-071"
+      ],
+      "cases": [
+        "TC-071-POS",
+        "TC-071-NEG",
+        "TC-071-INTEGRATION-1",
+        "M27-FUNC",
+        "M27-FUNC",
+        "M27-EDGE",
+        "M27-EDGE",
+        "B17-E2E",
+        "B17-E2E"
+      ],
+      "steps": [
+        "STEP-141",
+        "STEP-142"
+      ],
+      "engineering_dependencies": [
+        "WP-070",
+        "WP-012",
+        "WP-042",
+        "WP-048"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-072",
+      "phase": "S11",
+      "title": "发布质量及整改",
+      "modules": [
+        "M04",
+        "M26",
+        "M27"
+      ],
+      "implementation": "聚合当前commit真实证据、公共能力回归、灰度/回滚演练、缺陷闭环",
+      "verification": "重跑受影响case，证据失效判定，门禁工具失败fixture",
+      "acceptance": "技术测试全符合或明确阻塞；不虚报pilot",
+      "requirements": [
+        "M04-R01",
+        "M04-R02",
+        "M26-R01",
+        "M26-R02",
+        "M27-R01",
+        "M27-R02",
+        "B18",
+        "R-072"
+      ],
+      "cases": [
+        "TC-072-POS",
+        "TC-072-NEG",
+        "TC-072-AUDIT-1",
+        "B18-E2E",
+        "B18-E2E"
+      ],
+      "steps": [
+        "STEP-143",
+        "STEP-144"
+      ],
+      "engineering_dependencies": [
+        "WP-068",
+        "WP-069",
+        "WP-070",
+        "WP-071"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-073",
+      "phase": "S12",
+      "title": "可部署制品",
+      "modules": [
+        "M01",
+        "M02",
+        "M03",
+        "M04",
+        "M05",
+        "M06",
+        "M07",
+        "M08",
+        "M09",
+        "M10",
+        "M11",
+        "M12",
+        "M13",
+        "M14",
+        "M15",
+        "M16",
+        "M17",
+        "M18",
+        "M19",
+        "M20",
+        "M21",
+        "M22",
+        "M23",
+        "M24",
+        "M25",
+        "M26",
+        "M27"
+      ],
+      "implementation": "非root镜像、构建锁/SBOM、env分离、迁移脚本、密钥和出口策略、部署说明",
+      "verification": "staging部署/重启、健康、外部策略验证、可回滚版本",
+      "acceptance": "实际环境可部署，无秘密入镜像",
+      "requirements": [
+        "R-073"
+      ],
+      "cases": [
+        "TC-073-POS",
+        "TC-073-NEG",
+        "TC-073-INTEGRATION-1"
+      ],
+      "steps": [
+        "STEP-145",
+        "STEP-146"
+      ],
+      "engineering_dependencies": [
+        "WP-072",
+        "WP-011"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-074",
+      "phase": "S12",
+      "title": "备份灾备及回滚",
+      "modules": [
+        "M01",
+        "M04",
+        "M09",
+        "M15",
+        "M25"
+      ],
+      "implementation": "PG/对象备份、一致性校验、恢复隔离、重放撤销/删除、索引重建",
+      "verification": "真实staging restore、回滚、RPO/RTO测量、旧权限拒绝",
+      "acceptance": "恢复演练证据，生产阈值需批准",
+      "requirements": [
+        "M01-R01",
+        "M01-R02",
+        "M04-R01",
+        "M04-R02",
+        "M09-R01",
+        "M09-R02",
+        "M15-R01",
+        "M15-R02",
+        "M25-R01",
+        "M25-R02",
+        "R-074"
+      ],
+      "cases": [
+        "TC-074-POS",
+        "TC-074-NEG",
+        "TC-074-RECOVERY-1",
+        "X-RESTORE-REVOKE",
+        "X-RESTORE-REVOKE"
+      ],
+      "steps": [
+        "STEP-147",
+        "STEP-148"
+      ],
+      "engineering_dependencies": [
+        "WP-073",
+        "WP-042",
+        "WP-048",
+        "WP-060"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-075",
+      "phase": "S12",
+      "title": "技术与业务准入",
+      "modules": [
+        "M01",
+        "M02",
+        "M03",
+        "M04",
+        "M05",
+        "M06",
+        "M07",
+        "M08",
+        "M09",
+        "M10",
+        "M11",
+        "M12",
+        "M13",
+        "M14",
+        "M15",
+        "M16",
+        "M17",
+        "M18",
+        "M19",
+        "M20",
+        "M21",
+        "M22",
+        "M23",
+        "M24",
+        "M25",
+        "M26",
+        "M27"
+      ],
+      "implementation": "汇总技术门禁、真实API/上游/数据/专业验证、运营准备、未闭缺陷及风险",
+      "verification": "核实证据当前commit/manifest，独立验收、模拟审批流程",
+      "acceptance": "技术候选与实际业务审批分开，未达标不能试点",
+      "requirements": [
+        "R-075"
+      ],
+      "cases": [
+        "TC-075-POS",
+        "TC-075-NEG",
+        "TC-075-AUDIT-1"
+      ],
+      "steps": [
+        "STEP-149",
+        "STEP-150"
+      ],
+      "engineering_dependencies": [
+        "WP-074",
+        "WP-072"
+      ],
+      "verification_gates": []
+    },
+    {
+      "id": "WP-076",
+      "phase": "S12",
+      "title": "试点批准",
+      "modules": [
+        "M01",
+        "M02",
+        "M03",
+        "M04",
+        "M05",
+        "M06",
+        "M07",
+        "M08",
+        "M09",
+        "M10",
+        "M11",
+        "M12",
+        "M13",
+        "M14",
+        "M15",
+        "M16",
+        "M17",
+        "M18",
+        "M19",
+        "M20",
+        "M21",
+        "M22",
+        "M23",
+        "M24",
+        "M25",
+        "M26",
+        "M27"
+      ],
+      "implementation": "提交明确客户/用户/数据/期限/安全/容量/回退/业务指标试点方案",
+      "verification": "取得实际负责人审批及授权凭证，核验有效期和版本",
+      "acceptance": "真实签核才能通过；无授权停止试点动作",
+      "requirements": [
+        "R-076"
+      ],
+      "cases": [
+        "TC-076-POS",
+        "TC-076-NEG",
+        "TC-076-APPROVAL-1"
+      ],
+      "steps": [
+        "STEP-151",
+        "STEP-152"
+      ],
+      "engineering_dependencies": [
+        "WP-075"
+      ],
+      "verification_gates": [
+        "G-TECH",
+        "IN11"
+      ]
+    },
+    {
+      "id": "WP-077",
+      "phase": "S12",
+      "title": "真实试点及复盘",
+      "modules": [
+        "M01",
+        "M02",
+        "M03",
+        "M04",
+        "M05",
+        "M06",
+        "M07",
+        "M08",
+        "M09",
+        "M10",
+        "M11",
+        "M12",
+        "M13",
+        "M14",
+        "M15",
+        "M16",
+        "M17",
+        "M18",
+        "M19",
+        "M20",
+        "M21",
+        "M22",
+        "M23",
+        "M24",
+        "M25",
+        "M26",
+        "M27"
+      ],
+      "implementation": "在批准窗口执行实际业务流程，记录使用反馈、人审、效率和故障",
+      "verification": "业务真实样本/指标统计、缺陷整改复测、回滚或再审批",
+      "acceptance": "不得用模拟代替真实；重大缺陷先整改",
+      "requirements": [
+        "R-077"
+      ],
+      "cases": [
+        "TC-077-POS",
+        "TC-077-NEG",
+        "TC-077-HUMAN-1"
+      ],
+      "steps": [
+        "STEP-153",
+        "STEP-154"
+      ],
+      "engineering_dependencies": [
+        "WP-076"
+      ],
+      "verification_gates": [
+        "G-PILOT-AUTH",
+        "IN12"
+      ]
+    },
+    {
+      "id": "WP-078",
+      "phase": "S12",
+      "title": "正式生产批准与移交",
+      "modules": [
+        "M01",
+        "M02",
+        "M03",
+        "M04",
+        "M05",
+        "M06",
+        "M07",
+        "M08",
+        "M09",
+        "M10",
+        "M11",
+        "M12",
+        "M13",
+        "M14",
+        "M15",
+        "M16",
+        "M17",
+        "M18",
+        "M19",
+        "M20",
+        "M21",
+        "M22",
+        "M23",
+        "M24",
+        "M25",
+        "M26",
+        "M27"
+      ],
+      "implementation": "真实试点通过、版本清单、运行值班、风险、变更计划、签核、移交",
+      "verification": "取得独立生产发布许可；实际部署仅明确指令，验收上线观察",
+      "acceptance": "生产批准与实际部署状态分离；未授权停止部署",
+      "requirements": [
+        "R-078"
+      ],
+      "cases": [
+        "TC-078-POS",
+        "TC-078-NEG",
+        "TC-078-APPROVAL-1"
+      ],
+      "steps": [
+        "STEP-155",
+        "STEP-156"
+      ],
+      "engineering_dependencies": [
+        "WP-077"
+      ],
+      "verification_gates": [
+        "G-PILOT-RESULT",
+        "IN13"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "STEP-001",
+      "order": 1,
+      "phase": "S00",
+      "package": "WP-001",
+      "kind": "AUDIT_OR_PREP",
+      "title": "规格审查：实施/准备",
+      "action": "冻结PRD、27模块、ADR、协议、P0/1/2与安全边界；运行静态校验",
+      "engineering_predecessors": [],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-002",
+      "order": 2,
+      "phase": "S00",
+      "package": "WP-001",
+      "kind": "VERIFY",
+      "title": "规格审查：测试/验收/整改",
+      "action": "比较规格与执行图、查重复状态/循环/未绑定需求；缺陷记入DECISIONS，未授权不得改冻结项",
+      "engineering_predecessors": [
+        "STEP-001"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-001-POS",
+        "TC-001-NEG"
+      ]
+    },
+    {
+      "id": "STEP-003",
+      "order": 3,
+      "phase": "S00",
+      "package": "WP-002",
+      "kind": "AUDIT_OR_PREP",
+      "title": "环境与版本：实施/准备",
+      "action": "盘点OS/Python/容器/依赖；验证3.14，失败按证据转3.13；试装候选并生成依赖锁决策",
+      "engineering_predecessors": [
+        "STEP-002"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-004",
+      "order": 4,
+      "phase": "S00",
+      "package": "WP-002",
+      "kind": "VERIFY",
+      "title": "环境与版本：测试/验收/整改",
+      "action": "验证数据库/Redis/Qdrant/Celery/解析库兼容、许可、CVE、锁定安装，隔离测试",
+      "engineering_predecessors": [
+        "STEP-003"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-002-POS",
+        "TC-002-NEG",
+        "TC-002-INTEGRATION-1"
+      ]
+    },
+    {
+      "id": "STEP-005",
+      "order": 5,
+      "phase": "S00",
+      "package": "WP-003",
+      "kind": "AUDIT_OR_PREP",
+      "title": "业务输入登记：实施/准备",
+      "action": "收集身份契约、provider授权、数据等级、业务样本、指标方法模板、容量及审批负责人",
+      "engineering_predecessors": [
+        "STEP-002"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-006",
+      "order": 6,
+      "phase": "S00",
+      "package": "WP-003",
+      "kind": "VERIFY",
+      "title": "业务输入登记：测试/验收/整改",
+      "action": "逐项标状态与阻塞轨，区分虚构fixture与真实材料",
+      "engineering_predecessors": [
+        "STEP-005"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-003-POS",
+        "TC-003-NEG"
+      ]
+    },
+    {
+      "id": "STEP-007",
+      "order": 7,
+      "phase": "S00",
+      "package": "WP-004",
+      "kind": "AUDIT_OR_PREP",
+      "title": "协议冻结：实施/准备",
+      "action": "审查Agent/Node/Workflow/Task/Tool schema、状态、授权、回执及跨端契约",
+      "engineering_predecessors": [
+        "STEP-002"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-008",
+      "order": 8,
+      "phase": "S00",
+      "package": "WP-004",
+      "kind": "VERIFY",
+      "title": "协议冻结：测试/验收/整改",
+      "action": "构建状态及依赖决策表，用反例检查递归、skip/merge/CAS/未知副作用",
+      "engineering_predecessors": [
+        "STEP-007"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-004-POS",
+        "TC-004-NEG"
+      ]
+    },
+    {
+      "id": "STEP-009",
+      "order": 9,
+      "phase": "S00",
+      "package": "WP-005",
+      "kind": "AUDIT_OR_PREP",
+      "title": "测试基线：实施/准备",
+      "action": "确认测试轨、候选阈值、用例数据治理、真实模型重复运行及客户划分",
+      "engineering_predecessors": [
+        "STEP-002",
+        "STEP-006",
+        "STEP-008"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-010",
+      "order": 10,
+      "phase": "S00",
+      "package": "WP-005",
+      "kind": "VERIFY",
+      "title": "测试基线：测试/验收/整改",
+      "action": "建立需求/用例/门禁映射及真实输入依赖；核对零分母及样本污染",
+      "engineering_predecessors": [
+        "STEP-009"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-005-POS",
+        "TC-005-NEG"
+      ]
+    },
+    {
+      "id": "STEP-011",
+      "order": 11,
+      "phase": "S00",
+      "package": "WP-006",
+      "kind": "AUDIT_OR_PREP",
+      "title": "阶段规划与审计：实施/准备",
+      "action": "运行入口审计，确定代码路径、Git现状、依赖可行性和安全开始清单",
+      "engineering_predecessors": [
+        "STEP-004",
+        "STEP-006",
+        "STEP-008",
+        "STEP-010"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-012",
+      "order": 12,
+      "phase": "S00",
+      "package": "WP-006",
+      "kind": "VERIFY",
+      "title": "阶段规划与审计：测试/验收/整改",
+      "action": "检查冻结包hash、E/V图、阶段门禁、状态源；记录剩余风险",
+      "engineering_predecessors": [
+        "STEP-011"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-006-POS",
+        "TC-006-NEG"
+      ]
+    },
+    {
+      "id": "STEP-013",
+      "order": 13,
+      "phase": "S01",
+      "package": "WP-007",
+      "kind": "IMPLEMENT",
+      "title": "工程骨架：实施/准备",
+      "action": "src布局/pyproject/uv.lock/环境入口、应用进程、API/worker/scheduler基础，配置装配",
+      "engineering_predecessors": [
+        "STEP-012"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-014",
+      "order": 14,
+      "phase": "S01",
+      "package": "WP-007",
+      "kind": "VERIFY",
+      "title": "工程骨架：测试/验收/整改",
+      "action": "真实启动健康检查，锁安装、不同环境配置分离",
+      "engineering_predecessors": [
+        "STEP-013"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-007-POS",
+        "TC-007-NEG"
+      ]
+    },
+    {
+      "id": "STEP-015",
+      "order": 15,
+      "phase": "S01",
+      "package": "WP-008",
+      "kind": "IMPLEMENT",
+      "title": "共享合同与异常：实施/准备",
+      "action": "公共ID、错误/Result、CommandEnvelope、Clock、trace、schema工具、OpenAPI和配置",
+      "engineering_predecessors": [
+        "STEP-014"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-016",
+      "order": 16,
+      "phase": "S01",
+      "package": "WP-008",
+      "kind": "VERIFY",
+      "title": "共享合同与异常：测试/验收/整改",
+      "action": "单元、契约、非法输入、错误脱敏与版本兼容",
+      "engineering_predecessors": [
+        "STEP-015"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-008-POS",
+        "TC-008-NEG"
+      ]
+    },
+    {
+      "id": "STEP-017",
+      "order": 17,
+      "phase": "S01",
+      "package": "WP-009",
+      "kind": "IMPLEMENT",
+      "title": "底层持久化：实施/准备",
+      "action": "PG UoW、repo port、Alembic初始schema、约束、事务隔离、对象适配器",
+      "engineering_predecessors": [
+        "STEP-014",
+        "STEP-016"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-018",
+      "order": 18,
+      "phase": "S01",
+      "package": "WP-009",
+      "kind": "VERIFY",
+      "title": "底层持久化：测试/验收/整改",
+      "action": "在真实容器PG迁移/逆迁演练、并发session、对象hash和孤儿模拟",
+      "engineering_predecessors": [
+        "STEP-017"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-009-POS",
+        "TC-009-NEG",
+        "TC-009-INTEGRATION-1"
+      ]
+    },
+    {
+      "id": "STEP-019",
+      "order": 19,
+      "phase": "S01",
+      "package": "WP-010",
+      "kind": "IMPLEMENT",
+      "title": "队列与Outbox基座：实施/准备",
+      "action": "Redis/Celery传输、inbox/outbox/delivery、lease/fence基元、scheduler",
+      "engineering_predecessors": [
+        "STEP-018"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-020",
+      "order": 20,
+      "phase": "S01",
+      "package": "WP-010",
+      "kind": "VERIFY",
+      "title": "队列与Outbox基座：测试/验收/整改",
+      "action": "真实broker重复/乱序、重启、失败目标分离；以虚构动作验证",
+      "engineering_predecessors": [
+        "STEP-019"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-010-POS",
+        "TC-010-NEG",
+        "TC-010-INTEGRATION-1"
+      ]
+    },
+    {
+      "id": "STEP-021",
+      "order": 21,
+      "phase": "S01",
+      "package": "WP-011",
+      "kind": "IMPLEMENT",
+      "title": "测试及自动门禁：实施/准备",
+      "action": "pytest分类、ruff/mypy、架构/import、中文注释、secret/CVE/SBOM、证据及覆盖检查脚本",
+      "engineering_predecessors": [
+        "STEP-014",
+        "STEP-016"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-022",
+      "order": 22,
+      "phase": "S01",
+      "package": "WP-011",
+      "kind": "VERIFY",
+      "title": "测试及自动门禁：测试/验收/整改",
+      "action": "为每个检查植入违规fixture，确认非0；CI运行真实命令",
+      "engineering_predecessors": [
+        "STEP-021"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-011-POS",
+        "TC-011-NEG"
+      ]
+    },
+    {
+      "id": "STEP-023",
+      "order": 23,
+      "phase": "S01",
+      "package": "WP-012",
+      "kind": "IMPLEMENT",
+      "title": "可观测与开发环境：实施/准备",
+      "action": "OTel、结构化日志trace、指标、Compose隔离依赖，readiness/liveness和测试探针",
+      "engineering_predecessors": [
+        "STEP-014",
+        "STEP-016",
+        "STEP-018",
+        "STEP-020",
+        "STEP-022"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-024",
+      "order": 24,
+      "phase": "S01",
+      "package": "WP-012",
+      "kind": "VERIFY",
+      "title": "可观测与开发环境：测试/验收/整改",
+      "action": "服务重启、依赖降级、日志敏感字段、队列探针",
+      "engineering_predecessors": [
+        "STEP-023"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-012-POS",
+        "TC-012-NEG",
+        "TC-012-INTEGRATION-1"
+      ]
+    },
+    {
+      "id": "STEP-025",
+      "order": 25,
+      "phase": "S02",
+      "package": "WP-013",
+      "kind": "IMPLEMENT",
+      "title": "可信身份与授权：实施/准备",
+      "action": "认证、scope、ACL、delegation、版本撤权、权限端口",
+      "engineering_predecessors": [
+        "STEP-016",
+        "STEP-018",
+        "STEP-022",
+        "STEP-024"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-026",
+      "order": 26,
+      "phase": "S02",
+      "package": "WP-013",
+      "kind": "VERIFY",
+      "title": "可信身份与授权：测试/验收/整改",
+      "action": "伪造claim、跨tenant/id、权限降级、worker重放测试",
+      "engineering_predecessors": [
+        "STEP-025"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-013-POS",
+        "TC-013-NEG",
+        "TC-013-INTEGRATION-1",
+        "TC-013-SECURITY-2",
+        "TC-013-E2E-3"
+      ]
+    },
+    {
+      "id": "STEP-027",
+      "order": 27,
+      "phase": "S02",
+      "package": "WP-014",
+      "kind": "IMPLEMENT",
+      "title": "数据分类与外发：实施/准备",
+      "action": "D1–D4、egress grant、端点白名单/重定向控制、审计、脱敏机制",
+      "engineering_predecessors": [
+        "STEP-026"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-028",
+      "order": 28,
+      "phase": "S02",
+      "package": "WP-014",
+      "kind": "VERIFY",
+      "title": "数据分类与外发：测试/验收/整改",
+      "action": "构造secret、注入、非法域、过期审批、撤权测试",
+      "engineering_predecessors": [
+        "STEP-027"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-014-POS",
+        "TC-014-NEG",
+        "TC-014-SECURITY-1",
+        "M01-FUNC",
+        "M01-FUNC",
+        "M01-EDGE",
+        "M01-EDGE"
+      ]
+    },
+    {
+      "id": "STEP-029",
+      "order": 29,
+      "phase": "S02",
+      "package": "WP-015",
+      "kind": "IMPLEMENT",
+      "title": "额度与计费：实施/准备",
+      "action": "额度层级、reserve/settle/release/pending、限流、配额、价格版本",
+      "engineering_predecessors": [
+        "STEP-026",
+        "STEP-018"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-030",
+      "order": 30,
+      "phase": "S02",
+      "package": "WP-015",
+      "kind": "VERIFY",
+      "title": "额度与计费：测试/验收/整改",
+      "action": "事务并发超额、重复receipt、子预算、超时未知费",
+      "engineering_predecessors": [
+        "STEP-029"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-015-POS",
+        "TC-015-NEG",
+        "TC-015-INTEGRATION-1",
+        "M02-FUNC",
+        "M02-FUNC",
+        "M02-EDGE",
+        "M02-EDGE"
+      ]
+    },
+    {
+      "id": "STEP-031",
+      "order": 31,
+      "phase": "S02",
+      "package": "WP-016",
+      "kind": "IMPLEMENT",
+      "title": "网关与LLM：实施/准备",
+      "action": "provider/secret/profile、HTTPX adapter、chat/stream/JSON schema、路由限流回退",
+      "engineering_predecessors": [
+        "STEP-028",
+        "STEP-030"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-032",
+      "order": 32,
+      "phase": "S02",
+      "package": "WP-016",
+      "kind": "VERIFY",
+      "title": "网关与LLM：测试/验收/整改",
+      "action": "mock协议+批准真实LLM，401/429/5xx/断流、超窗和格式失败",
+      "engineering_predecessors": [
+        "STEP-031"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-016-POS",
+        "TC-016-NEG",
+        "TC-016-MODEL-1",
+        "TC-016-SECURITY-2"
+      ]
+    },
+    {
+      "id": "STEP-033",
+      "order": 33,
+      "phase": "S02",
+      "package": "WP-017",
+      "kind": "IMPLEMENT",
+      "title": "Embedding及Reranker：实施/准备",
+      "action": "两类外部API适配、向量空间meta、维数、批量、重排校验",
+      "engineering_predecessors": [
+        "STEP-032"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-034",
+      "order": 34,
+      "phase": "S02",
+      "package": "WP-017",
+      "kind": "VERIFY",
+      "title": "Embedding及Reranker：测试/验收/整改",
+      "action": "协议及批准真实Embedding/Reranker，异常索引、维数和回退",
+      "engineering_predecessors": [
+        "STEP-033"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-017-POS",
+        "TC-017-NEG",
+        "TC-017-MODEL-1",
+        "TC-017-INTEGRATION-2",
+        "M03-FUNC",
+        "M03-FUNC",
+        "M03-EDGE",
+        "M03-EDGE"
+      ]
+    },
+    {
+      "id": "STEP-035",
+      "order": 35,
+      "phase": "S02",
+      "package": "WP-018",
+      "kind": "IMPLEMENT",
+      "title": "联合发布与配置：实施/准备",
+      "action": "revision、manifest、依赖解析、审批、灰度binding、回滚、config schema",
+      "engineering_predecessors": [
+        "STEP-026",
+        "STEP-018",
+        "STEP-032",
+        "STEP-034"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-036",
+      "order": 36,
+      "phase": "S02",
+      "package": "WP-018",
+      "kind": "VERIFY",
+      "title": "联合发布与配置：测试/验收/整改",
+      "action": "并发CAS、missing refs、撤销复用、在途固定版本、权限活检",
+      "engineering_predecessors": [
+        "STEP-035"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-018-POS",
+        "TC-018-NEG",
+        "TC-018-INTEGRATION-1",
+        "TC-018-SECURITY-2",
+        "M04-FUNC",
+        "M04-FUNC",
+        "M04-EDGE",
+        "M04-EDGE"
+      ]
+    },
+    {
+      "id": "STEP-037",
+      "order": 37,
+      "phase": "S03",
+      "package": "WP-019",
+      "kind": "IMPLEMENT",
+      "title": "Agent Registry：实施/准备",
+      "action": "定义/修订/绑定/注册、配置及代码型schema、发布适配",
+      "engineering_predecessors": [
+        "STEP-036"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-038",
+      "order": 38,
+      "phase": "S03",
+      "package": "WP-019",
+      "kind": "VERIFY",
+      "title": "Agent Registry：测试/验收/整改",
+      "action": "两个Agent不同profile/schema、无权和未发布调用、别名固定",
+      "engineering_predecessors": [
+        "STEP-037"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-019-POS",
+        "TC-019-NEG",
+        "TC-019-INTEGRATION-1",
+        "M05-FUNC",
+        "M05-FUNC",
+        "M05-EDGE",
+        "M05-EDGE"
+      ]
+    },
+    {
+      "id": "STEP-039",
+      "order": 39,
+      "phase": "S03",
+      "package": "WP-020",
+      "kind": "IMPLEMENT",
+      "title": "权威Run/Step状态：实施/准备",
+      "action": "Task/Run/Step/Attempt/Receipt及checkpoint schema，合法状态机、任务API",
+      "engineering_predecessors": [
+        "STEP-018",
+        "STEP-020",
+        "STEP-026",
+        "STEP-030",
+        "STEP-036"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-040",
+      "order": 40,
+      "phase": "S03",
+      "package": "WP-020",
+      "kind": "VERIFY",
+      "title": "权威Run/Step状态：测试/验收/整改",
+      "action": "所有非法转换、CAS、终态、并发create/idempotency、trace",
+      "engineering_predecessors": [
+        "STEP-039"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-020-POS",
+        "TC-020-NEG",
+        "TC-020-INTEGRATION-1"
+      ]
+    },
+    {
+      "id": "STEP-041",
+      "order": 41,
+      "phase": "S03",
+      "package": "WP-021",
+      "kind": "IMPLEMENT",
+      "title": "派发、重试与恢复：实施/准备",
+      "action": "scheduler、ready claim、lease/fence、稳定effect、未知对账、checkpoint、取消",
+      "engineering_predecessors": [
+        "STEP-040",
+        "STEP-020"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-042",
+      "order": 42,
+      "phase": "S03",
+      "package": "WP-021",
+      "kind": "VERIFY",
+      "title": "派发、重试与恢复：测试/验收/整改",
+      "action": "kill worker/DB短断、重复投递/迟到回执、取消与恢复",
+      "engineering_predecessors": [
+        "STEP-041"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-021-POS",
+        "TC-021-NEG",
+        "TC-021-RECOVERY-1",
+        "X-FENCE-LATE",
+        "X-FENCE-LATE",
+        "X-EFFECT-UNKNOWN",
+        "X-EFFECT-UNKNOWN"
+      ]
+    },
+    {
+      "id": "STEP-043",
+      "order": 43,
+      "phase": "S03",
+      "package": "WP-022",
+      "kind": "IMPLEMENT",
+      "title": "Agent Runtime：实施/准备",
+      "action": "运行上下文/输入输出、端口装配、会话、注册策略、调用网关、独立run",
+      "engineering_predecessors": [
+        "STEP-032",
+        "STEP-038",
+        "STEP-042"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-044",
+      "order": 44,
+      "phase": "S03",
+      "package": "WP-022",
+      "kind": "VERIFY",
+      "title": "Agent Runtime：测试/验收/整改",
+      "action": "独立/嵌套协议、两个Agent配置/记忆scope、错误及取消",
+      "engineering_predecessors": [
+        "STEP-043"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-022-POS",
+        "TC-022-NEG",
+        "TC-022-CONTRACT-1"
+      ]
+    },
+    {
+      "id": "STEP-045",
+      "order": 45,
+      "phase": "S03",
+      "package": "WP-023",
+      "kind": "IMPLEMENT",
+      "title": "事件流与人工待办：实施/准备",
+      "action": "root seq、SSE重连、snapshot、human nonce+expiry+CAS、审批记录",
+      "engineering_predecessors": [
+        "STEP-040",
+        "STEP-042",
+        "STEP-026"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-046",
+      "order": 46,
+      "phase": "S03",
+      "package": "WP-023",
+      "kind": "VERIFY",
+      "title": "事件流与人工待办：测试/验收/整改",
+      "action": "断网重连、过期重复审批、历史ACL、取消/撤权流、滞后游标",
+      "engineering_predecessors": [
+        "STEP-045"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-023-POS",
+        "TC-023-NEG",
+        "TC-023-INTEGRATION-1",
+        "TC-023-SECURITY-2",
+        "M09-FUNC",
+        "M09-FUNC",
+        "M09-EDGE",
+        "M09-EDGE",
+        "X-SSE-REVOKE",
+        "X-SSE-REVOKE"
+      ]
+    },
+    {
+      "id": "STEP-047",
+      "order": 47,
+      "phase": "S03",
+      "package": "WP-024",
+      "kind": "IMPLEMENT",
+      "title": "运行纵向验收：实施/准备",
+      "action": "组合API→registry→task→真实或测试adapter→SSE；记录版本和成本",
+      "engineering_predecessors": [
+        "STEP-044",
+        "STEP-046"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-048",
+      "order": 48,
+      "phase": "S03",
+      "package": "WP-024",
+      "kind": "VERIFY",
+      "title": "运行纵向验收：测试/验收/整改",
+      "action": "容器E2E双Agent、慢任务、取消、进程重启、幂等；真LLM待授权",
+      "engineering_predecessors": [
+        "STEP-047"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-024-POS",
+        "TC-024-NEG",
+        "TC-024-E2E-1",
+        "TC-024-MODEL-2",
+        "M06-FUNC",
+        "M06-FUNC",
+        "M06-EDGE",
+        "M06-EDGE",
+        "B12-E2E",
+        "B12-E2E"
+      ]
+    },
+    {
+      "id": "STEP-049",
+      "order": 49,
+      "phase": "S04",
+      "package": "WP-025",
+      "kind": "IMPLEMENT",
+      "title": "工作流定义及节点：实施/准备",
+      "action": "定义/revision/layout、NodeTypeSpec、20种P0协议/执行器注册及enable",
+      "engineering_predecessors": [
+        "STEP-038",
+        "STEP-036",
+        "STEP-048"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-050",
+      "order": 50,
+      "phase": "S04",
+      "package": "WP-025",
+      "kind": "VERIFY",
+      "title": "工作流定义及节点：测试/验收/整改",
+      "action": "schema/类型/version/未知key，布局不变semantic hash",
+      "engineering_predecessors": [
+        "STEP-049"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-025-POS",
+        "TC-025-NEG",
+        "TC-025-CONTRACT-1"
+      ]
+    },
+    {
+      "id": "STEP-051",
+      "order": 51,
+      "phase": "S04",
+      "package": "WP-026",
+      "kind": "IMPLEMENT",
+      "title": "变量和编译校验：实施/准备",
+      "action": "typed DSL、变量映射、DAG拓扑、类型/支配、跨子流递归检查、IR",
+      "engineering_predecessors": [
+        "STEP-050"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-052",
+      "order": 52,
+      "phase": "S04",
+      "package": "WP-026",
+      "kind": "VERIFY",
+      "title": "变量和编译校验：测试/验收/整改",
+      "action": "非法环/不可达/缺变量/恶意表达式/不兼容/未经授权工具",
+      "engineering_predecessors": [
+        "STEP-051"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-026-POS",
+        "TC-026-NEG",
+        "TC-026-SECURITY-1",
+        "M07-FUNC",
+        "M07-FUNC",
+        "M07-EDGE",
+        "M07-EDGE",
+        "X-DSL-INJECT",
+        "X-DSL-INJECT",
+        "X-GRAPH-CYCLE",
+        "X-GRAPH-CYCLE"
+      ]
+    },
+    {
+      "id": "STEP-053",
+      "order": 53,
+      "phase": "S04",
+      "package": "WP-027",
+      "kind": "IMPLEMENT",
+      "title": "图执行与分支：实施/准备",
+      "action": "ready决策、condition/parallel/merge/assign/transform，状态归M09",
+      "engineering_predecessors": [
+        "STEP-052",
+        "STEP-042"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-054",
+      "order": 54,
+      "phase": "S04",
+      "package": "WP-027",
+      "kind": "VERIFY",
+      "title": "图执行与分支：测试/验收/整改",
+      "action": "并行交错、SKIPPED、各join策略、变量写冲突、确定性顺序",
+      "engineering_predecessors": [
+        "STEP-053"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-027-POS",
+        "TC-027-NEG",
+        "TC-027-INTEGRATION-1",
+        "X-MERGE-SKIP",
+        "X-MERGE-SKIP"
+      ]
+    },
+    {
+      "id": "STEP-055",
+      "order": 55,
+      "phase": "S04",
+      "package": "WP-028",
+      "kind": "IMPLEMENT",
+      "title": "子流程与节点调用：实施/准备",
+      "action": "N03/N05/N17/N20及start/end，子run链接、非阻塞等待/取消",
+      "engineering_predecessors": [
+        "STEP-054",
+        "STEP-044",
+        "STEP-046"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-056",
+      "order": 56,
+      "phase": "S04",
+      "package": "WP-028",
+      "kind": "VERIFY",
+      "title": "子流程与节点调用：测试/验收/整改",
+      "action": "多层子run、回执、child失败、深度和循环；人审重放",
+      "engineering_predecessors": [
+        "STEP-055"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-028-POS",
+        "TC-028-NEG",
+        "TC-028-RECOVERY-1"
+      ]
+    },
+    {
+      "id": "STEP-057",
+      "order": 57,
+      "phase": "S04",
+      "package": "WP-029",
+      "kind": "IMPLEMENT",
+      "title": "调试和发布：实施/准备",
+      "action": "validate/mock/real_debug、fixture输入、编译发布、历史回滚",
+      "engineering_predecessors": [
+        "STEP-052",
+        "STEP-056",
+        "STEP-036"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-058",
+      "order": 58,
+      "phase": "S04",
+      "package": "WP-029",
+      "kind": "VERIFY",
+      "title": "调试和发布：测试/验收/整改",
+      "action": "调试写生产拒绝、授权外发、Pin manifest、在途图更新隔离",
+      "engineering_predecessors": [
+        "STEP-057"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-029-POS",
+        "TC-029-NEG",
+        "TC-029-SECURITY-1",
+        "TC-029-MODEL-2"
+      ]
+    },
+    {
+      "id": "STEP-059",
+      "order": 59,
+      "phase": "S04",
+      "package": "WP-030",
+      "kind": "IMPLEMENT",
+      "title": "工作流端到端：实施/准备",
+      "action": "串并行、条件/跳过、确认、子流、故障恢复；专业节点仍disabled",
+      "engineering_predecessors": [
+        "STEP-058"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-060",
+      "order": 60,
+      "phase": "S04",
+      "package": "WP-030",
+      "kind": "VERIFY",
+      "title": "工作流端到端：测试/验收/整改",
+      "action": "固定图跨重启、断流、重复消息、版本回退及安全",
+      "engineering_predecessors": [
+        "STEP-059"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-030-POS",
+        "TC-030-NEG",
+        "TC-030-E2E-1",
+        "TC-030-RECOVERY-2",
+        "M08-FUNC",
+        "M08-FUNC",
+        "M08-EDGE",
+        "M08-EDGE"
+      ]
+    },
+    {
+      "id": "STEP-061",
+      "order": 61,
+      "phase": "S05",
+      "package": "WP-031",
+      "kind": "IMPLEMENT",
+      "title": "协同计划协议：实施/准备",
+      "action": "Master候选范围、PlanRevision/Assignment、有限策略、统一IR编译",
+      "engineering_predecessors": [
+        "STEP-052",
+        "STEP-060",
+        "STEP-044"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-062",
+      "order": 62,
+      "phase": "S05",
+      "package": "WP-031",
+      "kind": "VERIFY",
+      "title": "协同计划协议：测试/验收/整改",
+      "action": "非法候选/指令注入/计划超预算/递归/深度",
+      "engineering_predecessors": [
+        "STEP-061"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-031-POS",
+        "TC-031-NEG",
+        "TC-031-SECURITY-1"
+      ]
+    },
+    {
+      "id": "STEP-063",
+      "order": 63,
+      "phase": "S05",
+      "package": "WP-032",
+      "kind": "IMPLEMENT",
+      "title": "委派与预算：实施/准备",
+      "action": "父子scope授权交集、预算划拨、child run、重复委派幂等",
+      "engineering_predecessors": [
+        "STEP-062",
+        "STEP-042",
+        "STEP-030"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-064",
+      "order": 64,
+      "phase": "S05",
+      "package": "WP-032",
+      "kind": "VERIFY",
+      "title": "委派与预算：测试/验收/整改",
+      "action": "多子Agent并行、越权/重复委派/预算、父取消",
+      "engineering_predecessors": [
+        "STEP-063"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-032-POS",
+        "TC-032-NEG",
+        "TC-032-INTEGRATION-1",
+        "TC-032-SECURITY-2"
+      ]
+    },
+    {
+      "id": "STEP-065",
+      "order": 65,
+      "phase": "S05",
+      "package": "WP-033",
+      "kind": "IMPLEMENT",
+      "title": "黑板及结果汇总：实施/准备",
+      "action": "共享结构化ref/版本CAS、scope/TTL、冲突保留、结果聚合",
+      "engineering_predecessors": [
+        "STEP-062",
+        "STEP-026",
+        "STEP-018"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-066",
+      "order": 66,
+      "phase": "S05",
+      "package": "WP-033",
+      "kind": "VERIFY",
+      "title": "黑板及结果汇总：测试/验收/整改",
+      "action": "两Agent冲突同时写，私有记忆、撤权、缺证据",
+      "engineering_predecessors": [
+        "STEP-065"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-033-POS",
+        "TC-033-NEG",
+        "TC-033-SECURITY-1"
+      ]
+    },
+    {
+      "id": "STEP-067",
+      "order": 67,
+      "phase": "S05",
+      "package": "WP-034",
+      "kind": "IMPLEMENT",
+      "title": "重规划及异常：实施/准备",
+      "action": "限定次数与未执行后缀、依赖失效、安全checkpoint、人工升级",
+      "engineering_predecessors": [
+        "STEP-064",
+        "STEP-066"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-068",
+      "order": 68,
+      "phase": "S05",
+      "package": "WP-034",
+      "kind": "VERIFY",
+      "title": "重规划及异常：测试/验收/整改",
+      "action": "子失败、晚回执、重规划、重复规划、已完成副作用",
+      "engineering_predecessors": [
+        "STEP-067"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-034-POS",
+        "TC-034-NEG",
+        "TC-034-RECOVERY-1",
+        "X-REPLAN-BOUNDS",
+        "X-REPLAN-BOUNDS"
+      ]
+    },
+    {
+      "id": "STEP-069",
+      "order": 69,
+      "phase": "S05",
+      "package": "WP-035",
+      "kind": "IMPLEMENT",
+      "title": "协同节点及调试：实施/准备",
+      "action": "N04节点执行器、固定图中的动态计划、debug资源和输出映射",
+      "engineering_predecessors": [
+        "STEP-068",
+        "STEP-058"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-070",
+      "order": 70,
+      "phase": "S05",
+      "package": "WP-035",
+      "kind": "VERIFY",
+      "title": "协同节点及调试：测试/验收/整改",
+      "action": "固定+动态混合、计划拒绝、平行分支、版本pin",
+      "engineering_predecessors": [
+        "STEP-069"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-035-POS",
+        "TC-035-NEG",
+        "TC-035-E2E-1"
+      ]
+    },
+    {
+      "id": "STEP-071",
+      "order": 71,
+      "phase": "S05",
+      "package": "WP-036",
+      "kind": "IMPLEMENT",
+      "title": "多Agent隔离验收：实施/准备",
+      "action": "两个虚构业务Agent独立、Master统筹、多种运行模式和权限",
+      "engineering_predecessors": [
+        "STEP-070"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-072",
+      "order": 72,
+      "phase": "S05",
+      "package": "WP-036",
+      "kind": "VERIFY",
+      "title": "多Agent隔离验收：测试/验收/整改",
+      "action": "并发跨scope/配置/成本/泄漏、异常恢复、父子事件",
+      "engineering_predecessors": [
+        "STEP-071"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-036-POS",
+        "TC-036-NEG",
+        "TC-036-E2E-1",
+        "TC-036-MODEL-2",
+        "TC-036-SECURITY-3",
+        "M10-FUNC",
+        "M10-FUNC",
+        "M10-EDGE",
+        "M10-EDGE"
+      ]
+    },
+    {
+      "id": "STEP-073",
+      "order": 73,
+      "phase": "S06",
+      "package": "WP-037",
+      "kind": "IMPLEMENT",
+      "title": "知识目录及上传：实施/准备",
+      "action": "知识空间/项目绑定/ACL、版本原件、隔离上传、扫描、状态发布",
+      "engineering_predecessors": [
+        "STEP-026",
+        "STEP-028",
+        "STEP-018",
+        "STEP-022"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-074",
+      "order": 74,
+      "phase": "S06",
+      "package": "WP-037",
+      "kind": "VERIFY",
+      "title": "知识目录及上传：测试/验收/整改",
+      "action": "同名跨tenant、恶意压缩/路径、撤权/删除、对象缺失",
+      "engineering_predecessors": [
+        "STEP-073"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-037-POS",
+        "TC-037-NEG",
+        "TC-037-SECURITY-1",
+        "TC-037-INTEGRATION-2",
+        "M11-FUNC",
+        "M11-FUNC",
+        "M11-EDGE",
+        "M11-EDGE"
+      ]
+    },
+    {
+      "id": "STEP-075",
+      "order": 75,
+      "phase": "S06",
+      "package": "WP-038",
+      "kind": "IMPLEMENT",
+      "title": "多格式解析：实施/准备",
+      "action": "DocumentIR，PDF/DOCX/XLSX/CSV/TXT/MD，多表格/坐标/错误",
+      "engineering_predecessors": [
+        "STEP-074"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-076",
+      "order": 76,
+      "phase": "S06",
+      "package": "WP-038",
+      "kind": "VERIFY",
+      "title": "多格式解析：测试/验收/整改",
+      "action": "中文表格金样本、公式缓存、损坏/加密/扫描件、超限",
+      "engineering_predecessors": [
+        "STEP-075"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-038-POS",
+        "TC-038-NEG",
+        "TC-038-INTEGRATION-1",
+        "TC-038-HUMAN-2",
+        "M12-FUNC",
+        "M12-FUNC",
+        "M12-EDGE",
+        "M12-EDGE",
+        "B03-E2E",
+        "B03-E2E"
+      ]
+    },
+    {
+      "id": "STEP-077",
+      "order": 77,
+      "phase": "S06",
+      "package": "WP-039",
+      "kind": "IMPLEMENT",
+      "title": "清洗质量：实施/准备",
+      "action": "确定性转换规则与血缘/质量指标、异常人工处理",
+      "engineering_predecessors": [
+        "STEP-076"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-078",
+      "order": 78,
+      "phase": "S06",
+      "package": "WP-039",
+      "kind": "VERIFY",
+      "title": "清洗质量：测试/验收/整改",
+      "action": "负数/百分比/设备型号/页眉/重复表格、清洗对比",
+      "engineering_predecessors": [
+        "STEP-077"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-039-POS",
+        "TC-039-NEG",
+        "TC-039-HUMAN-1",
+        "M13-FUNC",
+        "M13-FUNC",
+        "M13-EDGE",
+        "M13-EDGE"
+      ]
+    },
+    {
+      "id": "STEP-079",
+      "order": 79,
+      "phase": "S06",
+      "package": "WP-040",
+      "kind": "IMPLEMENT",
+      "title": "父子切片：实施/准备",
+      "action": "标题/段落/表格，策略版本、token计数、稳定ID、来源",
+      "engineering_predecessors": [
+        "STEP-078"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-080",
+      "order": 80,
+      "phase": "S06",
+      "package": "WP-040",
+      "kind": "VERIFY",
+      "title": "父子切片：测试/验收/整改",
+      "action": "条款/跨页表、长块、空块、重复运行",
+      "engineering_predecessors": [
+        "STEP-079"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-040-POS",
+        "TC-040-NEG",
+        "TC-040-HUMAN-1",
+        "M14-FUNC",
+        "M14-FUNC",
+        "M14-EDGE",
+        "M14-EDGE"
+      ]
+    },
+    {
+      "id": "STEP-081",
+      "order": 81,
+      "phase": "S06",
+      "package": "WP-041",
+      "kind": "IMPLEMENT",
+      "title": "Embedding索引代际：实施/准备",
+      "action": "Qdrant + PG词法、授权复用、space/generation、索引构建和发布",
+      "engineering_predecessors": [
+        "STEP-080",
+        "STEP-034",
+        "STEP-020",
+        "STEP-074"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-082",
+      "order": 82,
+      "phase": "S06",
+      "package": "WP-041",
+      "kind": "VERIFY",
+      "title": "Embedding索引代际：测试/验收/整改",
+      "action": "真容器Qdrant，批准embedding、维度/失败、代际切换",
+      "engineering_predecessors": [
+        "STEP-081"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-041-POS",
+        "TC-041-NEG",
+        "TC-041-INTEGRATION-1",
+        "TC-041-MODEL-2"
+      ]
+    },
+    {
+      "id": "STEP-083",
+      "order": 83,
+      "phase": "S06",
+      "package": "WP-042",
+      "kind": "IMPLEMENT",
+      "title": "索引一致性及删除：实施/准备",
+      "action": "全分页双向对账、repair幂等、CAS/串行、tombstone、对象清理",
+      "engineering_predecessors": [
+        "STEP-082",
+        "STEP-042",
+        "STEP-028"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-084",
+      "order": 84,
+      "phase": "S06",
+      "package": "WP-042",
+      "kind": "VERIFY",
+      "title": "索引一致性及删除：测试/验收/整改",
+      "action": "两页以上不齐、源并发变、删除迟到、故障重建",
+      "engineering_predecessors": [
+        "STEP-083"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-042-POS",
+        "TC-042-NEG",
+        "TC-042-RECOVERY-1",
+        "TC-042-SECURITY-2",
+        "M15-FUNC",
+        "M15-FUNC",
+        "M15-EDGE",
+        "M15-EDGE",
+        "B04-E2E",
+        "B04-E2E",
+        "X-RECONCILE-PAGES",
+        "X-RECONCILE-PAGES",
+        "X-TOMBSTONE",
+        "X-TOMBSTONE"
+      ]
+    },
+    {
+      "id": "STEP-085",
+      "order": 85,
+      "phase": "S07",
+      "package": "WP-043",
+      "kind": "IMPLEMENT",
+      "title": "Query及混合检索：实施/准备",
+      "action": "改写/原问、dense、PG FTS/exact、ACL、RRF、profile",
+      "engineering_predecessors": [
+        "STEP-084",
+        "STEP-034",
+        "STEP-026"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-086",
+      "order": 86,
+      "phase": "S07",
+      "package": "WP-043",
+      "kind": "VERIFY",
+      "title": "Query及混合检索：测试/验收/整改",
+      "action": "政策条款/设备号/同义、注入、不同Agent检索策略",
+      "engineering_predecessors": [
+        "STEP-085"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-043-POS",
+        "TC-043-NEG",
+        "TC-043-INTEGRATION-1",
+        "TC-043-MODEL-2"
+      ]
+    },
+    {
+      "id": "STEP-087",
+      "order": 87,
+      "phase": "S07",
+      "package": "WP-044",
+      "kind": "IMPLEMENT",
+      "title": "Reranker及父块：实施/准备",
+      "action": "外部rerank、候选topN、父块回填、降级策略",
+      "engineering_predecessors": [
+        "STEP-086",
+        "STEP-034"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-088",
+      "order": 88,
+      "phase": "S07",
+      "package": "WP-044",
+      "kind": "VERIFY",
+      "title": "Reranker及父块：测试/验收/整改",
+      "action": "批准真rerank、错误索引、禁用provider、父块越权",
+      "engineering_predecessors": [
+        "STEP-087"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-044-POS",
+        "TC-044-NEG",
+        "TC-044-MODEL-1",
+        "TC-044-SECURITY-2",
+        "X-PARENT-ACL",
+        "X-PARENT-ACL"
+      ]
+    },
+    {
+      "id": "STEP-089",
+      "order": 89,
+      "phase": "S07",
+      "package": "WP-045",
+      "kind": "IMPLEMENT",
+      "title": "Context槽与预算：实施/准备",
+      "action": "可信指令和引用分区、token上界、优先级、截断/拆分、证据",
+      "engineering_predecessors": [
+        "STEP-088",
+        "STEP-030"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-090",
+      "order": 90,
+      "phase": "S07",
+      "package": "WP-045",
+      "kind": "VERIFY",
+      "title": "Context槽与预算：测试/验收/整改",
+      "action": "小窗口、注入、必需证据超额、工具schema、冲突",
+      "engineering_predecessors": [
+        "STEP-089"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-045-POS",
+        "TC-045-NEG",
+        "TC-045-MODEL-1",
+        "M17-FUNC",
+        "M17-FUNC",
+        "M17-EDGE",
+        "M17-EDGE"
+      ]
+    },
+    {
+      "id": "STEP-091",
+      "order": 91,
+      "phase": "S07",
+      "package": "WP-046",
+      "kind": "IMPLEMENT",
+      "title": "引用核验与问答：实施/准备",
+      "action": "EvidenceSet、答案引用、原文校验、无答案、session QA",
+      "engineering_predecessors": [
+        "STEP-090",
+        "STEP-044"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-092",
+      "order": 92,
+      "phase": "S07",
+      "package": "WP-046",
+      "kind": "VERIFY",
+      "title": "引用核验与问答：测试/验收/整改",
+      "action": "文档撤销/伪引用/无答案/跨租户/真实答案评测",
+      "engineering_predecessors": [
+        "STEP-091"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-046-POS",
+        "TC-046-NEG",
+        "TC-046-MODEL-1",
+        "TC-046-SECURITY-2",
+        "M16-FUNC",
+        "M16-FUNC",
+        "M16-EDGE",
+        "M16-EDGE"
+      ]
+    },
+    {
+      "id": "STEP-093",
+      "order": 93,
+      "phase": "S07",
+      "package": "WP-047",
+      "kind": "IMPLEMENT",
+      "title": "Memory生命周期：实施/准备",
+      "action": "短期/项目/偏好/长期候选、提取/确认/冲突/TTL、版本/撤销",
+      "engineering_predecessors": [
+        "STEP-026",
+        "STEP-036",
+        "STEP-074",
+        "STEP-032"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-094",
+      "order": 94,
+      "phase": "S07",
+      "package": "WP-047",
+      "kind": "VERIFY",
+      "title": "Memory生命周期：测试/验收/整改",
+      "action": "跨用户/Agent、候选未确认、偏好变更、回忆冲突",
+      "engineering_predecessors": [
+        "STEP-093"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-047-POS",
+        "TC-047-NEG",
+        "TC-047-MODEL-1",
+        "TC-047-SECURITY-2"
+      ]
+    },
+    {
+      "id": "STEP-095",
+      "order": 95,
+      "phase": "S07",
+      "package": "WP-048",
+      "kind": "IMPLEMENT",
+      "title": "Memory召回及回归：实施/准备",
+      "action": "召回profile、上下文slot、outbox投影/对账、删除及检索回归",
+      "engineering_predecessors": [
+        "STEP-094",
+        "STEP-084",
+        "STEP-090"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-096",
+      "order": 96,
+      "phase": "S07",
+      "package": "WP-048",
+      "kind": "VERIFY",
+      "title": "Memory召回及回归：测试/验收/整改",
+      "action": "多页孤儿/迟到、缓存撤权、不同Agent profile独立",
+      "engineering_predecessors": [
+        "STEP-095"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-048-POS",
+        "TC-048-NEG",
+        "TC-048-RECOVERY-1",
+        "TC-048-SECURITY-2",
+        "M18-FUNC",
+        "M18-FUNC",
+        "M18-EDGE",
+        "M18-EDGE",
+        "X-MEMORY-DELETE",
+        "X-MEMORY-DELETE"
+      ]
+    },
+    {
+      "id": "STEP-097",
+      "order": 97,
+      "phase": "S08",
+      "package": "WP-049",
+      "kind": "IMPLEMENT",
+      "title": "技能注册及版本：实施/准备",
+      "action": "技能schema、版本依赖、scope、执行端口与准入",
+      "engineering_predecessors": [
+        "STEP-036",
+        "STEP-038",
+        "STEP-044"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-098",
+      "order": 98,
+      "phase": "S08",
+      "package": "WP-049",
+      "kind": "VERIFY",
+      "title": "技能注册及版本：测试/验收/整改",
+      "action": "无版本/依赖错误/递归/未授权、私有技能升级",
+      "engineering_predecessors": [
+        "STEP-097"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-049-POS",
+        "TC-049-NEG",
+        "TC-049-CONTRACT-1",
+        "M19-FUNC",
+        "M19-FUNC",
+        "M19-EDGE",
+        "M19-EDGE"
+      ]
+    },
+    {
+      "id": "STEP-099",
+      "order": 99,
+      "phase": "S08",
+      "package": "WP-050",
+      "kind": "IMPLEMENT",
+      "title": "工具注册及风险：实施/准备",
+      "action": "工具schema、连接器注册、只读/候选写风险、白名单与审批",
+      "engineering_predecessors": [
+        "STEP-026",
+        "STEP-028",
+        "STEP-036",
+        "STEP-042"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-100",
+      "order": 100,
+      "phase": "S08",
+      "package": "WP-050",
+      "kind": "VERIFY",
+      "title": "工具注册及风险：测试/验收/整改",
+      "action": "参数注入/SSRF/任意SQL/shell、越权读/写",
+      "engineering_predecessors": [
+        "STEP-099"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-050-POS",
+        "TC-050-NEG",
+        "TC-050-SECURITY-1"
+      ]
+    },
+    {
+      "id": "STEP-101",
+      "order": 101,
+      "phase": "S08",
+      "package": "WP-051",
+      "kind": "IMPLEMENT",
+      "title": "调用回执与业务连接器：实施/准备",
+      "action": "幂等、超时/错误/对账，企业系统只读adapter合同",
+      "engineering_predecessors": [
+        "STEP-100",
+        "STEP-042"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-102",
+      "order": 102,
+      "phase": "S08",
+      "package": "WP-051",
+      "kind": "VERIFY",
+      "title": "调用回执与业务连接器：测试/验收/整改",
+      "action": "真实获批Java接口或fixture合同、网络异常/重复",
+      "engineering_predecessors": [
+        "STEP-101"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-051-POS",
+        "TC-051-NEG",
+        "TC-051-INTEGRATION-1",
+        "TC-051-E2E-2",
+        "M20-FUNC",
+        "M20-FUNC",
+        "M20-EDGE",
+        "M20-EDGE",
+        "B11-E2E",
+        "B11-E2E"
+      ]
+    },
+    {
+      "id": "STEP-103",
+      "order": 103,
+      "phase": "S08",
+      "package": "WP-052",
+      "kind": "IMPLEMENT",
+      "title": "工业资产目录：实施/准备",
+      "action": "I01–I12元数据、scope、来源、revision、bundle绑定、依赖",
+      "engineering_predecessors": [
+        "STEP-098",
+        "STEP-100",
+        "STEP-074",
+        "STEP-036"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-104",
+      "order": 104,
+      "phase": "S08",
+      "package": "WP-052",
+      "kind": "VERIFY",
+      "title": "工业资产目录：测试/验收/整改",
+      "action": "同名/覆盖白名单、未批准版本/跨租户",
+      "engineering_predecessors": [
+        "STEP-103"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-052-POS",
+        "TC-052-NEG",
+        "TC-052-INTEGRATION-1"
+      ]
+    },
+    {
+      "id": "STEP-105",
+      "order": 105,
+      "phase": "S08",
+      "package": "WP-053",
+      "kind": "IMPLEMENT",
+      "title": "工业资产卡及方法：实施/准备",
+      "action": "登记事实字典/指标/规则/问卷/模板/审核及案例演示，审批流程",
+      "engineering_predecessors": [
+        "STEP-104"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-106",
+      "order": 106,
+      "phase": "S08",
+      "package": "WP-053",
+      "kind": "VERIFY",
+      "title": "工业资产卡及方法：测试/验收/整改",
+      "action": "演示公式、缺失来源、版本冲突，实际专家资料另验",
+      "engineering_predecessors": [
+        "STEP-105"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-053-POS",
+        "TC-053-NEG",
+        "TC-053-HUMAN-1"
+      ]
+    },
+    {
+      "id": "STEP-107",
+      "order": 107,
+      "phase": "S08",
+      "package": "WP-054",
+      "kind": "IMPLEMENT",
+      "title": "独立优化及共享验收：实施/准备",
+      "action": "Agent私有检索/技能/模板/策略、共享bundle版本与影响分析，注册N10/N11",
+      "engineering_predecessors": [
+        "STEP-106",
+        "STEP-102",
+        "STEP-096"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-108",
+      "order": 108,
+      "phase": "S08",
+      "package": "WP-054",
+      "kind": "VERIFY",
+      "title": "独立优化及共享验收：测试/验收/整改",
+      "action": "两Agent固定旧/新版本，公共回归失败、权限转授拒绝",
+      "engineering_predecessors": [
+        "STEP-107"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-054-POS",
+        "TC-054-NEG",
+        "TC-054-E2E-1",
+        "TC-054-SECURITY-2",
+        "M21-FUNC",
+        "M21-FUNC",
+        "M21-EDGE",
+        "M21-EDGE",
+        "B13-E2E",
+        "B13-E2E",
+        "B16-E2E",
+        "B16-E2E",
+        "X-PROFILE-ISOLATION",
+        "X-PROFILE-ISOLATION"
+      ]
+    },
+    {
+      "id": "STEP-109",
+      "order": 109,
+      "phase": "S09",
+      "package": "WP-055",
+      "kind": "IMPLEMENT",
+      "title": "事实候选和证据：实施/准备",
+      "action": "事实语义键/字典、提取/证据绑定、冲突与版本",
+      "engineering_predecessors": [
+        "STEP-106",
+        "STEP-092",
+        "STEP-032"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-110",
+      "order": 110,
+      "phase": "S09",
+      "package": "WP-055",
+      "kind": "VERIFY",
+      "title": "事实候选和证据：测试/验收/整改",
+      "action": "数字、日期、单位、主体、未知/估计、不同来源冲突",
+      "engineering_predecessors": [
+        "STEP-109"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-055-POS",
+        "TC-055-NEG",
+        "TC-055-MODEL-1"
+      ]
+    },
+    {
+      "id": "STEP-111",
+      "order": 111,
+      "phase": "S09",
+      "package": "WP-056",
+      "kind": "IMPLEMENT",
+      "title": "指标与事实快照：实施/准备",
+      "action": "确定性Decimal公式、口径/分母、确认/撤销、快照、依赖失效",
+      "engineering_predecessors": [
+        "STEP-110",
+        "STEP-106",
+        "STEP-046"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-112",
+      "order": 112,
+      "phase": "S09",
+      "package": "WP-056",
+      "kind": "VERIFY",
+      "title": "指标与事实快照：测试/验收/整改",
+      "action": "分母0、缺数据、单位不一致、冲突签核与撤销",
+      "engineering_predecessors": [
+        "STEP-111"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-056-POS",
+        "TC-056-NEG",
+        "TC-056-HUMAN-1",
+        "TC-056-SECURITY-2",
+        "M22-FUNC",
+        "M22-FUNC",
+        "M22-EDGE",
+        "M22-EDGE"
+      ]
+    },
+    {
+      "id": "STEP-113",
+      "order": 113,
+      "phase": "S09",
+      "package": "WP-057",
+      "kind": "IMPLEMENT",
+      "title": "材料提纲及生成：实施/准备",
+      "action": "MaterialIR、模板、outline、章节计划、版本与证据",
+      "engineering_predecessors": [
+        "STEP-112",
+        "STEP-090",
+        "STEP-106"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-114",
+      "order": 114,
+      "phase": "S09",
+      "package": "WP-057",
+      "kind": "VERIFY",
+      "title": "材料提纲及生成：测试/验收/整改",
+      "action": "缺事实、模型失败、长文分章、锁定章节/引用",
+      "engineering_predecessors": [
+        "STEP-113"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-057-POS",
+        "TC-057-NEG",
+        "TC-057-MODEL-1"
+      ]
+    },
+    {
+      "id": "STEP-115",
+      "order": 115,
+      "phase": "S09",
+      "package": "WP-058",
+      "kind": "IMPLEMENT",
+      "title": "编辑与候选补丁：实施/准备",
+      "action": "chapter CAS、base revision、diff、人工保存/锁、再生成",
+      "engineering_predecessors": [
+        "STEP-114",
+        "STEP-042"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-116",
+      "order": 116,
+      "phase": "S09",
+      "package": "WP-058",
+      "kind": "VERIFY",
+      "title": "编辑与候选补丁：测试/验收/整改",
+      "action": "并发编辑、迟到生成、不同章节修改、取消",
+      "engineering_predecessors": [
+        "STEP-115"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-058-POS",
+        "TC-058-NEG",
+        "TC-058-INTEGRATION-1",
+        "M23-FUNC",
+        "M23-FUNC",
+        "M23-EDGE",
+        "M23-EDGE",
+        "X-HUMAN-EDIT-CAS",
+        "X-HUMAN-EDIT-CAS"
+      ]
+    },
+    {
+      "id": "STEP-117",
+      "order": 117,
+      "phase": "S09",
+      "package": "WP-059",
+      "kind": "IMPLEMENT",
+      "title": "审核规则及独立确认：实施/准备",
+      "action": "确定性+外部语义审核、findings/级别/整改、签核digest与依赖活性",
+      "engineering_predecessors": [
+        "STEP-116",
+        "STEP-112",
+        "STEP-106"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-118",
+      "order": 118,
+      "phase": "S09",
+      "package": "WP-059",
+      "kind": "VERIFY",
+      "title": "审核规则及独立确认：测试/验收/整改",
+      "action": "阻断问题、模型假批准、制作人签核、重复/过期签、改稿复审",
+      "engineering_predecessors": [
+        "STEP-117"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-059-POS",
+        "TC-059-NEG",
+        "TC-059-MODEL-1",
+        "TC-059-HUMAN-2",
+        "TC-059-SECURITY-3",
+        "M24-FUNC",
+        "M24-FUNC",
+        "M24-EDGE",
+        "M24-EDGE"
+      ]
+    },
+    {
+      "id": "STEP-119",
+      "order": 119,
+      "phase": "S09",
+      "package": "WP-060",
+      "kind": "IMPLEMENT",
+      "title": "成果与正式发布：实施/准备",
+      "action": "MD/DOCX渲染、文件hash/版本、草稿标记、正式中央门禁、N08/N09/N18/N19",
+      "engineering_predecessors": [
+        "STEP-118",
+        "STEP-074",
+        "STEP-056"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-120",
+      "order": 120,
+      "phase": "S09",
+      "package": "WP-060",
+      "kind": "VERIFY",
+      "title": "成果与正式发布：测试/验收/整改",
+      "action": "删审核节点、撤权/旧签、文件打开/表格、重复生成/存储故障",
+      "engineering_predecessors": [
+        "STEP-119"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-060-POS",
+        "TC-060-NEG",
+        "TC-060-E2E-1",
+        "TC-060-SECURITY-2",
+        "M25-FUNC",
+        "M25-FUNC",
+        "M25-EDGE",
+        "M25-EDGE",
+        "X-FORMAL-GATE",
+        "X-FORMAL-GATE"
+      ]
+    },
+    {
+      "id": "STEP-121",
+      "order": 121,
+      "phase": "S10",
+      "package": "WP-061",
+      "kind": "IMPLEMENT",
+      "title": "智能工厂工作台及问答：实施/准备",
+      "action": "注册首批Agent及入口、profile，知识问答、资料提要/反馈接口",
+      "engineering_predecessors": [
+        "STEP-092",
+        "STEP-096",
+        "STEP-108"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-122",
+      "order": 122,
+      "phase": "S10",
+      "package": "WP-061",
+      "kind": "VERIFY",
+      "title": "智能工厂工作台及问答：测试/验收/整改",
+      "action": "销售/诊断用户授权可见、中文证据、真实model/KB条件验收",
+      "engineering_predecessors": [
+        "STEP-121"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-061-POS",
+        "TC-061-NEG",
+        "TC-061-MODEL-1",
+        "B01-E2E",
+        "B01-E2E",
+        "B02-E2E",
+        "B02-E2E"
+      ]
+    },
+    {
+      "id": "STEP-123",
+      "order": 123,
+      "phase": "S10",
+      "package": "WP-062",
+      "kind": "IMPLEMENT",
+      "title": "资料分析与事实确认：实施/准备",
+      "action": "资料上传→解析→分析→候选→人工事实确认，N06/N07/N08",
+      "engineering_predecessors": [
+        "STEP-110",
+        "STEP-112",
+        "STEP-076",
+        "STEP-122"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-124",
+      "order": 124,
+      "phase": "S10",
+      "package": "WP-062",
+      "kind": "VERIFY",
+      "title": "资料分析与事实确认：测试/验收/整改",
+      "action": "实际业务样本及虚构fixture分别验证，冲突及证据",
+      "engineering_predecessors": [
+        "STEP-123"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-062-POS",
+        "TC-062-NEG",
+        "TC-062-MODEL-1",
+        "TC-062-HUMAN-2",
+        "B05-E2E",
+        "B05-E2E"
+      ]
+    },
+    {
+      "id": "STEP-125",
+      "order": 125,
+      "phase": "S10",
+      "package": "WP-063",
+      "kind": "IMPLEMENT",
+      "title": "数字化诊断：实施/准备",
+      "action": "授权方法/范围、现状与评分候选、证据、问题清单、人工确认",
+      "engineering_predecessors": [
+        "STEP-124",
+        "STEP-072",
+        "STEP-106"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-126",
+      "order": 126,
+      "phase": "S10",
+      "package": "WP-063",
+      "kind": "VERIFY",
+      "title": "数字化诊断：测试/验收/整改",
+      "action": "真实专家确认方法及案例；缺证据、冲突、缺口",
+      "engineering_predecessors": [
+        "STEP-125"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-063-POS",
+        "TC-063-NEG",
+        "TC-063-HUMAN-1",
+        "B06-E2E",
+        "B06-E2E"
+      ]
+    },
+    {
+      "id": "STEP-127",
+      "order": 127,
+      "phase": "S10",
+      "package": "WP-064",
+      "kind": "IMPLEMENT",
+      "title": "建设规划及材料：实施/准备",
+      "action": "规划依赖/路线+诊断报告/建设方案/转型/申报/售前模板，提纲/章节/审核",
+      "engineering_predecessors": [
+        "STEP-126",
+        "STEP-114",
+        "STEP-116",
+        "STEP-118"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-128",
+      "order": 128,
+      "phase": "S10",
+      "package": "WP-064",
+      "kind": "VERIFY",
+      "title": "建设规划及材料：测试/验收/整改",
+      "action": "同项目版本、手工修稿、假设、需要批准的标准、专业人审",
+      "engineering_predecessors": [
+        "STEP-127"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-064-POS",
+        "TC-064-NEG",
+        "TC-064-HUMAN-1",
+        "B07-E2E",
+        "B07-E2E",
+        "B08-E2E",
+        "B08-E2E",
+        "B09-E2E",
+        "B09-E2E"
+      ]
+    },
+    {
+      "id": "STEP-129",
+      "order": 129,
+      "phase": "S10",
+      "package": "WP-065",
+      "kind": "IMPLEMENT",
+      "title": "协同工作流与交付：实施/准备",
+      "action": "完整固定/混合模板、所有N01–20执行器启用、编排发布、拆分Agent、人工签核→成果",
+      "engineering_predecessors": [
+        "STEP-128",
+        "STEP-120",
+        "STEP-072",
+        "STEP-060",
+        "STEP-102"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-130",
+      "order": 130,
+      "phase": "S10",
+      "package": "WP-065",
+      "kind": "VERIFY",
+      "title": "协同工作流与交付：测试/验收/整改",
+      "action": "图20节点逐节点及组合；父子恢复、formal gate、完整流程真实集成",
+      "engineering_predecessors": [
+        "STEP-129"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-065-POS",
+        "TC-065-NEG",
+        "TC-065-E2E-1",
+        "TC-065-MODEL-2",
+        "TC-065-HUMAN-3",
+        "TC-065-SECURITY-4",
+        "TC-065-RECOVERY-5",
+        "B10-E2E",
+        "B10-E2E",
+        "B14-E2E",
+        "B14-E2E",
+        "B15-E2E",
+        "B15-E2E",
+        "N01-EXEC",
+        "N01-EXEC",
+        "N02-EXEC",
+        "N02-EXEC",
+        "N03-EXEC",
+        "N03-EXEC",
+        "N04-EXEC",
+        "N04-EXEC",
+        "N05-EXEC",
+        "N05-EXEC",
+        "N06-EXEC",
+        "N06-EXEC",
+        "N07-EXEC",
+        "N07-EXEC",
+        "N08-EXEC",
+        "N08-EXEC",
+        "N09-EXEC",
+        "N09-EXEC",
+        "N10-EXEC",
+        "N10-EXEC",
+        "N11-EXEC",
+        "N11-EXEC",
+        "N12-EXEC",
+        "N12-EXEC",
+        "N13-EXEC",
+        "N13-EXEC",
+        "N14-EXEC",
+        "N14-EXEC",
+        "N15-EXEC",
+        "N15-EXEC",
+        "N16-EXEC",
+        "N16-EXEC",
+        "N17-EXEC",
+        "N17-EXEC",
+        "N18-EXEC",
+        "N18-EXEC",
+        "N19-EXEC",
+        "N19-EXEC",
+        "N20-EXEC",
+        "N20-EXEC"
+      ]
+    },
+    {
+      "id": "STEP-131",
+      "order": 131,
+      "phase": "S10",
+      "package": "WP-066",
+      "kind": "IMPLEMENT",
+      "title": "经验沉淀与跨域联调：实施/准备",
+      "action": "纠错→候选评价→批准资产、REST/OpenAPI/SSE和上游身份/接口联调",
+      "engineering_predecessors": [
+        "STEP-130",
+        "STEP-096",
+        "STEP-108"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-132",
+      "order": 132,
+      "phase": "S10",
+      "package": "WP-066",
+      "kind": "VERIFY",
+      "title": "经验沉淀与跨域联调：测试/验收/整改",
+      "action": "真实Java调用方授权验；双Agent共享与隔离；业务8能力E2E",
+      "engineering_predecessors": [
+        "STEP-131"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-066-POS",
+        "TC-066-NEG",
+        "TC-066-E2E-1"
+      ]
+    },
+    {
+      "id": "STEP-133",
+      "order": 133,
+      "phase": "S11",
+      "package": "WP-067",
+      "kind": "IMPLEMENT",
+      "title": "评测集及指标执行器：实施/准备",
+      "action": "版本化dataset、按客户/文档族拆分、标注/复核、指标分母与断言",
+      "engineering_predecessors": [
+        "STEP-010",
+        "STEP-132"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-134",
+      "order": 134,
+      "phase": "S11",
+      "package": "WP-067",
+      "kind": "VERIFY",
+      "title": "评测集及指标执行器：测试/验收/整改",
+      "action": "零分母、重复案例、泄漏holdout、评测错误、离线golden",
+      "engineering_predecessors": [
+        "STEP-133"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-067-POS",
+        "TC-067-NEG",
+        "TC-067-HUMAN-1"
+      ]
+    },
+    {
+      "id": "STEP-135",
+      "order": 135,
+      "phase": "S11",
+      "package": "WP-068",
+      "kind": "IMPLEMENT",
+      "title": "真实模型与质量实验：实施/准备",
+      "action": "固定manifest、真实LLM/embedding/rerank重复、独立Judge校准、各Agent实验",
+      "engineering_predecessors": [
+        "STEP-134",
+        "STEP-034",
+        "STEP-130"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-136",
+      "order": 136,
+      "phase": "S11",
+      "package": "WP-068",
+      "kind": "VERIFY",
+      "title": "真实模型与质量实验：测试/验收/整改",
+      "action": "知识段/事实/材料/协同/安全回归，基线比较；真实provider许可",
+      "engineering_predecessors": [
+        "STEP-135"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-068-POS",
+        "TC-068-NEG",
+        "TC-068-MODEL-1",
+        "TC-068-HUMAN-2",
+        "M26-FUNC",
+        "M26-FUNC",
+        "M26-EDGE",
+        "M26-EDGE"
+      ]
+    },
+    {
+      "id": "STEP-137",
+      "order": 137,
+      "phase": "S11",
+      "package": "WP-069",
+      "kind": "IMPLEMENT",
+      "title": "安全专项及回归：实施/准备",
+      "action": "对抗测试、外发网络、隔离、注入、审批、供应链、权限恢复、模型停用",
+      "engineering_predecessors": [
+        "STEP-132",
+        "STEP-134",
+        "STEP-028"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-138",
+      "order": 138,
+      "phase": "S11",
+      "package": "WP-069",
+      "kind": "VERIFY",
+      "title": "安全专项及回归：测试/验收/整改",
+      "action": "可控环境注入攻击、撤权/备份恢复、权限与数据篡改",
+      "engineering_predecessors": [
+        "STEP-137"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-069-POS",
+        "TC-069-NEG",
+        "TC-069-SECURITY-1",
+        "X-EXTERNAL-EGRESS",
+        "X-EXTERNAL-EGRESS"
+      ]
+    },
+    {
+      "id": "STEP-139",
+      "order": 139,
+      "phase": "S11",
+      "package": "WP-070",
+      "kind": "IMPLEMENT",
+      "title": "容量及可靠性：实施/准备",
+      "action": "活动并发、队列背压、API/SSE/检索/索引、成本、恢复容量脚本",
+      "engineering_predecessors": [
+        "STEP-130",
+        "STEP-024",
+        "STEP-030",
+        "STEP-042",
+        "STEP-134"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-140",
+      "order": 140,
+      "phase": "S11",
+      "package": "WP-070",
+      "kind": "VERIFY",
+      "title": "容量及可靠性：测试/验收/整改",
+      "action": "批准环境负载/长稳/故障注入，P95/P99/错误率、资源",
+      "engineering_predecessors": [
+        "STEP-139"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-070-POS",
+        "TC-070-NEG",
+        "TC-070-PERFORMANCE-1",
+        "TC-070-RECOVERY-2"
+      ]
+    },
+    {
+      "id": "STEP-141",
+      "order": 141,
+      "phase": "S11",
+      "package": "WP-071",
+      "kind": "IMPLEMENT",
+      "title": "监控与故障手册：实施/准备",
+      "action": "dashboard、告警规则、告警责任、trace定位、对账/漂移/成本、安全事故runbook",
+      "engineering_predecessors": [
+        "STEP-140",
+        "STEP-024",
+        "STEP-084",
+        "STEP-096"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-142",
+      "order": 142,
+      "phase": "S11",
+      "package": "WP-071",
+      "kind": "VERIFY",
+      "title": "监控与故障手册：测试/验收/整改",
+      "action": "触发队列、provider、索引、费用、权限、死信告警；恢复演练",
+      "engineering_predecessors": [
+        "STEP-141"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-071-POS",
+        "TC-071-NEG",
+        "TC-071-INTEGRATION-1",
+        "M27-FUNC",
+        "M27-FUNC",
+        "M27-EDGE",
+        "M27-EDGE",
+        "B17-E2E",
+        "B17-E2E"
+      ]
+    },
+    {
+      "id": "STEP-143",
+      "order": 143,
+      "phase": "S11",
+      "package": "WP-072",
+      "kind": "IMPLEMENT",
+      "title": "发布质量及整改：实施/准备",
+      "action": "聚合当前commit真实证据、公共能力回归、灰度/回滚演练、缺陷闭环",
+      "engineering_predecessors": [
+        "STEP-136",
+        "STEP-138",
+        "STEP-140",
+        "STEP-142"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-144",
+      "order": 144,
+      "phase": "S11",
+      "package": "WP-072",
+      "kind": "VERIFY",
+      "title": "发布质量及整改：测试/验收/整改",
+      "action": "重跑受影响case，证据失效判定，门禁工具失败fixture",
+      "engineering_predecessors": [
+        "STEP-143"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-072-POS",
+        "TC-072-NEG",
+        "TC-072-AUDIT-1",
+        "B18-E2E",
+        "B18-E2E"
+      ]
+    },
+    {
+      "id": "STEP-145",
+      "order": 145,
+      "phase": "S12",
+      "package": "WP-073",
+      "kind": "IMPLEMENT",
+      "title": "可部署制品：实施/准备",
+      "action": "非root镜像、构建锁/SBOM、env分离、迁移脚本、密钥和出口策略、部署说明",
+      "engineering_predecessors": [
+        "STEP-144",
+        "STEP-022"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-146",
+      "order": 146,
+      "phase": "S12",
+      "package": "WP-073",
+      "kind": "VERIFY",
+      "title": "可部署制品：测试/验收/整改",
+      "action": "staging部署/重启、健康、外部策略验证、可回滚版本",
+      "engineering_predecessors": [
+        "STEP-145"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-073-POS",
+        "TC-073-NEG",
+        "TC-073-INTEGRATION-1"
+      ]
+    },
+    {
+      "id": "STEP-147",
+      "order": 147,
+      "phase": "S12",
+      "package": "WP-074",
+      "kind": "IMPLEMENT",
+      "title": "备份灾备及回滚：实施/准备",
+      "action": "PG/对象备份、一致性校验、恢复隔离、重放撤销/删除、索引重建",
+      "engineering_predecessors": [
+        "STEP-146",
+        "STEP-084",
+        "STEP-096",
+        "STEP-120"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-148",
+      "order": 148,
+      "phase": "S12",
+      "package": "WP-074",
+      "kind": "VERIFY",
+      "title": "备份灾备及回滚：测试/验收/整改",
+      "action": "真实staging restore、回滚、RPO/RTO测量、旧权限拒绝",
+      "engineering_predecessors": [
+        "STEP-147"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-074-POS",
+        "TC-074-NEG",
+        "TC-074-RECOVERY-1",
+        "X-RESTORE-REVOKE",
+        "X-RESTORE-REVOKE"
+      ]
+    },
+    {
+      "id": "STEP-149",
+      "order": 149,
+      "phase": "S12",
+      "package": "WP-075",
+      "kind": "AUDIT_OR_PREP",
+      "title": "技术与业务准入：实施/准备",
+      "action": "汇总技术门禁、真实API/上游/数据/专业验证、运营准备、未闭缺陷及风险",
+      "engineering_predecessors": [
+        "STEP-148",
+        "STEP-144"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-150",
+      "order": 150,
+      "phase": "S12",
+      "package": "WP-075",
+      "kind": "VERIFY",
+      "title": "技术与业务准入：测试/验收/整改",
+      "action": "核实证据当前commit/manifest，独立验收、模拟审批流程",
+      "engineering_predecessors": [
+        "STEP-149"
+      ],
+      "verification_gates": [],
+      "cases": [
+        "TC-075-POS",
+        "TC-075-NEG",
+        "TC-075-AUDIT-1"
+      ]
+    },
+    {
+      "id": "STEP-151",
+      "order": 151,
+      "phase": "S12",
+      "package": "WP-076",
+      "kind": "AUDIT_OR_PREP",
+      "title": "试点批准：实施/准备",
+      "action": "提交明确客户/用户/数据/期限/安全/容量/回退/业务指标试点方案",
+      "engineering_predecessors": [
+        "STEP-150"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-152",
+      "order": 152,
+      "phase": "S12",
+      "package": "WP-076",
+      "kind": "VERIFY",
+      "title": "试点批准：测试/验收/整改",
+      "action": "取得实际负责人审批及授权凭证，核验有效期和版本",
+      "engineering_predecessors": [
+        "STEP-151"
+      ],
+      "verification_gates": [
+        "G-TECH",
+        "IN11"
+      ],
+      "cases": [
+        "TC-076-POS",
+        "TC-076-NEG",
+        "TC-076-APPROVAL-1"
+      ]
+    },
+    {
+      "id": "STEP-153",
+      "order": 153,
+      "phase": "S12",
+      "package": "WP-077",
+      "kind": "AUDIT_OR_PREP",
+      "title": "真实试点及复盘：实施/准备",
+      "action": "在批准窗口执行实际业务流程，记录使用反馈、人审、效率和故障",
+      "engineering_predecessors": [
+        "STEP-152"
+      ],
+      "verification_gates": [
+        "G-PILOT-AUTH",
+        "IN11"
+      ],
+      "cases": []
+    },
+    {
+      "id": "STEP-154",
+      "order": 154,
+      "phase": "S12",
+      "package": "WP-077",
+      "kind": "VERIFY",
+      "title": "真实试点及复盘：测试/验收/整改",
+      "action": "业务真实样本/指标统计、缺陷整改复测、回滚或再审批",
+      "engineering_predecessors": [
+        "STEP-153"
+      ],
+      "verification_gates": [
+        "G-PILOT-AUTH",
+        "IN12"
+      ],
+      "cases": [
+        "TC-077-POS",
+        "TC-077-NEG",
+        "TC-077-HUMAN-1"
+      ]
+    },
+    {
+      "id": "STEP-155",
+      "order": 155,
+      "phase": "S12",
+      "package": "WP-078",
+      "kind": "AUDIT_OR_PREP",
+      "title": "正式生产批准与移交：实施/准备",
+      "action": "真实试点通过、版本清单、运行值班、风险、变更计划、签核、移交",
+      "engineering_predecessors": [
+        "STEP-154"
+      ],
+      "verification_gates": [],
+      "cases": []
+    },
+    {
+      "id": "STEP-156",
+      "order": 156,
+      "phase": "S12",
+      "package": "WP-078",
+      "kind": "VERIFY",
+      "title": "正式生产批准与移交：测试/验收/整改",
+      "action": "取得独立生产发布许可；实际部署仅明确指令，验收上线观察",
+      "engineering_predecessors": [
+        "STEP-155"
+      ],
+      "verification_gates": [
+        "G-PILOT-RESULT",
+        "IN13"
+      ],
+      "cases": [
+        "TC-078-POS",
+        "TC-078-NEG",
+        "TC-078-APPROVAL-1"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "G-S00-E",
+      "kind": "ENGINEERING",
+      "packages": [
+        "WP-001",
+        "WP-002",
+        "WP-003",
+        "WP-004",
+        "WP-005",
+        "WP-006"
+      ],
+      "required_cases": [
+        "TC-001-POS",
+        "TC-001-NEG",
+        "TC-002-POS",
+        "TC-002-NEG",
+        "TC-002-INTEGRATION-1",
+        "TC-003-POS",
+        "TC-003-NEG",
+        "TC-004-POS",
+        "TC-004-NEG",
+        "TC-005-POS",
+        "TC-005-NEG",
+        "TC-006-POS",
+        "TC-006-NEG"
+      ],
+      "predecessor_gates": []
+    },
+    {
+      "id": "G-S01-E",
+      "kind": "ENGINEERING",
+      "packages": [
+        "WP-007",
+        "WP-008",
+        "WP-009",
+        "WP-010",
+        "WP-011",
+        "WP-012"
+      ],
+      "required_cases": [
+        "TC-007-POS",
+        "TC-007-NEG",
+        "TC-008-POS",
+        "TC-008-NEG",
+        "TC-009-POS",
+        "TC-009-NEG",
+        "TC-009-INTEGRATION-1",
+        "TC-010-POS",
+        "TC-010-NEG",
+        "TC-010-INTEGRATION-1",
+        "TC-011-POS",
+        "TC-011-NEG",
+        "TC-012-POS",
+        "TC-012-NEG",
+        "TC-012-INTEGRATION-1"
+      ],
+      "predecessor_gates": []
+    },
+    {
+      "id": "G-S02-E",
+      "kind": "ENGINEERING",
+      "packages": [
+        "WP-013",
+        "WP-014",
+        "WP-015",
+        "WP-016",
+        "WP-017",
+        "WP-018"
+      ],
+      "required_cases": [
+        "TC-013-POS",
+        "TC-013-NEG",
+        "TC-013-INTEGRATION-1",
+        "TC-013-SECURITY-2",
+        "TC-014-POS",
+        "TC-014-NEG",
+        "TC-014-SECURITY-1",
+        "TC-015-POS",
+        "TC-015-NEG",
+        "TC-015-INTEGRATION-1",
+        "TC-016-POS",
+        "TC-016-NEG",
+        "TC-016-SECURITY-2",
+        "TC-017-POS",
+        "TC-017-NEG",
+        "TC-017-INTEGRATION-2",
+        "TC-018-POS",
+        "TC-018-NEG",
+        "TC-018-INTEGRATION-1",
+        "TC-018-SECURITY-2",
+        "M01-FUNC",
+        "M01-EDGE",
+        "M02-FUNC",
+        "M02-EDGE",
+        "M03-FUNC",
+        "M03-EDGE",
+        "M04-FUNC",
+        "M04-EDGE"
+      ],
+      "predecessor_gates": []
+    },
+    {
+      "id": "G-S03-E",
+      "kind": "ENGINEERING",
+      "packages": [
+        "WP-019",
+        "WP-020",
+        "WP-021",
+        "WP-022",
+        "WP-023",
+        "WP-024"
+      ],
+      "required_cases": [
+        "TC-019-POS",
+        "TC-019-NEG",
+        "TC-019-INTEGRATION-1",
+        "TC-020-POS",
+        "TC-020-NEG",
+        "TC-020-INTEGRATION-1",
+        "TC-021-POS",
+        "TC-021-NEG",
+        "TC-021-RECOVERY-1",
+        "TC-022-POS",
+        "TC-022-NEG",
+        "TC-022-CONTRACT-1",
+        "TC-023-POS",
+        "TC-023-NEG",
+        "TC-023-INTEGRATION-1",
+        "TC-023-SECURITY-2",
+        "TC-024-POS",
+        "TC-024-NEG",
+        "TC-024-E2E-1",
+        "M05-FUNC",
+        "M05-EDGE",
+        "M06-FUNC",
+        "M06-EDGE",
+        "M09-FUNC",
+        "M09-EDGE",
+        "B12-E2E",
+        "X-FENCE-LATE",
+        "X-EFFECT-UNKNOWN",
+        "X-SSE-REVOKE"
+      ],
+      "predecessor_gates": []
+    },
+    {
+      "id": "G-S04-E",
+      "kind": "ENGINEERING",
+      "packages": [
+        "WP-025",
+        "WP-026",
+        "WP-027",
+        "WP-028",
+        "WP-029",
+        "WP-030"
+      ],
+      "required_cases": [
+        "TC-025-POS",
+        "TC-025-NEG",
+        "TC-025-CONTRACT-1",
+        "TC-026-POS",
+        "TC-026-NEG",
+        "TC-026-SECURITY-1",
+        "TC-027-POS",
+        "TC-027-NEG",
+        "TC-027-INTEGRATION-1",
+        "TC-028-POS",
+        "TC-028-NEG",
+        "TC-028-RECOVERY-1",
+        "TC-029-POS",
+        "TC-029-NEG",
+        "TC-029-SECURITY-1",
+        "TC-030-POS",
+        "TC-030-NEG",
+        "TC-030-E2E-1",
+        "TC-030-RECOVERY-2",
+        "M07-FUNC",
+        "M07-EDGE",
+        "M08-FUNC",
+        "M08-EDGE",
+        "X-DSL-INJECT",
+        "X-GRAPH-CYCLE",
+        "X-MERGE-SKIP"
+      ],
+      "predecessor_gates": []
+    },
+    {
+      "id": "G-S05-E",
+      "kind": "ENGINEERING",
+      "packages": [
+        "WP-031",
+        "WP-032",
+        "WP-033",
+        "WP-034",
+        "WP-035",
+        "WP-036"
+      ],
+      "required_cases": [
+        "TC-031-POS",
+        "TC-031-NEG",
+        "TC-031-SECURITY-1",
+        "TC-032-POS",
+        "TC-032-NEG",
+        "TC-032-INTEGRATION-1",
+        "TC-032-SECURITY-2",
+        "TC-033-POS",
+        "TC-033-NEG",
+        "TC-033-SECURITY-1",
+        "TC-034-POS",
+        "TC-034-NEG",
+        "TC-034-RECOVERY-1",
+        "TC-035-POS",
+        "TC-035-NEG",
+        "TC-035-E2E-1",
+        "TC-036-POS",
+        "TC-036-NEG",
+        "TC-036-E2E-1",
+        "TC-036-SECURITY-3",
+        "M10-FUNC",
+        "M10-EDGE",
+        "X-REPLAN-BOUNDS"
+      ],
+      "predecessor_gates": []
+    },
+    {
+      "id": "G-S06-E",
+      "kind": "ENGINEERING",
+      "packages": [
+        "WP-037",
+        "WP-038",
+        "WP-039",
+        "WP-040",
+        "WP-041",
+        "WP-042"
+      ],
+      "required_cases": [
+        "TC-037-POS",
+        "TC-037-NEG",
+        "TC-037-SECURITY-1",
+        "TC-037-INTEGRATION-2",
+        "TC-038-POS",
+        "TC-038-NEG",
+        "TC-038-INTEGRATION-1",
+        "TC-039-POS",
+        "TC-039-NEG",
+        "TC-040-POS",
+        "TC-040-NEG",
+        "TC-041-POS",
+        "TC-041-NEG",
+        "TC-041-INTEGRATION-1",
+        "TC-042-POS",
+        "TC-042-NEG",
+        "TC-042-RECOVERY-1",
+        "TC-042-SECURITY-2",
+        "M11-FUNC",
+        "M11-EDGE",
+        "M12-FUNC",
+        "M12-EDGE",
+        "M13-FUNC",
+        "M13-EDGE",
+        "M14-FUNC",
+        "M14-EDGE",
+        "M15-FUNC",
+        "M15-EDGE",
+        "B03-E2E",
+        "B04-E2E",
+        "X-RECONCILE-PAGES",
+        "X-TOMBSTONE"
+      ],
+      "predecessor_gates": []
+    },
+    {
+      "id": "G-S07-E",
+      "kind": "ENGINEERING",
+      "packages": [
+        "WP-043",
+        "WP-044",
+        "WP-045",
+        "WP-046",
+        "WP-047",
+        "WP-048"
+      ],
+      "required_cases": [
+        "TC-043-POS",
+        "TC-043-NEG",
+        "TC-043-INTEGRATION-1",
+        "TC-044-POS",
+        "TC-044-NEG",
+        "TC-044-SECURITY-2",
+        "TC-045-POS",
+        "TC-045-NEG",
+        "TC-046-POS",
+        "TC-046-NEG",
+        "TC-046-SECURITY-2",
+        "TC-047-POS",
+        "TC-047-NEG",
+        "TC-047-SECURITY-2",
+        "TC-048-POS",
+        "TC-048-NEG",
+        "TC-048-RECOVERY-1",
+        "TC-048-SECURITY-2",
+        "M16-FUNC",
+        "M16-EDGE",
+        "M17-FUNC",
+        "M17-EDGE",
+        "M18-FUNC",
+        "M18-EDGE",
+        "X-PARENT-ACL",
+        "X-MEMORY-DELETE"
+      ],
+      "predecessor_gates": []
+    },
+    {
+      "id": "G-S08-E",
+      "kind": "ENGINEERING",
+      "packages": [
+        "WP-049",
+        "WP-050",
+        "WP-051",
+        "WP-052",
+        "WP-053",
+        "WP-054"
+      ],
+      "required_cases": [
+        "TC-049-POS",
+        "TC-049-NEG",
+        "TC-049-CONTRACT-1",
+        "TC-050-POS",
+        "TC-050-NEG",
+        "TC-050-SECURITY-1",
+        "TC-051-POS",
+        "TC-051-NEG",
+        "TC-051-INTEGRATION-1",
+        "TC-052-POS",
+        "TC-052-NEG",
+        "TC-052-INTEGRATION-1",
+        "TC-053-POS",
+        "TC-053-NEG",
+        "TC-054-POS",
+        "TC-054-NEG",
+        "TC-054-E2E-1",
+        "TC-054-SECURITY-2",
+        "M19-FUNC",
+        "M19-EDGE",
+        "M20-FUNC",
+        "M20-EDGE",
+        "M21-FUNC",
+        "M21-EDGE",
+        "B11-E2E",
+        "B13-E2E",
+        "B16-E2E",
+        "X-PROFILE-ISOLATION"
+      ],
+      "predecessor_gates": []
+    },
+    {
+      "id": "G-S09-E",
+      "kind": "ENGINEERING",
+      "packages": [
+        "WP-055",
+        "WP-056",
+        "WP-057",
+        "WP-058",
+        "WP-059",
+        "WP-060"
+      ],
+      "required_cases": [
+        "TC-055-POS",
+        "TC-055-NEG",
+        "TC-056-POS",
+        "TC-056-NEG",
+        "TC-056-SECURITY-2",
+        "TC-057-POS",
+        "TC-057-NEG",
+        "TC-058-POS",
+        "TC-058-NEG",
+        "TC-058-INTEGRATION-1",
+        "TC-059-POS",
+        "TC-059-NEG",
+        "TC-059-SECURITY-3",
+        "TC-060-POS",
+        "TC-060-NEG",
+        "TC-060-E2E-1",
+        "TC-060-SECURITY-2",
+        "M22-FUNC",
+        "M22-EDGE",
+        "M23-FUNC",
+        "M23-EDGE",
+        "M24-FUNC",
+        "M24-EDGE",
+        "M25-FUNC",
+        "M25-EDGE",
+        "X-HUMAN-EDIT-CAS",
+        "X-FORMAL-GATE"
+      ],
+      "predecessor_gates": []
+    },
+    {
+      "id": "G-S10-E",
+      "kind": "ENGINEERING",
+      "packages": [
+        "WP-061",
+        "WP-062",
+        "WP-063",
+        "WP-064",
+        "WP-065",
+        "WP-066"
+      ],
+      "required_cases": [
+        "TC-061-POS",
+        "TC-061-NEG",
+        "TC-062-POS",
+        "TC-062-NEG",
+        "TC-063-POS",
+        "TC-063-NEG",
+        "TC-064-POS",
+        "TC-064-NEG",
+        "TC-065-POS",
+        "TC-065-NEG",
+        "TC-065-E2E-1",
+        "TC-065-SECURITY-4",
+        "TC-065-RECOVERY-5",
+        "TC-066-POS",
+        "TC-066-NEG",
+        "B01-E2E",
+        "B02-E2E",
+        "B05-E2E",
+        "B06-E2E",
+        "B07-E2E",
+        "B08-E2E",
+        "B09-E2E",
+        "B10-E2E",
+        "B14-E2E",
+        "B15-E2E",
+        "N01-EXEC",
+        "N02-EXEC",
+        "N03-EXEC",
+        "N04-EXEC",
+        "N05-EXEC",
+        "N06-EXEC",
+        "N07-EXEC",
+        "N08-EXEC",
+        "N09-EXEC",
+        "N10-EXEC",
+        "N11-EXEC",
+        "N12-EXEC",
+        "N13-EXEC",
+        "N14-EXEC",
+        "N15-EXEC",
+        "N16-EXEC",
+        "N17-EXEC",
+        "N18-EXEC",
+        "N19-EXEC",
+        "N20-EXEC"
+      ],
+      "predecessor_gates": []
+    },
+    {
+      "id": "G-S11-E",
+      "kind": "ENGINEERING",
+      "packages": [
+        "WP-067",
+        "WP-068",
+        "WP-069",
+        "WP-070",
+        "WP-071",
+        "WP-072"
+      ],
+      "required_cases": [
+        "TC-067-POS",
+        "TC-067-NEG",
+        "TC-068-POS",
+        "TC-068-NEG",
+        "TC-069-POS",
+        "TC-069-NEG",
+        "TC-069-SECURITY-1",
+        "TC-070-POS",
+        "TC-070-NEG",
+        "TC-070-RECOVERY-2",
+        "TC-071-POS",
+        "TC-071-NEG",
+        "TC-072-POS",
+        "TC-072-NEG",
+        "TC-072-AUDIT-1",
+        "M26-FUNC",
+        "M26-EDGE",
+        "M27-FUNC",
+        "M27-EDGE",
+        "B17-E2E",
+        "B18-E2E",
+        "X-EXTERNAL-EGRESS"
+      ],
+      "predecessor_gates": []
+    },
+    {
+      "id": "G-S12-E",
+      "kind": "ENGINEERING",
+      "packages": [
+        "WP-073",
+        "WP-074",
+        "WP-075",
+        "WP-076",
+        "WP-077",
+        "WP-078"
+      ],
+      "required_cases": [
+        "TC-073-POS",
+        "TC-073-NEG",
+        "TC-074-POS",
+        "TC-074-NEG",
+        "TC-075-POS",
+        "TC-075-NEG",
+        "TC-075-AUDIT-1",
+        "TC-076-POS",
+        "TC-076-NEG",
+        "TC-077-POS",
+        "TC-077-NEG",
+        "TC-078-POS",
+        "TC-078-NEG",
+        "X-RESTORE-REVOKE"
+      ],
+      "predecessor_gates": []
+    },
+    {
+      "id": "G-TECH",
+      "kind": "TECHNICAL_ADMISSION",
+      "packages": [
+        "WP-001",
+        "WP-002",
+        "WP-003",
+        "WP-004",
+        "WP-005",
+        "WP-006",
+        "WP-007",
+        "WP-008",
+        "WP-009",
+        "WP-010",
+        "WP-011",
+        "WP-012",
+        "WP-013",
+        "WP-014",
+        "WP-015",
+        "WP-016",
+        "WP-017",
+        "WP-018",
+        "WP-019",
+        "WP-020",
+        "WP-021",
+        "WP-022",
+        "WP-023",
+        "WP-024",
+        "WP-025",
+        "WP-026",
+        "WP-027",
+        "WP-028",
+        "WP-029",
+        "WP-030",
+        "WP-031",
+        "WP-032",
+        "WP-033",
+        "WP-034",
+        "WP-035",
+        "WP-036",
+        "WP-037",
+        "WP-038",
+        "WP-039",
+        "WP-040",
+        "WP-041",
+        "WP-042",
+        "WP-043",
+        "WP-044",
+        "WP-045",
+        "WP-046",
+        "WP-047",
+        "WP-048",
+        "WP-049",
+        "WP-050",
+        "WP-051",
+        "WP-052",
+        "WP-053",
+        "WP-054",
+        "WP-055",
+        "WP-056",
+        "WP-057",
+        "WP-058",
+        "WP-059",
+        "WP-060",
+        "WP-061",
+        "WP-062",
+        "WP-063",
+        "WP-064",
+        "WP-065",
+        "WP-066",
+        "WP-067",
+        "WP-068",
+        "WP-069",
+        "WP-070",
+        "WP-071",
+        "WP-072",
+        "WP-073",
+        "WP-074",
+        "WP-075"
+      ],
+      "required_cases": [
+        "TC-001-POS",
+        "TC-001-NEG",
+        "TC-002-POS",
+        "TC-002-NEG",
+        "TC-002-INTEGRATION-1",
+        "TC-003-POS",
+        "TC-003-NEG",
+        "TC-004-POS",
+        "TC-004-NEG",
+        "TC-005-POS",
+        "TC-005-NEG",
+        "TC-006-POS",
+        "TC-006-NEG",
+        "TC-007-POS",
+        "TC-007-NEG",
+        "TC-008-POS",
+        "TC-008-NEG",
+        "TC-009-POS",
+        "TC-009-NEG",
+        "TC-009-INTEGRATION-1",
+        "TC-010-POS",
+        "TC-010-NEG",
+        "TC-010-INTEGRATION-1",
+        "TC-011-POS",
+        "TC-011-NEG",
+        "TC-012-POS",
+        "TC-012-NEG",
+        "TC-012-INTEGRATION-1",
+        "TC-013-POS",
+        "TC-013-NEG",
+        "TC-013-INTEGRATION-1",
+        "TC-013-SECURITY-2",
+        "TC-013-E2E-3",
+        "TC-014-POS",
+        "TC-014-NEG",
+        "TC-014-SECURITY-1",
+        "TC-015-POS",
+        "TC-015-NEG",
+        "TC-015-INTEGRATION-1",
+        "TC-016-POS",
+        "TC-016-NEG",
+        "TC-016-MODEL-1",
+        "TC-016-SECURITY-2",
+        "TC-017-POS",
+        "TC-017-NEG",
+        "TC-017-MODEL-1",
+        "TC-017-INTEGRATION-2",
+        "TC-018-POS",
+        "TC-018-NEG",
+        "TC-018-INTEGRATION-1",
+        "TC-018-SECURITY-2",
+        "TC-019-POS",
+        "TC-019-NEG",
+        "TC-019-INTEGRATION-1",
+        "TC-020-POS",
+        "TC-020-NEG",
+        "TC-020-INTEGRATION-1",
+        "TC-021-POS",
+        "TC-021-NEG",
+        "TC-021-RECOVERY-1",
+        "TC-022-POS",
+        "TC-022-NEG",
+        "TC-022-CONTRACT-1",
+        "TC-023-POS",
+        "TC-023-NEG",
+        "TC-023-INTEGRATION-1",
+        "TC-023-SECURITY-2",
+        "TC-024-POS",
+        "TC-024-NEG",
+        "TC-024-E2E-1",
+        "TC-024-MODEL-2",
+        "TC-025-POS",
+        "TC-025-NEG",
+        "TC-025-CONTRACT-1",
+        "TC-026-POS",
+        "TC-026-NEG",
+        "TC-026-SECURITY-1",
+        "TC-027-POS",
+        "TC-027-NEG",
+        "TC-027-INTEGRATION-1",
+        "TC-028-POS",
+        "TC-028-NEG",
+        "TC-028-RECOVERY-1",
+        "TC-029-POS",
+        "TC-029-NEG",
+        "TC-029-SECURITY-1",
+        "TC-029-MODEL-2",
+        "TC-030-POS",
+        "TC-030-NEG",
+        "TC-030-E2E-1",
+        "TC-030-RECOVERY-2",
+        "TC-031-POS",
+        "TC-031-NEG",
+        "TC-031-SECURITY-1",
+        "TC-032-POS",
+        "TC-032-NEG",
+        "TC-032-INTEGRATION-1",
+        "TC-032-SECURITY-2",
+        "TC-033-POS",
+        "TC-033-NEG",
+        "TC-033-SECURITY-1",
+        "TC-034-POS",
+        "TC-034-NEG",
+        "TC-034-RECOVERY-1",
+        "TC-035-POS",
+        "TC-035-NEG",
+        "TC-035-E2E-1",
+        "TC-036-POS",
+        "TC-036-NEG",
+        "TC-036-E2E-1",
+        "TC-036-MODEL-2",
+        "TC-036-SECURITY-3",
+        "TC-037-POS",
+        "TC-037-NEG",
+        "TC-037-SECURITY-1",
+        "TC-037-INTEGRATION-2",
+        "TC-038-POS",
+        "TC-038-NEG",
+        "TC-038-INTEGRATION-1",
+        "TC-038-HUMAN-2",
+        "TC-039-POS",
+        "TC-039-NEG",
+        "TC-039-HUMAN-1",
+        "TC-040-POS",
+        "TC-040-NEG",
+        "TC-040-HUMAN-1",
+        "TC-041-POS",
+        "TC-041-NEG",
+        "TC-041-INTEGRATION-1",
+        "TC-041-MODEL-2",
+        "TC-042-POS",
+        "TC-042-NEG",
+        "TC-042-RECOVERY-1",
+        "TC-042-SECURITY-2",
+        "TC-043-POS",
+        "TC-043-NEG",
+        "TC-043-INTEGRATION-1",
+        "TC-043-MODEL-2",
+        "TC-044-POS",
+        "TC-044-NEG",
+        "TC-044-MODEL-1",
+        "TC-044-SECURITY-2",
+        "TC-045-POS",
+        "TC-045-NEG",
+        "TC-045-MODEL-1",
+        "TC-046-POS",
+        "TC-046-NEG",
+        "TC-046-MODEL-1",
+        "TC-046-SECURITY-2",
+        "TC-047-POS",
+        "TC-047-NEG",
+        "TC-047-MODEL-1",
+        "TC-047-SECURITY-2",
+        "TC-048-POS",
+        "TC-048-NEG",
+        "TC-048-RECOVERY-1",
+        "TC-048-SECURITY-2",
+        "TC-049-POS",
+        "TC-049-NEG",
+        "TC-049-CONTRACT-1",
+        "TC-050-POS",
+        "TC-050-NEG",
+        "TC-050-SECURITY-1",
+        "TC-051-POS",
+        "TC-051-NEG",
+        "TC-051-INTEGRATION-1",
+        "TC-051-E2E-2",
+        "TC-052-POS",
+        "TC-052-NEG",
+        "TC-052-INTEGRATION-1",
+        "TC-053-POS",
+        "TC-053-NEG",
+        "TC-053-HUMAN-1",
+        "TC-054-POS",
+        "TC-054-NEG",
+        "TC-054-E2E-1",
+        "TC-054-SECURITY-2",
+        "TC-055-POS",
+        "TC-055-NEG",
+        "TC-055-MODEL-1",
+        "TC-056-POS",
+        "TC-056-NEG",
+        "TC-056-HUMAN-1",
+        "TC-056-SECURITY-2",
+        "TC-057-POS",
+        "TC-057-NEG",
+        "TC-057-MODEL-1",
+        "TC-058-POS",
+        "TC-058-NEG",
+        "TC-058-INTEGRATION-1",
+        "TC-059-POS",
+        "TC-059-NEG",
+        "TC-059-MODEL-1",
+        "TC-059-HUMAN-2",
+        "TC-059-SECURITY-3",
+        "TC-060-POS",
+        "TC-060-NEG",
+        "TC-060-E2E-1",
+        "TC-060-SECURITY-2",
+        "TC-061-POS",
+        "TC-061-NEG",
+        "TC-061-MODEL-1",
+        "TC-062-POS",
+        "TC-062-NEG",
+        "TC-062-MODEL-1",
+        "TC-062-HUMAN-2",
+        "TC-063-POS",
+        "TC-063-NEG",
+        "TC-063-HUMAN-1",
+        "TC-064-POS",
+        "TC-064-NEG",
+        "TC-064-HUMAN-1",
+        "TC-065-POS",
+        "TC-065-NEG",
+        "TC-065-E2E-1",
+        "TC-065-MODEL-2",
+        "TC-065-HUMAN-3",
+        "TC-065-SECURITY-4",
+        "TC-065-RECOVERY-5",
+        "TC-066-POS",
+        "TC-066-NEG",
+        "TC-066-E2E-1",
+        "TC-067-POS",
+        "TC-067-NEG",
+        "TC-067-HUMAN-1",
+        "TC-068-POS",
+        "TC-068-NEG",
+        "TC-068-MODEL-1",
+        "TC-068-HUMAN-2",
+        "TC-069-POS",
+        "TC-069-NEG",
+        "TC-069-SECURITY-1",
+        "TC-070-POS",
+        "TC-070-NEG",
+        "TC-070-PERFORMANCE-1",
+        "TC-070-RECOVERY-2",
+        "TC-071-POS",
+        "TC-071-NEG",
+        "TC-071-INTEGRATION-1",
+        "TC-072-POS",
+        "TC-072-NEG",
+        "TC-072-AUDIT-1",
+        "TC-073-POS",
+        "TC-073-NEG",
+        "TC-073-INTEGRATION-1",
+        "TC-074-POS",
+        "TC-074-NEG",
+        "TC-074-RECOVERY-1",
+        "TC-075-POS",
+        "TC-075-NEG",
+        "TC-075-AUDIT-1",
+        "M01-FUNC",
+        "M01-EDGE",
+        "M02-FUNC",
+        "M02-EDGE",
+        "M03-FUNC",
+        "M03-EDGE",
+        "M04-FUNC",
+        "M04-EDGE",
+        "M05-FUNC",
+        "M05-EDGE",
+        "M06-FUNC",
+        "M06-EDGE",
+        "M07-FUNC",
+        "M07-EDGE",
+        "M08-FUNC",
+        "M08-EDGE",
+        "M09-FUNC",
+        "M09-EDGE",
+        "M10-FUNC",
+        "M10-EDGE",
+        "M11-FUNC",
+        "M11-EDGE",
+        "M12-FUNC",
+        "M12-EDGE",
+        "M13-FUNC",
+        "M13-EDGE",
+        "M14-FUNC",
+        "M14-EDGE",
+        "M15-FUNC",
+        "M15-EDGE",
+        "M16-FUNC",
+        "M16-EDGE",
+        "M17-FUNC",
+        "M17-EDGE",
+        "M18-FUNC",
+        "M18-EDGE",
+        "M19-FUNC",
+        "M19-EDGE",
+        "M20-FUNC",
+        "M20-EDGE",
+        "M21-FUNC",
+        "M21-EDGE",
+        "M22-FUNC",
+        "M22-EDGE",
+        "M23-FUNC",
+        "M23-EDGE",
+        "M24-FUNC",
+        "M24-EDGE",
+        "M25-FUNC",
+        "M25-EDGE",
+        "M26-FUNC",
+        "M26-EDGE",
+        "M27-FUNC",
+        "M27-EDGE",
+        "B01-E2E",
+        "B02-E2E",
+        "B03-E2E",
+        "B04-E2E",
+        "B05-E2E",
+        "B06-E2E",
+        "B07-E2E",
+        "B08-E2E",
+        "B09-E2E",
+        "B10-E2E",
+        "B11-E2E",
+        "B12-E2E",
+        "B13-E2E",
+        "B14-E2E",
+        "B15-E2E",
+        "B16-E2E",
+        "B17-E2E",
+        "B18-E2E",
+        "N01-EXEC",
+        "N02-EXEC",
+        "N03-EXEC",
+        "N04-EXEC",
+        "N05-EXEC",
+        "N06-EXEC",
+        "N07-EXEC",
+        "N08-EXEC",
+        "N09-EXEC",
+        "N10-EXEC",
+        "N11-EXEC",
+        "N12-EXEC",
+        "N13-EXEC",
+        "N14-EXEC",
+        "N15-EXEC",
+        "N16-EXEC",
+        "N17-EXEC",
+        "N18-EXEC",
+        "N19-EXEC",
+        "N20-EXEC",
+        "X-DSL-INJECT",
+        "X-GRAPH-CYCLE",
+        "X-MERGE-SKIP",
+        "X-FENCE-LATE",
+        "X-EFFECT-UNKNOWN",
+        "X-SSE-REVOKE",
+        "X-REPLAN-BOUNDS",
+        "X-RECONCILE-PAGES",
+        "X-TOMBSTONE",
+        "X-PARENT-ACL",
+        "X-MEMORY-DELETE",
+        "X-PROFILE-ISOLATION",
+        "X-HUMAN-EDIT-CAS",
+        "X-FORMAL-GATE",
+        "X-EXTERNAL-EGRESS",
+        "X-RESTORE-REVOKE"
+      ],
+      "predecessor_gates": [
+        "G-S00-E",
+        "G-S01-E",
+        "G-S02-E",
+        "G-S03-E",
+        "G-S04-E",
+        "G-S05-E",
+        "G-S06-E",
+        "G-S07-E",
+        "G-S08-E",
+        "G-S09-E",
+        "G-S10-E",
+        "G-S11-E"
+      ]
+    },
+    {
+      "id": "G-PILOT-AUTH",
+      "kind": "ACTUAL_APPROVAL",
+      "packages": [
+        "WP-076"
+      ],
+      "required_cases": [
+        "TC-076-POS",
+        "TC-076-NEG",
+        "TC-076-APPROVAL-1"
+      ],
+      "predecessor_gates": [
+        "G-TECH"
+      ]
+    },
+    {
+      "id": "G-PILOT-RESULT",
+      "kind": "ACTUAL_PILOT",
+      "packages": [
+        "WP-077"
+      ],
+      "required_cases": [
+        "TC-077-POS",
+        "TC-077-NEG",
+        "TC-077-HUMAN-1"
+      ],
+      "predecessor_gates": [
+        "G-PILOT-AUTH"
+      ]
+    },
+    {
+      "id": "G-PROD-AUTH",
+      "kind": "ACTUAL_APPROVAL",
+      "packages": [
+        "WP-078"
+      ],
+      "required_cases": [
+        "TC-078-POS",
+        "TC-078-NEG",
+        "TC-078-APPROVAL-1"
+      ],
+      "predecessor_gates": [
+        "G-PILOT-RESULT"
+      ]
+    }
+  ]
+}
