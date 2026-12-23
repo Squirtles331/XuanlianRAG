@@ -54,7 +54,7 @@
       "evidence": [
         "evidence/step-007-protocol-freeze.md"
       ],
-      "commit": null,
+      "commit": "6088c96",
       "notes": "S00 审计完成：协议决策表16/16、测试基线6/6、入口审计/阶段退出核验通过"
     },
     "STEP-008": {
@@ -62,7 +62,7 @@
       "evidence": [
         "evidence/step-007-protocol-freeze.md"
       ],
-      "commit": null,
+      "commit": "6088c96",
       "notes": "S00 审计完成：协议决策表16/16、测试基线6/6、入口审计/阶段退出核验通过"
     },
     "STEP-009": {
@@ -70,7 +70,7 @@
       "evidence": [
         "evidence/step-009-test-baseline.md"
       ],
-      "commit": null,
+      "commit": "6088c96",
       "notes": "S00 审计完成：协议决策表16/16、测试基线6/6、入口审计/阶段退出核验通过"
     },
     "STEP-010": {
@@ -78,7 +78,7 @@
       "evidence": [
         "evidence/step-009-test-baseline.md"
       ],
-      "commit": null,
+      "commit": "6088c96",
       "notes": "S00 审计完成：协议决策表16/16、测试基线6/6、入口审计/阶段退出核验通过"
     },
     "STEP-011": {
@@ -86,7 +86,7 @@
       "evidence": [
         "evidence/step-011-entry-audit.md"
       ],
-      "commit": null,
+      "commit": "6088c96",
       "notes": "S00 审计完成：协议决策表16/16、测试基线6/6、入口审计/阶段退出核验通过"
     },
     "STEP-012": {
@@ -94,7 +94,7 @@
       "evidence": [
         "evidence/step-011-entry-audit.md"
       ],
-      "commit": null,
+      "commit": "6088c96",
       "notes": "S00 审计完成：协议决策表16/16、测试基线6/6、入口审计/阶段退出核验通过"
     },
     "STEP-013": {
@@ -1035,7 +1035,7 @@
       "evidence": [
         "evidence/step-007-protocol-freeze.md"
       ],
-      "commit": null,
+      "commit": "6088c96",
       "manifest_digest": null,
       "defect_refs": []
     },
@@ -1044,7 +1044,7 @@
       "evidence": [
         "evidence/step-007-protocol-freeze.md"
       ],
-      "commit": null,
+      "commit": "6088c96",
       "manifest_digest": null,
       "defect_refs": []
     },
@@ -1053,7 +1053,7 @@
       "evidence": [
         "evidence/step-009-test-baseline.md"
       ],
-      "commit": null,
+      "commit": "6088c96",
       "manifest_digest": null,
       "defect_refs": []
     },
@@ -1062,7 +1062,7 @@
       "evidence": [
         "evidence/step-009-test-baseline.md"
       ],
-      "commit": null,
+      "commit": "6088c96",
       "manifest_digest": null,
       "defect_refs": []
     },
@@ -1071,7 +1071,7 @@
       "evidence": [
         "evidence/step-011-entry-audit.md"
       ],
-      "commit": null,
+      "commit": "6088c96",
       "manifest_digest": null,
       "defect_refs": []
     },
@@ -1080,7 +1080,7 @@
       "evidence": [
         "evidence/step-011-entry-audit.md"
       ],
-      "commit": null,
+      "commit": "6088c96",
       "manifest_digest": null,
       "defect_refs": []
     },

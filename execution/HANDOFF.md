@@ -1,15 +1,22 @@
-# 开发交接台账（S00 进行中）
-- Git HEAD: b8c5723（master 首个提交：V3.0 基线 + S00 WP-001~WP-003 证据；V2 遗留文件从未入库，按"不兼容V2"原则不入历史）
-- 最新执行步：STEP-001~STEP-006 全部 ENGINEERING_PASS（LEDGER 已绑定 commit b8c5723）
-- Case 状态：TC-001-POS/NEG、TC-002-POS/NEG/INTEGRATION-1、TC-003-POS/NEG 共 7 项 PASS；其余 361 项 NOT_RUN
-- 缺陷状态：DEF-001（校验器 Windows 缺陷）已关闭；DEF-003（负例自测退化）已关闭；DEF-002（执行图 Case 引用冗余，冻结项）已登记非阻塞
-- 关键决策：D-001 校验器整改授权记录；D-002 非冻结文件处置；D-003 Python 3.14.5 基线（docs/adr/ADR-S00-001-python-baseline.md）
-- 环境事实：Windows 10 企业版 19045 / Python 3.14.5 / uv 0.11.18 / **Docker 未安装**（容器真实轨 BLOCKED，见 step-003-env-version.md）；隔离试装环境 .venv-s00（可复跑 tools/verify_s00_environment.py）
-- 下一可执行 STEP：STEP-007（WP-004 协议冻结实施——审查 Agent/Node/Workflow/Task/Tool schema、状态、授权、回执及跨端契约），E 依赖 WP-001 已满足；STEP-009/011 亦满足 E（WP-005 需 WP-003/004 完成）
-- 外部阻塞 IN：IN01~IN13 全部 NOT_PROVIDED；影响 MODEL/HUMAN/APPROVAL/PERFORMANCE 轨及容器真实轨，不阻塞工程轨（依据 EXECUTION_RULES）
-- 受影响 tests：所有 MODEL 轨（IN02）、真实资料轨（IN03）、真实接口轨（IN07）、性能轨（IN09）、审批轨（IN11~13）
+# 开发交接台账（S00 完成，S01 待开始）
+- Git HEAD: 6088c96（S00 后半阶段：WP-004~006）；历史：675bf48（台账绑定）、b8c5723（V3.0 基线+WP-001~003）
+- 阶段状态：**S00 全部 12 步 ENGINEERING_PASS；G-S00-E 工程门禁 PASS（13/13 必需 Case 通过）**
+- Case 状态：13 项 PASS（TC-001/002/003/004/005/006 全部 POS/NEG/INTEGRATION）；其余 355 项 NOT_RUN
+- 缺陷状态：DEF-001/003 已关闭；DEF-002 非阻塞登记（冻结项待授权）
+- 关键决策：D-001 校验器整改；D-002 非冻结文件处置；D-003 Python 3.14.5 基线（docs/adr/ADR-S00-001-python-baseline.md）
+- 协议冻结结论：6 份契约语义自洽；状态决策表（Run 12/Step 12/Attempt 7 态、协同硬上限 depth=3/children=12/replans=2/parallel=4、merge 四模式、effect_key 幂等）编码于 tools/verify_s00_protocol_matrix.py，16/16 通过
+- 测试基线结论：150 P0 需求全部 POS+NEG 覆盖、78 包/17 门禁零分母、轨分布实测（OFFLINE136/E2E49/SECURITY41/CONTRACT47/INTEGRATION24/AUDIT22/RECOVERY15/HUMAN13/MODEL18/APPROVAL2/PERFORMANCE1）、16 项候选阈值全部 BLOCKED 待批准
+- 环境事实：Windows 10 企业版 19045 / Python 3.14.5（实测定版）/ uv 0.11.18 / Docker 未安装（容器真实轨 BLOCKED 隔离）
+- 下一可执行 STEP：STEP-013（S01/WP-007 工程与质量底座实施：pyproject.toml+权威 uv.lock、src/industrial_ai 分层骨架、Alembic），E=G-S00-E 已 PASS
+- 外部阻塞 IN：IN01~IN13 全部 NOT_PROVIDED（阻塞映射见 evidence/step-009-test-baseline.md），不阻塞 S01 工程轨
+- 受影响 tests：MODEL 18（IN02）、真实资料/人审 13+12（IN03/04/05/06/08）、E2E 4（IN01/07）、性能 1+恢复（IN09）、staging 3（IN10）、审批 5（IN11~13）
 - 复测命令：
-  - `python tools/validate_starter.py --self-test`（静态+台账合法性，退出码 0）
-  - `.venv-s00\Scripts\python.exe tools\verify_s00_environment.py`（隔离冒烟 12/12，退出码 0）
-  - `.venv-s00\Scripts\python.exe tools\report_s00_licenses.py`（许可报告，退出码 0）
-- S00 剩余：STEP-007~012（WP-004 协议冻结、WP-005 测试基线、WP-006 阶段规划与审计 + G-S00-E 工程门禁）
+  - `python tools/validate_starter.py --self-test`（静态+台账合法性）
+  - `python tools\verify_s00_protocol_matrix.py`（协议决策表 16/16）
+  - `python tools\verify_s00_test_baseline.py`（基线核验 6/6）
+  - `.venv-s00\Scripts\python.exe tools\verify_s00_environment.py`（依赖冒烟 12/12）
+- S01 注意事项：
+  - ORM 模块禁用 `from __future__ import annotations`（SQLAlchemy 2.1.10 PEP 649 约束）
+  - psycopg 3.3 用 conninfo_to_dict
+  - 现有根目录 uv.lock 为历史部分产物，S01 以 pyproject.toml 重建权威锁
+  - 中文多行 Docstring 门禁（AST+tokenize + 失败 fixture）为 WP-009 核心交付
