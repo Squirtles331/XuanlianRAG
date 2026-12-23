@@ -1,5 +1,5 @@
 # 开发交接台账（S01 完成，S02 待开始）
-- Git HEAD: 见 git log（S01 提交序列记录于 LEDGER commit 字段）
+- Git HEAD: f93a7c6（S01 实现+证据+台账绑定）；历史：eecbc6c/6088c96/675bf48/b8c5723（S00）
 - 阶段状态：**S00+S01 全部 24 步 ENGINEERING_PASS；G-S00-E、G-S01-E 门禁均 PASS**
 - Case 状态：28 项 PASS（S00 13 + S01 15）；其余 340 项 NOT_RUN；集成轨 15 项全部真实执行
 - 缺陷状态：DEF-001/003/004 已关闭；DEF-002 非阻塞登记（冻结项待授权）
