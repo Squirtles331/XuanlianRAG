@@ -194,10 +194,12 @@
       "notes": "WP-012 验证通过：依赖降级/日志脱敏/队列探针/连接恢复真实集成（INTEGRATION PASS）"
     },
     "STEP-025": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/step-025-s02-static-gate-remediation.md"
+      ],
+      "commit": "51c91ac",
+      "notes": "S02 静态门禁整改完成并经 A04·DS 独立验收通过（AC-20261224-DS001）"
     },
     "STEP-026": {
       "state": "NOT_STARTED",
@@ -3650,9 +3652,12 @@
       "commit": "f93a7c6"
     },
     "G-S02-E": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "approval_ref": null
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-025-s02-static-gate-remediation.md"
+      ],
+      "approval_ref": null,
+      "commit": "51c91ac"
     },
     "G-S03-E": {
       "state": "NOT_RUN",
