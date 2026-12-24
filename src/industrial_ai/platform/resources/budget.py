@@ -59,7 +59,8 @@ class PriceRegistry:
     ) -> Money:
         """按价格版本计算费用（最坏/实际通用）。
 
-        参数: model_profile_id: UUID, input_tokens: int, output_tokens: int。 返回: Money。 异常与事务/幂等约束见模块级说明与冻结契约。
+        参数: model_profile_id: UUID, input_tokens: int, output_tokens: int。
+        返回: Money。异常与事务/幂等约束见模块级说明与冻结契约。
         """
         price = self.current(model_profile_id)
         cost = (
@@ -77,10 +78,13 @@ class BudgetService:
     """
 
     def __init__(self, price_registry: PriceRegistry) -> None:
-        """绑定价格注册表并初始化账本。"""
+        """绑定价格注册表并初始化账本。
+
+        预留按 UUID 索引；结算按字符串幂等键索引，支持调用方指定键。
+        """
         self._prices = price_registry
         self._reservations: dict[UUID, BudgetReservation] = {}
-        self._receipts: dict[UUID, UsageReceipt] = {}
+        self._receipts: dict[str, UsageReceipt] = {}
         self._settled_receipt_keys: set[str] = set()
 
     def reserve(
@@ -157,8 +161,8 @@ class BudgetService:
         key = idempotency_key or str(receipt.receipt_id)
         if key in self._settled_receipt_keys:
             # 幂等：重复回执直接返回既有结算结果，不重复扣款。
-            existing = self._receipts[key] if key in self._receipts else receipt
-            return existing
+            # 保留原有缺省行为：若索引中没有回执，返回本次传入的回执。
+            return self._receipts.get(key, receipt)
         if reservation.status in (
             ReservationStatus.SETTLED,
             ReservationStatus.RELEASED,
@@ -175,7 +179,8 @@ class BudgetService:
     def settle_unknown(self, reservation_id: UUID) -> BudgetReservation:
         """流中断/超时：费用未知 → 转 PENDING 进入对账（不伪造零）。
 
-        参数: reservation_id: UUID。 返回: BudgetReservation。 异常与事务/幂等约束见模块级说明与冻结契约。
+        参数: reservation_id: UUID。返回: BudgetReservation。
+        异常与事务/幂等约束见模块级说明与冻结契约。
         """
         reservation = self._reservations.get(reservation_id)
         if reservation is None:
@@ -202,7 +207,8 @@ class BudgetService:
     def get(self, reservation_id: UUID) -> BudgetReservation:
         """读取预留当前状态。
 
-        参数: reservation_id: UUID。 返回: BudgetReservation。 异常与事务/幂等约束见模块级说明与冻结契约。
+        参数: reservation_id: UUID。返回: BudgetReservation。
+        异常与事务/幂等约束见模块级说明与冻结契约。
         """
         reservation = self._reservations.get(reservation_id)
         if reservation is None:

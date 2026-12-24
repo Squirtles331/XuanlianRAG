@@ -24,6 +24,7 @@ from industrial_ai.platform.model_gateway.contracts import (
     ModelProfile,
     ModelRequest,
     ModelResponse,
+    ProviderAdapter,
 )
 from industrial_ai.platform.resources.budget import PriceRegistry
 
@@ -46,7 +47,8 @@ class GatewayPolicyPort:
     def check_egress(self, request: ModelRequest, profile: ModelProfile) -> None:
         """外发判定：注入实现缺失时按 fail-closed 拒绝（治理不可省略）。
 
-        参数: request: ModelRequest, profile: ModelProfile。 异常与事务/幂等约束见模块级说明与冻结契约。
+        参数: request: ModelRequest, profile: ModelProfile。
+        异常与事务/幂等约束见模块级说明与冻结契约。
         """
         if self._egress is None:
             raise DomainError(
@@ -57,7 +59,8 @@ class GatewayPolicyPort:
     def check_budget(self, request: ModelRequest, profile: ModelProfile) -> None:
         """预算校验：注入实现缺失时拒绝（不自动调用付费 API）。
 
-        参数: request: ModelRequest, profile: ModelProfile。 异常与事务/幂等约束见模块级说明与冻结契约。
+        参数: request: ModelRequest, profile: ModelProfile。
+        异常与事务/幂等约束见模块级说明与冻结契约。
         """
         if self._budget is None:
             raise DomainError(
@@ -74,13 +77,16 @@ class ModelGateway:
 
     def __init__(
         self,
-        adapter: "object",
+        adapter: ProviderAdapter,
         profiles: list[ModelProfile],
         prices: PriceRegistry,
         policy: GatewayPolicyPort,
         secrets: SecretProvider,
     ) -> None:
-        """注入适配器、画像集、价格与治理端口。"""
+        """注入适配器、画像集、价格与治理端口。
+
+        适配器遵循统一的执行协议；初始化仅保存依赖，不触发外部调用。
+        """
         self._adapter = adapter
         self._profiles = list(profiles)
         self._prices = prices
@@ -221,8 +227,11 @@ class ModelGateway:
         request: ModelRequest,
         profile: ModelProfile,
         response: ModelResponse,
-    ) -> None:
-        """按价格版本记录成本（Decimal+币种，供 M02 结算；未知价格已在前置拒绝）。"""
+    ) -> ModelResponse:
+        """按价格版本记录成本，供 M02 结算。
+
+        返回包含金额与币种的响应副本，保留原始响应和用量不变。
+        """
         cost = self._prices.cost_of(
             profile.profile_id, response.input_tokens, response.output_tokens
         )

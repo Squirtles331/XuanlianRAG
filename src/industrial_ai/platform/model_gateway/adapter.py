@@ -67,7 +67,8 @@ class HttpxProviderAdapter:
     ) -> dict[str, Any]:
         """执行提供商调用（401/403 不重试；429/5xx/网络按预算退避重试）。
 
-        参数: profile: ModelProfile, payload: dict[str, Any]。 返回: dict[str, Any]。 异常与事务/幂等约束见模块级说明与冻结契约。
+        参数: profile: ModelProfile, payload: dict[str, Any]。
+        返回: dict[str, Any]。异常与事务/幂等约束见模块级说明与冻结契约。
         """
         api_key = self._secrets.secret_for(profile.provider)
         if api_key is None:

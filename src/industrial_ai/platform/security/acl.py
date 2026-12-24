@@ -111,7 +111,7 @@ class AclEvaluator:
         held: set[Action] = set()
         for role in principal.roles:
             held |= ROLE_ACTIONS.get(role, set())
-        allowed_actions = set()
+        allowed_actions: set[Action] = set()
         for entry in acl.entries:
             subject_match = (
                 entry.subject_id == principal.principal_id

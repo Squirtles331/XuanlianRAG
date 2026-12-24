@@ -74,11 +74,12 @@ def test_revocation_registry_unique() -> None:
             "INSERT INTO revocation_event (id, tenant_id, jti, reason)"
             " VALUES (:id, :t, :jti, '测试撤销')"
         ), {"id": uuid4(), "t": TENANT, "jti": jti})
-    with pytest.raises(Exception), engine.begin() as conn:
+    with pytest.raises(sa.exc.IntegrityError) as exc, engine.begin() as conn:
         conn.execute(sa.text(
             "INSERT INTO revocation_event (id, tenant_id, jti, reason)"
             " VALUES (:id, :t, :jti, '重复撤销')"
         ), {"id": uuid4(), "t": TENANT, "jti": jti})
+    assert exc.value.orig.diag.constraint_name == "ux_revocation_jti"
 
 
 def test_budget_ledger_atomic_reserve_concurrency() -> None:
@@ -135,12 +136,13 @@ def test_usage_receipt_idempotent_unique() -> None:
             " currency, status, idempotency_key)"
             " VALUES (:id, :t, :l, 100, 'CNY', 'settled', :k)"
         ), {"id": uuid4(), "t": TENANT, "l": uuid4(), "k": key})
-    with pytest.raises(Exception), engine.begin() as conn:
+    with pytest.raises(sa.exc.IntegrityError) as exc, engine.begin() as conn:
         conn.execute(sa.text(
             "INSERT INTO usage_receipt (id, tenant_id, ledger_id, actual_minor,"
             " currency, status, idempotency_key)"
             " VALUES (:id, :t, :l, 100, 'CNY', 'settled', :k)"
         ), {"id": uuid4(), "t": TENANT, "l": uuid4(), "k": key})
+    assert exc.value.orig.diag.constraint_name == "ux_usage_receipt_key"
 
 
 class _EmbeddingHandler(BaseHTTPRequestHandler):
@@ -154,7 +156,7 @@ class _EmbeddingHandler(BaseHTTPRequestHandler):
         异常与事务/幂等约束见模块级说明与冻结契约。
         """
         length = int(self.headers.get("Content-Length", 0))
-        body = json.loads(self.rfile.read(length) or b"{}")
+        json.loads(self.rfile.read(length) or b"{}")
         dim = 2 if self.dim_bad else 4
         resp = {
             "model": "embed-a",
@@ -230,9 +232,9 @@ def test_embedding_real_http_dimension_and_cost() -> None:
         assert response.cost is not None  # 费用可追
         # 故障注入：维度不符 → EMBED_SPACE_MISMATCH（真实 HTTP 上验证）。
         _EmbeddingHandler.dim_bad = True
-        from industrial_ai.contracts.errors import ErrorCode
+        from industrial_ai.contracts.errors import DomainError, ErrorCode
 
-        with __import__("pytest").raises(__import__("industrial_ai.contracts.errors", fromlist=["DomainError"]).DomainError) as exc:
+        with pytest.raises(DomainError) as exc:
             gateway.invoke(request)
         assert exc.value.code.value == ErrorCode.EMBED_SPACE_MISMATCH.value
         _EmbeddingHandler.dim_bad = False

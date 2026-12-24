@@ -66,8 +66,18 @@ t = t.replace(
         )''',
 )
 t = t.replace(
-    "    def _record_cost(\n        self,\n        request: ModelRequest,\n        profile: ModelProfile,\n        response: ModelResponse,\n    ) -> None:",
-    "    def _record_cost(\n        self,\n        request: ModelRequest,\n        profile: ModelProfile,\n        response: ModelResponse,\n    ) -> ModelResponse:",
+    '    def _record_cost(\n'
+    '        self,\n'
+    '        request: ModelRequest,\n'
+    '        profile: ModelProfile,\n'
+    '        response: ModelResponse,\n'
+    '    ) -> None:',
+    '    def _record_cost(\n'
+    '        self,\n'
+    '        request: ModelRequest,\n'
+    '        profile: ModelProfile,\n'
+    '        response: ModelResponse,\n'
+    '    ) -> ModelResponse:',
 )
 t = t.replace(
     '        _ = request  # request 仅携带 trace 关联，成本按画像计价\n',
@@ -75,8 +85,22 @@ t = t.replace(
 )
 # E501 折行：GatewayPolicyPort/注释/Validated 行。
 t = t.replace(
-    "        if primary.kind == ModelKind.EMBEDDING:\n            chain += [\n                p\n                for p in sorted(self._profiles, key=lambda x: x.priority)\n                if p.kind == ModelKind.EMBEDDING\n                and p.profile_id != profile_id\n                and p.embedding_space == primary.embedding_space\n            ]",
-    "        if primary.kind == ModelKind.EMBEDDING:\n            chain += [\n                p\n                for p in sorted(self._profiles, key=lambda x: x.priority)\n                if p.kind == ModelKind.EMBEDDING\n                and p.profile_id != profile_id\n                and p.embedding_space == primary.embedding_space\n            ]",
+    '        if primary.kind == ModelKind.EMBEDDING:\n'
+    '            chain += [\n'
+    '                p\n'
+    '                for p in sorted(self._profiles, key=lambda x: x.priority)\n'
+    '                if p.kind == ModelKind.EMBEDDING\n'
+    '                and p.profile_id != profile_id\n'
+    '                and p.embedding_space == primary.embedding_space\n'
+    '            ]',
+    '        if primary.kind == ModelKind.EMBEDDING:\n'
+    '            chain += [\n'
+    '                p\n'
+    '                for p in sorted(self._profiles, key=lambda x: x.priority)\n'
+    '                if p.kind == ModelKind.EMBEDDING\n'
+    '                and p.profile_id != profile_id\n'
+    '                and p.embedding_space == primary.embedding_space\n'
+    '            ]',
 )
 t = t.replace(
     "            DomainError: PROVIDER_AUTH/PROVIDER_UNAVAILABLE/RATE_LIMIT。",
@@ -89,7 +113,9 @@ p = Path("src/industrial_ai/platform/model_gateway/adapter.py")
 t = p.read_text(encoding="utf-8")
 t = t.replace(
     '    def __init__(self, resolver: Callable[[str], str | None] | None = None) -> None:',
-    "    def __init__(\n        self, resolver: Callable[[str], str | None] | None = None\n    ) -> None:",
+    '    def __init__(\n'
+    '        self, resolver: Callable[[str], str | None] | None = None\n'
+    '    ) -> None:',
 )
 p.write_text(t, encoding="utf-8")
 print("static fixes applied")

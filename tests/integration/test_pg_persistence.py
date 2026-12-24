@@ -81,6 +81,7 @@ def test_pg_migration_upgrade_downgrade_upgrade() -> None:
     """
     from alembic import command
     from alembic.config import Config
+    from alembic.script import ScriptDirectory
 
     engine = _pg_engine()
     _clean_tables(engine)
@@ -104,7 +105,11 @@ def test_pg_migration_upgrade_downgrade_upgrade() -> None:
                 text("SELECT tablename FROM pg_tables WHERE schemaname='public'")
             )
         }
-    assert version == "0002"
+    # 从本次迁移使用的脚本目录独立读取预期版本，避免新增迁移后断言过期。
+    # 空目录或多个头版本都应失败，不能用数据库自身的版本作为预期值。
+    expected_head = ScriptDirectory.from_config(cfg).get_current_head()
+    assert expected_head is not None
+    assert version == expected_head
     assert {
         "task",
         "task_run",

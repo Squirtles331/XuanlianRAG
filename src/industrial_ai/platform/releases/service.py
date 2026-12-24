@@ -121,7 +121,8 @@ class ReleaseService:
     def save(self, manifest: ReleaseManifest) -> ReleaseManifest:
         """登记清单（草稿态；同键同版本非撤销态拒绝重复）。
 
-        参数: manifest: ReleaseManifest。 返回: ReleaseManifest。 异常与事务/幂等约束见模块级说明与冻结契约。
+        参数: manifest: ReleaseManifest。返回: ReleaseManifest。
+        异常与事务/幂等约束见模块级说明与冻结契约。
         """
         key = (manifest.tenant_id, manifest.resource_kind, manifest.resource_key)
         for existing in self._manifests.values():
@@ -141,7 +142,8 @@ class ReleaseService:
     def get(self, manifest_id: UUID) -> ReleaseManifest:
         """按 ID 读取清单。
 
-        参数: manifest_id: UUID。 返回: ReleaseManifest。 异常与事务/幂等约束见模块级说明与冻结契约。
+        参数: manifest_id: UUID。返回: ReleaseManifest。
+        异常与事务/幂等约束见模块级说明与冻结契约。
         """
         manifest = self._manifests.get(manifest_id)
         if manifest is None:
@@ -260,11 +262,16 @@ class ReleaseService:
         self._resolve_dependencies(manifest, visiting=set())
         key = (manifest.tenant_id, manifest.resource_kind, manifest.resource_key)
         current = self._bindings.get(key)
-        if expected_row_version is not None and current is not None:
-            if current.row_version != expected_row_version:
-                raise DomainError(
-                    ErrorCode.STALE_FENCE, "绑定并发冲突（CAS fence 失效）"
-                )
+        # 首次发布没有旧绑定；仅在调用方提供预期版本且绑定已存在时比较。
+        # 旧版本不能覆盖并发发布的新绑定，冲突必须在写入前抛出。
+        if (
+            expected_row_version is not None
+            and current is not None
+            and current.row_version != expected_row_version
+        ):
+            raise DomainError(
+                ErrorCode.STALE_FENCE, "绑定并发冲突（CAS fence 失效）"
+            )
         binding = ActiveBinding(
             tenant_id=manifest.tenant_id,
             resource_kind=manifest.resource_kind,
@@ -284,7 +291,8 @@ class ReleaseService:
     ) -> ReleaseManifest:
         """读取当前活跃版本（在途运行固定此 digest，不随升级漂移）。
 
-        参数: tenant_id: UUID, resource_kind: str, resource_key: str。 返回: ReleaseManifest。 异常与事务/幂等约束见模块级说明与冻结契约。
+        参数: tenant_id: UUID, resource_kind: str, resource_key: str。
+        返回: ReleaseManifest。异常与事务/幂等约束见模块级说明与冻结契约。
         """
         binding = self._bindings.get((tenant_id, resource_kind, resource_key))
         if binding is None:
@@ -300,7 +308,8 @@ class ReleaseService:
     def suspend(self, manifest_id: UUID) -> ReleaseManifest:
         """暂停（可恢复）。
 
-        参数: manifest_id: UUID。 返回: ReleaseManifest。 异常与事务/幂等约束见模块级说明与冻结契约。
+        参数: manifest_id: UUID。返回: ReleaseManifest。
+        异常与事务/幂等约束见模块级说明与冻结契约。
         """
         manifest = self.get(manifest_id)
         if manifest.state != ReleaseState.PUBLISHED:
@@ -312,7 +321,8 @@ class ReleaseService:
     def revoke(self, manifest_id: UUID) -> ReleaseManifest:
         """撤销（安全停用，实时生效且不可逆）。
 
-        参数: manifest_id: UUID。 返回: ReleaseManifest。 异常与事务/幂等约束见模块级说明与冻结契约。
+        参数: manifest_id: UUID。返回: ReleaseManifest。
+        异常与事务/幂等约束见模块级说明与冻结契约。
         """
         manifest = self.get(manifest_id)
         revoked = manifest.model_copy(update={"state": ReleaseState.REVOKED})
@@ -328,7 +338,8 @@ class ReleaseService:
     ) -> ActiveBinding:
         """回滚：仅允许切换到合法历史版本（published 状态）。
 
-        参数: tenant_id: UUID, resource_kind: str, resource_key: str, target_version: str。 返回: ActiveBinding。 异常与事务/幂等约束见模块级说明与冻结契约。
+        参数: tenant_id: UUID, resource_kind: str, resource_key: str, target_version: str。
+        返回: ActiveBinding。异常与事务/幂等约束见模块级说明与冻结契约。
         """
         key = (tenant_id, resource_kind, resource_key)
         target = None
