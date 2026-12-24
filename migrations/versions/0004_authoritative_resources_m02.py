@@ -89,8 +89,11 @@ def upgrade() -> None:
         sa.Column("row_version", sa.Integer, nullable=False),
         _stamp(),
     )
+    # 分层策略唯一语义（06：不用 null 自动当公共）：因 scope 维度 nullable +
+    # PG NULLS DISTINCT，单条复合唯一索引对任意两行不冲突，故拆为「1 条非唯一
+    # 复合查询索引 + 6 条按 level 的部分唯一索引」，同 scope + 同 revision 才唯一。
     op.create_index(
-        "ux_quota_policy_scope",
+        "ix_quota_policy_scope",
         "quota_policy",
         [
             "tenant_id",
@@ -102,7 +105,48 @@ def upgrade() -> None:
             "node_id",
             "revision",
         ],
+    )
+    op.create_index(
+        "ux_quota_policy_tenant",
+        "quota_policy",
+        ["tenant_id", "revision"],
         unique=True,
+        postgresql_where=sa.text("level = 'tenant'"),
+    )
+    op.create_index(
+        "ux_quota_policy_project",
+        "quota_policy",
+        ["tenant_id", "project_id", "revision"],
+        unique=True,
+        postgresql_where=sa.text("level = 'project' AND project_id IS NOT NULL"),
+    )
+    op.create_index(
+        "ux_quota_policy_agent",
+        "quota_policy",
+        ["tenant_id", "agent_id", "revision"],
+        unique=True,
+        postgresql_where=sa.text("level = 'agent' AND agent_id IS NOT NULL"),
+    )
+    op.create_index(
+        "ux_quota_policy_root_task",
+        "quota_policy",
+        ["tenant_id", "root_run_id", "revision"],
+        unique=True,
+        postgresql_where=sa.text("level = 'root_task' AND root_run_id IS NOT NULL"),
+    )
+    op.create_index(
+        "ux_quota_policy_node",
+        "quota_policy",
+        ["tenant_id", "node_id", "revision"],
+        unique=True,
+        postgresql_where=sa.text("level = 'node' AND node_id IS NOT NULL"),
+    )
+    op.create_index(
+        "ux_quota_policy_model",
+        "quota_policy",
+        ["tenant_id", "model_profile_id", "revision"],
+        unique=True,
+        postgresql_where=sa.text("level = 'model' AND model_profile_id IS NOT NULL"),
     )
 
     # 3. price_revision（价格版本不可变）。
@@ -153,8 +197,16 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    """按依赖逆序删除四张权威表（upgrade/downgrade 成对）。"""
+    """按依赖逆序删除四张权威表及索引（upgrade/downgrade 成对）。"""
     op.drop_table("usage_reconciliation")
     op.drop_table("price_revision")
+    # quota_policy 新增索引逆序移除（部分唯一 + 复合查询）。
+    op.drop_index("ux_quota_policy_model", table_name="quota_policy")
+    op.drop_index("ux_quota_policy_node", table_name="quota_policy")
+    op.drop_index("ux_quota_policy_root_task", table_name="quota_policy")
+    op.drop_index("ux_quota_policy_agent", table_name="quota_policy")
+    op.drop_index("ux_quota_policy_project", table_name="quota_policy")
+    op.drop_index("ux_quota_policy_tenant", table_name="quota_policy")
+    op.drop_index("ix_quota_policy_scope", table_name="quota_policy")
     op.drop_table("quota_policy")
     op.drop_table("budget_reservation")

@@ -20,6 +20,7 @@ from industrial_ai.contracts.clock import FrozenClock
 from industrial_ai.contracts.errors import DomainError
 from industrial_ai.platform.resources import (
     BudgetLedgerRepository,
+    BudgetReservation,
     Money,
     PgBudgetService,
     PriceRegistry,
@@ -234,3 +235,92 @@ def test_pg_service_reserve_over_budget_denied() -> None:
     with pytest.raises(DomainError) as exc:
         service.reserve(tenant, root, profile, 10_000, 0)  # 0.020 > 0.010
     assert exc.value.code.value == "QUOTA_EXCEEDED"
+
+
+# ---------------------------------------------------------------------------
+# BLK-M02-002 崩溃一致性（真实 PG 故障注入）：单事务回滚，无部分提交
+# ---------------------------------------------------------------------------
+
+
+def test_crash_consistency_reserve_no_partial_commit() -> None:
+    """BLK-M02-002：服务层 reserve 在逐预留 INSERT 冲突时整体回滚（真实 PG 主键冲突）。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    engine = _engine()
+    repo = BudgetLedgerRepository(engine)
+    tenant, root, profile = uuid4(), uuid4(), uuid4()
+    repo.create_root(tenant, root, Money(amount=Decimal("1"), currency="CNY"))
+    collision = uuid4()
+    # 预占一个 reservation_id，作为服务 INSERT 的主键冲突源。
+    with repo.transaction() as conn:
+        repo.insert_reservation(
+            BudgetReservation(
+                reservation_id=collision, tenant_id=tenant, root_run_id=root,
+                model_profile_id=profile,
+                reserved=Money(amount=Decimal("0"), currency="CNY"),
+                worst_case_tokens=0, call_count=1, price_revision=1,
+            ),
+            repo.ledger_id(tenant, root, conn=conn),
+            conn=conn,
+        )
+
+    class _CollidingRepo(BudgetLedgerRepository):
+        """强制 insert_reservation 使用已存在 id，触发真实 PG 主键冲突。"""
+
+        def __init__(self, engine, collision_id) -> None:
+            super().__init__(engine)
+            self._collision_id = collision_id
+
+        def insert_reservation(self, reservation, ledger_id, conn=None) -> None:
+            forced = reservation.model_copy(update={"reservation_id": self._collision_id})
+            return super().insert_reservation(forced, ledger_id, conn=conn)
+
+    service = PgBudgetService(
+        _CollidingRepo(engine, collision), _registry(profile), FrozenClock(NOW)
+    )
+    with pytest.raises(sa.exc.DBAPIError):
+        service.reserve(tenant, root, profile, 10_000, 0)  # 0.020
+    # 服务层单事务回滚：ledger.reserved 未发生（无部分提交）。
+    bal = repo.balance(tenant, root)
+    assert bal.reserved_minor == 0
+    assert bal.available_minor == 1_000_000
+
+
+def test_crash_consistency_settle_no_partial_commit() -> None:
+    """BLK-M02-002：服务层 settle 在状态回写失败时账本/回执整体回滚（真实 PG 除零故障）。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    engine = _engine()
+    repo = BudgetLedgerRepository(engine)
+    tenant, root, profile = uuid4(), uuid4(), uuid4()
+    repo.create_root(tenant, root, Money(amount=Decimal("1"), currency="CNY"))
+    service = PgBudgetService(repo, _registry(profile), FrozenClock(NOW))
+    reservation = service.reserve(tenant, root, profile, 10_000, 0)  # 0.020
+
+    class _FailingStatusRepo(BudgetLedgerRepository):
+        """在状态回写注入真实 PG 除零错误（事务中途失败）。"""
+
+        def update_reservation_status(self, reservation_id, status, conn=None) -> bool:
+            if conn is not None:
+                conn.execute(sa.text("SELECT 1/0"))
+            else:
+                with self._engine.begin() as c:
+                    c.execute(sa.text("SELECT 1/0"))
+            return True  # 不可达
+
+    failing = PgBudgetService(
+        _FailingStatusRepo(engine), _registry(profile), FrozenClock(NOW)
+    )
+    receipt = UsageReceipt(
+        reservation_id=reservation.reservation_id, tenant_id=tenant,
+        actual_tokens=5_000,
+        actual_cost=Money(amount=Decimal("0.010"), currency="CNY"),
+    )
+    with pytest.raises(sa.exc.DBAPIError):
+        failing.settle(receipt)
+    # 账本未结算：reserved 仍 0.020，spent 仍 0（回执未提交）。
+    bal = repo.balance(tenant, root)
+    assert bal.reserved_minor == 20_000
+    assert bal.spent_minor == 0
