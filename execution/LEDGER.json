@@ -244,16 +244,20 @@
       "notes": "WP-015 验证经两轮整改（DEF-001~005 + BLK-M02-001/002）后 A04 验收 PASS（AC-20261224-DS018）"
     },
     "STEP-031": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "FAIL",
+      "evidence": [
+        "evidence/step-031-wp-016-implementation.md"
+      ],
+      "commit": "19d8646",
+      "notes": "WP-016 实施 A18 复核发现 3 高危阻断 F1(payload model 覆盖致计费错配)/F2(M02 生命周期钩子半接入仍外发)/F3(冻结05 TLS/私网/回环/rebinding/区域 fail-closed 缺失)，待整改"
     },
     "STEP-032": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "FAIL",
+      "evidence": [
+        "evidence/step-032-wp-016-verification.md"
+      ],
+      "commit": "986297e",
+      "notes": "WP-016 验证过早（对基线旧 M02 验证，漏检 F1/F2/F3）；待 STEP-031 整改 + 基线合并后重验"
     },
     "STEP-033": {
       "state": "NOT_STARTED",
@@ -1332,23 +1336,29 @@
       "defect_refs": []
     },
     "TC-015-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-030-wp-015-reverification-r2.md"
+      ],
+      "commit": "222fb11",
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-015-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-030-wp-015-reverification-r2.md"
+      ],
+      "commit": "222fb11",
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-015-INTEGRATION-1": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-030-wp-015-reverification-r2.md"
+      ],
+      "commit": "222fb11",
       "manifest_digest": null,
       "defect_refs": []
     },
