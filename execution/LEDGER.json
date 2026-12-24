@@ -202,10 +202,12 @@
       "notes": "S02 静态门禁整改完成并经 A04·DS 独立验收通过（AC-20261224-DS001）"
     },
     "STEP-026": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/step-026-wp-013-verification.md"
+      ],
+      "commit": "e5425d0",
+      "notes": "WP-013 验证经 A04·DS 独立复核 PASS（AC-20261224-DS006）；DEF-1/2/3 已修复（A13 e5425d0 + A16 785aa38）；E2E-3/worker重放 BLOCKED（IN01/S03）"
     },
     "STEP-027": {
       "state": "NOT_STARTED",
@@ -1250,30 +1252,38 @@
       "defect_refs": []
     },
     "TC-013-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-026-wp-013-verification.md"
+      ],
+      "commit": "e5425d0",
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-013-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-026-wp-013-verification.md"
+      ],
+      "commit": "e5425d0",
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-013-INTEGRATION-1": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-026-wp-013-verification.md"
+      ],
+      "commit": "e5425d0",
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-013-SECURITY-2": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-026-wp-013-verification.md"
+      ],
+      "commit": "e5425d0",
       "manifest_digest": null,
       "defect_refs": []
     },
@@ -3652,12 +3662,9 @@
       "commit": "f93a7c6"
     },
     "G-S02-E": {
-      "state": "PASS",
-      "evidence": [
-        "evidence/step-025-s02-static-gate-remediation.md"
-      ],
-      "approval_ref": null,
-      "commit": "51c91ac"
+      "state": "NOT_RUN",
+      "evidence": [],
+      "approval_ref": null
     },
     "G-S03-E": {
       "state": "NOT_RUN",
