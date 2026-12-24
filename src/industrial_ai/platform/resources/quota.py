@@ -131,15 +131,55 @@ class QuotaGovernor:
         """
         self._policies[policy.policy_id] = policy
 
-    def root_budget(self, tenant_id: UUID) -> Money | None:
-        """解析租户根预算上限：取该租户 TENANT 层策略的 max_root_budget。
+    def root_budget(
+        self,
+        tenant_id: UUID,
+        *,
+        project_id: UUID | None = None,
+        agent_id: UUID | None = None,
+        root_run_id: UUID | None = None,
+        node_id: str | None = None,
+        model_profile_id: UUID | None = None,
+    ) -> Money | None:
+        """解析租户根预算上限：取各适用层级 max_root_budget 的最小值（fail-closed）。
 
-        参数: tenant_id: 租户 ID。 返回: Money | None（无租户策略时为 None=不限）。
+        M02-R01 分层限额：租户/项目/Agent/根任务/节点/模型各层均可登记
+        max_root_budget，实际生效上限取各适用层级的最小金额（最严）。某层
+        scope 维度未提供时按该层所有已登记策略纳入（取 min，fail-closed，不因
+        缺 scope 放宽）；提供 scope 时仅纳入与该维度匹配的策略（精确解析）。
+        租户层策略恒适用。无任何适用策略时返回 None（表示不限，向后兼容）。
+
+        参数: tenant_id: 租户 ID；project_id/agent_id/root_run_id/node_id/
+              model_profile_id: 可选各层 scope 维度（缺省 None=不按维度过滤）。
+        返回: Money | None（无适用策略时为 None=不限）。
         """
-        for policy in self._policies.values():
-            if policy.tenant_id == tenant_id and policy.level == QuotaLevel.TENANT:
-                return policy.max_root_budget
-        return None
+        def _applicable(policy: QuotaPolicy) -> bool:
+            """判定策略是否适用于当前 scope（租户层恒适用，其余层按维度匹配）。"""
+            if policy.level == QuotaLevel.TENANT:
+                return True
+            if policy.level == QuotaLevel.PROJECT:
+                return project_id is None or policy.project_id == project_id
+            if policy.level == QuotaLevel.AGENT:
+                return agent_id is None or policy.agent_id == agent_id
+            if policy.level == QuotaLevel.ROOT_TASK:
+                return root_run_id is None or policy.root_run_id == root_run_id
+            if policy.level == QuotaLevel.NODE:
+                return node_id is None or policy.node_id == node_id
+            if policy.level == QuotaLevel.MODEL:
+                return model_profile_id is None or policy.model_profile_id == model_profile_id
+            return False
+
+        applicable: list[QuotaPolicy] = [
+            policy
+            for policy in self._policies.values()
+            if policy.tenant_id == tenant_id and _applicable(policy)
+        ]
+        if not applicable:
+            return None
+        # 最严上限：取各适用层级 max_root_budget 的最小金额（fail-closed）。
+        return min(
+            (policy.max_root_budget for policy in applicable), key=lambda m: m.amount
+        )
 
     def policy_for(
         self,

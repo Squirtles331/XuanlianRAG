@@ -174,26 +174,45 @@ class BudgetService:
         self._lock = threading.Lock()
 
     # ---- 根账本（根预算不超限 / 账本平衡） ----
-    def _root_budget(self, tenant_id: UUID) -> Money | None:
-        """读取租户根预算上限（无治理器或未配置时返回 None=不限）。"""
+    def _root_budget(
+        self,
+        tenant_id: UUID,
+        *,
+        project_id: UUID | None = None,
+        agent_id: UUID | None = None,
+        root_run_id: UUID | None = None,
+        node_id: str | None = None,
+        model_profile_id: UUID | None = None,
+    ) -> Money | None:
+        """读取租户根预算上限（分层限额取最严；无治理器/未配置返回 None=不限）。
+
+        参数: tenant_id: 租户；project_id/agent_id/root_run_id/node_id/
+              model_profile_id: 可选各层 scope 维度（用于精确层级解析）。
+        返回: Money | None。异常与事务/幂等约束见模块级说明与冻结契约。
+        """
         if self._quotas is None:
             return None
-        return self._quotas.root_budget(tenant_id)
+        return self._quotas.root_budget(
+            tenant_id,
+            project_id=project_id,
+            agent_id=agent_id,
+            root_run_id=root_run_id,
+            node_id=node_id,
+            model_profile_id=model_profile_id,
+        )
 
     def _ledger_for(
-        self, tenant_id: UUID, root_run_id: UUID, currency: str
+        self, tenant_id: UUID, root_run_id: UUID, budget: Money
     ) -> _RootLedger:
-        """获取或初始化 (tenant, root_run) 根账本（仅在有根预算时调用）。
+        """获取或初始化 (tenant, root_run) 根账本（以已解析根预算初始化）。
 
-        参数: tenant_id: 租户, root_run_id: 根任务, currency: 币种。
-        返回: _RootLedger。
+        参数: tenant_id: 租户, root_run_id: 根任务, budget: 已解析的根预算上限。
+        返回: _RootLedger。异常与事务/幂等约束见模块级说明与冻结契约。
         """
         key = (tenant_id, root_run_id)
         ledger = self._ledgers.get(key)
         if ledger is not None:
             return ledger
-        budget = self._root_budget(tenant_id)
-        assert budget is not None, "仅在配置根预算时初始化账本"
         ledger = _RootLedger(
             budget=budget,
             available=budget,
@@ -248,9 +267,17 @@ class BudgetService:
         parent_reservation_id: UUID | None = None,
         *,
         level: QuotaLevel = QuotaLevel.MODEL,
+        project_id: UUID | None = None,
+        agent_id: UUID | None = None,
+        node_id: str | None = None,
         trace_id: str | None = None,
     ) -> BudgetReservation:
         """原子预占最坏费用；父预留存在时从父划拨（合计不超根预算）。
+
+        分层限额（M02-R01）：根预算上限按各适用层级（租户/项目/Agent/根任务/
+        节点/模型）取最严；scope（project_id/agent_id/node_id）缺省时仍按该
+        租户各层 min 解析（fail-closed）。root_run_id/model_profile_id 亦作为
+        ROOT_TASK/MODEL 层 scope 参与精确解析。
 
         异常:
             DomainError: PRICE_UNKNOWN（价格未知/过期）或 QUOTA_EXCEEDED（超额）。
@@ -277,6 +304,9 @@ class BudgetService:
                     parent_reservation_id,
                     level,
                     trace_id,
+                    project_id=project_id,
+                    agent_id=agent_id,
+                    node_id=node_id,
                 )
         except Exception:
             if self._quotas is not None:
@@ -295,6 +325,10 @@ class BudgetService:
         parent_reservation_id: UUID | None,
         level: QuotaLevel,
         trace_id: str | None,
+        *,
+        project_id: UUID | None = None,
+        agent_id: UUID | None = None,
+        node_id: str | None = None,
     ) -> BudgetReservation:
         """持锁执行预留核心：父划拨或根账本预占后创建预留。
 
@@ -308,6 +342,13 @@ class BudgetService:
         if parent_reservation_id and parent is None:
             raise _raise(ErrorCode.QUOTA_EXCEEDED, "父预留不存在", trace_id)
         if parent is not None:
+            # 06：关系必须同租户——父预留必须与子预留同租户，跨租户划拨禁止。
+            if parent.tenant_id != tenant_id:
+                raise _raise(
+                    ErrorCode.QUOTA_EXCEEDED,
+                    "跨租户父预留划拨禁止（06：关系必须同租户）",
+                    trace_id,
+                )
             if parent.status != ReservationStatus.RESERVED:
                 raise _raise(ErrorCode.QUOTA_EXCEEDED, "父预留已结算/释放", trace_id)
             if parent.reserved.currency != worst_cost.currency:
@@ -328,14 +369,28 @@ class BudgetService:
                 }
             )
         else:
-            # 根级预留：根账本原子预占（根预算不超限）。
-            budget = self._root_budget(tenant_id)
+            # 根级预留：根账本原子预占（分层限额取最严，根预算不超限）。
+            budget = self._root_budget(
+                tenant_id,
+                project_id=project_id,
+                agent_id=agent_id,
+                root_run_id=root_run_id,
+                node_id=node_id,
+                model_profile_id=model_profile_id,
+            )
             if budget is not None:
                 if budget.currency != worst_cost.currency:
                     raise _raise(
                         ErrorCode.QUOTA_EXCEEDED, "预留币种与根预算不一致", trace_id
                     )
-                ledger = self._ledger_for(tenant_id, root_run_id, budget.currency)
+                # 分层限额：最坏费用不得超过最严 max_root_budget（fail-closed）。
+                if worst_cost.amount > budget.amount:
+                    raise _raise(
+                        ErrorCode.QUOTA_EXCEEDED,
+                        "预占超出分层限额（最严 max_root_budget）",
+                        trace_id,
+                    )
+                ledger = self._ledger_for(tenant_id, root_run_id, budget)
                 if ledger.available.amount < worst_cost.amount:
                     raise _raise(
                         ErrorCode.QUOTA_EXCEEDED,

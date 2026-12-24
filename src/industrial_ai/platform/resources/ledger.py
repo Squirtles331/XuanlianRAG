@@ -345,6 +345,12 @@ class PgBudgetService:
             if parent_reservation_id and parent is None:
                 raise DomainError(ErrorCode.QUOTA_EXCEEDED, "父预留不存在")
             if parent is not None:
+                # 06：关系必须同租户——父预留必须与子预留同租户，跨租户划拨禁止。
+                if parent.tenant_id != tenant_id:
+                    raise DomainError(
+                        ErrorCode.QUOTA_EXCEEDED,
+                        "跨租户父预留划拨禁止（06：关系必须同租户）",
+                    )
                 if parent.status != ReservationStatus.RESERVED:
                     raise DomainError(ErrorCode.QUOTA_EXCEEDED, "父预留已终态")
                 if parent.reserved.currency != worst_cost.currency:
