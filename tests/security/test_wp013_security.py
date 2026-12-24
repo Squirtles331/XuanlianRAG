@@ -122,7 +122,7 @@ def test_security_forged_claim_fail_closed_diagnostic() -> None:
 def test_security_malformed_claim_no_raw_exception() -> None:
     """TC-013-SECURITY-2：畸形 claim 必须 fail-closed（不得抛裸异常冒充「拒绝」）。
 
-    当前实现对畸形 sub 抛未处理 ValueError，本断言用于机器化暴露该缺口（预期失败）。
+    畸形 sub 必须以可诊断的 DomainError（AUTH_INVALID）拒绝，fail-closed 不泄漏裸异常。
     """
     claims, sig = _signed(sub="not-a-uuid")
     with pytest.raises(DomainError) as exc:
@@ -151,7 +151,7 @@ def test_security_policy_revision_downgrade_replay_rejected() -> None:
     """
     stale = _principal(policy_revision=2)
     with pytest.raises(DomainError) as exc:
-        AclEvaluator().evaluate(stale, _scope(), Action.READ, _acl())
+        AclEvaluator().evaluate(stale, _scope(), Action.READ, _acl(), now=NOW)
     assert exc.value.code == ErrorCode.ACL_DENIED
 
 
@@ -162,7 +162,9 @@ def test_security_supervisor_cross_tenant_denied() -> None:
     """
     supervisor = _principal(roles=("admin",))
     with pytest.raises(DomainError) as exc:
-        AclEvaluator().evaluate(supervisor, _scope(TENANT_B), Action.READ, _acl())
+        AclEvaluator().evaluate(
+            supervisor, _scope(TENANT_B), Action.READ, _acl(), now=NOW
+        )
     assert exc.value.code == ErrorCode.ACL_DENIED
 
 
@@ -172,7 +174,9 @@ def test_security_egress_separated_from_read() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     with pytest.raises(DomainError) as exc:
-        AclEvaluator().evaluate(_principal(), _scope(), Action.READ, _acl(), egress=True)
+        AclEvaluator().evaluate(
+            _principal(), _scope(), Action.READ, _acl(), egress=True, now=NOW
+        )
     assert exc.value.code == ErrorCode.ACL_DENIED
 
 
@@ -194,15 +198,19 @@ def test_security_audit_writer_masks_sensitive() -> None:
 
 
 def test_security_denial_auto_audited() -> None:
-    """TC-013-SECURITY-2：ACL 拒绝必须自动产生脱敏审计（当前缺口，预期失败）。
+    """TC-013-SECURITY-2：ACL 拒绝必须自动产生脱敏审计（经注入 AuditWriter 可观测）。
 
     冻结验收口径（M01-R02、05 安全模型）：任何未授权读取/动作拒绝且审计；拒绝
-    路径自身必须写入 audit_event，而非仅依赖调用方手工 AuditWriter.record。
-    当前 AclEvaluator.evaluate 仅抛出 DomainError、未接入 AuditWriter，本断言用于
-    机器化暴露「拒绝不自动审计」的覆盖缺口，不得改写成 skip/xfail。
+    路径自身必须经注入的 AuditWriter 写入 audit_event（allowed=False），而非仅依赖
+    调用方手工 AuditWriter.record。构造器注入审计端口，拒绝后可观测到审计已写入。
     """
     writer = AuditWriter()
-    with pytest.raises(DomainError):
-        AclEvaluator().evaluate(_principal(), _scope(), Action.WRITE, _acl())
-    # 拒绝后审计应已自动写入；当前未接线 → 该断言失败（如实回传缺陷）。
-    assert writer.events() != ()
+    with pytest.raises(DomainError) as exc:
+        AclEvaluator(audit=writer).evaluate(
+            _principal(), _scope(), Action.WRITE, _acl(), now=NOW
+        )
+    assert exc.value.code == ErrorCode.ACL_DENIED
+    events = writer.events()
+    assert events != ()
+    assert events[-1].allowed is False
+    assert "未授权" in events[-1].reason

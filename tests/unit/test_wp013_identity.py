@@ -125,7 +125,9 @@ def test_pos_acl_intersection_allowed_with_revision() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    decision = AclEvaluator().evaluate(_principal(), _scope(), Action.READ, _acl())
+    decision = AclEvaluator().evaluate(
+        _principal(), _scope(), Action.READ, _acl(), now=NOW
+    )
     assert decision.allowed
     assert decision.policy_revision == 3
 
@@ -159,7 +161,9 @@ def test_pos_egress_requires_and_satisfies_egress_permission() -> None:
             actions=frozenset({Action.READ, Action.EGRESS}),
         )
     ])
-    decision = AclEvaluator().evaluate(admin, _scope(), Action.READ, acl, egress=True)
+    decision = AclEvaluator().evaluate(
+        admin, _scope(), Action.READ, acl, egress=True, now=NOW
+    )
     assert decision.allowed
 
 
@@ -286,7 +290,7 @@ def test_neg_cross_tenant_acl_entry_denied() -> None:
         )
     ])
     with pytest.raises(DomainError) as exc:
-        AclEvaluator().evaluate(_principal(), _scope(), Action.READ, acl)
+        AclEvaluator().evaluate(_principal(), _scope(), Action.READ, acl, now=NOW)
     assert exc.value.code == ErrorCode.ACL_DENIED
 
 
@@ -313,7 +317,9 @@ def test_neg_supervisor_cross_tenant_denied() -> None:
     """
     supervisor = _principal(roles=("admin",))
     with pytest.raises(DomainError) as exc:
-        AclEvaluator().evaluate(supervisor, _scope(TENANT_B), Action.READ, _acl())
+        AclEvaluator().evaluate(
+            supervisor, _scope(TENANT_B), Action.READ, _acl(), now=NOW
+        )
     assert exc.value.code == ErrorCode.ACL_DENIED
 
 
@@ -343,7 +349,7 @@ def test_neg_policy_revision_change_invalidates_old_principal() -> None:
     """
     stale = _principal(policy_revision=2)
     with pytest.raises(DomainError) as exc:
-        AclEvaluator().evaluate(stale, _scope(), Action.READ, _acl())
+        AclEvaluator().evaluate(stale, _scope(), Action.READ, _acl(), now=NOW)
     assert exc.value.code == ErrorCode.ACL_DENIED
 
 
@@ -354,7 +360,9 @@ def test_neg_role_downgrade_denies_previous_action() -> None:
     """
     downgraded = _principal(roles=("viewer",))
     with pytest.raises(DomainError) as exc:
-        AclEvaluator().evaluate(downgraded, _scope(), Action.EXECUTE, _acl())
+        AclEvaluator().evaluate(
+            downgraded, _scope(), Action.EXECUTE, _acl(), now=NOW
+        )
     assert exc.value.code == ErrorCode.ACL_DENIED
 
 
@@ -379,7 +387,7 @@ def test_neg_expired_principal_rejected() -> None:
     """
     expired = _principal(expires_at=NOW - timedelta(minutes=1))
     with pytest.raises(DomainError) as exc:
-        AclEvaluator().evaluate(expired, _scope(), Action.READ, _acl())
+        AclEvaluator().evaluate(expired, _scope(), Action.READ, _acl(), now=NOW)
     assert exc.value.code == ErrorCode.ACL_DENIED
 
 
@@ -427,7 +435,9 @@ def test_neg_old_object_version_replay_rejected() -> None:
         )
     ])
     with pytest.raises(DomainError) as exc:
-        AclEvaluator().evaluate(_principal(), _scope(), Action.READ, acl, object_version="v6")
+        AclEvaluator().evaluate(
+            _principal(), _scope(), Action.READ, acl, object_version="v6", now=NOW
+        )
     assert exc.value.code == ErrorCode.ACL_DENIED
 
 
@@ -437,5 +447,7 @@ def test_neg_egress_separated_from_read() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     with pytest.raises(DomainError) as exc:
-        AclEvaluator().evaluate(_principal(), _scope(), Action.READ, _acl(), egress=True)
+        AclEvaluator().evaluate(
+            _principal(), _scope(), Action.READ, _acl(), egress=True, now=NOW
+        )
     assert exc.value.code == ErrorCode.ACL_DENIED

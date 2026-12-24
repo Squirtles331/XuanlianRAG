@@ -136,12 +136,14 @@ def test_wp013_resource_acl_row_default_deny_tenant_scope() -> None:
     )
     # 授权内动作放行。
     allowed = AclEvaluator().evaluate(
-        principal, Scope(tenant_id=TENANT), Action.READ, acl
+        principal, Scope(tenant_id=TENANT), Action.READ, acl, now=NOW
     )
     assert allowed.allowed
     # 未授权动作默认拒绝（拒绝码可诊断）。
     with pytest.raises(DomainError) as exc:
-        AclEvaluator().evaluate(principal, Scope(tenant_id=TENANT), Action.WRITE, acl)
+        AclEvaluator().evaluate(
+            principal, Scope(tenant_id=TENANT), Action.WRITE, acl, now=NOW
+        )
     assert exc.value.code == ErrorCode.ACL_DENIED
     # 跨租户主体隔离（supervisor 亦不可绕）。
     other = Principal(
@@ -149,7 +151,9 @@ def test_wp013_resource_acl_row_default_deny_tenant_scope() -> None:
         policy_revision=3, expires_at=NOW + timedelta(hours=1),
     )
     with pytest.raises(DomainError):
-        AclEvaluator().evaluate(other, Scope(tenant_id=TENANT_B), Action.READ, acl)
+        AclEvaluator().evaluate(
+            other, Scope(tenant_id=TENANT_B), Action.READ, acl, now=NOW
+        )
 
 
 def test_wp013_audit_masked_persisted_tenant_isolated() -> None:
