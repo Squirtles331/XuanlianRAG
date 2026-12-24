@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="902" viewBox="0 0 1120 902" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif"><title>系统架构与模块分工</title>
+<rect x="0" y="0" width="1120" height="902" rx="0" fill="#F1F5FA" stroke="none" stroke-width="1.5"/>
+<rect x="0" y="0" width="1120" height="114" rx="0" fill="#102A43" stroke="none" stroke-width="1.5"/>
+<rect x="33" y="26" width="6" height="62" rx="3" fill="#4CD9B6" stroke="none" stroke-width="1.5"/>
+<text x="58" y="53" text-anchor="start" fill="white" font-size="32" font-weight="700">系统架构与模块分工</text>
+<text x="59" y="87" text-anchor="start" fill="#C4D9EB" font-size="19" font-weight="400">同一套 Python 代码 · API、Worker、调度与对账进程独立运行</text>
+<text x="1084" y="51" text-anchor="end" fill="#64E5C8" font-size="21" font-weight="700">V3.0   /   01</text>
+<text x="1084" y="85" text-anchor="end" fill="#C4D9EB" font-size="18" font-weight="400">目标架构</text>
+<rect x="32" y="138" width="310" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="187" y="172" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">已有 Java / Vue 系统</text>
+<text x="187" y="203" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">业务请求与事件订阅</text>
+<path d="M342 181 L384 181" stroke="#527794" stroke-width="2.6"/><path transform="translate(384 181) rotate(0)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="384" y="138" width="326" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="547" y="172" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">FastAPI 接口</text>
+<text x="547" y="203" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">HTTP 请求 · SSE 事件流</text>
+<rect x="760" y="138" width="328" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="924" y="172" text-anchor="middle" fill="#007766" font-size="23" font-weight="700">获批外部模型 API</text>
+<text x="924" y="203" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">生成 · 嵌入 · 重排</text>
+<path d="M547 224 L547 254" stroke="#527794" stroke-width="2.6"/><path transform="translate(547 254) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<path d="M924 254 L924 224" stroke="#007766" stroke-width="2.6"/><path transform="translate(924 224) rotate(-90)" fill="#007766" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="32" y="254" width="1056" height="74" rx="12" fill="#007766" stroke="none" stroke-width="1.5"/>
+<text x="55" y="300" text-anchor="start" fill="white" font-size="23" font-weight="700">M01–M04    平台治理</text>
+<text x="1064" y="299" text-anchor="end" fill="white" font-size="20" font-weight="400">身份与权限   /   配额与费用   /   配置与发布   /   M03 模型网关</text>
+<path d="M560 328 L560 358" stroke="#527794" stroke-width="2.6"/><path transform="translate(560 358) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="32" y="358" width="1056" height="74" rx="12" fill="#102A43" stroke="none" stroke-width="1.5"/>
+<text x="55" y="404" text-anchor="start" fill="white" font-size="23" font-weight="700">M05–M10    智能体与工作流</text>
+<text x="1064" y="403" text-anchor="end" fill="white" font-size="20" font-weight="400">注册与运行   /   编译与决策   /   多智能体协作   /   M09 持久化任务</text>
+<path d="M201 432 L201 462" stroke="#527794" stroke-width="2.6"/><path transform="translate(201 462) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<path d="M560 432 L560 462" stroke="#527794" stroke-width="2.6"/><path transform="translate(560 462) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<path d="M919 432 L919 462" stroke="#527794" stroke-width="2.6"/><path transform="translate(919 462) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="32" y="462" width="338" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="201" y="496" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">M11–M17   知识与上下文</text>
+<text x="201" y="527" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">目录、解析、清洗、切片、检索</text>
+<rect x="391" y="462" width="338" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="560" y="496" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">M18–M21   共享能力</text>
+<text x="560" y="527" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">记忆、技能、工具、工业资产</text>
+<rect x="750" y="462" width="338" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="919" y="496" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">M22–M25   业务引擎</text>
+<text x="919" y="527" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">事实、编写、审核、交付</text>
+<text x="33" y="596" text-anchor="start" fill="#163451" font-size="22" font-weight="700">基础设施与数据归属</text>
+<rect x="32" y="618" width="252" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="158" y="652" text-anchor="middle" fill="#007766" font-size="23" font-weight="700">PostgreSQL</text>
+<text x="158" y="683" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">事实、权限与运行状态</text>
+<rect x="300" y="618" width="252" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="426" y="652" text-anchor="middle" fill="#007766" font-size="23" font-weight="700">Redis / Celery</text>
+<text x="426" y="683" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">缓存、通知与任务传输</text>
+<rect x="568" y="618" width="252" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="694" y="652" text-anchor="middle" fill="#007766" font-size="23" font-weight="700">Qdrant</text>
+<text x="694" y="683" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">可重建的向量索引</text>
+<rect x="836" y="618" width="252" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="962" y="652" text-anchor="middle" fill="#007766" font-size="23" font-weight="700">S3 兼容存储</text>
+<text x="962" y="683" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">原件与成果文件字节</text>
+<rect x="32" y="730" width="1056" height="74" rx="12" fill="#102A43" stroke="none" stroke-width="1.5"/>
+<text x="55" y="776" text-anchor="start" fill="white" font-size="23" font-weight="700">M26–M27    跨模块质量保障</text>
+<text x="1064" y="775" text-anchor="end" fill="white" font-size="20" font-weight="400">评测与回归   /   链路追踪   /   脱敏日志与指标</text>
+<text x="560" y="859" text-anchor="middle" fill="#163451" font-size="21" font-weight="400">M09 统一推进任务状态。模型调用须经 M01 授权、M02 预算检查和 M03 网关。</text>
+</svg>

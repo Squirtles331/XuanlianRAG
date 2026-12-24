@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="848" viewBox="0 0 1120 848" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif"><title>共享能力与 Agent 独立升级</title>
+<rect x="0" y="0" width="1120" height="848" rx="0" fill="#F1F5FA" stroke="none" stroke-width="1.5"/>
+<rect x="0" y="0" width="1120" height="114" rx="0" fill="#102A43" stroke="none" stroke-width="1.5"/>
+<rect x="33" y="26" width="6" height="62" rx="3" fill="#4CD9B6" stroke="none" stroke-width="1.5"/>
+<text x="58" y="53" text-anchor="start" fill="white" font-size="32" font-weight="700">共享能力与 Agent 独立升级</text>
+<text x="59" y="87" text-anchor="start" fill="#C4D9EB" font-size="19" font-weight="400">同一检索引擎可以服务多个专业 Agent，策略和知识访问范围分别管理</text>
+<text x="1084" y="51" text-anchor="end" fill="#64E5C8" font-size="21" font-weight="700">V3.0   /   08</text>
+<text x="1084" y="85" text-anchor="end" fill="#C4D9EB" font-size="18" font-weight="400">目标架构</text>
+<rect x="32" y="138" width="1056" height="74" rx="12" fill="#102A43" stroke="none" stroke-width="1.5"/>
+<text x="55" y="184" text-anchor="start" fill="white" font-size="23" font-weight="700">平台公共层</text>
+<text x="1064" y="183" text-anchor="end" fill="white" font-size="20" font-weight="400">检索算子、上下文编排、模型网关、任务调度与评测</text>
+<path d="M286 212 L286 242" stroke="#527794" stroke-width="2.6"/><path transform="translate(286 242) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/><path d="M834 212 L834 242" stroke="#527794" stroke-width="2.6"/><path transform="translate(834 242) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="32" y="242" width="508" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="286" y="276" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">工业公共资产 · M21</text>
+<text x="286" y="307" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">术语、指标定义、模板骨架与审核规则</text>
+<rect x="580" y="242" width="508" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="834" y="276" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">企业与项目资产</text>
+<text x="834" y="307" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">项目资料、诊断方法、企业口径与交付要求</text>
+<path d="M286 328 L286 358" stroke="#527794" stroke-width="2.6"/><path transform="translate(286 358) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<path d="M834 328 L834 358" stroke="#527794" stroke-width="2.6"/><path transform="translate(834 358) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="32" y="358" width="1056" height="74" rx="12" fill="#007766" stroke="none" stroke-width="1.5"/>
+<text x="55" y="404" text-anchor="start" fill="white" font-size="23" font-weight="700">M01    按用途授权</text>
+<text x="1064" y="403" text-anchor="end" fill="white" font-size="20" font-weight="400">按资产版本与适用范围核验，公共资产须显式订阅</text>
+<path d="M286 432 L286 462" stroke="#527794" stroke-width="2.6"/><path transform="translate(286 462) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<path d="M834 432 L834 462" stroke="#527794" stroke-width="2.6"/><path transform="translate(834 462) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="32" y="462" width="508" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="286" y="496" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">策略 A · 政策问答示例</text>
+<text x="286" y="527" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">优先匹配条款编号，回填章节上下文</text>
+<rect x="580" y="462" width="508" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="834" y="496" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">策略 B · 设备问答示例</text>
+<text x="834" y="527" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">混合检索型号与数值，回填表头和单位</text>
+<path d="M286 548 L286 578" stroke="#527794" stroke-width="2.6"/><path transform="translate(286 578) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="32" y="578" width="508" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="286" y="612" text-anchor="middle" fill="#007766" font-size="23" font-weight="700">M26    评测 A 的候选版本</text>
+<text x="286" y="643" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">固定数据集，对比检索、引用、延迟和费用</text>
+<rect x="580" y="578" width="508" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="834" y="612" text-anchor="middle" fill="#A54B14" font-size="23" font-weight="700">B 保持原绑定</text>
+<text x="834" y="643" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">采用公共变更前，单独验证兼容性和效果</text>
+<path d="M286 664 L286 694" stroke="#527794" stroke-width="2.6"/><path transform="translate(286 694) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="32" y="694" width="1056" height="74" rx="12" fill="#225ABD" stroke="none" stroke-width="1.5"/>
+<text x="55" y="740" text-anchor="start" fill="white" font-size="23" font-weight="700">M04    联合发布</text>
+<text x="1064" y="739" text-anchor="end" fill="white" font-size="20" font-weight="400">通过审批后切换 A 的绑定，按授权范围灰度，保留回滚路径</text>
+<text x="560" y="814" text-anchor="middle" fill="#163451" font-size="21" font-weight="700">正在运行的任务固定依赖版本。权限撤销和安全停用对新旧版本立即生效。</text>
+<path d="M834 548 V578" stroke="#527794" stroke-width="2.6"/><path d="M834 578 L828 568 H840 Z" fill="#527794"/></svg>

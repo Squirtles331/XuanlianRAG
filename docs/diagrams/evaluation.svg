@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="700" viewBox="0 0 1120 700" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif"><title>反馈、评测与策略升级</title>
+<rect x="0" y="0" width="1120" height="700" rx="0" fill="#F1F5FA" stroke="none" stroke-width="1.5"/>
+<rect x="0" y="0" width="1120" height="114" rx="0" fill="#102A43" stroke="none" stroke-width="1.5"/>
+<rect x="33" y="26" width="6" height="62" rx="3" fill="#4CD9B6" stroke="none" stroke-width="1.5"/>
+<text x="58" y="53" text-anchor="start" fill="white" font-size="32" font-weight="700">反馈、评测与策略升级</text>
+<text x="59" y="87" text-anchor="start" fill="#C4D9EB" font-size="19" font-weight="400">一次候选改动如何从用户反馈进入指定 Agent 的发布版本</text>
+<text x="1084" y="51" text-anchor="end" fill="#64E5C8" font-size="21" font-weight="700">V3.0   /   14</text>
+<text x="1084" y="85" text-anchor="end" fill="#C4D9EB" font-size="18" font-weight="400">目标架构</text>
+<rect x="32" y="138" width="318" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="191" y="172" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">收集反馈</text>
+<text x="191" y="203" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">记录问题、预期依据与版本</text>
+<path d="M350 181 L401 181" stroke="#527794" stroke-width="2.6"/><path transform="translate(401 181) rotate(0)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="401" y="138" width="318" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="560" y="172" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">复现与归因</text>
+<text x="560" y="203" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">定位解析、检索或生成环节</text>
+<path d="M719 181 L770 181" stroke="#527794" stroke-width="2.6"/><path transform="translate(770 181) rotate(0)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="770" y="138" width="318" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="929" y="172" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">候选策略</text>
+<text x="929" y="203" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">声明变更范围与回滚版本</text>
+<path d="M929 224 L929 254" stroke="#527794" stroke-width="2.6"/><path transform="translate(929 254) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="32" y="254" width="1056" height="74" rx="12" fill="#225ABD" stroke="none" stroke-width="1.5"/>
+<text x="55" y="300" text-anchor="start" fill="white" font-size="23" font-weight="700">M26 · 对照评测</text>
+<text x="1064" y="299" text-anchor="end" fill="white" font-size="20" font-weight="400">固定基线和数据版本，分开调优集、验证集、留出集与回归集</text>
+<path d="M191 328 L191 358" stroke="#527794" stroke-width="2.6"/><path transform="translate(191 358) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<path d="M560 328 L560 358" stroke="#527794" stroke-width="2.6"/><path transform="translate(560 358) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<path d="M929 328 L929 358" stroke="#527794" stroke-width="2.6"/><path transform="translate(929 358) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="32" y="358" width="318" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="191" y="392" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">结果质量</text>
+<text x="191" y="423" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">召回、证据支持与事实一致性</text>
+<rect x="401" y="358" width="318" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="560" y="392" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">强制约束</text>
+<text x="560" y="423" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">权限隔离、拒答与正式审核</text>
+<rect x="770" y="358" width="318" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="929" y="392" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">运行代价</text>
+<text x="929" y="423" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">费用、延迟与稳定性</text>
+<path d="M191 444 L191 474" stroke="#527794" stroke-width="2.6"/><path transform="translate(191 474) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<path d="M560 444 L560 474" stroke="#527794" stroke-width="2.6"/><path transform="translate(560 474) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<path d="M929 444 L929 474" stroke="#527794" stroke-width="2.6"/><path transform="translate(929 474) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="32" y="474" width="1056" height="74" rx="12" fill="#007766" stroke="none" stroke-width="1.5"/>
+<text x="55" y="520" text-anchor="start" fill="white" font-size="23" font-weight="700">M04 · 审批与灰度</text>
+<text x="1064" y="519" text-anchor="end" fill="white" font-size="20" font-weight="400">按批准范围切换绑定，M27 持续观察并反馈异常</text>
+<text x="560" y="620" text-anchor="middle" fill="#A54B14" font-size="21" font-weight="700">回归失败时停止扩大范围，按授权回滚合法版本。反馈本身不能直接修改生产策略。</text>
+</svg>

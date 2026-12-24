@@ -13,12 +13,15 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class ErrorCode(StrEnum):
-    """错误码枚举（08 状态/错误最小枚举冻结值）。
+    """错误码枚举（08 状态/错误最小枚举冻结值 + 模块规格授权补全）。
 
+    PRICE_UNKNOWN 为 M02 模块规格（"价格未知不自动调用付费API"）授权
+    补全码：最小枚举语义不变，仅扩展可诊断分类。
     职责与不变式约束见模块级说明；本类不承载跨模块私有实现。
     """
 
     AUTH_INVALID = "AUTH_INVALID"
+    PRICE_UNKNOWN = "PRICE_UNKNOWN"
     ACL_DENIED = "ACL_DENIED"
     REVOKED = "REVOKED"
     EGRESS_DENIED = "EGRESS_DENIED"

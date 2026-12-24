@@ -1,3 +1,4 @@
 # 冻结校验工具按字节精确存储（禁用 EOL 归一化），保证 manifest 哈希跨平台稳定。
 tools/validate_starter.py -text
 PACKAGE_MANIFEST.sha256 -text
+README.md text eol=lf

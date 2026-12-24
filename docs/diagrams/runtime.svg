@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="852" viewBox="0 0 1120 852" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif"><title>任务调度与故障恢复</title>
+<rect x="0" y="0" width="1120" height="852" rx="0" fill="#F1F5FA" stroke="none" stroke-width="1.5"/>
+<rect x="0" y="0" width="1120" height="114" rx="0" fill="#102A43" stroke="none" stroke-width="1.5"/>
+<rect x="33" y="26" width="6" height="62" rx="3" fill="#4CD9B6" stroke="none" stroke-width="1.5"/>
+<text x="58" y="53" text-anchor="start" fill="white" font-size="32" font-weight="700">任务调度与故障恢复</text>
+<text x="59" y="87" text-anchor="start" fill="#C4D9EB" font-size="19" font-weight="400">运行时序 · 每次提交都由 M09 校验，等待期间释放 Worker</text>
+<text x="1084" y="51" text-anchor="end" fill="#64E5C8" font-size="21" font-weight="700">V3.0   /   05</text>
+<text x="1084" y="85" text-anchor="end" fill="#C4D9EB" font-size="18" font-weight="400">目标架构</text>
+<rect x="28" y="143" width="170" height="54" rx="12" fill="#102A43" stroke="none" stroke-width="1.5"/>
+<text x="113" y="178" text-anchor="middle" fill="white" font-size="21" font-weight="700">API 进程</text>
+<path d="M113 197 V742" stroke="#b6c8d9" stroke-width="2" stroke-dasharray="6 5"/><rect x="250" y="143" width="170" height="54" rx="12" fill="#007766" stroke="none" stroke-width="1.5"/>
+<text x="335" y="178" text-anchor="middle" fill="white" font-size="21" font-weight="700">M09 / PG</text>
+<path d="M335 197 V742" stroke="#b6c8d9" stroke-width="2" stroke-dasharray="6 5"/><rect x="475" y="143" width="170" height="54" rx="12" fill="#102A43" stroke="none" stroke-width="1.5"/>
+<text x="560" y="178" text-anchor="middle" fill="white" font-size="21" font-weight="700">Redis 队列</text>
+<path d="M560 197 V742" stroke="#b6c8d9" stroke-width="2" stroke-dasharray="6 5"/><rect x="699" y="143" width="170" height="54" rx="12" fill="#102A43" stroke="none" stroke-width="1.5"/>
+<text x="784" y="178" text-anchor="middle" fill="white" font-size="21" font-weight="700">Worker</text>
+<path d="M784 197 V742" stroke="#b6c8d9" stroke-width="2" stroke-dasharray="6 5"/><rect x="922" y="143" width="170" height="54" rx="12" fill="#102A43" stroke="none" stroke-width="1.5"/>
+<text x="1007" y="178" text-anchor="middle" fill="white" font-size="21" font-weight="700">调度与对账</text>
+<path d="M1007 197 V742" stroke="#b6c8d9" stroke-width="2" stroke-dasharray="6 5"/><path d="M113 256 L335 256" stroke="#225ABD" stroke-width="2.6"/><path transform="translate(335 256) rotate(0)" fill="#225ABD" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="109" y="252" width="8" height="8" rx="4" fill="#225ABD" stroke="none" stroke-width="1.5"/>
+<rect x="157" y="222" width="134" height="30" rx="3" fill="#F1F5FA" stroke="none" stroke-width="1.5"/>
+<text x="224" y="245" text-anchor="middle" fill="#225ABD" font-size="19" font-weight="700">提交幂等请求</text>
+<path d="M335 318 L113 318" stroke="#225ABD" stroke-width="2.6"/><path transform="translate(113 318) rotate(180)" fill="#225ABD" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="331" y="314" width="8" height="8" rx="4" fill="#225ABD" stroke="none" stroke-width="1.5"/>
+<rect x="117" y="284" width="214" height="30" rx="3" fill="#F1F5FA" stroke="none" stroke-width="1.5"/>
+<text x="224" y="307" text-anchor="middle" fill="#225ABD" font-size="19" font-weight="700">事务提交后返回 ID</text>
+<path d="M335 380 L560 380" stroke="#225ABD" stroke-width="2.6"/><path transform="translate(560 380) rotate(0)" fill="#225ABD" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="331" y="376" width="8" height="8" rx="4" fill="#225ABD" stroke="none" stroke-width="1.5"/>
+<rect x="370.5" y="346" width="154" height="30" rx="3" fill="#F1F5FA" stroke="none" stroke-width="1.5"/>
+<text x="447.5" y="369" text-anchor="middle" fill="#225ABD" font-size="19" font-weight="700">投递待发送事件</text>
+<path d="M560 442 L784 442" stroke="#225ABD" stroke-width="2.6"/><path transform="translate(784 442) rotate(0)" fill="#225ABD" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="556" y="438" width="8" height="8" rx="4" fill="#225ABD" stroke="none" stroke-width="1.5"/>
+<rect x="625" y="408" width="94" height="30" rx="3" fill="#F1F5FA" stroke="none" stroke-width="1.5"/>
+<text x="672" y="431" text-anchor="middle" fill="#225ABD" font-size="19" font-weight="700">分发任务</text>
+<path d="M784 504 L335 504" stroke="#225ABD" stroke-width="2.6"/><path transform="translate(335 504) rotate(180)" fill="#225ABD" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="780" y="500" width="8" height="8" rx="4" fill="#225ABD" stroke="none" stroke-width="1.5"/>
+<rect x="462.5" y="470" width="194" height="30" rx="3" fill="#F1F5FA" stroke="none" stroke-width="1.5"/>
+<text x="559.5" y="493" text-anchor="middle" fill="#225ABD" font-size="19" font-weight="700">领取租约与递增令牌</text>
+<path d="M784 566 L335 566" stroke="#225ABD" stroke-width="2.6"/><path transform="translate(335 566) rotate(180)" fill="#225ABD" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="780" y="562" width="8" height="8" rx="4" fill="#225ABD" stroke="none" stroke-width="1.5"/>
+<rect x="412.5" y="532" width="294" height="30" rx="3" fill="#F1F5FA" stroke="none" stroke-width="1.5"/>
+<text x="559.5" y="555" text-anchor="middle" fill="#225ABD" font-size="19" font-weight="700">提交结果，校验令牌与当前权限</text>
+<path d="M335 628 L113 628" stroke="#225ABD" stroke-width="2.6"/><path transform="translate(113 628) rotate(180)" fill="#225ABD" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="331" y="624" width="8" height="8" rx="4" fill="#225ABD" stroke="none" stroke-width="1.5"/>
+<rect x="147" y="594" width="154" height="30" rx="3" fill="#F1F5FA" stroke="none" stroke-width="1.5"/>
+<text x="224" y="617" text-anchor="middle" fill="#225ABD" font-size="19" font-weight="700">读取已提交事件</text>
+<path d="M1007 710 L335 710" stroke="#007766" stroke-width="2.6"/><path transform="translate(335 710) rotate(180)" fill="#007766" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="1003" y="706" width="8" height="8" rx="4" fill="#007766" stroke="none" stroke-width="1.5"/>
+<rect x="474" y="676" width="394" height="30" rx="3" fill="#F1F5FA" stroke="none" stroke-width="1.5"/>
+<text x="671" y="699" text-anchor="middle" fill="#007766" font-size="19" font-weight="700">扫描过期租约、漏发事件及已结束的子任务</text>
+<rect x="32" y="758" width="1056" height="74" rx="12" fill="#007766" stroke="none" stroke-width="1.5"/>
+<text x="55" y="804" text-anchor="start" fill="white" font-size="23" font-weight="700">恢复前重新授权</text>
+<text x="1064" y="803" text-anchor="end" fill="white" font-size="20" font-weight="400">外部操作结果不明时先对账，禁止直接重放写操作</text>
+</svg>

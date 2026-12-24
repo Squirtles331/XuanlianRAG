@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="792" viewBox="0 0 1120 792" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif"><title>Agent 协作与工作流执行</title>
+<rect x="0" y="0" width="1120" height="792" rx="0" fill="#F1F5FA" stroke="none" stroke-width="1.5"/>
+<rect x="0" y="0" width="1120" height="114" rx="0" fill="#102A43" stroke="none" stroke-width="1.5"/>
+<rect x="33" y="26" width="6" height="62" rx="3" fill="#4CD9B6" stroke="none" stroke-width="1.5"/>
+<text x="58" y="53" text-anchor="start" fill="white" font-size="32" font-weight="700">Agent 协作与工作流执行</text>
+<text x="59" y="87" text-anchor="start" fill="#C4D9EB" font-size="19" font-weight="400">从发布版本到子任务结果 · 协作计划与运行状态分离</text>
+<text x="1084" y="51" text-anchor="end" fill="#64E5C8" font-size="21" font-weight="700">V3.0   /   02</text>
+<text x="1084" y="85" text-anchor="end" fill="#C4D9EB" font-size="18" font-weight="400">目标架构</text>
+<rect x="32" y="138" width="1056" height="74" rx="12" fill="#102A43" stroke="none" stroke-width="1.5"/>
+<text x="55" y="184" text-anchor="start" fill="white" font-size="23" font-weight="700">M05 / M06    注册与运行</text>
+<text x="1064" y="183" text-anchor="end" fill="white" font-size="20" font-weight="400">选择已发布版本，绑定知识、技能与工具，校验当前权限</text>
+<path d="M560 212 L560 242" stroke="#527794" stroke-width="2.6"/><path transform="translate(560 242) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="32" y="242" width="1056" height="74" rx="12" fill="#225ABD" stroke="none" stroke-width="1.5"/>
+<text x="55" y="288" text-anchor="start" fill="white" font-size="23" font-weight="700">M10    Master 制订协作计划</text>
+<text x="1064" y="287" text-anchor="end" fill="white" font-size="20" font-weight="400">在候选名单内分派任务，限定深度、并发、重规划次数与总预算</text>
+<path d="M560 316 L560 346" stroke="#527794" stroke-width="2.6"/><path transform="translate(560 346) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="32" y="346" width="320" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="192" y="380" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">M07   编译与校验</text>
+<text x="192" y="411" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">工作流或协作计划 → IR</text>
+<path d="M352 389 L400 389" stroke="#527794" stroke-width="2.6"/><path transform="translate(400 389) rotate(0)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="400" y="346" width="320" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="560" y="380" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">M08   就绪决策</text>
+<text x="560" y="411" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">判断依赖、分支与汇合</text>
+<path d="M720 389 L768 389" stroke="#527794" stroke-width="2.6"/><path transform="translate(768 389) rotate(0)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="768" y="346" width="320" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="928" y="380" text-anchor="middle" fill="#007766" font-size="23" font-weight="700">M09   持久化任务</text>
+<text x="928" y="411" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">唯一运行状态机</text>
+<path d="M928 432 L928 462" stroke="#527794" stroke-width="2.6"/><path transform="translate(928 462) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="32" y="462" width="1056" height="74" rx="12" fill="#007766" stroke="none" stroke-width="1.5"/>
+<text x="55" y="508" text-anchor="start" fill="white" font-size="23" font-weight="700">Worker    执行已授权的子任务</text>
+<text x="1064" y="507" text-anchor="end" fill="white" font-size="20" font-weight="400">父子权限取交集，执行结果经 M09 提交</text>
+<path d="M201 536 L201 566" stroke="#527794" stroke-width="2.6"/><path transform="translate(201 566) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<path d="M560 536 L560 566" stroke="#527794" stroke-width="2.6"/><path transform="translate(560 566) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<path d="M919 536 L919 566" stroke="#527794" stroke-width="2.6"/><path transform="translate(919 566) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="32" y="566" width="338" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="201" y="600" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">问答 Agent</text>
+<text x="201" y="631" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">返回带出处的证据</text>
+<rect x="391" y="566" width="338" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="560" y="600" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">事实核对 Agent</text>
+<text x="560" y="631" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">标记缺失与冲突</text>
+<rect x="750" y="566" width="338" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="919" y="600" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">编写 Agent</text>
+<text x="919" y="631" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">使用已确认事实生成草稿</text>
+<path d="M201 652 L201 682" stroke="#527794" stroke-width="2.6"/><path transform="translate(201 682) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<path d="M560 652 L560 682" stroke="#527794" stroke-width="2.6"/><path transform="translate(560 682) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<path d="M919 652 L919 682" stroke="#527794" stroke-width="2.6"/><path transform="translate(919 682) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="32" y="682" width="1056" height="74" rx="12" fill="#102A43" stroke="none" stroke-width="1.5"/>
+<text x="55" y="728" text-anchor="start" fill="white" font-size="23" font-weight="700">Master    汇总结果</text>
+<text x="1064" y="727" text-anchor="end" fill="white" font-size="20" font-weight="400">黑板仅共享获授权的结构化结论和引用，保留分歧供人工确认</text>
+</svg>
