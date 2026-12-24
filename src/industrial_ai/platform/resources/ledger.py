@@ -23,6 +23,7 @@ from industrial_ai.platform.resources.budget import PriceRegistry
 from industrial_ai.platform.resources.contracts import (
     BudgetReservation,
     Money,
+    QuotaLevel,
     ReservationStatus,
     UsageReceipt,
 )
@@ -240,22 +241,157 @@ class BudgetLedgerRepository:
             )
             return result.rowcount == 1
 
-    def mark_pending(self, tenant_id: UUID, root_run_id: UUID) -> bool:
-        """未知计费转对账：保留 reserved、status=pending（绝不伪造零）。
+    def ledger_id(self, tenant_id: UUID, root_run_id: UUID) -> UUID | None:
+        """读取 (tenant, root_run) 根账本主键（用于逐预留 ledger_id 外键）。
 
-        参数: tenant_id: 租户, root_run_id: 根任务。 返回: bool（True=已标记）。
+        参数: tenant_id: 租户, root_run_id: 根任务。 返回: UUID | None。
+        """
+        with self._engine.connect() as conn:
+            return conn.execute(
+                sa.text(
+                    "SELECT id FROM budget_ledger WHERE tenant_id = :t AND root_run_id = :r"
+                ),
+                {"t": tenant_id, "r": root_run_id},
+            ).scalar_one_or_none()
+
+    def insert_reservation(self, reservation: BudgetReservation, ledger_id: UUID) -> None:
+        """将逐预留写入 budget_reservation 权威表（重启/跨实例可恢复，DEF-002）。
+
+        参数: reservation: 逐预留对象, ledger_id: 所属根账本主键。 返回: 无。
+        异常: ValueError：金额无法精确换算 minor。
+        """
+        reserved_minor = to_minor(reservation.reserved.amount)
+        with self._engine.begin() as conn:
+            conn.execute(
+                sa.text(
+                    "INSERT INTO budget_reservation (id, tenant_id, ledger_id,"
+                    " root_run_id, parent_reservation_id, model_profile_id,"
+                    " reserved_minor, currency, worst_case_tokens, call_count,"
+                    " status, price_revision, level, trace_id, row_version)"
+                    " VALUES (:id, :t, :l, :r, :p, :m, :res, :c, :wct, :cc,"
+                    " :s, :pr, :lv, :tr, 1)"
+                ),
+                {
+                    "id": reservation.reservation_id,
+                    "t": reservation.tenant_id,
+                    "l": ledger_id,
+                    "r": reservation.root_run_id,
+                    "p": reservation.parent_reservation_id,
+                    "m": reservation.model_profile_id,
+                    "res": reserved_minor,
+                    "c": reservation.reserved.currency,
+                    "wct": reservation.worst_case_tokens,
+                    "cc": reservation.call_count,
+                    "s": reservation.status.value,
+                    "pr": reservation.price_revision,
+                    "lv": reservation.level.value,
+                    "tr": reservation.trace_id,
+                },
+            )
+
+    def load_reservation(self, reservation_id: UUID) -> BudgetReservation | None:
+        """从 budget_reservation 权威表回查逐预留（进程缓存未命中时，DEF-002）。
+
+        参数: reservation_id: UUID。 返回: BudgetReservation | None（不存在为 None）。
+        """
+        with self._engine.connect() as conn:
+            row = conn.execute(
+                sa.text(
+                    "SELECT id, tenant_id, root_run_id, parent_reservation_id,"
+                    " model_profile_id, reserved_minor, currency, worst_case_tokens,"
+                    " call_count, status, price_revision, level, trace_id, created_at"
+                    " FROM budget_reservation WHERE id = :id"
+                ),
+                {"id": reservation_id},
+            ).one_or_none()
+        if row is None:
+            return None
+        return BudgetReservation(
+            reservation_id=row.id,
+            tenant_id=row.tenant_id,
+            root_run_id=row.root_run_id,
+            parent_reservation_id=row.parent_reservation_id,
+            model_profile_id=row.model_profile_id,
+            reserved=Money(
+                amount=from_minor(int(row.reserved_minor)), currency=str(row.currency)
+            ),
+            worst_case_tokens=int(row.worst_case_tokens),
+            call_count=int(row.call_count),
+            status=ReservationStatus(str(row.status)),
+            price_revision=int(row.price_revision),
+            created_at=row.created_at,
+            level=QuotaLevel(str(row.level)),
+            trace_id=str(row.trace_id) if row.trace_id is not None else None,
+        )
+
+    def update_reservation_status(self, reservation_id: UUID, status: str) -> bool:
+        """更新逐预留状态（row_version CAS 自增，结算/释放/未知共用）。
+
+        参数: reservation_id: UUID, status: 目标状态（reserved/settled/released/pending）。
+        返回: bool（True=已更新）。
         """
         with self._engine.begin() as conn:
             result = conn.execute(
                 sa.text(
-                    "UPDATE budget_ledger SET status = 'pending',"
-                    " row_version = row_version + 1"
-                    " WHERE tenant_id = :t AND root_run_id = :r"
-                    " AND status = 'reserved'"
+                    "UPDATE budget_reservation SET status = :s,"
+                    " row_version = row_version + 1 WHERE id = :id"
                 ),
-                {"t": tenant_id, "r": root_run_id},
+                {"s": status, "id": reservation_id},
             )
             return result.rowcount == 1
+
+    def update_reservation_reserved(self, reservation_id: UUID, reserved_minor: int) -> bool:
+        """父划拨后回写父预留剩余金额（row_version CAS 自增，父子合计恒等）。
+
+        参数: reservation_id: UUID, reserved_minor: 缩减后的父预留 minor。 返回: bool。
+        """
+        with self._engine.begin() as conn:
+            result = conn.execute(
+                sa.text(
+                    "UPDATE budget_reservation SET reserved_minor = :r,"
+                    " row_version = row_version + 1 WHERE id = :id"
+                ),
+                {"r": reserved_minor, "id": reservation_id},
+            )
+            return result.rowcount == 1
+
+    def mark_reservation_pending(
+        self,
+        tenant_id: UUID,
+        reservation_id: UUID,
+        repair_key: str,
+        source_cursor: str | None = None,
+    ) -> bool:
+        """逐预留转 pending + 写对账行（不冻结整根 budget_ledger 聚合行，DEF-003）。
+
+        参数: tenant_id: 租户, reservation_id: 预留, repair_key: 对账唯一键,
+              source_cursor: 可选来源游标。 返回: bool（True=已标记）。
+        """
+        with self._engine.begin() as conn:
+            updated = conn.execute(
+                sa.text(
+                    "UPDATE budget_reservation SET status = 'pending',"
+                    " row_version = row_version + 1 WHERE id = :id"
+                ),
+                {"id": reservation_id},
+            )
+            if updated.rowcount != 1:
+                return False
+            conn.execute(
+                sa.text(
+                    "INSERT INTO usage_reconciliation (id, tenant_id, reservation_id,"
+                    " status, repair_key, source_cursor, row_version)"
+                    " VALUES (:id, :t, :r, 'pending', :k, :sc, 1)"
+                ),
+                {
+                    "id": uuid4(),
+                    "t": tenant_id,
+                    "r": reservation_id,
+                    "k": repair_key,
+                    "sc": source_cursor,
+                },
+            )
+            return True
 
     def balance(self, tenant_id: UUID, root_run_id: UUID) -> LedgerBalance:
         """读取根账本余额与已结算合计（available/reserved/spent）。
@@ -296,11 +432,12 @@ class BudgetLedgerRepository:
 
 
 class PgBudgetService:
-    """PG 预算服务：根账本原子性由仓储保证，预留索引在应用层（无预留表）。
+    """PG 预算服务：根账本聚合 + budget_reservation 逐预留权威（DEF-002/DEF-003）。
 
-    说明：迁移 0003 仅建 budget_ledger（聚合）+ usage_receipt（回执），
-    未建逐预留表；本服务以进程内索引承载父划拨/结算/释放/未知的逐预留状态，
-    聚合超额/幂等由 PG 行锁与唯一索引权威保证（不另造重复真源）。
+    说明：根账本（budget_ledger）聚合超额/幂等由 PG 行锁与唯一索引权威保证；
+    逐预留状态写入 budget_reservation 权威表（迁移 0004），进程内 dict 仅作缓存，
+    未命中时回查权威表（重启/跨实例可恢复）。未知计费逐预留置 pending 并写
+    usage_reconciliation，不再冻结整根 budget_ledger 聚合行。
     """
 
     def __init__(
@@ -318,6 +455,19 @@ class PgBudgetService:
         self._settled_keys: set[str] = set()
         self._lock = threading.Lock()
 
+    def _resolve_reservation(self, reservation_id: UUID) -> BudgetReservation | None:
+        """进程内缓存未命中时回查 budget_reservation 权威表（DEF-002 可恢复）。
+
+        参数: reservation_id: UUID。 返回: BudgetReservation | None。
+        """
+        reservation = self._reservations.get(reservation_id)
+        if reservation is not None:
+            return reservation
+        reservation = self._repo.load_reservation(reservation_id)
+        if reservation is not None:
+            self._reservations[reservation_id] = reservation
+        return reservation
+
     def reserve(
         self,
         tenant_id: UUID,
@@ -328,7 +478,7 @@ class PgBudgetService:
         call_count: int = 1,
         parent_reservation_id: UUID | None = None,
     ) -> BudgetReservation:
-        """原子预占（根账本行级条件更新）；父预留存在时从父划拨。
+        """原子预占并写入逐预留权威行；父预留存在时从父划拨（DEF-002 持久化）。
 
         参数与 BudgetService.reserve 一致。 异常: DomainError(PRICE_UNKNOWN/
         QUOTA_EXCEEDED)。
@@ -338,7 +488,7 @@ class PgBudgetService:
         )
         with self._lock:
             parent = (
-                self._reservations.get(parent_reservation_id)
+                self._resolve_reservation(parent_reservation_id)
                 if parent_reservation_id
                 else None
             )
@@ -359,13 +509,16 @@ class PgBudgetService:
                     raise DomainError(
                         ErrorCode.QUOTA_EXCEEDED, "子任务划拨超出父预留"
                     )
+                parent_reserved = Money(
+                    amount=parent.reserved.amount - worst_cost.amount,
+                    currency=parent.reserved.currency,
+                )
                 self._reservations[parent.reservation_id] = parent.model_copy(
-                    update={
-                        "reserved": Money(
-                            amount=parent.reserved.amount - worst_cost.amount,
-                            currency=parent.reserved.currency,
-                        )
-                    }
+                    update={"reserved": parent_reserved}
+                )
+                # 父预留剩余金额回写权威表（父子合计恒等，重启后金额仍一致）。
+                self._repo.update_reservation_reserved(
+                    parent.reservation_id, to_minor(parent_reserved.amount)
                 )
             else:
                 if not self._repo.reserve(tenant_id, root_run_id, worst_cost):
@@ -383,6 +536,10 @@ class PgBudgetService:
                 price_revision=self._prices.current(model_profile_id).revision,
                 created_at=self._clock.now(),
             )
+            ledger_id = self._repo.ledger_id(tenant_id, root_run_id)
+            if ledger_id is None:
+                raise DomainError(ErrorCode.QUOTA_EXCEEDED, "根账本不存在")
+            self._repo.insert_reservation(reservation, ledger_id)
             self._reservations[reservation.reservation_id] = reservation
             return reservation
 
@@ -395,7 +552,7 @@ class PgBudgetService:
         返回: UsageReceipt。 异常: DomainError(QUOTA_EXCEEDED)。
         """
         with self._lock:
-            reservation = self._reservations.get(receipt.reservation_id)
+            reservation = self._resolve_reservation(receipt.reservation_id)
             if reservation is None:
                 raise DomainError(ErrorCode.QUOTA_EXCEEDED, "预留不存在")
             key = idempotency_key or str(receipt.receipt_id)
@@ -424,32 +581,39 @@ class PgBudgetService:
             self._reservations[reservation.reservation_id] = reservation.model_copy(
                 update={"status": ReservationStatus.SETTLED}
             )
+            # 逐预留状态回写权威表（重启后仍为终态）。
+            self._repo.update_reservation_status(receipt.reservation_id, "settled")
             self._receipts[key] = settled
             self._settled_keys.add(key)
             return settled
 
     def settle_unknown(self, reservation_id: UUID) -> BudgetReservation:
-        """未知计费转 PENDING：保留 reserved、status=pending（不伪造零）。
+        """未知计费逐预留转 PENDING + 写对账行（不冻结整根聚合行，DEF-003）。
 
         参数: reservation_id: UUID。 返回: BudgetReservation。
         异常: DomainError(QUOTA_EXCEEDED)：预留不存在。
         """
         with self._lock:
-            reservation = self._reservations.get(reservation_id)
+            reservation = self._resolve_reservation(reservation_id)
             if reservation is None:
                 raise DomainError(ErrorCode.QUOTA_EXCEEDED, "预留不存在")
             pending = reservation.model_copy(update={"status": ReservationStatus.PENDING})
             self._reservations[reservation_id] = pending
-            self._repo.mark_pending(reservation.tenant_id, reservation.root_run_id)
+            # 逐预留置 pending + 写 usage_reconciliation（不再整根 mark_pending）。
+            self._repo.mark_reservation_pending(
+                reservation.tenant_id,
+                reservation_id,
+                f"recon:{reservation_id}",
+            )
             return pending
 
     def release(self, reservation_id: UUID) -> Money:
-        """释放未用预留（退回根账本 available）。
+        """释放未用预留（退回根账本 available，并回写逐预留终态）。
 
         参数: reservation_id: UUID。 返回: Money。 异常: DomainError。
         """
         with self._lock:
-            reservation = self._reservations.get(reservation_id)
+            reservation = self._resolve_reservation(reservation_id)
             if reservation is None:
                 raise DomainError(ErrorCode.QUOTA_EXCEEDED, "预留不存在")
             if reservation.status != ReservationStatus.RESERVED:
@@ -461,4 +625,16 @@ class PgBudgetService:
             self._reservations[reservation_id] = reservation.model_copy(
                 update={"status": ReservationStatus.RELEASED}
             )
+            self._repo.update_reservation_status(reservation_id, "released")
             return reservation.reserved
+
+    def get(self, reservation_id: UUID) -> BudgetReservation:
+        """读取预留当前状态（进程内缓存未命中时回查权威表，DEF-002）。
+
+        参数: reservation_id: UUID。 返回: BudgetReservation。 异常: DomainError。
+        """
+        with self._lock:
+            reservation = self._resolve_reservation(reservation_id)
+            if reservation is None:
+                raise DomainError(ErrorCode.QUOTA_EXCEEDED, "预留不存在")
+            return reservation

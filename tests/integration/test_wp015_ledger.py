@@ -134,15 +134,17 @@ def test_release_returns_available() -> None:
 
 
 def test_pending_retains_reserved_not_zero() -> None:
-    """TC-015-INTEGRATION-1：未知计费保留 reserved（pending），不伪造零。
+    """TC-015-INTEGRATION-1：未知计费逐预留置 pending，聚合 reserved 保留（不伪造零）。
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     repo = _repo()
-    tenant, root = uuid4(), uuid4()
+    tenant, root, profile = uuid4(), uuid4(), uuid4()
     repo.create_root(tenant, root, Money(amount=Decimal("1"), currency="CNY"))
-    repo.reserve(tenant, root, Money(amount=Decimal("0.020"), currency="CNY"))
-    assert repo.mark_pending(tenant, root) is True
+    service = PgBudgetService(repo, _registry(profile), FrozenClock(NOW))
+    reservation = service.reserve(tenant, root, profile, 10_000, 0)  # 0.020
+    pending = service.settle_unknown(reservation.reservation_id)
+    assert pending.status == ReservationStatus.PENDING
     bal = repo.balance(tenant, root)
     assert bal.reserved_minor == 20_000  # 保留，不归零
     assert bal.available_minor == 980_000
