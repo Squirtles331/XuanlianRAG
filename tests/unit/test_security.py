@@ -183,7 +183,7 @@ def test_acl_positive_intersection() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     decision = AclEvaluator().evaluate(
-        _principal(), _scope(), Action.READ, _acl()
+        _principal(), _scope(), Action.READ, _acl(), now=NOW
     )
     assert decision.allowed and decision.policy_revision == 3
 
@@ -194,7 +194,7 @@ def test_acl_default_deny_unknown_action() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     with pytest.raises(DomainError) as exc:
-        AclEvaluator().evaluate(_principal(), _scope(), Action.WRITE, _acl())
+        AclEvaluator().evaluate(_principal(), _scope(), Action.WRITE, _acl(), now=NOW)
     assert exc.value.code.value == "ACL_DENIED"
 
 
@@ -205,7 +205,9 @@ def test_supervisor_cross_tenant_denied() -> None:
     """
     supervisor = _principal(roles=("admin",))
     with pytest.raises(DomainError):
-        AclEvaluator().evaluate(supervisor, _scope(TENANT_B), Action.READ, _acl())
+        AclEvaluator().evaluate(
+            supervisor, _scope(TENANT_B), Action.READ, _acl(), now=NOW
+        )
 
 
 def test_policy_revision_mismatch_denied() -> None:
@@ -215,7 +217,7 @@ def test_policy_revision_mismatch_denied() -> None:
     """
     stale = _principal(policy_revision=2)
     with pytest.raises(DomainError) as exc:
-        AclEvaluator().evaluate(stale, _scope(), Action.READ, _acl())
+        AclEvaluator().evaluate(stale, _scope(), Action.READ, _acl(), now=NOW)
     assert "策略版本" in exc.value.message
 
 
@@ -232,7 +234,7 @@ def test_object_version_binding_mismatch_denied() -> None:
     ])
     with pytest.raises(DomainError) as exc:
         AclEvaluator().evaluate(
-            _principal(), _scope(), Action.READ, acl, object_version="v6"
+            _principal(), _scope(), Action.READ, acl, object_version="v6", now=NOW
         )
     assert "版本" in exc.value.message
 
@@ -244,7 +246,7 @@ def test_egress_permission_separate() -> None:
     """
     with pytest.raises(DomainError) as exc:
         AclEvaluator().evaluate(
-            _principal(), _scope(), Action.READ, _acl(), egress=True
+            _principal(), _scope(), Action.READ, _acl(), egress=True, now=NOW
         )
     assert "外发" in exc.value.message
 
