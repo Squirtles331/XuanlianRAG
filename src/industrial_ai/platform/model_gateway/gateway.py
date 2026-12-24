@@ -1,36 +1,66 @@
-"""M03 模型网关：治理前置校验、路由/回退、用量成本结算（WP-016/017）。
+"""M03 模型网关：治理前置、路由回退、结构化校验、流式与成本结算（WP-016）。
 
-实现 M03-R01/R02：
-- 所有调用前置：M01 外发判定（数据分级+目的地=提供商端点）与 M02 预算
-  （无预留/价格未知拒绝）。治理端口注入，不直接 import M01/M02。
-- 路由：按 profile 优先级选择；Embedding 回退仅限相同向量空间（不同
-  空间不得隐式替换）；有输出后禁止跨模型拼接流。
-- 结构化输出：json_schema 非空时校验响应 JSON，失败 MODEL_SCHEMA_INVALID。
-- 向量维度/批量：Embedding 响应维度与 profile 一致，批量不超 max_batch。
-- 成本记录：响应 token 用量按价格版本计费（Decimal+币种），供 M02 结算。
-- 日志无 secret/原文：网关不记录 payload 原文与密钥。
+实现 M03-R01/R02 与 05/06/07 契约：
+- 所有调用前置：M01 外发判定（分级/目的地/用途/版本/主体/区域）与
+  M02 预算校验 + 最坏费用原子预占；无授权/无预算/价格未知 fail-closed。
+  治理端口注入，不直接 import M01/M02 实现模块。
+- 调用后按实际 usage 结算（幂等回执，重复响应不重复计费）；失败释放
+  未用预留；流中断/取消 → PENDING 对账（未知费用绝不伪造零）。
+- 路由：显式画像白名单 → Agent 默认 → 企业默认，硬限制封顶；回退链
+  同能力同授权域（Embedding 仅同已验证向量空间，跨空间绝不隐式替换）；
+  有输出后禁止跨模型拼接流；回退经审计可追溯。
+- 非流式/流式 chat：流式 SSE 逐块解析、首输出前受控重试、断流 partial
+  明确标识、首输出后绝不换模型续流；json_schema 输出完整校验（类型/
+  必需/约束），失败 MODEL_SCHEMA_INVALID；空/非法响应可诊断失败。
+- 输入/输出/批量边界发送前拒绝（避免无效付费调用）；速率/并发配额
+  扣减一致；日志/审计无 secret 与 payload 原文。
 """
 import json
+import math
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from industrial_ai.contracts.errors import DomainError, ErrorCode
-from industrial_ai.platform.model_gateway.adapter import SecretProvider
+from industrial_ai.contracts.errors import DomainError, ErrorCode, ErrorDetail
+from industrial_ai.platform.model_gateway.adapter import (
+    SecretProvider,
+    StreamInterrupted,
+)
 from industrial_ai.platform.model_gateway.contracts import (
+    GatewayError,
     ModelKind,
     ModelProfile,
     ModelRequest,
     ModelResponse,
     ProviderAdapter,
+    StreamEvent,
+)
+from industrial_ai.platform.model_gateway.endpoints import (
+    ProviderCatalog,
+    ResolvedProvider,
+)
+from industrial_ai.platform.model_gateway.routing import RoutePolicy
+from industrial_ai.platform.model_gateway.schema_validation import (
+    SchemaValidationError,
+    validate_instance,
 )
 from industrial_ai.platform.resources.budget import PriceRegistry
+from industrial_ai.platform.security.contracts import DataLevel
+
+# 回退链可继续尝试的错误分类：仅限明确的瞬时性失败（限流/服务端不可用）。
+# 权限/配额/预算/参数/schema 错误不回退（换画像不改变结果，徒耗预算）。
+FALLBACK_ELIGIBLE = frozenset({ErrorCode.RATE_LIMIT, ErrorCode.PROVIDER_UNAVAILABLE})
+
+# 需要 messages 载荷的能力（chat 协议族）。
+_CHAT_KINDS = frozenset(
+    {ModelKind.CHAT, ModelKind.JUDGE, ModelKind.VLM, ModelKind.OCR}
+)
 
 
 class GatewayPolicyPort:
-    """治理端口基线：外发判定与预算校验的可注入端口（生产接 M01/M02）。
+    """治理端口基线：外发判定、预算校验与 M02 生命周期钩子（生产接 M01/M02）。
 
     职责与不变式约束见模块级说明；不承载跨模块私有实现。
     """
@@ -39,15 +69,41 @@ class GatewayPolicyPort:
         self,
         egress_checker: Callable[[ModelRequest, ModelProfile], None] | None = None,
         budget_checker: Callable[[ModelRequest, ModelProfile], None] | None = None,
+        *,
+        reserve: Callable[[ModelRequest, ModelProfile], Any] | None = None,
+        settle: Callable[..., Any] | None = None,
+        release: Callable[..., None] | None = None,
+        settle_pending: Callable[..., None] | None = None,
+        audit: Callable[..., None] | None = None,
+        quota_acquire: Callable[..., None] | None = None,
+        quota_release: Callable[..., None] | None = None,
     ) -> None:
-        """注入判定函数（签名见 check_egress/check_budget）。"""
+        """注入判定函数与 M02 生命周期钩子（钩子缺失时网关跳过对应动作）。
+
+        参数:
+            egress_checker: (request, profile) → 放行 None/拒绝抛 DomainError。
+            budget_checker: (request, profile) → 放行 None/拒绝抛 DomainError。
+            reserve: (request, profile) → BudgetReservation（最坏预占）。
+            settle: (request, profile, reservation, response) → 实际结算。
+            release: (request, profile, reservation) → 失败释放。
+            settle_pending: (request, profile, reservation, reason) → 未知对账。
+            audit: (action, allowed, reason, details, request) → 审计记录。
+            quota_acquire/quota_release: (tenant_id, profile) → 配额占用/释放。
+        """
         self._egress = egress_checker
         self._budget = budget_checker
+        self._reserve_fn = reserve
+        self._settle_fn = settle
+        self._release_fn = release
+        self._pending_fn = settle_pending
+        self._audit_fn = audit
+        self._quota_acquire = quota_acquire
+        self._quota_release = quota_release
 
     def check_egress(self, request: ModelRequest, profile: ModelProfile) -> None:
         """外发判定：注入实现缺失时按 fail-closed 拒绝（治理不可省略）。
 
-        参数: request: ModelRequest, profile: ModelProfile。
+        参数: request: ModelRequest。profile: ModelProfile。
         异常与事务/幂等约束见模块级说明与冻结契约。
         """
         if self._egress is None:
@@ -59,7 +115,7 @@ class GatewayPolicyPort:
     def check_budget(self, request: ModelRequest, profile: ModelProfile) -> None:
         """预算校验：注入实现缺失时拒绝（不自动调用付费 API）。
 
-        参数: request: ModelRequest, profile: ModelProfile。
+        参数: request: ModelRequest。profile: ModelProfile。
         异常与事务/幂等约束见模块级说明与冻结契约。
         """
         if self._budget is None:
@@ -68,9 +124,95 @@ class GatewayPolicyPort:
             )
         self._budget(request, profile)
 
+    def reserve(self, request: ModelRequest, profile: ModelProfile) -> Any:
+        """最坏费用预占（未接入钩子返回 None，网关跳过结算生命周期）。
+
+        参数: request: ModelRequest。profile: ModelProfile。
+        返回: Any: 预留对象（钩子注入）或 None。
+        异常与事务/幂等约束见模块级说明与冻结契约。
+        """
+        return self._reserve_fn(request, profile) if self._reserve_fn else None
+
+    def settle(
+        self,
+        request: ModelRequest,
+        profile: ModelProfile,
+        reservation: Any,
+        response: ModelResponse,
+    ) -> Any:
+        """实际用量结算（未接入钩子跳过）。
+
+        参数: request/profile/reservation/response: 结算上下文。
+        返回: Any: 结算回执（钩子注入）或 None。
+        异常与事务/幂等约束见模块级说明与冻结契约。
+        """
+        if self._settle_fn is not None:
+            return self._settle_fn(request, profile, reservation, response)
+        return None
+
+    def release(
+        self, request: ModelRequest, profile: ModelProfile, reservation: Any
+    ) -> None:
+        """失败释放未用预留（无预留或未接入钩子时跳过）。
+
+        参数: request/profile/reservation: 释放上下文。
+        异常与事务/幂等约束见模块级说明与冻结契约。
+        """
+        if reservation is not None and self._release_fn is not None:
+            self._release_fn(request, profile, reservation)
+
+    def settle_pending(
+        self,
+        request: ModelRequest,
+        profile: ModelProfile,
+        reservation: Any,
+        reason: str,
+    ) -> None:
+        """未知费用转 PENDING 对账（无预留或未接入钩子时跳过）。
+
+        参数: request/profile/reservation/reason: 对账上下文。
+        异常与事务/幂等约束见模块级说明与冻结契约。
+        """
+        if reservation is not None and self._pending_fn is not None:
+            self._pending_fn(request, profile, reservation, reason)
+
+    def audit(
+        self,
+        action: str,
+        allowed: bool,
+        reason: str,
+        details: dict[str, Any] | None = None,
+        request: ModelRequest | None = None,
+    ) -> None:
+        """审计记录（未接入钩子时跳过）。
+
+        参数: action/allowed/reason/details/request: 审计内容。
+        异常与事务/幂等约束见模块级说明与冻结契约。
+        """
+        if self._audit_fn is not None:
+            self._audit_fn(action, allowed, reason, details, request)
+
+    def quota_acquire(self, request: ModelRequest, profile: ModelProfile) -> None:
+        """速率/并发配额占用（未接入钩子时跳过）。
+
+        参数: request: ModelRequest。profile: ModelProfile。
+        异常与事务/幂等约束见模块级说明与冻结契约。
+        """
+        if self._quota_acquire is not None:
+            self._quota_acquire(request.tenant_id, profile)
+
+    def quota_release(self, request: ModelRequest, profile: ModelProfile) -> None:
+        """速率/并发配额释放（与占用严格对称）。
+
+        参数: request: ModelRequest。profile: ModelProfile。
+        异常与事务/幂等约束见模块级说明与冻结契约。
+        """
+        if self._quota_release is not None:
+            self._quota_release(request.tenant_id, profile)
+
 
 class ModelGateway:
-    """统一模型网关：路由/回退/结构化校验/成本记录。
+    """统一模型网关：路由/回退/治理前置/结构化校验/流式/成本结算。
 
     职责与不变式约束见模块级说明；不承载跨模块私有实现。
     """
@@ -82,83 +224,341 @@ class ModelGateway:
         prices: PriceRegistry,
         policy: GatewayPolicyPort,
         secrets: SecretProvider,
+        *,
+        catalog: ProviderCatalog | None = None,
+        route_policy: RoutePolicy | None = None,
+        clock: Callable[[], float] | None = None,
+        now_fn: Callable[[], datetime] | None = None,
+        schema_validator: Callable[..., list[str]] = validate_instance,
+        stream_retries: int = 2,
     ) -> None:
-        """注入适配器、画像集、价格与治理端口。
+        """注入适配器、画像集、价格、治理端口与可选装配（全部可测）。
 
-        适配器遵循统一的执行协议；初始化仅保存依赖，不触发外部调用。
+        参数:
+            adapter: 提供商适配器（真实 HTTPX 栈，传输可注入）。
+            profiles: 已发布画像列表（路由链候选）。
+            prices: M02 价格注册表（成本记录与价格已知校验）。
+            policy: 治理端口（M01 外发 + M02 预算/结算钩子）。
+            secrets: 密钥端口（网关保留，供适配器装配时复用）。
+            catalog: 提供商目录（None 时按画像合成内联目录）。
+            route_policy: 路由策略（None 时按画像构建默认策略）。
+            clock: 单调时钟（延迟统计/预算，测试可注入固定时钟）。
+            now_fn: UTC 时间源（响应时间戳，测试可注入固定时间）。
+            schema_validator: JSON Schema 校验函数（默认内置子集实现）。
+            stream_retries: 流式首输出前的同画像重试次数上限。
         """
         self._adapter = adapter
         self._profiles = list(profiles)
         self._prices = prices
         self._policy = policy
         self._secrets = secrets
+        self._catalog = catalog or ProviderCatalog.from_profiles(self._profiles)
+        self._route = route_policy or RoutePolicy(self._profiles)
+        self._clock = clock or time.monotonic
+        self._now = now_fn or (lambda: datetime.now(UTC))
+        self._schema = schema_validator
+        self._stream_retries = stream_retries
 
-    def _profiles_for(self, profile_id: UUID) -> list[ModelProfile]:
-        """按请求画像构造路由链：主画像优先，回退同能力同空间（Embedding）。"""
-        primary = next(
-            (p for p in self._profiles if p.profile_id == profile_id), None
-        )
-        if primary is None:
-            raise DomainError(ErrorCode.PROVIDER_UNAVAILABLE, "模型画像不存在")
-        chain = [primary]
-        if primary.kind == ModelKind.EMBEDDING:
-            chain += [
-                p
-                for p in sorted(self._profiles, key=lambda x: x.priority)
-                if p.kind == ModelKind.EMBEDDING
-                and p.profile_id != profile_id
-                and p.embedding_space == primary.embedding_space
-            ]
-        return chain
+    def invoke(
+        self,
+        request: ModelRequest,
+        should_cancel: Callable[[], bool] | None = None,
+    ) -> ModelResponse:
+        """执行一次受治理的模型调用（路由→治理→调用→校验→结算）。
 
-    def invoke(self, request: ModelRequest) -> ModelResponse:
-        """执行一次受治理的模型调用（路由→前置校验→调用→校验→成本）。
+        参数:
+            request: 模型请求（显式画像可选，缺省走 Agent/企业默认）。
+            should_cancel: 取消探针（True 时中止，费用未知转 PENDING）。
+
+        返回:
+            ModelResponse: 规范化响应（含成本与结算状态）。
 
         异常:
-            DomainError: 治理拒绝/全链不可用/结构化或维度校验失败。
+            GatewayError/DomainError: 治理拒绝/全链不可用/结构化或维度校验失败。
         """
-        chain = self._profiles_for(request.profile_id)
-        primary = chain[0]
-        # 1. 治理前置（M01 外发 + M02 预算），fail-closed。
-        self._policy.check_egress(request, primary)
-        self._policy.check_budget(request, primary)
-        # 2. 输入边界：超窗拒绝（发送前，避免无效付费调用）。
-        payload_text = json.dumps(request.payload, ensure_ascii=False)
-        if len(payload_text) > primary.max_input_tokens * 4:
-            raise DomainError(ErrorCode.DOC_LIMIT, "输入超模型窗口限制")
-        # 3. 路由链顺序尝试（Embedding 回退仅同向量空间）。
+        chain, _reason = self._route.route(request)
         last_error: DomainError | None = None
-        for profile in chain:
-            try:
-                payload = self._build_payload(request, profile)
-                started = time.perf_counter()
-                raw = self._adapter.execute(profile, payload)
-                response = self._normalize(request, profile, raw)
-                response = self._record_cost(request, profile, response)
-                response = response.model_copy(
-                    update={"latency_ms": int((time.perf_counter() - started) * 1000)}
+        for index, profile in enumerate(chain):
+            resolved = self._catalog.resolve(profile)
+            if index > 0:
+                # 回退发生即审计（可追溯；非流式路径无已产出内容，允许回退）。
+                self._policy.audit(
+                    "model_gateway.fallback",
+                    True,
+                    f"回退到画像 {profile.profile_id}",
+                    details={
+                        "from": str(chain[index - 1].profile_id),
+                        "error": last_error.code.value if last_error else "unknown",
+                    },
+                    request=request,
                 )
-                return response
+            try:
+                return self._invoke_once(request, profile, resolved, should_cancel)
             except DomainError as exc:
                 last_error = exc
-                if exc.code in (ErrorCode.PROVIDER_AUTH, ErrorCode.RATE_LIMIT):
-                    if exc.code == ErrorCode.RATE_LIMIT:
-                        continue
+                # 仅瞬时性失败可回退；权限/配额/参数/schema 错误直接上抛。
+                if exc.code not in FALLBACK_ELIGIBLE or not exc.retryable:
                     raise
-                continue
-        raise last_error or DomainError(
-            ErrorCode.PROVIDER_UNAVAILABLE, "模型路由链全部不可用"
+        raise last_error or GatewayError(
+            ErrorCode.PROVIDER_UNAVAILABLE,
+            "模型路由链全部不可用",
+            request.request_id,
+            retryable=True,
         )
+
+    def stream(
+        self,
+        request: ModelRequest,
+        should_cancel: Callable[[], bool] | None = None,
+    ) -> "ModelStream":
+        """发起一次受治理的流式调用（返回可迭代事件流，结算在流内完成）。
+
+        参数:
+            request: 模型请求（流式 chat；json_schema 模式在收尾统一校验）。
+            should_cancel: 取消探针（True 时中止，费用未知转 PENDING）。
+
+        返回:
+            ModelStream: 流事件迭代器（token.delta/usage.updated/done/error/partial）。
+        """
+        chain, _reason = self._route.route(request)
+        return ModelStream(self, request, chain, should_cancel)
+
+    def _invoke_once(
+        self,
+        request: ModelRequest,
+        profile: ModelProfile,
+        resolved: ResolvedProvider,
+        should_cancel: Callable[[], bool] | None = None,
+    ) -> ModelResponse:
+        """单画像执行：边界校验→治理前置→预占→调用→校验→结算/释放。
+
+        参数:
+            request: 模型请求。
+            profile: 当前画像。
+            resolved: 路由解析结果（端点/secret 引用）。
+            should_cancel: 取消探针。
+
+        返回:
+            ModelResponse: 规范化响应。
+
+        异常:
+            GatewayError: 治理拒绝/调用失败/校验失败（可重试性已标注）。
+        """
+        # 1. 请求边界与安全校验（发送前拒绝，避免无效付费调用）。
+        # 2. M01 外发判定 + M02 预算校验（fail-closed）。
+        # 3. M02 最坏费用预占 + 速率/并发配额占用。
+        # 治理前置失败同样审计（拒绝路径可追溯，不只覆盖调用失败）。
+        started = self._clock()
+        reservation = None
+        try:
+            self._validate_request(request, profile, resolved)
+            self._policy.check_egress(request, profile)
+            self._policy.check_budget(request, profile)
+            reservation = self._policy.reserve(request, profile)
+            self._policy.quota_acquire(request, profile)
+            payload = self._build_payload(request, profile)
+            raw = self._adapter.execute(
+                profile,
+                resolved,
+                payload,
+                correlation_id=request.request_id,
+                should_cancel=should_cancel,
+            )
+            response = self._normalize(request, profile, raw)
+            response = self._record_cost(request, profile, response)
+            response = response.model_copy(
+                update={"latency_ms": int((self._clock() - started) * 1000)}
+            )
+            # 4. 实际用量结算（幂等回执），随后审计放行。
+            self._policy.settle(request, profile, reservation, response)
+            self._policy.audit(
+                "model_gateway.invoke", True, "调用成功并结算", request=request
+            )
+            return response
+        except DomainError as exc:
+            # 5. 失败处理：费用未知 → PENDING 对账；其余 → 释放未用预留。
+            if reservation is not None:
+                if exc.code == ErrorCode.EFFECT_UNKNOWN:
+                    self._policy.settle_pending(
+                        request, profile, reservation, str(exc.code)
+                    )
+                else:
+                    self._policy.release(request, profile, reservation)
+            self._policy.audit(
+                "model_gateway.invoke",
+                False,
+                f"{exc.code.value}: {exc.message}",
+                request=request,
+            )
+            raise
+        finally:
+            # 配额释放与占用严格对称（未占用时释放无副作用）。
+            self._policy.quota_release(request, profile)
+
+    def _validate_request(
+        self,
+        request: ModelRequest,
+        profile: ModelProfile,
+        resolved: ResolvedProvider,
+    ) -> None:
+        """发送前边界校验：用途/数据分级/能力匹配/输入输出批量上限。
+
+        参数:
+            request: 模型请求。
+            profile: 当前画像。
+            resolved: 路由解析结果（提供商元数据）。
+
+        异常:
+            GatewayError: EGRESS_DENIED/DATA_RESTRICTED/PROVIDER_UNAVAILABLE/DOC_LIMIT。
+        """
+        provider = resolved.provider
+        # 用途必须获提供商批准（通配 "*" 表示全用途）。
+        if (
+            provider is not None
+            and provider.approved_purposes
+            and "*" not in provider.approved_purposes
+        ):
+            purpose = request.purpose or "general"
+            if purpose not in provider.approved_purposes:
+                raise GatewayError(
+                    ErrorCode.EGRESS_DENIED,
+                    "用途未获提供商批准",
+                    request.request_id,
+                    retryable=False,
+                )
+        # 数据分级不得超过画像外发上限（与 M01 分级矩阵同序）。
+        if _level_rank(request.data_level) > _level_rank(profile.data_level_ceiling):
+            raise GatewayError(
+                ErrorCode.DATA_RESTRICTED,
+                "数据分级超出画像外发上限",
+                request.request_id,
+                retryable=False,
+            )
+        # 提供商数据分级清单（声明时必须包含请求分级）。
+        if (
+            provider is not None
+            and provider.data_classes
+            and request.data_level not in provider.data_classes
+        ):
+            raise GatewayError(
+                ErrorCode.DATA_RESTRICTED,
+                "数据分级不在提供商批准清单",
+                request.request_id,
+                retryable=False,
+            )
+        # 请求能力必须与画像匹配（显式路由误配可诊断拒绝）。
+        if request.kind != profile.kind:
+            raise GatewayError(
+                ErrorCode.PROVIDER_UNAVAILABLE,
+                "请求能力与画像不匹配",
+                request.request_id,
+                retryable=False,
+            )
+        payload = request.payload
+        # chat 协议族：messages 必须存在；输入/输出边界发送前拒绝。
+        if request.kind in _CHAT_KINDS:
+            messages = payload.get("messages")
+            if not isinstance(messages, list) or not messages:
+                raise GatewayError(
+                    ErrorCode.PROVIDER_UNAVAILABLE,
+                    "chat 请求缺少 messages",
+                    request.request_id,
+                    details=[ErrorDetail(type="invalid_request", message="messages")],
+                    retryable=False,
+                )
+            estimate = self._estimate_input_tokens(payload)
+            if estimate > profile.effective_max_input():
+                raise GatewayError(
+                    ErrorCode.DOC_LIMIT,
+                    "输入超模型窗口限制",
+                    request.request_id,
+                    retryable=False,
+                )
+            max_tokens = payload.get("max_tokens")
+            if (
+                isinstance(max_tokens, int)
+                and max_tokens > profile.effective_max_output()
+            ):
+                raise GatewayError(
+                    ErrorCode.DOC_LIMIT,
+                    "输出超画像上限",
+                    request.request_id,
+                    retryable=False,
+                )
+        # Embedding：批量发送前拒绝超限。
+        if request.kind == ModelKind.EMBEDDING:
+            inputs = payload.get("input")
+            if isinstance(inputs, list) and len(inputs) > profile.effective_batch_limit:
+                raise GatewayError(
+                    ErrorCode.DOC_LIMIT,
+                    "Embedding 批量超上限",
+                    request.request_id,
+                    retryable=False,
+                )
+
+    def _estimate_input_tokens(self, payload: dict[str, Any]) -> int:
+        """保守上界 token 估算（token_count_method=conservative_chars）。
+
+        CJK 字符≈1 token，其余≈4 字符/token；消息结构开销按条数计入。
+        估算只用于窗口上限拒绝（上界保守，宁可多算不低估）。
+
+        参数:
+            payload: 请求载荷。
+
+        返回:
+            int: 保守 token 上界。
+        """
+        total = 0.0
+
+        def walk(value: Any) -> None:
+            """递归累加字符串 token 估算（CJK/ASCII 分口径）。
+
+            参数: value: 任意载荷节点。
+            """
+            nonlocal total
+            if isinstance(value, str):
+                cjk = sum(1 for ch in value if "\u4e00" <= ch <= "\u9fff")
+                total += cjk + max(1, math.ceil((len(value) - cjk) / 4))
+            elif isinstance(value, dict):
+                for item in value.values():
+                    walk(item)
+            elif isinstance(value, list):
+                for item in value:
+                    walk(item)
+
+        walk(payload)
+        messages = payload.get("messages")
+        if isinstance(messages, list):
+            total += 4 * len(messages)  # 消息结构开销保守计入
+        return int(total)
 
     def _build_payload(
         self, request: ModelRequest, profile: ModelProfile
     ) -> dict[str, Any]:
-        """构造 OpenAI 兼容载荷（Embedding 强制批量上限）。"""
+        """构造 OpenAI 兼容载荷（注入 model 名；Embedding 强制批量上限）。
+
+        参数:
+            request: 模型请求。
+            profile: 当前画像。
+
+        返回:
+            dict: 发送载荷（不含端点/密钥）。
+
+        异常:
+            GatewayError: DOC_LIMIT——Embedding 批量超上限。
+        """
         payload = dict(request.payload)
+        # model 字段由画像注入（请求不得携带端点/密钥，模型名以画像为准）。
+        payload.setdefault("model", profile.external_model_id or profile.model)
         if request.kind == ModelKind.EMBEDDING:
             inputs = payload.get("input")
-            if isinstance(inputs, list) and len(inputs) > profile.max_batch_size:
-                raise DomainError(ErrorCode.DOC_LIMIT, "Embedding 批量超上限")
+            if isinstance(inputs, list) and len(inputs) > profile.effective_batch_limit:
+                raise GatewayError(
+                    ErrorCode.DOC_LIMIT,
+                    "Embedding 批量超上限",
+                    request.request_id,
+                    retryable=False,
+                )
         return payload
 
     def _normalize(
@@ -167,60 +567,208 @@ class ModelGateway:
         profile: ModelProfile,
         raw: dict[str, Any],
     ) -> ModelResponse:
-        """规范化响应并执行能力级校验（结构化/向量维度/重排分数）。
+        """规范化响应并执行能力级校验（结构化/向量维度/重排索引）。
 
-        ModelResponse 为冻结契约，统一在全部校验完成后一次性构造。
+        参数:
+            request: 模型请求。
+            profile: 当前画像。
+            raw: 提供商响应 JSON（格式已由适配器校验为 JSON）。
+
+        返回:
+            ModelResponse: 冻结契约响应。
+
+        异常:
+            GatewayError: MODEL_SCHEMA_INVALID/EMBED_SPACE_MISMATCH（可诊断）。
         """
         usage = raw.get("usage") or {}
         fields: dict[str, Any] = {
             "request_id": request.request_id,
             "profile_id": profile.profile_id,
             "model": str(raw.get("model", profile.model)),
-            "input_tokens": int(usage.get("prompt_tokens", 0)),
-            "output_tokens": int(usage.get("completion_tokens", 0)),
-            "finished_at": datetime.now(UTC),
+            "input_tokens": int(usage.get("prompt_tokens") or 0),
+            "output_tokens": int(usage.get("completion_tokens") or 0),
+            "finished_at": self._now(),
+            "provider_request_id": (
+                str(raw["id"]) if raw.get("id") is not None else None
+            ),
         }
         choices = raw.get("choices") or []
+        content: str | None = None
+        finish_reason: str | None = None
         if choices:
             message = choices[0].get("message") or {}
-            fields["content"] = message.get("content")
+            content = message.get("content")
+            finish_reason = choices[0].get("finish_reason")
+        if request.kind in _CHAT_KINDS and content is None and request.json_schema is None:
+            # 空响应可诊断失败，不产生假成功。
+            raise GatewayError(
+                ErrorCode.MODEL_SCHEMA_INVALID,
+                "提供商空响应",
+                request.request_id,
+                details=[ErrorDetail(type="empty_response", message="content")],
+                retryable=False,
+            )
         if request.json_schema is not None:
-            # 结构化输出校验：解析失败或 schema 不符即 MODEL_SCHEMA_INVALID。
-            try:
-                parsed = json.loads(fields.get("content") or "")
-            except json.JSONDecodeError as exc:
-                raise DomainError(
-                    ErrorCode.MODEL_SCHEMA_INVALID, "结构化输出 JSON 解析失败"
-                ) from exc
-            if "required" in request.json_schema:
-                missing = [
-                    k for k in request.json_schema["required"] if k not in parsed
-                ]
-                if missing:
-                    raise DomainError(
-                        ErrorCode.MODEL_SCHEMA_INVALID,
-                        f"结构化输出缺失字段: {','.join(missing)}",
-                    )
+            # 结构化输出：解析（限一次修正）→ 完整 schema 校验。
+            parsed = self._parse_structured(request, content)
+            self._check_schema(request, parsed)
             fields["structured"] = parsed
+        fields["content"] = content
+        fields["finish_reason"] = finish_reason
         if request.kind == ModelKind.EMBEDDING:
+            # 向量条数/维度/有限值逐项校验（不隐式替换、不可跨空间）。
             data = raw.get("data") or []
-            vectors = [d.get("embedding") or [] for d in data]
+            vectors = [d.get("embedding") for d in data]
+            inputs = request.payload.get("input")
+            expected = len(inputs) if isinstance(inputs, list) else 1
+            if len(vectors) != expected:
+                raise GatewayError(
+                    ErrorCode.EMBED_SPACE_MISMATCH,
+                    "向量条数与输入不一致",
+                    request.request_id,
+                    retryable=False,
+                )
             for vector in vectors:
-                if profile.embedding_dimensions is not None and len(
-                    vector
-                ) != profile.embedding_dimensions:
-                    raise DomainError(
+                if not isinstance(vector, list) or (
+                    profile.embedding_dimensions is not None
+                    and len(vector) != profile.embedding_dimensions
+                ):
+                    raise GatewayError(
                         ErrorCode.EMBED_SPACE_MISMATCH,
-                        f"向量维度 {len(vector)} != {profile.embedding_dimensions}",
+                        "向量维度与画像不一致",
+                        request.request_id,
+                        retryable=False,
+                    )
+                if not all(
+                    isinstance(item, (int, float)) and math.isfinite(item)
+                    for item in vector
+                ):
+                    raise GatewayError(
+                        ErrorCode.EMBED_SPACE_MISMATCH,
+                        "向量含非有限值",
+                        request.request_id,
+                        retryable=False,
                     )
             fields["vectors"] = vectors
         if request.kind == ModelKind.RERANKER:
+            # 重排索引唯一且范围合法（越界/重复可诊断拒绝）。
             results = raw.get("results") or []
-            scores = [float(r.get("score", 0.0)) for r in results]
-            if not scores:
-                raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "重排结果缺失")
-            fields["scores"] = scores
+            if not results:
+                raise GatewayError(
+                    ErrorCode.MODEL_SCHEMA_INVALID,
+                    "重排结果缺失",
+                    request.request_id,
+                    retryable=False,
+                )
+            documents = request.payload.get("documents")
+            doc_count = len(documents) if isinstance(documents, list) else 0
+            indices: list[int] = []
+            for result in results:
+                index = result.get("index")
+                score = result.get("score")
+                if not isinstance(index, int) or index < 0 or (
+                    doc_count and index >= doc_count
+                ):
+                    raise GatewayError(
+                        ErrorCode.MODEL_SCHEMA_INVALID,
+                        "重排索引越界",
+                        request.request_id,
+                        retryable=False,
+                    )
+                if not isinstance(score, (int, float)) or not math.isfinite(score):
+                    raise GatewayError(
+                        ErrorCode.MODEL_SCHEMA_INVALID,
+                        "重排分数非法",
+                        request.request_id,
+                        retryable=False,
+                    )
+                indices.append(index)
+            if len(set(indices)) != len(indices):
+                raise GatewayError(
+                    ErrorCode.MODEL_SCHEMA_INVALID,
+                    "重排索引重复",
+                    request.request_id,
+                    retryable=False,
+                )
+            fields["scores"] = [float(result.get("score", 0.0)) for result in results]
         return ModelResponse(**fields)
+
+    def _parse_structured(
+        self, request: ModelRequest, content: str | None
+    ) -> Any:
+        """结构化输出解析：限一次修正（去 markdown 围栏），失败即拒绝。
+
+        参数:
+            request: 模型请求。
+            content: 提供商输出的文本内容。
+
+        返回:
+            Any: 解析后的 JSON 值。
+
+        异常:
+            GatewayError: MODEL_SCHEMA_INVALID——为空/解析失败（不产生假成功）。
+        """
+        if not isinstance(content, str) or not content.strip():
+            raise GatewayError(
+                ErrorCode.MODEL_SCHEMA_INVALID,
+                "结构化输出为空",
+                request.request_id,
+                retryable=False,
+            )
+        text = self._repair_json_once(content.strip())
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise GatewayError(
+                ErrorCode.MODEL_SCHEMA_INVALID,
+                "结构化输出 JSON 解析失败",
+                request.request_id,
+                retryable=False,
+            ) from exc
+
+    def _repair_json_once(self, text: str) -> str:
+        """限制一次修正：剥离 markdown 代码围栏与首尾空白（不改变语义）。
+
+        参数:
+            text: 待修正文本。
+
+        返回:
+            str: 修正后文本（最多剥离一层围栏）。
+        """
+        if text.startswith("```"):
+            first = text.find("\n")
+            if first != -1:
+                text = text[first + 1 :]
+            if text.rstrip().endswith("```"):
+                text = text.rstrip()[:-3]
+        return text.strip()
+
+    def _check_schema(self, request: ModelRequest, parsed: Any) -> None:
+        """执行 JSON Schema 完整校验（类型/必需/约束），违规可诊断。
+
+        参数:
+            request: 模型请求（json_schema 非空）。
+            parsed: 解析后的结构化输出。
+
+        异常:
+            GatewayError: MODEL_SCHEMA_INVALID（details 含路径+规则，不含值）。
+        """
+        try:
+            violations = self._schema(parsed, request.json_schema or {})
+        except SchemaValidationError as exc:
+            violations = exc.violations
+        if violations:
+            details = [
+                ErrorDetail(type=item.rsplit(" ", 1)[0], message=item.rsplit(" ", 1)[1])
+                for item in violations
+            ]
+            raise GatewayError(
+                ErrorCode.MODEL_SCHEMA_INVALID,
+                "结构化输出违反 schema",
+                request.request_id,
+                details=details,
+                retryable=False,
+            )
 
     def _record_cost(
         self,
@@ -228,9 +776,15 @@ class ModelGateway:
         profile: ModelProfile,
         response: ModelResponse,
     ) -> ModelResponse:
-        """按价格版本记录成本，供 M02 结算。
+        """按价格版本记录成本（供 M02 结算与审计参考）。
 
-        返回包含金额与币种的响应副本，保留原始响应和用量不变。
+        参数:
+            request: 模型请求。
+            profile: 当前画像。
+            response: 规范化响应。
+
+        返回:
+            ModelResponse: 含成本（金额字符串 + 币种）的响应副本。
         """
         cost = self._prices.cost_of(
             profile.profile_id, response.input_tokens, response.output_tokens
@@ -238,3 +792,358 @@ class ModelGateway:
         return response.model_copy(
             update={"cost": (str(cost.amount), cost.currency)}
         )
+
+
+class ModelStream:
+    """网关流式调用：SSE 事件迭代 + 预算生命周期 + partial 语义。
+
+    职责与不变式约束见模块级说明；不承载跨模块私有实现。
+    """
+
+    def __init__(
+        self,
+        gateway: ModelGateway,
+        request: ModelRequest,
+        chain: list[ModelProfile],
+        should_cancel: Callable[[], bool] | None,
+    ) -> None:
+        """绑定网关与路由链（事件在迭代中产出，结算在流内完成）。
+
+        参数:
+            gateway: 所属网关。
+            request: 模型请求。
+            chain: 路由回退链。
+            should_cancel: 取消探针。
+        """
+        self._gateway = gateway
+        self._request = request
+        self._chain = chain
+        self._cancel = should_cancel
+        self.partial = False
+        self.input_tokens = 0
+        self.output_tokens = 0
+        self.profile_id: UUID | None = None
+        self.model: str | None = None
+        self.usage_status = "settled"
+        self.structured: Any = None
+        self.content = ""
+        self._settled = False
+        self._provider_request_id: str | None = None
+
+    def __iter__(self) -> Iterator[StreamEvent]:
+        """迭代流事件（done/partial/error 后流结束，结算状态见属性）。
+
+        返回:
+            Iterator[StreamEvent]: 事件迭代器。
+        """
+        return self._run()
+
+    def _run(self) -> Iterator[StreamEvent]:
+        """路由链顺序尝试：首输出前可回退，首输出后锁定画像（禁跨模型续流）。
+
+        返回:
+            Iterator[StreamEvent]: 事件迭代器。
+
+        异常:
+            DomainError: 首输出前治理/建立失败且全链不可用。
+        """
+        last_error: DomainError | None = None
+        for index, profile in enumerate(self._chain):
+            resolved = self._gateway._catalog.resolve(profile)
+            if index > 0:
+                # 回退仅发生在首输出前（首输出后 _stream_attempt 内部终止）。
+                self._gateway._policy.audit(
+                    "model_gateway.fallback",
+                    True,
+                    f"回退到画像 {profile.profile_id}",
+                    details={
+                        "from": str(self._chain[index - 1].profile_id),
+                        "error": last_error.code.value if last_error else "unknown",
+                    },
+                    request=self._request,
+                )
+            try:
+                yield from self._stream_attempt(profile, resolved)
+                return
+            except DomainError as exc:
+                last_error = exc
+                if exc.code not in FALLBACK_ELIGIBLE or not exc.retryable:
+                    raise
+        raise last_error or GatewayError(
+            ErrorCode.PROVIDER_UNAVAILABLE,
+            "模型路由链全部不可用",
+            self._request.request_id,
+            retryable=True,
+        )
+
+    def _stream_attempt(
+        self, profile: ModelProfile, resolved: ResolvedProvider
+    ) -> Iterator[StreamEvent]:
+        """单画像流式尝试：预占→流→结算/partial；首输出后一切就地终止。
+
+        参数:
+            profile: 当前画像。
+            resolved: 路由解析结果。
+
+        返回:
+            Iterator[StreamEvent]: 事件迭代器。
+
+        异常:
+            DomainError: 仅首输出前失败上抛（供链循环回退/上报）。
+        """
+        gateway = self._gateway
+        request = self._request
+        seq = 0
+        first_output = False
+        content_parts: list[str] = []
+        reservation = None
+        attempt = 0
+        try:
+            # 治理前置（含失败审计）：边界 → M01 外发 → M02 预算 → 预占 → 配额。
+            gateway._validate_request(request, profile, resolved)
+            gateway._policy.check_egress(request, profile)
+            gateway._policy.check_budget(request, profile)
+            reservation = gateway._policy.reserve(request, profile)
+            gateway._policy.quota_acquire(request, profile)
+            payload = gateway._build_payload(request, profile)
+            while True:
+                try:
+                    done_received = False
+                    for event in gateway._adapter.stream(
+                        profile,
+                        resolved,
+                        payload,
+                        correlation_id=request.request_id,
+                        should_cancel=self._cancel,
+                    ):
+                        if event["event"] == "delta":
+                            delta = self._extract_delta(event["data"])
+                            first_output = True
+                            if delta:
+                                content_parts.append(delta)
+                                self.content += delta
+                                seq += 1
+                                yield StreamEvent(
+                                    event="token.delta",
+                                    data={"content": delta},
+                                    seq=seq,
+                                )
+                        elif event["event"] == "done":
+                            done_received = True
+                            # done 载荷携带 usage 时以之结算；否则沿用 delta 块捕获值。
+                            usage = event["data"].get("usage") or {}
+                            if usage:
+                                self.input_tokens = int(usage.get("prompt_tokens") or 0)
+                                self.output_tokens = int(
+                                    usage.get("completion_tokens") or 0
+                                )
+                    if not done_received:
+                        # EOF 无 [DONE]：断流 partial（费用未知 → PENDING）。
+                        self._finalize_partial(profile, reservation, "stream_interrupted")
+                        seq += 1
+                        yield StreamEvent(
+                            event="partial",
+                            data={
+                                "reason": "stream_interrupted",
+                                "usage_status": "pending",
+                            },
+                            seq=seq,
+                        )
+                        return
+                    break
+                except StreamInterrupted as exc:
+                    if not first_output and attempt < gateway._stream_retries:
+                        # 首输出前：受控重试同一画像（次数上限）。
+                        attempt += 1
+                        continue
+                    if first_output:
+                        # 首输出后断流：partial 标识 + PENDING，绝不换模型续流。
+                        self._finalize_partial(profile, reservation, exc.reason)
+                        seq += 1
+                        yield StreamEvent(
+                            event="partial",
+                            data={"reason": exc.reason, "usage_status": "pending"},
+                            seq=seq,
+                        )
+                        return
+                    raise GatewayError(
+                        ErrorCode.PROVIDER_UNAVAILABLE,
+                        f"流建立失败: {exc.reason}",
+                        request.request_id,
+                        retryable=True,
+                    ) from exc
+                except DomainError as exc:
+                    if not first_output:
+                        # 首输出前：状态码/格式/取消错误上抛（链循环决定回退）。
+                        raise
+                    # 首输出后错误（取消/格式非法）：partial + 未知费用对账。
+                    self._finalize_partial(profile, reservation, f"error:{exc.code.value}")
+                    seq += 1
+                    yield StreamEvent(
+                        event="error", data=exc.to_problem(), seq=seq
+                    )
+                    seq += 1
+                    yield StreamEvent(
+                        event="partial",
+                        data={"reason": "error", "usage_status": "pending"},
+                        seq=seq,
+                    )
+                    return
+            # 正常收尾：结构化校验（如有）→ 结算 → done。
+            content = "".join(content_parts)
+            if request.json_schema is not None:
+                try:
+                    parsed = gateway._parse_structured(request, content)
+                    gateway._check_schema(request, parsed)
+                except DomainError as exc:
+                    # 输出已产生并计费：按实际用量结算后以 error 事件终止。
+                    gateway._policy.settle(
+                        request,
+                        profile,
+                        reservation,
+                        self._as_response(profile, content),
+                    )
+                    gateway._policy.audit(
+                        "model_gateway.stream",
+                        False,
+                        f"{exc.code.value}: {exc.message}",
+                        request=request,
+                    )
+                    self._settled = True
+                    seq += 1
+                    yield StreamEvent(
+                        event="error",
+                        data={
+                            "code": exc.code.value,
+                            "message": exc.message,
+                            "retryable": exc.retryable,
+                        },
+                        seq=seq,
+                    )
+                    return
+                self.structured = parsed
+            response = gateway._record_cost(
+                request, profile, self._as_response(profile, content)
+            )
+            gateway._policy.settle(request, profile, reservation, response)
+            gateway._policy.audit(
+                "model_gateway.stream", True, "流式调用成功并结算", request=request
+            )
+            self._settled = True
+            seq += 1
+            yield StreamEvent(
+                event="done",
+                data={
+                    "input_tokens": self.input_tokens,
+                    "output_tokens": self.output_tokens,
+                    "usage_status": "settled",
+                    "partial": False,
+                },
+                seq=seq,
+            )
+        except DomainError as exc:
+            # 首输出前失败：费用未知 → PENDING，其余释放；审计后上抛。
+            if reservation is not None:
+                if exc.code == ErrorCode.EFFECT_UNKNOWN:
+                    gateway._policy.settle_pending(
+                        request, profile, reservation, str(exc.code)
+                    )
+                else:
+                    gateway._policy.release(request, profile, reservation)
+            gateway._policy.audit(
+                "model_gateway.stream",
+                False,
+                f"{exc.code.value}: {exc.message}",
+                request=request,
+            )
+            raise
+        finally:
+            # 配额释放与占用严格对称（异常路径亦释放）。
+            gateway._policy.quota_release(request, profile)
+
+    def _extract_delta(self, data: dict[str, Any]) -> str:
+        """从 SSE delta 载荷提取内容增量（并捕获 provider 请求 ID 与 usage）。
+
+        参数:
+            data: SSE data 行解析后的 JSON。
+
+        返回:
+            str: 内容增量（无内容块返回空串）。
+        """
+        if data.get("id") is not None:
+            self._provider_request_id = str(data["id"])
+        # usage 可能随任意 delta 块到达（OpenAI 兼容协议），即时捕获。
+        usage = data.get("usage") or {}
+        if usage:
+            self.input_tokens = int(usage.get("prompt_tokens") or 0)
+            self.output_tokens = int(usage.get("completion_tokens") or 0)
+        choices = data.get("choices") or []
+        if not choices:
+            return ""
+        delta = choices[0].get("delta") or {}
+        return str(delta.get("content") or "")
+
+    def _finalize_partial(
+        self, profile: ModelProfile, reservation: Any, reason: str
+    ) -> None:
+        """partial 收尾：费用未知转 PENDING 对账（绝不伪造零成本）。
+
+        参数:
+            profile: 当前画像。
+            reservation: 预留。
+            reason: 中断原因（可诊断，不含原文）。
+        """
+        self._gateway._policy.settle_pending(
+            self._request, profile, reservation, reason
+        )
+        self._gateway._policy.audit(
+            "model_gateway.stream",
+            False,
+            f"流中断: {reason}",
+            request=self._request,
+        )
+        self.partial = True
+        self.usage_status = "pending"
+
+    def _as_response(self, profile: ModelProfile, content: str) -> ModelResponse:
+        """构造流式规范化响应（供结算与审计，partial 状态如实标注）。
+
+        参数:
+            profile: 当前画像。
+            content: 累积内容。
+
+        返回:
+            ModelResponse: 规范化响应（usage_status 由调用方语义决定）。
+        """
+        self.profile_id = profile.profile_id
+        self.model = profile.model
+        return ModelResponse(
+            request_id=self._request.request_id,
+            profile_id=profile.profile_id,
+            model=profile.model,
+            content=content,
+            input_tokens=self.input_tokens,
+            output_tokens=self.output_tokens,
+            partial=self.partial,
+            provider_request_id=self._provider_request_id,
+            usage_status=self.usage_status,
+            finished_at=self._gateway._now(),
+        )
+
+
+def _level_rank(level: DataLevel) -> int:
+    """分级序值（D1 < D2 < D3 < D4），用于画像外发上限比较。
+
+    参数:
+        level: 数据分级。
+
+    返回:
+        int: 分级序值。
+    """
+    order = [
+        DataLevel.D1_PUBLIC,
+        DataLevel.D2_INTERNAL,
+        DataLevel.D3_RESTRICTED,
+        DataLevel.D4_PROHIBITED,
+    ]
+    return order.index(level)
