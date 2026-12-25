@@ -1,9 +1,10 @@
 # 企业真实输入与人工审批登记（初始全 NOT_PROVIDED）
 以下输入可阻塞真实轨，不能由开发智能体捏造。负责方为建议岗位，请企业明确实际人员。实际审批绑定期限/版本/范围；安全及费用相关调用未审批禁止。填入真实证据引用而非secret。
+> 更新（2026-12-26 00:12，人类负责人）：IN02 仅明确 provider 方向（部分提供）——LLM 使用阿里云百炼的千问（Qwen）系列，Embedding 使用魔搭社区（ModelScope）里的模型；Reranker 方向及其他字段仍 NOT_PROVIDED。仅做工程轨适配与配置骨架；真实外发、付费调用及 MODEL 轨仍 BLOCKED，待 IN02 完整到位并经人类负责人确认。仅记方向，不含 secret（见 DECISIONS.md D-007）。
 |ID|输入/审批|建议责任方|用于|
 |---|---|---|---|
 |IN01|现有Java身份issuer/audience/claims、服务credential、RBAC/项目权限契约及测试环境|Java负责人/安全|身份真实联调、ACL|
-|IN02|批准的LLM/Embedding/Rerank外部API、provider合同/区域/数据处理政策、真实一次调用预算、secret配置途径|AI负责人/安全/采购|MODEL轨，外发验证|
+|IN02|**部分提供（仅方向，2026-12-26 00:12 人类负责人）**：LLM 方向=阿里云百炼的千问（Qwen）系列；Embedding 方向=魔搭社区（ModelScope）里的模型。其余仍 **NOT_PROVIDED**：具体模型名/版本、Embedding 维度、region/endpoint、provider 合同/区域/数据处理政策、真实一次调用预算、secret 配置途径；Reranker 方向亦未明确。真实外发仍需 IN02 完整到位并经确认|AI负责人/安全/采购|MODEL轨，外发验证（当前仅工程轨；真实调用 BLOCKED）|
 |IN03|真实资料/客户授权、文件类型与大小、数据分级、脱敏、保留与删除|项目负责人/安全|真实解析、检索/事实评测|
 |IN04|智能工厂诊断方法/问卷、依据、评分口径及审核人|行业专家|真实诊断|
 |IN05|事实字典和真实指标公式/单位/统计周期、企业口径|行业专家|真实事实/规划|
