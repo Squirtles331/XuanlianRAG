@@ -44,8 +44,9 @@ from industrial_ai.platform.security import (
     AuditWriter,
     DataLevel,
     EgressGrant,
-    EgressPolicy,
 )
+
+from ._wp016_loopback_policy import LocalLoopbackEgressPolicy
 
 pytestmark = pytest.mark.integration
 
@@ -202,9 +203,10 @@ def _rich_stack(
     audit = AuditWriter()
     limiter = RateLimiter()
     builder = StandardGovernancePort(
-        egress_policy=EgressPolicy(
+        egress_policy=LocalLoopbackEgressPolicy(
             destination_allowlist={"127.0.0.1": False},
             approved_data_levels={DataLevel.D1_PUBLIC, DataLevel.D2_INTERNAL},
+            policy_revision=1,
         ),
         grants_loader=lambda t, s, p: [
             g for g in grants if g.tenant_id == t and g.subject_id == s

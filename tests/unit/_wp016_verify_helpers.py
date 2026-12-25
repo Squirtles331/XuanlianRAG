@@ -20,6 +20,7 @@ from industrial_ai.platform.model_gateway import (
     ModelGateway,
     ModelKind,
     ModelProfile,
+    OutboundGuard,
     ProviderCatalog,
     ProviderEndpoint,
     ProviderProfile,
@@ -27,7 +28,12 @@ from industrial_ai.platform.model_gateway import (
     SecretProvider,
     StandardGovernancePort,
 )
-from industrial_ai.platform.resources import BudgetService, PriceRegistry, PriceRevision
+from industrial_ai.platform.resources import (
+    BudgetService,
+    PriceRegistry,
+    PriceRevision,
+    QuotaGovernor,
+)
 from industrial_ai.platform.security import (
     AuditWriter,
     DataLevel,
@@ -37,6 +43,19 @@ from industrial_ai.platform.security import (
 
 FIXED_NOW = datetime(2026, 12, 25, 0, 0, tzinfo=UTC)
 HOST = "provider.test"
+# 离线测试解析结果（公网文档地址，避免真实 DNS；OutboundGuard 注入）。
+RESOLVED_PUBLIC_IP = "93.184.216.34"
+
+
+def make_test_guard() -> OutboundGuard:
+    """构造离线测试用出站守卫（provider.test 固定解析为公网地址）。
+
+    返回:
+        OutboundGuard: 注入 stub resolver 的守卫（未知主机解析失败拒绝）。
+    """
+    return OutboundGuard(
+        resolver=lambda host: [RESOLVED_PUBLIC_IP] if host == HOST else []
+    )
 
 
 class FrozenClock:
@@ -173,6 +192,7 @@ def build_stack(
     egress_policy: EgressPolicy | None = None,
     max_retries: int = 3,
     retry_time_budget_seconds: float = 120.0,
+    quotas: QuotaGovernor | None = None,
 ) -> tuple[ModelGateway, BudgetService, AuditWriter, RateLimiter, FrozenClock, list[object]]:
     """装配独立验证用富治理网关（M01/M02/审计/限流/目录全注入，调用计数回传）。
 
@@ -182,17 +202,21 @@ def build_stack(
         handler: httpx.MockTransport 处理器。
         tenant_id: 租户。
         principal_id: 主体。
-        region_allowlist: 批准区域集合（None=不校验区域）。
+        region_allowlist: 批准区域集合（None 时缺省 {"cn-east"}；区域白名单
+            缺省拒绝，测试栈默认显式批准画像区域）。
         secret: 测试密钥。
         stream_retries: 流式首输出前重试次数。
         egress_policy: 外发策略（None 用默认白名单 provider.test）。
         max_retries: 适配器最大重试次数。
         retry_time_budget_seconds: 适配器退避总预算。
+        quotas: M02 配额治理器（可选；注入 BudgetService 以验证分层限额/
+            速率/并发，与 WP-016 治理端口结合）。
 
     返回:
         tuple: (网关, 预算服务, 审计器, 限流器, 固定时钟, 传输调用计数列表)。
     """
-    registry = EndpointRegistry()
+    guard = make_test_guard()
+    registry = EndpointRegistry(guard=guard)
     catalog = ProviderCatalog(registry=registry)
     for profile in profiles:
         key = profile.provider_ref or profile.provider
@@ -226,13 +250,14 @@ def build_stack(
                 effective_at=FIXED_NOW,
             )
         )
-    budget = BudgetService(prices)
+    budget = BudgetService(prices, quotas=quotas)
     audit = AuditWriter()
     clock = FrozenClock()
     limiter = RateLimiter(clock=clock)
     policy_obj = egress_policy or EgressPolicy(
         destination_allowlist={HOST: False},
         approved_data_levels={DataLevel.D1_PUBLIC, DataLevel.D2_INTERNAL},
+        policy_revision=1,
     )
     builder = StandardGovernancePort(
         egress_policy=policy_obj,
@@ -242,7 +267,9 @@ def build_stack(
         audit_writer=audit,
         rate_limiter=limiter,
         catalog=catalog,
-        region_allowlist=region_allowlist,
+        region_allowlist=(
+            region_allowlist if region_allowlist is not None else {"cn-east"}
+        ),
         now_fn=lambda: FIXED_NOW,
     )
     policy = builder.build()
@@ -261,6 +288,7 @@ def build_stack(
         clock=clock,
         sleep_fn=lambda _s: None,
         jitter=lambda: 0.0,
+        egress_guard=guard,
     )
     gateway = ModelGateway(
         adapter,
@@ -272,6 +300,7 @@ def build_stack(
         clock=clock,
         now_fn=lambda: FIXED_NOW,
         stream_retries=stream_retries,
+        egress_guard=guard,
     )
     return gateway, budget, audit, limiter, clock, calls
 

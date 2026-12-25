@@ -29,6 +29,7 @@ from industrial_ai.platform.model_gateway import (
     ModelKind,
     ModelProfile,
     ModelRequest,
+    OutboundGuard,
     ProviderCatalog,
     ProviderEndpoint,
     ProviderProfile,
@@ -50,6 +51,18 @@ TENANT = uuid4()
 PRINCIPAL = uuid4()
 TEST_KEY = "sk-verify-secret-9f2a"
 NOW = datetime(2026, 12, 25, 0, 0, tzinfo=UTC)
+HOST = "llm.test"
+
+
+def _test_guard() -> OutboundGuard:
+    """构造离线测试用出站守卫（llm.test 固定解析为公网地址，不走真实 DNS）。
+
+    返回:
+        OutboundGuard: 注入 stub resolver 的守卫。
+    """
+    return OutboundGuard(
+        resolver=lambda host: ["93.184.216.34"] if host == HOST else []
+    )
 
 
 def _stack(grants, handler, *, profile=None):
@@ -70,7 +83,8 @@ def _stack(grants, handler, *, profile=None):
         data_classes=(DataLevel.D1_PUBLIC, DataLevel.D2_INTERNAL),
         data_level_ceiling=DataLevel.D2_INTERNAL, stream_supported=True, price_revision=1,
     )
-    registry = EndpointRegistry()
+    guard = _test_guard()
+    registry = EndpointRegistry(guard=guard)
     catalog = ProviderCatalog(registry=registry)
     catalog.register(
         "openai",
@@ -96,10 +110,12 @@ def _stack(grants, handler, *, profile=None):
         egress_policy=EgressPolicy(
             destination_allowlist={"llm.test": False},
             approved_data_levels={DataLevel.D1_PUBLIC, DataLevel.D2_INTERNAL},
+            policy_revision=1,
         ),
         grants_loader=lambda t, s, p: [g for g in grants if g.tenant_id == t and g.subject_id == s],
         budget_service=budget, prices=prices, audit_writer=audit,
-        rate_limiter=RateLimiter(), catalog=catalog, now_fn=lambda: NOW,
+        rate_limiter=RateLimiter(), catalog=catalog,
+        region_allowlist={"cn-east"}, now_fn=lambda: NOW,
     )
     policy = builder.build()
     calls: list[object] = []
@@ -111,10 +127,12 @@ def _stack(grants, handler, *, profile=None):
     adapter = HttpxProviderAdapter(
         SecretProvider(lambda ref: TEST_KEY if str(ref).startswith("sec:") else None),
         transport=httpx.MockTransport(counting),
+        egress_guard=guard,
     )
     gateway = ModelGateway(
         adapter, [profile], prices, policy,
         SecretProvider(lambda ref: TEST_KEY), catalog=catalog, now_fn=lambda: NOW,
+        egress_guard=guard,
     )
     return gateway, audit, calls
 
@@ -253,10 +271,12 @@ def test_half_wired_governance_fail_closed() -> None:
     adapter = HttpxProviderAdapter(
         SecretProvider(lambda ref: TEST_KEY),
         transport=httpx.MockTransport(lambda req: httpx.Response(200, json={})),
+        egress_guard=_test_guard(),
     )
     only_budget = GatewayPolicyPort(budget_checker=lambda r, p: None)
     gateway = ModelGateway(
-        adapter, [profile], prices, only_budget, SecretProvider(lambda ref: TEST_KEY)
+        adapter, [profile], prices, only_budget, SecretProvider(lambda ref: TEST_KEY),
+        egress_guard=_test_guard(),
     )
     with pytest.raises(DomainError) as exc:
         gateway.invoke(_req(profile.profile_id))
@@ -264,7 +284,8 @@ def test_half_wired_governance_fail_closed() -> None:
 
     only_egress = GatewayPolicyPort(egress_checker=lambda r, p: None)
     gateway2 = ModelGateway(
-        adapter, [profile], prices, only_egress, SecretProvider(lambda ref: TEST_KEY)
+        adapter, [profile], prices, only_egress, SecretProvider(lambda ref: TEST_KEY),
+        egress_guard=_test_guard(),
     )
     with pytest.raises(DomainError) as exc:
         gateway2.invoke(_req(profile.profile_id))

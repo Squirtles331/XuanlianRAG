@@ -30,6 +30,7 @@ from industrial_ai.platform.model_gateway import (
     ModelKind,
     ModelProfile,
     ModelRequest,
+    OutboundGuard,
     ProviderCatalog,
     ProviderEndpoint,
     ProviderProfile,
@@ -42,8 +43,9 @@ from industrial_ai.platform.security import (
     AuditWriter,
     DataLevel,
     EgressGrant,
-    EgressPolicy,
 )
+
+from ._wp016_loopback_policy import LocalLoopbackEgressPolicy
 
 pytestmark = pytest.mark.integration
 
@@ -147,7 +149,8 @@ def _stack(
         data_classes=(DataLevel.D1_PUBLIC, DataLevel.D2_INTERNAL),
         data_level_ceiling=DataLevel.D2_INTERNAL, stream_supported=True, price_revision=1,
     )
-    registry = EndpointRegistry()
+    guard = OutboundGuard(allow_insecure_loopback=True)
+    registry = EndpointRegistry(guard=guard)
     catalog = ProviderCatalog(registry=registry)
     catalog.register(
         "local",
@@ -168,22 +171,26 @@ def _stack(
     budget = BudgetService(prices)
     audit = AuditWriter()
     builder = StandardGovernancePort(
-        egress_policy=EgressPolicy(
+        egress_policy=LocalLoopbackEgressPolicy(
             destination_allowlist={"127.0.0.1": False},
             approved_data_levels={DataLevel.D1_PUBLIC, DataLevel.D2_INTERNAL},
+            policy_revision=1,
         ),
         grants_loader=lambda t, s, p: [g for g in grants if g.tenant_id == t and g.subject_id == s],
         budget_service=budget, prices=prices, audit_writer=audit,
-        rate_limiter=RateLimiter(), catalog=catalog, now_fn=lambda: NOW,
+        rate_limiter=RateLimiter(), catalog=catalog,
+        region_allowlist={"cn-east"}, now_fn=lambda: NOW,
     )
     policy = builder.build()
     adapter = HttpxProviderAdapter(
         SecretProvider(lambda ref: TEST_KEY if str(ref).startswith("sec:") else None),
         transport=httpx.HTTPTransport(),
+        egress_guard=guard,
     )
     gateway = ModelGateway(
         adapter, [profile], prices, policy, SecretProvider(lambda ref: TEST_KEY),
         catalog=catalog, now_fn=lambda: NOW,
+        egress_guard=guard,
     )
     return gateway, budget, audit, profile
 

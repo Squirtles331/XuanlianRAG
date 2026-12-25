@@ -14,7 +14,7 @@ from uuid import uuid4
 
 import httpx
 import pytest
-from _wp016_verify_helpers import FrozenClock, make_profile
+from _wp016_verify_helpers import FrozenClock, make_profile, make_test_guard
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.platform.model_gateway import (
@@ -55,6 +55,7 @@ def _adapter(handler, *, max_retries=3, retry_time_budget_seconds=120.0,
         clock=clock,
         sleep_fn=sleeps.append,
         jitter=lambda: 0.0,
+        egress_guard=make_test_guard(),
     )
     profile = make_profile()
     resolved = ResolvedProvider(

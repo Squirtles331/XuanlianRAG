@@ -243,6 +243,7 @@ def build_rich_stack(
     policy_obj = egress_policy or EgressPolicy(
         destination_allowlist={HOST: False},
         approved_data_levels={DataLevel.D1_PUBLIC, DataLevel.D2_INTERNAL},
+        policy_revision=1,
     )
     builder = StandardGovernancePort(
         egress_policy=policy_obj,
