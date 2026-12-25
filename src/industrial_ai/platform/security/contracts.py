@@ -121,7 +121,7 @@ class EgressGrant(BaseModel):
 
 
 class EgressDecision(BaseModel):
-    """外发判定：fail-closed，无授权即拒绝并审计。
+    """外发判定：fail-closed，无授权即拒绝并审计，携带策略版本。
 
     职责与不变式约束见模块级说明；不承载跨模块私有实现。
     """
@@ -132,3 +132,4 @@ class EgressDecision(BaseModel):
     reason: str
     grant_id: UUID | None = None
     decision_id: UUID
+    policy_revision: int = Field(ge=1)
