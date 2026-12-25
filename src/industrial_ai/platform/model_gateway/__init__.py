@@ -10,6 +10,7 @@ from industrial_ai.platform.model_gateway.adapter import (
     StreamInterrupted,
 )
 from industrial_ai.platform.model_gateway.contracts import (
+    AttemptRecord,
     GatewayError,
     ModelKind,
     ModelProfile,
@@ -22,6 +23,7 @@ from industrial_ai.platform.model_gateway.contracts import (
     ResolvedProvider,
     StreamEvent,
 )
+from industrial_ai.platform.model_gateway.egress_control import OutboundGuard
 from industrial_ai.platform.model_gateway.endpoints import (
     EndpointRegistry,
     ProviderCatalog,
@@ -40,6 +42,7 @@ from industrial_ai.platform.model_gateway.schema_validation import (
 )
 
 __all__ = [
+    "AttemptRecord",
     "EndpointRegistry",
     "GatewayError",
     "GatewayPolicyPort",
@@ -50,6 +53,7 @@ __all__ = [
     "ModelRequest",
     "ModelResponse",
     "ModelStream",
+    "OutboundGuard",
     "ProviderAdapter",
     "ProviderCatalog",
     "ProviderEndpoint",

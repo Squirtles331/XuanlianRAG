@@ -9,11 +9,16 @@
 - 路由：显式画像白名单 → Agent 默认 → 企业默认，硬限制封顶；回退链
   同能力同授权域（Embedding 仅同已验证向量空间，跨空间绝不隐式替换）；
   有输出后禁止跨模型拼接流；回退经审计可追溯。
-- 非流式/流式 chat：流式 SSE 逐块解析、首输出前受控重试、断流 partial
-  明确标识、首输出后绝不换模型续流；json_schema 输出完整校验（类型/
-  必需/约束），失败 MODEL_SCHEMA_INVALID；空/非法响应可诊断失败。
+- 非流式/流式 chat：流式 SSE 逐块解析、首输出前受控重试（429 尊重
+  Retry-After + 指数退避）、断流 partial 明确标识、首输出后绝不换模型
+  续流；json_schema 输出完整校验（类型/必需/约束），失败
+  MODEL_SCHEMA_INVALID；空/非法响应可诊断失败。
 - 输入/输出/批量边界发送前拒绝（避免无效付费调用）；速率/并发配额
   扣减一致；日志/审计无 secret 与 payload 原文。
+- 整改闭环（A18 DS-0021）：F1 model 由画像强制注入（载荷同名字段拒绝）；
+  F2 生命周期钩子缺失 fail-closed；F4 显式路由白名单缺省拒绝；F6 中间
+  尝试对账登记；F7 流式 429 Retry-After + 退避；F8 路由/resolve 失败
+  审计且链中回退；F9 缺省内联目录生产硬闸；F10 见 schema_validation。
 """
 import json
 import math
@@ -29,6 +34,7 @@ from industrial_ai.platform.model_gateway.adapter import (
     StreamInterrupted,
 )
 from industrial_ai.platform.model_gateway.contracts import (
+    AttemptRecord,
     GatewayError,
     ModelKind,
     ModelProfile,
@@ -37,6 +43,7 @@ from industrial_ai.platform.model_gateway.contracts import (
     ProviderAdapter,
     StreamEvent,
 )
+from industrial_ai.platform.model_gateway.egress_control import OutboundGuard
 from industrial_ai.platform.model_gateway.endpoints import (
     ProviderCatalog,
     ResolvedProvider,
@@ -77,8 +84,11 @@ class GatewayPolicyPort:
         audit: Callable[..., None] | None = None,
         quota_acquire: Callable[..., None] | None = None,
         quota_release: Callable[..., None] | None = None,
+        record_attempt: (
+            Callable[[ModelRequest, ModelProfile, Any, int, str], None] | None
+        ) = None,
     ) -> None:
-        """注入判定函数与 M02 生命周期钩子（钩子缺失时网关跳过对应动作）。
+        """注入判定函数与 M02 生命周期钩子（生命周期钩子缺失即 fail-closed）。
 
         参数:
             egress_checker: (request, profile) → 放行 None/拒绝抛 DomainError。
@@ -89,6 +99,8 @@ class GatewayPolicyPort:
             settle_pending: (request, profile, reservation, reason) → 未知对账。
             audit: (action, allowed, reason, details, request) → 审计记录。
             quota_acquire/quota_release: (tenant_id, profile) → 配额占用/释放。
+            record_attempt: 中间尝试对账登记（F6 接入点，可选——缺失时
+                网关内存登记仍生效，M02 对账口径扩展合并后落账）。
         """
         self._egress = egress_checker
         self._budget = budget_checker
@@ -99,6 +111,7 @@ class GatewayPolicyPort:
         self._audit_fn = audit
         self._quota_acquire = quota_acquire
         self._quota_release = quota_release
+        self._attempt_fn = record_attempt
 
     def check_egress(self, request: ModelRequest, profile: ModelProfile) -> None:
         """外发判定：注入实现缺失时按 fail-closed 拒绝（治理不可省略）。
@@ -125,13 +138,28 @@ class GatewayPolicyPort:
         self._budget(request, profile)
 
     def reserve(self, request: ModelRequest, profile: ModelProfile) -> Any:
-        """最坏费用预占（未接入钩子返回 None，网关跳过结算生命周期）。
+        """最坏费用预占（F2 整改：生命周期钩子缺失即 fail-closed 拒绝）。
+
+        四钩子（reserve/settle/release/settle_pending）共同构成 M02 结算
+        生命周期，任一缺失都不允许外发——否则调用真实发生却零预算零结算，
+        usage_status 假标 settled（费用不可追）。与 checker 缺失同口径拒绝。
 
         参数: request: ModelRequest。profile: ModelProfile。
-        返回: Any: 预留对象（钩子注入）或 None。
-        异常与事务/幂等约束见模块级说明与冻结契约。
+        返回: Any: 预留对象（钩子注入）。
+        异常:
+            DomainError: PRICE_UNKNOWN——生命周期钩子未完整接入，付费调用拒绝。
         """
-        return self._reserve_fn(request, profile) if self._reserve_fn else None
+        if (
+            self._reserve_fn is None
+            or self._settle_fn is None
+            or self._release_fn is None
+            or self._pending_fn is None
+        ):
+            raise DomainError(
+                ErrorCode.PRICE_UNKNOWN,
+                "M02 预算生命周期钩子未完整接入，付费调用默认拒绝",
+            )
+        return self._reserve_fn(request, profile)
 
     def settle(
         self,
@@ -140,26 +168,37 @@ class GatewayPolicyPort:
         reservation: Any,
         response: ModelResponse,
     ) -> Any:
-        """实际用量结算（未接入钩子跳过）。
+        """实际用量结算（F2 整改：结算钩子缺失拒绝，禁止伪造 settled）。
 
         参数: request/profile/reservation/response: 结算上下文。
-        返回: Any: 结算回执（钩子注入）或 None。
-        异常与事务/幂等约束见模块级说明与冻结契约。
+        返回: Any: 结算回执（钩子注入）。
+        异常:
+            DomainError: PRICE_UNKNOWN——结算钩子未接入（纵深防御）。
         """
-        if self._settle_fn is not None:
-            return self._settle_fn(request, profile, reservation, response)
-        return None
+        if self._settle_fn is None:
+            raise DomainError(
+                ErrorCode.PRICE_UNKNOWN,
+                "M02 结算钩子未接入，禁止伪造结算",
+            )
+        return self._settle_fn(request, profile, reservation, response)
 
     def release(
         self, request: ModelRequest, profile: ModelProfile, reservation: Any
     ) -> None:
-        """失败释放未用预留（无预留或未接入钩子时跳过）。
+        """失败释放未用预留（F2 整改：有预留而释放钩子缺失即拒绝，防预留泄漏）。
 
         参数: request/profile/reservation: 释放上下文。
-        异常与事务/幂等约束见模块级说明与冻结契约。
+        异常:
+            DomainError: PRICE_UNKNOWN——释放钩子未接入（纵深防御）。
         """
-        if reservation is not None and self._release_fn is not None:
-            self._release_fn(request, profile, reservation)
+        if reservation is None:
+            return
+        if self._release_fn is None:
+            raise DomainError(
+                ErrorCode.PRICE_UNKNOWN,
+                "M02 释放钩子未接入，预留无法释放",
+            )
+        self._release_fn(request, profile, reservation)
 
     def settle_pending(
         self,
@@ -168,13 +207,40 @@ class GatewayPolicyPort:
         reservation: Any,
         reason: str,
     ) -> None:
-        """未知费用转 PENDING 对账（无预留或未接入钩子时跳过）。
+        """未知费用转 PENDING 对账（F2 整改：有预留而对账钩子缺失即拒绝）。
 
         参数: request/profile/reservation/reason: 对账上下文。
-        异常与事务/幂等约束见模块级说明与冻结契约。
+        异常:
+            DomainError: PRICE_UNKNOWN——对账钩子未接入（纵深防御）。
         """
-        if reservation is not None and self._pending_fn is not None:
-            self._pending_fn(request, profile, reservation, reason)
+        if reservation is None:
+            return
+        if self._pending_fn is None:
+            raise DomainError(
+                ErrorCode.PRICE_UNKNOWN,
+                "M02 对账钩子未接入，未知费用不可追",
+            )
+        self._pending_fn(request, profile, reservation, reason)
+
+    def record_attempt(
+        self,
+        request: ModelRequest,
+        profile: ModelProfile,
+        reservation: Any,
+        attempt_no: int,
+        outcome: str,
+    ) -> None:
+        """中间尝试对账登记（F6 接入点；钩子缺失时网关内存登记仍生效）。
+
+        参数:
+            request: 模型请求。
+            profile: 当前画像。
+            reservation: 预留（可为 None）。
+            attempt_no: 尝试序号（1 起）。
+            outcome: 可诊断分类（timeout/network/server_error/rate_limit/…）。
+        """
+        if self._attempt_fn is not None:
+            self._attempt_fn(request, profile, reservation, attempt_no, outcome)
 
     def audit(
         self,
@@ -231,6 +297,10 @@ class ModelGateway:
         now_fn: Callable[[], datetime] | None = None,
         schema_validator: Callable[..., list[str]] = validate_instance,
         stream_retries: int = 2,
+        sleep_fn: Callable[[float], None] | None = None,
+        stream_backoff_seconds: float = 0.2,
+        stream_retry_after_cap_seconds: float = 30.0,
+        egress_guard: OutboundGuard | None = None,
     ) -> None:
         """注入适配器、画像集、价格、治理端口与可选装配（全部可测）。
 
@@ -240,24 +310,43 @@ class ModelGateway:
             prices: M02 价格注册表（成本记录与价格已知校验）。
             policy: 治理端口（M01 外发 + M02 预算/结算钩子）。
             secrets: 密钥端口（网关保留，供适配器装配时复用）。
-            catalog: 提供商目录（None 时按画像合成内联目录）。
-            route_policy: 路由策略（None 时按画像构建默认策略）。
+            catalog: 提供商目录（None 时按画像合成内联目录——合成目录
+                用途批准为空集且受出站守卫校验；生产硬闸在治理端口：
+                StandardGovernancePort 拒绝内联端点，见 governance.py）。
+            route_policy: 路由策略（None 时按画像构建默认策略；白名单
+                已配置时显式路由强制登记，F4）。
             clock: 单调时钟（延迟统计/预算，测试可注入固定时钟）。
             now_fn: UTC 时间源（响应时间戳，测试可注入固定时间）。
             schema_validator: JSON Schema 校验函数（默认内置子集实现）。
             stream_retries: 流式首输出前的同画像重试次数上限。
+            sleep_fn: 睡眠函数（流式首输出前退避用，测试可注入记录器）。
+            stream_backoff_seconds: 流式首输出前重试的指数退避基础间隔。
+            stream_retry_after_cap_seconds: 流式 429 Retry-After 解析上限。
+            egress_guard: 出站守卫（缺省合成目录的端点校验用；None 时
+                严格缺省——https 强制 + 私网拒绝 + 真实 DNS 校验）。
         """
         self._adapter = adapter
         self._profiles = list(profiles)
         self._prices = prices
         self._policy = policy
         self._secrets = secrets
-        self._catalog = catalog or ProviderCatalog.from_profiles(self._profiles)
+        if catalog is None:
+            # 缺省合成目录（测试/单机基线）：用途批准空集（fail-closed），
+            # 端点经出站守卫校验；生产硬闸在治理端口（拒绝内联端点）。
+            catalog = ProviderCatalog.from_profiles(
+                self._profiles, wildcard_purposes=False, guard=egress_guard
+            )
+        self._catalog = catalog
         self._route = route_policy or RoutePolicy(self._profiles)
         self._clock = clock or time.monotonic
         self._now = now_fn or (lambda: datetime.now(UTC))
         self._schema = schema_validator
         self._stream_retries = stream_retries
+        self._sleep = sleep_fn or time.sleep
+        self._stream_backoff = stream_backoff_seconds
+        self._stream_retry_after_cap = stream_retry_after_cap_seconds
+        # F6：中间尝试对账登记（内存先行；M02 对账口径扩展合并后落账）。
+        self._attempts: list[AttemptRecord] = []
 
     def invoke(
         self,
@@ -276,10 +365,19 @@ class ModelGateway:
         异常:
             GatewayError/DomainError: 治理拒绝/全链不可用/结构化或维度校验失败。
         """
-        chain, _reason = self._route.route(request)
+        try:
+            chain, _reason = self._route.route(request)
+        except DomainError as exc:
+            # F8：路由失败（ACL_DENIED/画像不存在）审计后上抛（拒绝路径可追溯）。
+            self._policy.audit(
+                "model_gateway.route",
+                False,
+                f"{exc.code.value}: {exc.message}",
+                request=request,
+            )
+            raise
         last_error: DomainError | None = None
         for index, profile in enumerate(chain):
-            resolved = self._catalog.resolve(profile)
             if index > 0:
                 # 回退发生即审计（可追溯；非流式路径无已产出内容，允许回退）。
                 self._policy.audit(
@@ -293,10 +391,26 @@ class ModelGateway:
                     request=request,
                 )
             try:
+                # F8：链中 resolve 失败（停用/端点未注册/出站拒绝）审计后
+                # 继续回退到下一画像，而不是整链中断。
+                resolved = self._catalog.resolve(profile)
+            except DomainError as exc:
+                last_error = exc
+                self._policy.audit(
+                    "model_gateway.catalog",
+                    False,
+                    f"{exc.code.value}: {exc.message}",
+                    request=request,
+                )
+                if exc.code not in FALLBACK_ELIGIBLE or not exc.retryable:
+                    raise
+                continue
+            try:
                 return self._invoke_once(request, profile, resolved, should_cancel)
             except DomainError as exc:
                 last_error = exc
-                # 仅瞬时性失败可回退；权限/配额/参数/schema 错误直接上抛。
+                # 仅瞬时性失败可回退；权限/配额/参数/schema 错误直接上抛
+                # （_invoke_once 内部已审计拒绝路径）。
                 if exc.code not in FALLBACK_ELIGIBLE or not exc.retryable:
                     raise
         raise last_error or GatewayError(
@@ -320,7 +434,17 @@ class ModelGateway:
         返回:
             ModelStream: 流事件迭代器（token.delta/usage.updated/done/error/partial）。
         """
-        chain, _reason = self._route.route(request)
+        try:
+            chain, _reason = self._route.route(request)
+        except DomainError as exc:
+            # F8：路由失败审计后上抛（拒绝路径可追溯）。
+            self._policy.audit(
+                "model_gateway.route",
+                False,
+                f"{exc.code.value}: {exc.message}",
+                request=request,
+            )
+            raise
         return ModelStream(self, request, chain, should_cancel)
 
     def _invoke_once(
@@ -357,12 +481,23 @@ class ModelGateway:
             reservation = self._policy.reserve(request, profile)
             self._policy.quota_acquire(request, profile)
             payload = self._build_payload(request, profile)
+
+            def on_attempt(attempt_no: int, outcome: str) -> None:
+                """适配器中间尝试回调：登记对账（F6，未知费用可追溯）。
+
+                参数:
+                    attempt_no: 被放弃尝试序号（1 起）。
+                    outcome: 可诊断分类（timeout/network/server_error/rate_limit）。
+                """
+                self._record_attempt(request, profile, reservation, attempt_no, outcome)
+
             raw = self._adapter.execute(
                 profile,
                 resolved,
                 payload,
                 correlation_id=request.request_id,
                 should_cancel=should_cancel,
+                on_attempt=on_attempt,
             )
             response = self._normalize(request, profile, raw)
             response = self._record_cost(request, profile, response)
@@ -412,14 +547,25 @@ class ModelGateway:
             GatewayError: EGRESS_DENIED/DATA_RESTRICTED/PROVIDER_UNAVAILABLE/DOC_LIMIT。
         """
         provider = resolved.provider
-        # 用途必须获提供商批准（通配 "*" 表示全用途）。
-        if (
-            provider is not None
-            and provider.approved_purposes
-            and "*" not in provider.approved_purposes
-        ):
+        payload = request.payload
+        # F1：载荷不得携带 model 覆盖字段（统一模型参数由画像注入——供应商
+        # 按覆盖名计费而 M02 按画像价格版本结算会致计费/价格版本错配）。
+        # ModelRequest 构造期已拒绝同名字段，此处为载荷被事后篡改的纵深防御。
+        if "model" in payload:
+            raise GatewayError(
+                ErrorCode.EGRESS_DENIED,
+                "请求载荷禁止携带 model 覆盖字段（模型名由画像注入）",
+                request.request_id,
+                retryable=False,
+            )
+        # 用途必须获提供商批准（批准清单缺省空集=拒绝一切用途，fail-closed；
+        # 通配 "*" 仅在合成目录显式启用时存在）。
+        if provider is not None:
             purpose = request.purpose or "general"
-            if purpose not in provider.approved_purposes:
+            if (
+                "*" not in provider.approved_purposes
+                and purpose not in provider.approved_purposes
+            ):
                 raise GatewayError(
                     ErrorCode.EGRESS_DENIED,
                     "用途未获提供商批准",
@@ -454,7 +600,6 @@ class ModelGateway:
                 request.request_id,
                 retryable=False,
             )
-        payload = request.payload
         # chat 协议族：messages 必须存在；输入/输出边界发送前拒绝。
         if request.kind in _CHAT_KINDS:
             messages = payload.get("messages")
@@ -548,8 +693,10 @@ class ModelGateway:
             GatewayError: DOC_LIMIT——Embedding 批量超上限。
         """
         payload = dict(request.payload)
-        # model 字段由画像注入（请求不得携带端点/密钥，模型名以画像为准）。
-        payload.setdefault("model", profile.external_model_id or profile.model)
+        # F1：model 字段强制由画像注入（禁止 setdefault 允许覆盖；载荷同名
+        # 字段已在 _validate_request/ModelRequest 构造期拒绝，此处直接覆盖
+        # 为画像值作为纵深防御——计费口径永远与画像 price_revision 一致）。
+        payload["model"] = profile.external_model_id or profile.model
         if request.kind == ModelKind.EMBEDDING:
             inputs = payload.get("input")
             if isinstance(inputs, list) and len(inputs) > profile.effective_batch_limit:
@@ -793,6 +940,66 @@ class ModelGateway:
             update={"cost": (str(cost.amount), cost.currency)}
         )
 
+    def attempt_records(self) -> tuple[AttemptRecord, ...]:
+        """返回本网关实例登记的中间尝试对账记录（F6：不可变快照，审计可核对）。
+
+        返回:
+            tuple[AttemptRecord, ...]: 中间尝试记录（按登记顺序）。
+        """
+        return tuple(self._attempts)
+
+    def _record_attempt(
+        self,
+        request: ModelRequest,
+        profile: ModelProfile,
+        reservation: Any,
+        attempt_no: int,
+        outcome: str,
+    ) -> None:
+        """登记一次中间尝试（F6）：内存对账记录 + 治理端口对账钩子。
+
+        参数:
+            request: 模型请求。
+            profile: 当前画像。
+            reservation: 预留（可为 None）。
+            attempt_no: 尝试序号（1 起）。
+            outcome: 可诊断分类（timeout/network/server_error/rate_limit/
+                stream_interrupted:timeout|disconnect 等）。
+        """
+        self._attempts.append(
+            AttemptRecord(
+                request_id=request.request_id,
+                profile_id=profile.profile_id,
+                attempt_no=attempt_no,
+                outcome=outcome,
+                at=self._clock(),
+            )
+        )
+        self._policy.record_attempt(request, profile, reservation, attempt_no, outcome)
+
+    def _stream_retry_delay(
+        self, exc: DomainError | None, attempt: int
+    ) -> float:
+        """流式首输出前重试退避秒数（F7：尊重 Retry-After，缺省指数退避）。
+
+        参数:
+            exc: 触发的错误（None=断流；RATE_LIMIT 时读取 retry_after 明细）。
+            attempt: 已失败尝试次数（0 起，指数基 2**attempt）。
+
+        返回:
+            float: 退避秒数（Retry-After 按上限封顶；无头部用指数退避）。
+        """
+        if exc is not None:
+            for detail in exc.details:
+                if detail.type == "retry_after":
+                    try:
+                        seconds = float(detail.message)
+                    except ValueError:
+                        seconds = float("nan")
+                    if math.isfinite(seconds) and seconds >= 0:
+                        return min(seconds, self._stream_retry_after_cap)
+        return self._stream_backoff * (2**attempt)
+
 
 class ModelStream:
     """网关流式调用：SSE 事件迭代 + 预算生命周期 + partial 语义。
@@ -849,7 +1056,6 @@ class ModelStream:
         """
         last_error: DomainError | None = None
         for index, profile in enumerate(self._chain):
-            resolved = self._gateway._catalog.resolve(profile)
             if index > 0:
                 # 回退仅发生在首输出前（首输出后 _stream_attempt 内部终止）。
                 self._gateway._policy.audit(
@@ -862,6 +1068,21 @@ class ModelStream:
                     },
                     request=self._request,
                 )
+            try:
+                # F8：链中 resolve 失败（停用/端点未注册/出站拒绝）审计后
+                # 继续回退到下一画像，而不是整链中断。
+                resolved = self._gateway._catalog.resolve(profile)
+            except DomainError as exc:
+                last_error = exc
+                self._gateway._policy.audit(
+                    "model_gateway.catalog",
+                    False,
+                    f"{exc.code.value}: {exc.message}",
+                    request=self._request,
+                )
+                if exc.code not in FALLBACK_ELIGIBLE or not exc.retryable:
+                    raise
+                continue
             try:
                 yield from self._stream_attempt(profile, resolved)
                 return
@@ -954,6 +1175,15 @@ class ModelStream:
                 except StreamInterrupted as exc:
                     if not first_output and attempt < gateway._stream_retries:
                         # 首输出前：受控重试同一画像（次数上限）。
+                        # F6：登记中间尝试对账；F7：指数退避（不再零退避）。
+                        gateway._record_attempt(
+                            request,
+                            profile,
+                            reservation,
+                            attempt + 1,
+                            f"stream_interrupted:{exc.reason}",
+                        )
+                        gateway._sleep(gateway._stream_retry_delay(None, attempt))
                         attempt += 1
                         continue
                     if first_output:
@@ -973,6 +1203,19 @@ class ModelStream:
                         retryable=True,
                     ) from exc
                 except DomainError as exc:
+                    if (
+                        not first_output
+                        and exc.code == ErrorCode.RATE_LIMIT
+                        and attempt < gateway._stream_retries
+                    ):
+                        # F7：首输出前 429 尊重 Retry-After（details 携带秒数，
+                        # 无头部按指数退避）；F6：登记中间尝试对账。
+                        gateway._record_attempt(
+                            request, profile, reservation, attempt + 1, "rate_limit"
+                        )
+                        gateway._sleep(gateway._stream_retry_delay(exc, attempt))
+                        attempt += 1
+                        continue
                     if not first_output:
                         # 首输出前：状态码/格式/取消错误上抛（链循环决定回退）。
                         raise

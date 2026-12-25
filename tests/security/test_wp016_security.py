@@ -27,10 +27,12 @@ from industrial_ai.platform.model_gateway import (
     ModelKind,
     ModelProfile,
     ModelRequest,
+    OutboundGuard,
     ProviderCatalog,
     ProviderEndpoint,
     ProviderProfile,
     RateLimiter,
+    RoutePolicy,
     SecretProvider,
     StandardGovernancePort,
 )
@@ -52,6 +54,19 @@ TENANT = uuid4()
 PRINCIPAL = uuid4()
 TEST_KEY = "sk-test"
 NOW = datetime(2026, 12, 25, 0, 0, tzinfo=UTC)
+# 显式路由白名单登记的测试 Agent（F4 整改后显式路由必须登记主体）。
+AGENT = "agent-sec-test"
+
+
+def _test_guard() -> OutboundGuard:
+    """构造离线测试用出站守卫（llm.test 固定解析为公网地址）。
+
+    返回:
+        OutboundGuard: 注入 stub resolver 的守卫。
+    """
+    return OutboundGuard(
+        resolver=lambda host: ["93.184.216.34"] if host == "llm.test" else []
+    )
 
 
 def _rich_stack(
@@ -87,7 +102,7 @@ def _rich_stack(
         stream_supported=True,
         price_revision=1,
     )
-    registry = EndpointRegistry()
+    registry = EndpointRegistry(guard=_test_guard())
     catalog = ProviderCatalog(registry=registry)
     catalog.register(
         "openai",
@@ -134,17 +149,21 @@ def _rich_stack(
         audit_writer=audit,
         rate_limiter=limiter,
         catalog=catalog,
-        region_allowlist=None,
+        region_allowlist={"cn-east"},
         now_fn=lambda: NOW,
     )
     policy = builder.build()
     adapter = HttpxProviderAdapter(
         SecretProvider(lambda ref: TEST_KEY if str(ref).startswith("sec:") else None),
         transport=httpx.MockTransport(handler),
+        egress_guard=_test_guard(),
     )
     gateway = ModelGateway(
         adapter, [profile], prices, policy, SecretProvider(lambda ref: TEST_KEY),
         catalog=catalog, now_fn=lambda: NOW,
+        route_policy=RoutePolicy(
+            [profile], explicit_whitelist={AGENT: {profile.profile_id}}
+        ),
     )
     return gateway, audit
 
@@ -174,7 +193,7 @@ def _chat_request(profile_id: UUID, **overrides) -> ModelRequest:
     """
     base = dict(
         tenant_id=TENANT, principal_id=PRINCIPAL, profile_id=profile_id,
-        kind=ModelKind.CHAT,
+        agent_ref=AGENT, kind=ModelKind.CHAT,
         payload={"messages": [{"role": "user", "content": "内部设备诊断数据"}]},
         data_level=DataLevel.D2_INTERNAL, purpose="qa",
     )
@@ -326,7 +345,11 @@ def test_payload_content_absent_from_error_details() -> None:
         gateway.invoke(_chat_request(profile.profile_id, json_schema=schema))
     assert exc.value.code == ErrorCode.MODEL_SCHEMA_INVALID
     problem_text = json.dumps(exc.value.to_problem(), ensure_ascii=False)
-    assert "42" not in problem_text and "机密内容" not in problem_text
+    # 值泄露检查聚焦明细（problem 首项为随机关联 UUID，不得参与值检查）。
+    details_text = json.dumps(
+        [d.model_dump() for d in exc.value.details], ensure_ascii=False
+    )
+    assert "42" not in details_text and "机密内容" not in details_text
     assert "secret_note" not in problem_text
 
 
@@ -384,6 +407,7 @@ def test_half_wired_governance_fail_closed() -> None:
     adapter = HttpxProviderAdapter(
         SecretProvider(lambda ref: TEST_KEY),
         transport=httpx.MockTransport(lambda request: httpx.Response(200, json={})),
+        egress_guard=_test_guard(),
     )
     prices = PriceRegistry()
     prices.register(
@@ -393,15 +417,16 @@ def test_half_wired_governance_fail_closed() -> None:
             effective_at=NOW,
         )
     )
-    # 仅预算、无外发判定 → 外发 fail-closed。
+    # 仅预算、无外发判定 → 外发 fail-closed（无 profile_id 走单画像兜底路由）。
     only_budget = GatewayPolicyPort(budget_checker=lambda r, p: None)
     gateway = ModelGateway(
         adapter, [profile], prices, only_budget,
         SecretProvider(lambda ref: TEST_KEY),
+        egress_guard=_test_guard(),
     )
     with pytest.raises(DomainError) as exc:
         gateway.invoke(ModelRequest(
-            tenant_id=TENANT, profile_id=profile.profile_id, kind=ModelKind.CHAT,
+            tenant_id=TENANT, kind=ModelKind.CHAT,
             payload={"messages": [{"role": "user", "content": "x"}]},
         ))
     assert exc.value.code == ErrorCode.EGRESS_DENIED
@@ -410,10 +435,90 @@ def test_half_wired_governance_fail_closed() -> None:
     gateway2 = ModelGateway(
         adapter, [profile], prices, only_egress,
         SecretProvider(lambda ref: TEST_KEY),
+        egress_guard=_test_guard(),
     )
     with pytest.raises(DomainError) as exc:
         gateway2.invoke(ModelRequest(
-            tenant_id=TENANT, profile_id=profile.profile_id, kind=ModelKind.CHAT,
+            tenant_id=TENANT, kind=ModelKind.CHAT,
             payload={"messages": [{"role": "user", "content": "x"}]},
         ))
     assert exc.value.code == ErrorCode.PRICE_UNKNOWN
+
+
+def test_lifecycle_hooks_missing_fail_closed_before_http() -> None:
+    """SECURITY（F2 整改）：生命周期钩子缺失 → 外发前拒绝，零传输零结算。
+
+    A18 §4-2 复现缺陷：仅 checker 无生命周期钩子时网关真实外发、假标
+    settled。整改后：PRICE_UNKNOWN 拒绝、零 HTTP、无成功响应。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    profile = ModelProfile(
+        profile_id=uuid4(), kind=ModelKind.CHAT,
+        provider="openai", model="gpt-x", api_endpoint="https://llm.test/v1",
+        price_revision=1,
+    )
+    calls = {"n": 0}
+
+    def handler(request):
+        calls["n"] += 1
+        return httpx.Response(200, json=_ok_response())
+
+    adapter = HttpxProviderAdapter(
+        SecretProvider(lambda ref: TEST_KEY),
+        transport=httpx.MockTransport(handler),
+        egress_guard=_test_guard(),
+    )
+    prices = PriceRegistry()
+    prices.register(
+        PriceRevision(
+            revision=1, model_profile_id=profile.profile_id, currency="CNY",
+            input_per_1k=Decimal("0.002"), output_per_1k=Decimal("0.004"),
+            effective_at=NOW,
+        )
+    )
+    policy = GatewayPolicyPort(
+        egress_checker=lambda r, p: None, budget_checker=lambda r, p: None
+    )
+    gateway = ModelGateway(
+        adapter, [profile], prices, policy,
+        SecretProvider(lambda ref: TEST_KEY),
+        egress_guard=_test_guard(),
+    )
+    with pytest.raises(DomainError) as exc:
+        gateway.invoke(ModelRequest(
+            tenant_id=TENANT, kind=ModelKind.CHAT,
+            payload={"messages": [{"role": "user", "content": "x"}]},
+        ))
+    assert exc.value.code == ErrorCode.PRICE_UNKNOWN
+    assert calls["n"] == 0
+
+
+def test_payload_model_override_rejected_before_http() -> None:
+    """SECURITY（F1 整改）：载荷 model 覆盖（构造后篡改）→ 网关拒绝，零传输。
+
+    A18 §4-1 复现缺陷：载荷 "model":"gpt-999-expensive" 实际外发覆盖名。
+    整改后：构造期拒绝 + 网关层纵深防御拒绝，外发模型恒为画像注入值。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    profile = ModelProfile(
+        profile_id=uuid4(), kind=ModelKind.CHAT,
+        provider_ref="openai", provider="openai", model="gpt-x",
+        api_endpoint="https://llm.test/v1", secret_ref="sec:openai",
+        region="cn-east", price_revision=1,
+    )
+    calls = {"n": 0}
+
+    def handler(request):
+        calls["n"] += 1
+        return httpx.Response(200, json=_ok_response())
+
+    gateway, _ = _rich_stack([_grant()], handler, profile=profile)
+    tampered = _chat_request(profile.profile_id)
+    # 构造后原地篡改 payload（绕过构造期校验，模拟载荷篡改）。
+    tampered.payload["model"] = "gpt-999-expensive"
+    with pytest.raises(DomainError) as exc:
+        gateway.invoke(tampered)
+    assert exc.value.code == ErrorCode.EGRESS_DENIED
+    assert calls["n"] == 0

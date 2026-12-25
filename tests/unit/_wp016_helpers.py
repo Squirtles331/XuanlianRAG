@@ -5,6 +5,7 @@ PriceRegistry）与 M03（ProviderCatalog/RateLimiter/StandardGovernancePort）
 装配为富治理网关，供 WP-016 治理/流式测试复用。全部时钟固定推进，
 不依赖真实墙钟；传输边界由调用方注入 httpx.MockTransport。
 """
+from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -18,10 +19,12 @@ from industrial_ai.platform.model_gateway import (
     ModelGateway,
     ModelKind,
     ModelProfile,
+    OutboundGuard,
     ProviderCatalog,
     ProviderEndpoint,
     ProviderProfile,
     RateLimiter,
+    RoutePolicy,
     SecretProvider,
     StandardGovernancePort,
 )
@@ -35,6 +38,21 @@ from industrial_ai.platform.security import (
 
 NOW = datetime(2026, 12, 25, 0, 0, tzinfo=UTC)
 HOST = "llm.test"
+# 富装配用的测试 Agent（显式路由白名单登记主体，F4 整改后显式路由须登记）。
+TEST_AGENT = "agent-wp016"
+# llm.test 的离线测试解析结果（公网文档地址，避免真实 DNS；OutboundGuard 注入）。
+RESOLVED_PUBLIC_IP = "93.184.216.34"
+
+
+def make_test_guard() -> OutboundGuard:
+    """构造离线测试用出站守卫（llm.test 固定解析为公网地址，不走真实 DNS）。
+
+    返回:
+        OutboundGuard: 注入 stub resolver 的守卫（未知主机解析失败拒绝）。
+    """
+    return OutboundGuard(
+        resolver=lambda host: [RESOLVED_PUBLIC_IP] if host == HOST else []
+    )
 
 
 class FakeClock:
@@ -158,9 +176,10 @@ def build_rich_stack(
     tenant_id: UUID,
     principal_id: UUID,
     region_allowlist: set[str] | None = None,
-    secret: str = "sk-test",
+    secret: str | None = "sk-test",
     stream_retries: int = 2,
     egress_policy: EgressPolicy | None = None,
+    sleep_fn: Callable[[float], None] | None = None,
 ) -> tuple[ModelGateway, BudgetService, AuditWriter, RateLimiter, FakeClock]:
     """装配富治理网关（目录/端点/价格/预算/审计/限流/治理端口全注入）。
 
@@ -170,15 +189,18 @@ def build_rich_stack(
         handler: httpx.MockTransport 处理器。
         tenant_id: 租户。
         principal_id: 调用主体。
-        region_allowlist: 批准区域集合（None=不校验）。
+        region_allowlist: 批准区域集合（None 时缺省 {"cn-east"}；区域白名单
+            缺省拒绝，测试栈默认显式批准画像区域）。
         secret: 测试密钥（secret_ref 以 sec: 开头即返回）。
         stream_retries: 流式首输出前重试次数。
         egress_policy: 外发策略（None 用默认白名单 llm.test）。
+        sleep_fn: 网关流式退避睡眠记录器（None 时用真实 time.sleep）。
 
     返回:
         tuple: (网关, 预算服务, 审计器, 限流器, 固定时钟)。
     """
-    registry = EndpointRegistry()
+    guard = make_test_guard()
+    registry = EndpointRegistry(guard=guard)
     catalog = ProviderCatalog(registry=registry)
     for profile in profiles:
         key = profile.provider_ref or profile.provider
@@ -232,13 +254,14 @@ def build_rich_stack(
         audit_writer=audit,
         rate_limiter=limiter,
         catalog=catalog,
-        region_allowlist=region_allowlist,
+        region_allowlist=region_allowlist if region_allowlist is not None else {"cn-east"},
         now_fn=lambda: NOW,
     )
     policy = builder.build()
     adapter = HttpxProviderAdapter(
         SecretProvider(lambda ref: secret if str(ref).startswith("sec:") else None),
         transport=httpx.MockTransport(handler),
+        egress_guard=guard,
     )
     gateway = ModelGateway(
         adapter,
@@ -247,9 +270,14 @@ def build_rich_stack(
         policy,
         SecretProvider(lambda ref: secret),
         catalog=catalog,
+        route_policy=RoutePolicy(
+            profiles,
+            explicit_whitelist={TEST_AGENT: {p.profile_id for p in profiles}},
+        ),
         clock=clock,
         now_fn=lambda: NOW,
         stream_retries=stream_retries,
+        sleep_fn=sleep_fn,
     )
     return gateway, budget, audit, limiter, clock
 

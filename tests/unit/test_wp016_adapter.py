@@ -13,12 +13,13 @@ from uuid import uuid4
 import httpx
 import pytest
 
-from industrial_ai.contracts.errors import ErrorCode
+from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.platform.model_gateway import (
     GatewayError,
     HttpxProviderAdapter,
     ModelKind,
     ModelProfile,
+    OutboundGuard,
     ProviderEndpoint,
     ResolvedProvider,
     SecretProvider,
@@ -37,6 +38,17 @@ RESOLVED = ResolvedProvider(
     secret_ref="openai",
 )
 PAYLOAD = {"model": "gpt-x", "messages": [{"role": "user", "content": "hi"}]}
+
+
+def _test_guard() -> OutboundGuard:
+    """构造离线测试用出站守卫（llm.test 固定解析为公网地址）。
+
+    返回:
+        OutboundGuard: 注入 stub resolver 的守卫。
+    """
+    return OutboundGuard(
+        resolver=lambda host: ["93.184.216.34"] if host == "llm.test" else []
+    )
 
 
 class _Clock:
@@ -75,6 +87,7 @@ def _adapter(handler, **kwargs):
         clock=clock,
         sleep_fn=sleeps.append,
         jitter=lambda: 0.0,
+        egress_guard=_test_guard(),
         **kwargs,
     )
     return adapter, clock, sleeps
@@ -453,3 +466,80 @@ def test_stream_status_error_before_output_raises() -> None:
     with pytest.raises(GatewayError) as exc:
         list(adapter.stream(PROFILE, RESOLVED, PAYLOAD))
     assert exc.value.code == ErrorCode.RATE_LIMIT
+
+
+def test_stream_429_carries_retry_after_detail() -> None:
+    """POS（F7 整改）：流式 429 解析 Retry-After 并经 details 携带退避秒数。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    def handler(request):
+        return httpx.Response(429, headers={"Retry-After": "5"}, json={})
+
+    adapter, _, _ = _adapter(handler)
+    with pytest.raises(GatewayError) as exc:
+        list(adapter.stream(PROFILE, RESOLVED, PAYLOAD))
+    retry_after = [d for d in exc.value.details if d.type == "retry_after"]
+    assert retry_after and retry_after[0].message == "5.000"
+
+
+def test_stream_429_without_header_no_retry_after_detail() -> None:
+    """NEG（F7 整改）：429 无 Retry-After 头部 → 不带 retry_after 明细（网关走指数退避）。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    def handler(request):
+        return httpx.Response(429, json={})
+
+    adapter, _, _ = _adapter(handler)
+    with pytest.raises(GatewayError) as exc:
+        list(adapter.stream(PROFILE, RESOLVED, PAYLOAD))
+    assert not any(d.type == "retry_after" for d in exc.value.details)
+
+
+def test_on_attempt_callback_fires_for_intermediate_retries() -> None:
+    """POS（F6 整改）：适配器中间尝试（5xx）经 on_attempt 回调上报对账。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    calls = {"n": 0}
+    attempts: list[tuple[int, str]] = []
+
+    def handler(request):
+        calls["n"] += 1
+        if calls["n"] <= 2:
+            return httpx.Response(500, json={"error": "boom"})
+        return httpx.Response(200, json={"model": "gpt-x", "choices": [], "usage": {}})
+
+    adapter, _, _ = _adapter(handler)
+    adapter.execute(
+        PROFILE, RESOLVED, PAYLOAD,
+        on_attempt=lambda attempt_no, outcome: attempts.append((attempt_no, outcome)),
+    )
+    assert attempts == [(1, "server_error"), (2, "server_error")]
+
+
+def test_adapter_guard_denies_unapproved_endpoint_before_dial() -> None:
+    """NEG（F3 整改）：严格守卫下未批准端点（私网 IP）在拨号前拒绝，零传输。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    calls = {"n": 0}
+
+    def handler(request):
+        calls["n"] += 1
+        return httpx.Response(200, json={})
+
+    strict = OutboundGuard()
+    adapter = HttpxProviderAdapter(
+        SecretProvider(lambda ref: "sk-test"), transport=httpx.MockTransport(handler),
+        egress_guard=strict,
+    )
+    private = ResolvedProvider(
+        endpoint=ProviderEndpoint(ref="bad", base_url="https://10.0.0.8/v1"),
+        secret_ref="openai",
+    )
+    with pytest.raises(DomainError) as exc:
+        adapter.execute(PROFILE, private, PAYLOAD)
+    assert exc.value.code == ErrorCode.EGRESS_DENIED
+    assert calls["n"] == 0

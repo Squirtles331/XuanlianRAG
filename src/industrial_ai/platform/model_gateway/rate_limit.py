@@ -8,6 +8,7 @@
 - 配额按 (tenant_id, profile_id) 键控：速率（窗口内调用数）与并发
   （在途调用数）双维，超限分别抛 RATE_LIMIT / QUOTA_EXCEEDED。
 """
+import threading
 import time
 from collections import defaultdict, deque
 from collections.abc import Callable
@@ -18,7 +19,7 @@ from industrial_ai.platform.model_gateway.contracts import ModelProfile
 
 
 class RateLimiter:
-    """滑动窗口限流器：速率窗口 + 在途并发计数（注入时钟，确定性）。
+    """滑动窗口限流器：速率窗口 + 在途并发计数（注入时钟，锁保护并发一致性）。
 
     职责与不变式约束见模块级说明；不承载跨模块私有实现。
     """
@@ -31,6 +32,10 @@ class RateLimiter:
         """
         self._clock = clock or time.monotonic
         self._window_seconds = 60.0
+        # 关键区互斥锁（F5 整改）：速率窗口清理+计数与在途计数必须原子，
+        # 否则并发下「先查后写」竞态可超卖速率/并发配额（对齐已验收
+        # WP-015 quota.py 带锁组件口径）。
+        self._lock = threading.Lock()
         # (tenant, profile) → 窗口内调用时间戳队列。
         self._windows: dict[tuple[UUID, UUID], deque[float]] = defaultdict(deque)
         # (tenant, profile) → 在途调用数。
@@ -45,13 +50,14 @@ class RateLimiter:
             tenant_id: 租户。
             profile: 模型画像（rate_limit_per_minute/concurrency_limit）。
         """
-        self._limits[(tenant_id, profile.profile_id)] = (
-            profile.rate_limit_per_minute,
-            profile.concurrency_limit,
-        )
+        with self._lock:
+            self._limits[(tenant_id, profile.profile_id)] = (
+                profile.rate_limit_per_minute,
+                profile.concurrency_limit,
+            )
 
     def acquire(self, tenant_id: UUID, profile: ModelProfile) -> None:
-        """获取一次调用许可（速率 + 并发双维校验，超限 fail-closed）。
+        """获取一次调用许可（速率 + 并发双维校验，超限 fail-closed，原子判定）。
 
         参数:
             tenant_id: 租户。
@@ -62,29 +68,30 @@ class RateLimiter:
                 RATE_LIMIT（窗口速率超限）。
         """
         key = (tenant_id, profile.profile_id)
-        limit = self._limits.get(key)
-        if limit is None:
-            # 配额未配置 → 拒绝调用（不解除限制）。
-            raise DomainError(
-                ErrorCode.QUOTA_EXCEEDED, "模型配额未配置，拒绝调用", retryable=True
-            )
-        rate, concurrency = limit
-        # 先清理窗口外过期时间戳，再比较窗口内计数。
-        now = self._clock()
-        window = self._windows[key]
-        while window and now - window[0] >= self._window_seconds:
-            window.popleft()
-        if len(window) >= rate:
-            raise DomainError(
-                ErrorCode.RATE_LIMIT, "模型调用速率超限", retryable=True
-            )
-        if self._inflight[key] >= concurrency:
-            raise DomainError(
-                ErrorCode.QUOTA_EXCEEDED, "模型并发配额超限", retryable=True
-            )
-        # 记录占用：窗口时间戳与在途计数同时递增（扣减一致）。
-        window.append(now)
-        self._inflight[key] += 1
+        with self._lock:
+            limit = self._limits.get(key)
+            if limit is None:
+                # 配额未配置 → 拒绝调用（不解除限制）。
+                raise DomainError(
+                    ErrorCode.QUOTA_EXCEEDED, "模型配额未配置，拒绝调用", retryable=True
+                )
+            rate, concurrency = limit
+            # 先清理窗口外过期时间戳，再比较窗口内计数。
+            now = self._clock()
+            window = self._windows[key]
+            while window and now - window[0] >= self._window_seconds:
+                window.popleft()
+            if len(window) >= rate:
+                raise DomainError(
+                    ErrorCode.RATE_LIMIT, "模型调用速率超限", retryable=True
+                )
+            if self._inflight[key] >= concurrency:
+                raise DomainError(
+                    ErrorCode.QUOTA_EXCEEDED, "模型并发配额超限", retryable=True
+                )
+            # 记录占用：窗口时间戳与在途计数同时递增（扣减一致）。
+            window.append(now)
+            self._inflight[key] += 1
 
     def release(self, tenant_id: UUID, profile: ModelProfile) -> None:
         """释放一次在途占用（与 acquire 严格对称，异常路径必须调用）。
@@ -94,5 +101,6 @@ class RateLimiter:
             profile: 模型画像。
         """
         key = (tenant_id, profile.profile_id)
-        if self._inflight.get(key, 0) > 0:
-            self._inflight[key] -= 1
+        with self._lock:
+            if self._inflight.get(key, 0) > 0:
+                self._inflight[key] -= 1

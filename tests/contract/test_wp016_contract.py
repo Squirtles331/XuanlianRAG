@@ -22,6 +22,7 @@ from industrial_ai.platform.model_gateway import (
     ModelProfile,
     ModelRequest,
     ModelResponse,
+    OutboundGuard,
     ProviderCatalog,
     ProviderEndpoint,
     ProviderProfile,
@@ -31,6 +32,17 @@ from industrial_ai.platform.model_gateway import (
 from industrial_ai.platform.security import DataLevel
 
 pytestmark = pytest.mark.contract
+
+
+def _test_guard() -> OutboundGuard:
+    """构造离线测试用出站守卫（llm.test 固定解析为公网地址）。
+
+    返回:
+        OutboundGuard: 注入 stub resolver 的守卫。
+    """
+    return OutboundGuard(
+        resolver=lambda host: ["93.184.216.34"] if host == "llm.test" else []
+    )
 
 
 def _profile(**overrides):
@@ -108,7 +120,9 @@ def test_model_request_frozen_and_credentials_rejected() -> None:
     )
     with pytest.raises(ValidationError):
         request.tenant_id = uuid4()  # 冻结对象禁止原地修改
-    for bad_key in ("api_key", "base_url", "api_endpoint", "tenant_id", "roles"):
+    for bad_key in (
+        "api_key", "base_url", "api_endpoint", "tenant_id", "roles", "model",
+    ):
         with pytest.raises(ValueError):
             ModelRequest(
                 tenant_id=uuid4(), profile_id=uuid4(), kind=ModelKind.CHAT,
@@ -185,7 +199,7 @@ def test_endpoint_registry_unknown_ref_fail_closed() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    registry = EndpointRegistry()
+    registry = EndpointRegistry(guard=_test_guard())
     with pytest.raises(DomainError) as exc:
         registry.resolve("ep:missing")
     assert exc.value.code == ErrorCode.PROVIDER_UNAVAILABLE
@@ -198,9 +212,9 @@ def test_provider_catalog_disabled_or_missing_provider() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    registry = EndpointRegistry()
+    registry = EndpointRegistry(guard=_test_guard())
     registry.register(ProviderEndpoint(ref="ep:openai",
-                                       base_url="https://llm.test/v1"))
+                                        base_url="https://llm.test/v1"))
     catalog = ProviderCatalog(registry=registry)
     catalog.register(
         "openai",
@@ -213,6 +227,22 @@ def test_provider_catalog_disabled_or_missing_provider() -> None:
     with pytest.raises(DomainError) as exc:
         catalog.resolve(profile)
     assert exc.value.code == ErrorCode.PROVIDER_UNAVAILABLE
+
+
+def test_provider_catalog_inline_fallback_explicit_only() -> None:
+    """M03-EDGE（F9 整改）：内联端点回退默认禁用，仅显式启用（生产硬闸）。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    registry = EndpointRegistry(guard=_test_guard())
+    registry.register(ProviderEndpoint(ref="ep:openai",
+                                        base_url="https://llm.test/v1"))
     unknown = _profile(provider_ref="missing")
-    # 未登记提供商走内联路径：secret 引用回退画像 provider 名（测试/单机基线）。
-    assert catalog.resolve(unknown).secret_ref == "openai"
+    # 缺省：内联回退禁用 → PROVIDER_UNAVAILABLE（生产禁绕过审批）。
+    strict_catalog = ProviderCatalog(registry=registry)
+    with pytest.raises(DomainError) as exc:
+        strict_catalog.resolve(unknown)
+    assert exc.value.code == ErrorCode.PROVIDER_UNAVAILABLE
+    # 显式启用（测试/单机基线）：secret 引用回退画像 provider 名。
+    baseline_catalog = ProviderCatalog(registry=registry, allow_inline=True)
+    assert baseline_catalog.resolve(unknown).secret_ref == "openai"

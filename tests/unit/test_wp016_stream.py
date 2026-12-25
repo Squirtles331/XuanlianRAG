@@ -14,6 +14,7 @@ from uuid import uuid4
 import httpx
 import pytest
 from _wp016_helpers import (
+    TEST_AGENT,
     build_rich_stack,
     chat_delta_lines,
     make_chat_profile,
@@ -40,7 +41,7 @@ def _chat_request(profile_id, **overrides):
     """
     base = dict(
         tenant_id=TENANT, principal_id=PRINCIPAL, profile_id=profile_id,
-        kind=ModelKind.CHAT,
+        agent_ref=TEST_AGENT, kind=ModelKind.CHAT,
         payload={"messages": [{"role": "user", "content": "诊断帮助"}]},
         data_level=DataLevel.D2_INTERNAL, purpose="qa",
     )
@@ -220,12 +221,13 @@ def test_stream_disconnect_after_first_output_no_fallback() -> None:
 
 
 def test_stream_retry_before_first_output_same_profile() -> None:
-    """POS：首输出前连接失败 → 受控重试同一画像后成功。
+    """POS：首输出前连接失败 → 受控重试同一画像后成功（F7：指数退避）。
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     profile = make_chat_profile()
     calls = {"n": 0}
+    sleeps: list[float] = []
 
     def handler(request):
         calls["n"] += 1
@@ -239,12 +241,15 @@ def test_stream_retry_before_first_output_same_profile() -> None:
     gateway, budget, _, _, _ = build_rich_stack(
         [profile], [make_grant(TENANT, PRINCIPAL)], handler,
         tenant_id=TENANT, principal_id=PRINCIPAL, stream_retries=2,
+        sleep_fn=sleeps.append,
     )
     stream = gateway.stream(_chat_request(profile.profile_id))
     events = list(stream)
     assert events[-1].event == "done"
     assert stream.content == "恢复"
     assert calls["n"] == 2
+    # F7：首输出前重试不再零退避（基础间隔 0.2 × 2**0）。
+    assert sleeps == [0.2]
     assert reservation_states(budget) == [ReservationStatus.SETTLED.value]
 
 
@@ -344,3 +349,99 @@ def test_stream_egress_denied_no_request() -> None:
         ErrorCode.EGRESS_DENIED.value, ErrorCode.DATA_RESTRICTED.value
     }
     assert calls["n"] == 0
+
+
+def test_stream_429_respects_retry_after_same_profile() -> None:
+    """POS（F7 整改）：首输出前 429 尊重 Retry-After 后同画像重试成功。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    profile = make_chat_profile()
+    calls = {"n": 0}
+    sleeps: list[float] = []
+
+    def handler(request):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return httpx.Response(429, headers={"Retry-After": "0.25"}, json={})
+        return httpx.Response(
+            200,
+            content=sse_body([*chat_delta_lines("限流恢复"), "data: [DONE]"]),
+        )
+
+    gateway, budget, _, _, _ = build_rich_stack(
+        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
+        tenant_id=TENANT, principal_id=PRINCIPAL, stream_retries=2,
+        sleep_fn=sleeps.append,
+    )
+    stream = gateway.stream(_chat_request(profile.profile_id))
+    events = list(stream)
+    assert events[-1].event == "done"
+    assert calls["n"] == 2
+    # Retry-After 秒数被精确尊重（0.25，非零退避、非指数值）。
+    assert sleeps == [0.25]
+    assert reservation_states(budget) == [ReservationStatus.SETTLED.value]
+
+
+def test_stream_429_without_header_exponential_backoff() -> None:
+    """POS（F7 整改）：429 无 Retry-After 头部 → 指数退避后同画像重试。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    profile = make_chat_profile()
+    calls = {"n": 0}
+    sleeps: list[float] = []
+
+    def handler(request):
+        calls["n"] += 1
+        if calls["n"] <= 2:
+            return httpx.Response(429, json={})
+        return httpx.Response(
+            200,
+            content=sse_body([*chat_delta_lines("恢复"), "data: [DONE]"]),
+        )
+
+    gateway, budget, _, _, _ = build_rich_stack(
+        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
+        tenant_id=TENANT, principal_id=PRINCIPAL, stream_retries=2,
+        sleep_fn=sleeps.append,
+    )
+    stream = gateway.stream(_chat_request(profile.profile_id))
+    events = list(stream)
+    assert events[-1].event == "done"
+    assert calls["n"] == 3
+    # 指数退避：0.2 × 2**0 与 0.2 × 2**1。
+    assert sleeps == [0.2, 0.4]
+    assert reservation_states(budget) == [ReservationStatus.SETTLED.value]
+
+
+def test_stream_intermediate_attempts_recorded() -> None:
+    """POS（F6 整改）：流式首输出前中间尝试登记对账记录（未知费用可追溯）。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    profile = make_chat_profile()
+    calls = {"n": 0}
+    sleeps: list[float] = []
+
+    def handler(request):
+        calls["n"] += 1
+        if calls["n"] <= 2:
+            raise httpx.ConnectError("refused")
+        return httpx.Response(
+            200,
+            content=sse_body([*chat_delta_lines("恢复"), "data: [DONE]"]),
+        )
+
+    gateway, budget, _, _, _ = build_rich_stack(
+        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
+        tenant_id=TENANT, principal_id=PRINCIPAL, stream_retries=2,
+        sleep_fn=sleeps.append,
+    )
+    events = list(gateway.stream(_chat_request(profile.profile_id)))
+    assert events[-1].event == "done"
+    records = gateway.attempt_records()
+    assert [r.attempt_no for r in records] == [1, 2]
+    assert all(r.outcome.startswith("stream_interrupted:") for r in records)
+    assert all(r.profile_id == profile.profile_id for r in records)
+    assert reservation_states(budget) == [ReservationStatus.SETTLED.value]

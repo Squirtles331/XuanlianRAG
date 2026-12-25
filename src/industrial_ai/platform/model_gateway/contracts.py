@@ -11,6 +11,7 @@
 - 禁止请求中直接携带 api key/base URL；模型请求不得自证 tenant/roles。
 本模块统一错误以 DomainError/GatewayError（可重试性 + 关联 ID）返回。
 """
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -202,7 +203,11 @@ class ModelRequest(BaseModel):
 
     @model_validator(mode="after")
     def _reject_credentials_in_payload(self) -> "ModelRequest":
-        """拒绝载荷中的凭据/端点/身份自证字段（fail-closed 边界）。
+        """拒绝载荷中的凭据/端点/身份自证/模型覆盖字段（fail-closed 边界）。
+
+        model 亦在拒绝清单（F1 整改）：统一模型参数必须由画像注入，
+        载荷携带同名字段会导致供应商按覆盖名计费而 M02 按画像价格版本
+        结算（计费/价格版本错配），构造期即拒绝。
 
         返回:
             ModelRequest: 校验通过的原请求。
@@ -212,11 +217,18 @@ class ModelRequest(BaseModel):
         """
         forbidden = [
             key
-            for key in ("api_key", "base_url", "api_endpoint", "tenant_id", "roles")
+            for key in (
+                "api_key",
+                "base_url",
+                "api_endpoint",
+                "tenant_id",
+                "roles",
+                "model",
+            )
             if key in self.payload
         ]
         if forbidden:
-            raise ValueError(f"请求载荷禁止携带安全字段: {forbidden}")
+            raise ValueError(f"请求载荷禁止携带安全/覆盖字段: {forbidden}")
         return self
 
 
@@ -260,6 +272,23 @@ class StreamEvent(BaseModel):
     event: str
     data: dict[str, Any] = Field(default_factory=dict)
     seq: int = Field(default=0, ge=0)
+
+
+@dataclass(frozen=True)
+class AttemptRecord:
+    """同预留内中间尝试的对账登记（F6 整改：未知费用可追溯、重复计费可核对）。
+
+    适配器级重试（5xx/网络/超时/429）与流式首输出前重试的每次中间尝试
+    都可能产生未知费用；网关逐条登记（attempt_no 1 起、outcome 为可诊断
+    分类、at 为单调时钟），供 M02 对账口径扩展合并后落账。未知费用
+    绝不伪造零——登记先行，结算口径由 M02 合并版补齐。
+    """
+
+    request_id: UUID
+    profile_id: UUID
+    attempt_no: int
+    outcome: str
+    at: float
 
 
 class GatewayError(DomainError):
@@ -308,6 +337,7 @@ class ProviderAdapter(Protocol):
         *,
         correlation_id: UUID | None = None,
         should_cancel: Any = None,
+        on_attempt: Callable[[int, str], None] | None = None,
     ) -> dict[str, Any]:
         """执行一次提供商非流式调用并返回规范化响应载荷。
 
@@ -317,6 +347,9 @@ class ProviderAdapter(Protocol):
             payload: OpenAI 兼容请求体（不含端点/密钥）。
             correlation_id: 关联 ID（错误与审计贯穿）。
             should_cancel: 可选取消探针（Callable[[], bool]）。
+            on_attempt: 可选中间尝试回调（F6）：每次被放弃的尝试
+                (attempt_no, outcome) 触发，供网关登记对账（unknown 费用
+                可追溯）；outcome 为 timeout/network/server_error/rate_limit。
 
         返回:
             dict: 提供商响应 JSON。

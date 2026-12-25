@@ -11,6 +11,12 @@
   MODEL_SCHEMA_INVALID（禁重试）；取消 → EFFECT_UNKNOWN（费用未知对账）。
 - 流式：SSE 逐行解析（data:/[DONE]/注释行），断流/超时抛 StreamInterrupted，
   由网关产出 partial 事件；首输出前可受控重试，首输出后绝不换模型续流。
+- 出站硬控制（F3）：每次拨号前经 OutboundGuard 校验端点 URL（https
+  强制/私网·回环·保留 IP 拒绝/DNS 全地址校验）与出口代理白名单；
+  trust_env=False 不读环境代理，显式代理未获批准即拒绝。
+- 中间尝试对账（F6）：非流式重试被放弃的每次尝试经 on_attempt 回调
+  上报网关登记（未知费用可追溯）；流式 429 尊重 Retry-After（F7），
+  退避秒数随错误 details 交给网关首输出前重试循环。
 - secret 经 SecretProvider 按 secret_ref 运行时注入（不落盘/不入日志），
   Authorization 头只发给已批准端点；日志/错误不含 secret 与 payload 原文。
 - 时钟/睡眠/抖动均可注入（测试固定时钟，不依赖真实墙钟）。
@@ -33,6 +39,7 @@ from industrial_ai.platform.model_gateway.contracts import (
     ModelProfile,
     ResolvedProvider,
 )
+from industrial_ai.platform.model_gateway.egress_control import OutboundGuard
 
 
 class SecretProvider:
@@ -91,8 +98,11 @@ class HttpxProviderAdapter:
         clock: Callable[[], float] | None = None,
         sleep_fn: Callable[[float], None] | None = None,
         jitter: Callable[[], float] | None = None,
+        *,
+        egress_guard: OutboundGuard | None = None,
+        proxy: str | None = None,
     ) -> None:
-        """初始化适配器（重试预算与时间源全部可注入）。
+        """初始化适配器（重试预算与时间源全部可注入；出站硬控制缺省严格）。
 
         参数:
             secrets: 密钥端口（secret_ref → 密钥）。
@@ -105,6 +115,10 @@ class HttpxProviderAdapter:
             clock: 单调时钟（None 时用 time.monotonic）。
             sleep_fn: 睡眠函数（None 时用 time.sleep）。
             jitter: 抖动源（None 时用 random.random；测试注入常数保持确定性）。
+            egress_guard: 出站守卫（None 时严格缺省：https 强制/私网拒绝/
+                真实 DNS 校验）；每次拨号前校验端点与代理。
+            proxy: 出口代理 URL（None=不使用任何代理；显式代理必须命中
+                守卫白名单——不读环境代理 trust_env=False，fail-closed）。
         """
         import random as _random
 
@@ -117,6 +131,8 @@ class HttpxProviderAdapter:
         self._clock = clock or time.monotonic
         self._sleep = sleep_fn or time.sleep
         self._jitter = jitter or _random.random
+        self._guard = egress_guard or OutboundGuard()
+        self._proxy = proxy
 
     def execute(
         self,
@@ -126,8 +142,9 @@ class HttpxProviderAdapter:
         *,
         correlation_id: UUID | None = None,
         should_cancel: Callable[[], bool] | None = None,
+        on_attempt: Callable[[int, str], None] | None = None,
     ) -> dict[str, Any]:
-        """执行提供商非流式调用（错误分类 + 预算内退避重试）。
+        """执行提供商非流式调用（出站硬控制 + 错误分类 + 预算内退避重试）。
 
         参数:
             profile: 模型画像（超时/能力）。
@@ -135,6 +152,8 @@ class HttpxProviderAdapter:
             payload: OpenAI 兼容请求体（不含端点/密钥）。
             correlation_id: 关联 ID（错误与审计贯穿）。
             should_cancel: 取消探针（返回 True 时中止，费用未知）。
+            on_attempt: 中间尝试回调（F6）——每次被放弃的尝试
+                (attempt_no, outcome) 触发（未知费用登记对账）。
 
         返回:
             dict: 提供商响应 JSON（合法 JSON，格式已校验）。
@@ -143,6 +162,10 @@ class HttpxProviderAdapter:
             GatewayError: 按分类矩阵抛出（可重试性已标注）。
         """
         headers = self._build_headers(resolved.secret_ref, correlation_id)
+        # 出站硬控制（F3）：端点 URL 与出口代理在拨号前校验（每次尝试前）。
+        self._guard.check_url(resolved.endpoint.base_url)
+        if self._proxy is not None:
+            self._guard.check_proxy(self._proxy)
         deadline = self._clock() + self._retry_budget
         attempt = 0
         while True:
@@ -161,6 +184,8 @@ class HttpxProviderAdapter:
                     timeout=httpx.Timeout(profile.timeout_seconds),
                     transport=self._transport,
                     follow_redirects=False,
+                    trust_env=False,
+                    proxy=self._proxy,
                 ) as client:
                     resp = client.post(self._endpoint_path(profile), json=payload)
             except httpx.TimeoutException as exc:
@@ -174,6 +199,8 @@ class HttpxProviderAdapter:
                 )
                 if not self._retry_or_fail(attempt, deadline):
                     raise last_error from exc
+                if on_attempt is not None:
+                    on_attempt(attempt + 1, "timeout")
                 attempt += 1
                 continue
             except httpx.TransportError as exc:
@@ -187,6 +214,8 @@ class HttpxProviderAdapter:
                 )
                 if not self._retry_or_fail(attempt, deadline):
                     raise last_error from exc
+                if on_attempt is not None:
+                    on_attempt(attempt + 1, "network")
                 attempt += 1
                 continue
             status = resp.status_code
@@ -208,6 +237,8 @@ class HttpxProviderAdapter:
                         correlation_id,
                         retryable=True,
                     )
+                if on_attempt is not None:
+                    on_attempt(attempt + 1, "rate_limit")
                 self._sleep(delay)
                 attempt += 1
                 continue
@@ -220,6 +251,8 @@ class HttpxProviderAdapter:
                 )
                 if not self._retry_or_fail(attempt, deadline):
                     raise last_error
+                if on_attempt is not None:
+                    on_attempt(attempt + 1, "server_error")
                 attempt += 1
                 continue
             if 300 <= status < 400:
@@ -283,6 +316,10 @@ class HttpxProviderAdapter:
             StreamInterrupted: 断流（disconnect）/超时（timeout）。
         """
         headers = self._build_headers(resolved.secret_ref, correlation_id)
+        # 出站硬控制（F3）：端点 URL 与出口代理在建立流前校验。
+        self._guard.check_url(resolved.endpoint.base_url)
+        if self._proxy is not None:
+            self._guard.check_proxy(self._proxy)
         try:
             with httpx.Client(
                 base_url=resolved.endpoint.base_url,
@@ -290,6 +327,8 @@ class HttpxProviderAdapter:
                 timeout=httpx.Timeout(profile.timeout_seconds),
                 transport=self._transport,
                 follow_redirects=False,
+                trust_env=False,
+                proxy=self._proxy,
             ) as client, client.stream(
                 "POST", self._endpoint_path(profile), json=payload
             ) as resp:
@@ -363,8 +402,21 @@ class HttpxProviderAdapter:
                 retryable=False,
             )
         if status == 429:
+            # F7：流式 429 尊重 Retry-After——解析并以 details 携带退避秒数
+            # （本层不睡眠，由网关首输出前重试循环按该秒数退避）。
+            raw_retry_after = resp.headers.get("Retry-After")
+            delay = self._retry_after_delay(resp)
+            details = (
+                [ErrorDetail(type="retry_after", message=f"{delay:.3f}")]
+                if raw_retry_after is not None
+                else None
+            )
             raise GatewayError(
-                ErrorCode.RATE_LIMIT, "提供商限流", correlation_id, retryable=True
+                ErrorCode.RATE_LIMIT,
+                "提供商限流",
+                correlation_id,
+                retryable=True,
+                details=details,
             )
         if status >= 500:
             raise GatewayError(

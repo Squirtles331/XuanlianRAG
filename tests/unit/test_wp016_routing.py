@@ -85,6 +85,45 @@ def test_explicit_profile_not_in_whitelist_denied() -> None:
     assert exc.value.code == ErrorCode.ACL_DENIED
 
 
+def test_explicit_route_unknown_agent_fail_closed() -> None:
+    """NEG（F4 整改）：白名单已配置但 agent 未登记 → 显式路由 ACL_DENIED。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    policy = RoutePolicy(
+        _chat_profiles(), explicit_whitelist={"agent-1": {CHAT_A}}
+    )
+    with pytest.raises(DomainError) as exc:
+        policy.route(_request(profile_id=CHAT_A, agent_ref="unknown-agent"))
+    assert exc.value.code == ErrorCode.ACL_DENIED
+
+
+def test_explicit_route_missing_agent_fail_closed() -> None:
+    """NEG（F4 整改）：显式路由无 agent 主体 → ACL_DENIED（不可匿名显式路由）。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    policy = RoutePolicy(
+        _chat_profiles(), explicit_whitelist={"agent-1": {CHAT_A}}
+    )
+    with pytest.raises(DomainError) as exc:
+        policy.route(_request(profile_id=CHAT_A))
+    assert exc.value.code == ErrorCode.ACL_DENIED
+
+
+def test_explicit_route_without_whitelist_baseline_allowed() -> None:
+    """POS（F4 口径）：白名单未配置（空）时显式路由保持单机基线兼容。
+
+    白名单一旦配置即强制登记（见 unknown/missing agent 用例）；未配置
+    时无「登记」概念，保持既有单机基线语义（S02 冻结集成测试依赖）。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    policy = RoutePolicy(_chat_profiles())
+    chain, _reason = policy.route(_request(profile_id=CHAT_A, agent_ref="agent-x"))
+    assert chain[0].profile_id == CHAT_A
+
+
 def test_explicit_profile_in_whitelist_ok() -> None:
     """POS：显式画像在白名单内 → 路由成功且主画像为显式画像。
 
@@ -147,9 +186,14 @@ def test_embedding_fallback_same_space_only() -> None:
         _profile(EMBED_C, ModelKind.EMBEDDING, priority=10,
                  embedding_space="space-v9", dims=8),
     ]
-    policy = RoutePolicy(profiles)
-    chain, _ = policy.route(_request(profile_id=EMBED_A, kind=ModelKind.EMBEDDING,
-                                     payload={"input": ["x"]}))
+    policy = RoutePolicy(
+        profiles,
+        explicit_whitelist={"agent-1": {EMBED_A, EMBED_B, EMBED_C}},
+    )
+    chain, _ = policy.route(
+        _request(profile_id=EMBED_A, kind=ModelKind.EMBEDDING,
+                 agent_ref="agent-1", payload={"input": ["x"]})
+    )
     assert [p.profile_id for p in chain] == [EMBED_A, EMBED_B]
     # 跨空间画像绝不进入回退链（不同空间不可隐式替换）。
     assert EMBED_C not in [p.profile_id for p in chain]
@@ -160,8 +204,11 @@ def test_chat_fallback_same_auth_domain_only() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    policy = RoutePolicy(_chat_profiles())
-    chain, _ = policy.route(_request(profile_id=CHAT_A))
+    policy = RoutePolicy(
+        _chat_profiles(),
+        explicit_whitelist={"agent-1": {CHAT_A, CHAT_B, CHAT_C}},
+    )
+    chain, _ = policy.route(_request(profile_id=CHAT_A, agent_ref="agent-1"))
     assert [p.profile_id for p in chain] == [CHAT_A, CHAT_B]
     assert CHAT_C not in [p.profile_id for p in chain]
 
@@ -175,8 +222,10 @@ def test_explicit_fallback_refs_prioritized() -> None:
                        fallback_refs=(CHAT_C,))
     profiles = [primary, _profile(CHAT_B, ModelKind.CHAT, priority=90)]
     # 显式回退引用 C（等级不同）但 C 不在画像集 → 忽略，落到 B。
-    policy = RoutePolicy(profiles)
-    chain, _ = policy.route(_request(profile_id=CHAT_A))
+    policy = RoutePolicy(
+        profiles, explicit_whitelist={"agent-1": {CHAT_A, CHAT_B}}
+    )
+    chain, _ = policy.route(_request(profile_id=CHAT_A, agent_ref="agent-1"))
     assert [p.profile_id for p in chain] == [CHAT_A, CHAT_B]
     # 显式回退引用存在且兼容时优先。
     profiles2 = [
@@ -184,8 +233,10 @@ def test_explicit_fallback_refs_prioritized() -> None:
         _profile(CHAT_B, ModelKind.CHAT, priority=90),
         _profile(CHAT_C, ModelKind.CHAT, priority=10, ceiling=DataLevel.D2_INTERNAL),
     ]
-    policy2 = RoutePolicy(profiles2)
-    chain2, _ = policy2.route(_request(profile_id=CHAT_A))
+    policy2 = RoutePolicy(
+        profiles2, explicit_whitelist={"agent-1": {CHAT_A, CHAT_B, CHAT_C}}
+    )
+    chain2, _ = policy2.route(_request(profile_id=CHAT_A, agent_ref="agent-1"))
     assert chain2[1].profile_id == CHAT_C
 
 

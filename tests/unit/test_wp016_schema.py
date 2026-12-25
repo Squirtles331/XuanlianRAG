@@ -176,3 +176,43 @@ def test_boolean_schema_and_depth_guard() -> None:
         inner["a"] = {}
         inner = inner["a"]
     assert any("schema_depth" in v for v in validate_instance(value, schema))
+
+
+def test_pattern_nested_unbounded_quantifier_rejected() -> None:
+    """NEG（F10 整改）：嵌套无界量词（(a+)+、(a*)*、(ab){1,}）拒绝（ReDoS）。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    for bad in ("(a+)+$", "(a*)*$", "(ab){1,}$", "(a|b){,}$"):
+        with pytest.raises(SchemaValidationError):
+            validate_instance("aaaa", {"type": "string", "pattern": bad})
+
+
+def test_pattern_bounded_group_quantifier_allowed() -> None:
+    """POS（F10 整改）：组后有界量词（(ab){1,3}）合法放行（非 ReDoS 形态）。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    assert validate_instance("abab", {"type": "string", "pattern": "^(ab){1,3}$"}) == []
+
+
+def test_pattern_backreference_rejected() -> None:
+    """NEG（F10 整改）：反向引用（\\1）拒绝（回溯引擎 ReDoS 风险）。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    with pytest.raises(SchemaValidationError):
+        validate_instance("aa", {"type": "string", "pattern": r"^(a)\1+$"})
+
+
+def test_pattern_length_and_complexity_limited() -> None:
+    """NEG（F10 整改）：超长 pattern 与无界量词过多 → 显式 schema 非法失败。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    with pytest.raises(SchemaValidationError):
+        validate_instance("x", {"type": "string", "pattern": "a" * 300})
+    with pytest.raises(SchemaValidationError):
+        validate_instance("x", {"type": "string", "pattern": "a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*"})
+    with pytest.raises(SchemaValidationError):
+        validate_instance("x", {"type": "string", "pattern": 42})

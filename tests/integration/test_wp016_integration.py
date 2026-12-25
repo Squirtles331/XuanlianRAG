@@ -26,10 +26,12 @@ from industrial_ai.platform.model_gateway import (
     ModelKind,
     ModelProfile,
     ModelRequest,
+    OutboundGuard,
     ProviderCatalog,
     ProviderEndpoint,
     ProviderProfile,
     RateLimiter,
+    RoutePolicy,
     SecretProvider,
     StandardGovernancePort,
 )
@@ -50,6 +52,8 @@ pytestmark = pytest.mark.integration
 TENANT = uuid4()
 PRINCIPAL = uuid4()
 NOW = datetime(2026, 12, 25, 0, 0, tzinfo=UTC)
+# 显式路由白名单登记的测试 Agent（F4 整改后显式路由必须登记主体）。
+AGENT = "agent-integration-test"
 
 
 class _GatewayHandler(BaseHTTPRequestHandler):
@@ -133,13 +137,17 @@ def _start_server(handler_cls) -> tuple[HTTPServer, threading.Thread, str]:
 
 
 def _rich_stack(
-    endpoint_url: str, grants: list[EgressGrant]
+    endpoint_url: str,
+    grants: list[EgressGrant],
+    *,
+    strict_adapter_guard: bool = False,
 ) -> tuple[ModelGateway, BudgetService, AuditWriter]:
     """装配富治理网关（真实 HTTP 传输指向本地服务）。
 
     参数:
         endpoint_url: 本地服务基础 URL。
         grants: 外发授权列表。
+        strict_adapter_guard: True 时适配器用严格守卫（回环拒绝，拨号前拒绝）。
 
     返回:
         tuple: (网关, 预算服务, 审计器)。
@@ -159,7 +167,9 @@ def _rich_stack(
         stream_supported=True,
         price_revision=1,
     )
-    registry = EndpointRegistry()
+    # 离线本地基线：显式启用回环明文（http://127.0.0.1 本地线程服务）。
+    baseline_guard = OutboundGuard(allow_insecure_loopback=True)
+    registry = EndpointRegistry(guard=baseline_guard)
     catalog = ProviderCatalog(registry=registry)
     catalog.register(
         "local",
@@ -204,17 +214,22 @@ def _rich_stack(
         audit_writer=audit,
         rate_limiter=limiter,
         catalog=catalog,
+        region_allowlist={"cn-east"},
         now_fn=lambda: NOW,
     )
     policy = builder.build()
     adapter = HttpxProviderAdapter(
         SecretProvider(lambda ref: "sk-local" if str(ref).startswith("sec:") else None),
         transport=httpx.HTTPTransport(),
+        egress_guard=OutboundGuard() if strict_adapter_guard else baseline_guard,
     )
     gateway = ModelGateway(
         adapter, [profile], prices, policy,
         SecretProvider(lambda ref: "sk-local"),
         catalog=catalog, now_fn=lambda: NOW,
+        route_policy=RoutePolicy(
+            [profile], explicit_whitelist={AGENT: {profile.profile_id}}
+        ),
     )
     return gateway, budget, audit, profile
 
@@ -244,7 +259,7 @@ def _chat_request(profile_id, **overrides) -> ModelRequest:
     """
     base = dict(
         tenant_id=TENANT, principal_id=PRINCIPAL, profile_id=profile_id,
-        kind=ModelKind.CHAT,
+        agent_ref=AGENT, kind=ModelKind.CHAT,
         payload={"messages": [{"role": "user", "content": "集成诊断"}]},
         data_level=DataLevel.D2_INTERNAL, purpose="qa",
     )
@@ -346,6 +361,27 @@ def test_real_http_egress_denied_zero_connections() -> None:
     server, thread, url = _start_server(_GatewayHandler)
     try:
         gateway, _, _, profile = _rich_stack(url, [])
+        with pytest.raises(DomainError) as exc:
+            gateway.invoke(_chat_request(profile.profile_id))
+        assert exc.value.code == ErrorCode.EGRESS_DENIED
+        assert _GatewayHandler.calls == 0
+    finally:
+        server.shutdown()
+        thread.join(timeout=5)
+
+
+def test_real_http_strict_guard_denies_unapproved_endpoint() -> None:
+    """INTEGRATION（F3 整改）：严格守卫下未批准端点（回环明文）拨号前拒绝零连接。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    _GatewayHandler.mode = "json"
+    _GatewayHandler.calls = 0
+    server, thread, url = _start_server(_GatewayHandler)
+    try:
+        gateway, _, _, profile = _rich_stack(
+            url, [_grant()], strict_adapter_guard=True
+        )
         with pytest.raises(DomainError) as exc:
             gateway.invoke(_chat_request(profile.profile_id))
         assert exc.value.code == ErrorCode.EGRESS_DENIED

@@ -12,6 +12,7 @@ from uuid import uuid4
 
 import httpx
 import pytest
+from _wp016_helpers import make_test_guard
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.platform.model_gateway import (
@@ -22,6 +23,7 @@ from industrial_ai.platform.model_gateway import (
     ModelKind,
     ModelProfile,
     ModelRequest,
+    RoutePolicy,
     SecretProvider,
 )
 from industrial_ai.platform.resources import PriceRegistry, PriceRevision
@@ -35,6 +37,8 @@ CHAT_PROFILE = uuid4()
 EMBED_PROFILE = uuid4()
 EMBED_FALLBACK = uuid4()
 RERANK_PROFILE = uuid4()
+# 显式路由白名单登记的测试 Agent（F4 整改后显式路由必须登记主体）。
+AGENT = "agent-gw-test"
 
 
 def _prices():
@@ -85,33 +89,74 @@ def _profiles():
 
 
 def _policy_ok():
-    """放行型治理端口（记录调用次数）。"""
+    """放行型治理端口（记录调用次数；F2 整改后生命周期钩子必须齐备）。
+
+    返回:
+        tuple: (政策端口, 判定调用计数)。
+    """
     calls = {"egress": 0, "budget": 0}
+    lifecycle = {"reserve": 0, "settle": 0}
     policy = GatewayPolicyPort(
         egress_checker=lambda r, p: calls.__setitem__("egress", calls["egress"] + 1),
         budget_checker=lambda r, p: calls.__setitem__("budget", calls["budget"] + 1),
+        reserve=lambda r, p: lifecycle.__setitem__(
+            "reserve", lifecycle["reserve"] + 1
+        ),
+        settle=lambda r, p, res, resp: lifecycle.__setitem__(
+            "settle", lifecycle["settle"] + 1
+        ),
+        release=lambda r, p, res: None,
+        settle_pending=lambda r, p, res, reason: None,
     )
     return policy, calls
 
 
+def _route_policy(profiles):
+    """构造显式路由白名单（全部画像登记给测试 Agent，F4 整改后必需）。
+
+    参数: profiles: 画像列表。返回: RoutePolicy: 白名单路由策略。
+    """
+    return RoutePolicy(
+        profiles,
+        explicit_whitelist={
+            AGENT: {
+                CHAT_PROFILE,
+                EMBED_PROFILE,
+                EMBED_FALLBACK,
+                RERANK_PROFILE,
+            }
+        },
+    )
+
+
 def _gateway(handler, policy=None, **kwargs):
-    """构建网关（MockTransport 注入真实 httpx 协议栈）。"""
+    """构建网关（MockTransport 注入真实 httpx 协议栈，出站守卫 stub 注入）。
+
+    参数: handler: MockTransport 处理器。policy: 治理端口。kwargs: 覆盖参数。
+    """
     transport = httpx.MockTransport(handler)
     adapter = HttpxProviderAdapter(
         SecretProvider(lambda provider: "sk-test" if provider == "openai" else None),
         transport=transport,
+        egress_guard=make_test_guard(),
     )
     return ModelGateway(
         adapter, _profiles(), _prices(), policy or _policy_ok()[0],
         SecretProvider(lambda provider: "sk-test"),
+        route_policy=_route_policy(_profiles()),
+        egress_guard=make_test_guard(),
         **kwargs,
     )
 
 
 def _chat_request(**overrides):
-    """构造 chat 请求基线。"""
+    """构造 chat 请求基线（含白名单登记 Agent）。
+
+    参数: overrides: 覆盖字段。
+    """
     base = dict(
         tenant_id=TENANT, profile_id=CHAT_PROFILE, kind=ModelKind.CHAT,
+        agent_ref=AGENT,
         payload={"messages": [{"role": "user", "content": "诊断帮助"}]},
         data_level=DataLevel.D2_INTERNAL,
     )
@@ -242,7 +287,7 @@ def test_embedding_dimension_mismatch_refused() -> None:
     }
     request = ModelRequest(
         tenant_id=TENANT, profile_id=EMBED_PROFILE, kind=ModelKind.EMBEDDING,
-        payload={"input": ["文本"]},
+        agent_ref=AGENT, payload={"input": ["文本"]},
     )
     with pytest.raises(DomainError) as exc:
         _gateway(lambda request_: httpx.Response(200, json=bad)).invoke(request)
@@ -271,7 +316,7 @@ def test_embedding_fallback_same_space_only() -> None:
 
     request = ModelRequest(
         tenant_id=TENANT, profile_id=EMBED_PROFILE, kind=ModelKind.EMBEDDING,
-        payload={"input": ["文本"]},
+        agent_ref=AGENT, payload={"input": ["文本"]},
     )
     response = _gateway(handler).invoke(request)
     assert response.model == "embed-b"
@@ -291,7 +336,7 @@ def test_reranker_scores_normalized() -> None:
     }
     request = ModelRequest(
         tenant_id=TENANT, profile_id=RERANK_PROFILE, kind=ModelKind.RERANKER,
-        payload={"query": "q", "documents": ["a", "b"]},
+        agent_ref=AGENT, payload={"query": "q", "documents": ["a", "b"]},
     )
     response = _gateway(lambda request_: httpx.Response(200, json=ok)).invoke(request)
     assert response.scores == [0.9, 0.4]
@@ -308,7 +353,7 @@ def test_reranker_index_out_of_range_refused() -> None:
     }
     request = ModelRequest(
         tenant_id=TENANT, profile_id=RERANK_PROFILE, kind=ModelKind.RERANKER,
-        payload={"query": "q", "documents": ["a", "b"]},
+        agent_ref=AGENT, payload={"query": "q", "documents": ["a", "b"]},
     )
     with pytest.raises(DomainError) as exc:
         _gateway(lambda request_: httpx.Response(200, json=bad)).invoke(request)
@@ -371,6 +416,8 @@ def test_input_over_window_rejected_before_call() -> None:
     gateway = ModelGateway(
         adapter, profiles, _prices(), _policy_ok()[0],
         SecretProvider(lambda provider: "sk-test"),
+        route_policy=_route_policy(profiles),
+        egress_guard=make_test_guard(),
     )
     with pytest.raises(DomainError) as exc:
         gateway.invoke(_chat_request())
@@ -441,7 +488,7 @@ def test_embedding_batch_over_limit_rejected() -> None:
     """
     request = ModelRequest(
         tenant_id=TENANT, profile_id=EMBED_PROFILE, kind=ModelKind.EMBEDDING,
-        payload={"input": ["a", "b", "c"]},
+        agent_ref=AGENT, payload={"input": ["a", "b", "c"]},
     )
     with pytest.raises(DomainError) as exc:
         _gateway(lambda request_: httpx.Response(200, json={})).invoke(request)
@@ -466,6 +513,8 @@ def test_missing_secret_fail_closed() -> None:
     gateway = ModelGateway(
         adapter, _profiles(), _prices(), _policy_ok()[0],
         SecretProvider(lambda ref: None),
+        route_policy=_route_policy(_profiles()),
+        egress_guard=make_test_guard(),
     )
     with pytest.raises(DomainError) as exc:
         gateway.invoke(_chat_request())
@@ -493,8 +542,179 @@ def test_request_kind_mismatch_refused() -> None:
     """
     request = ModelRequest(
         tenant_id=TENANT, profile_id=CHAT_PROFILE, kind=ModelKind.EMBEDDING,
-        payload={"input": ["x"]},
+        agent_ref=AGENT, payload={"input": ["x"]},
     )
     with pytest.raises(DomainError) as exc:
         _gateway(lambda request_: httpx.Response(200, json={})).invoke(request)
     assert exc.value.code.value == ErrorCode.PROVIDER_UNAVAILABLE.value
+
+
+def test_payload_model_field_rejected_before_call() -> None:
+    """NEG（F1 整改）：载荷携带 model 覆盖字段 → 网关拒绝，零传输。
+
+    ModelRequest 构造期已拒绝同名字段；本用例在构造后原地篡改 payload
+    （绕过构造期校验），断言网关层纵深防御同样拒绝（防计费/价格版本错配）。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    calls = {"n": 0}
+
+    def handler(request):
+        calls["n"] += 1
+        return httpx.Response(200, json=_chat_payload())
+
+    request = _chat_request()
+    # 构造后原地篡改 payload（绕过 ModelRequest 构造期校验，模拟载荷篡改）。
+    request.payload["model"] = "gpt-999-expensive"
+    with pytest.raises(DomainError) as exc:
+        _gateway(handler).invoke(request)
+    assert exc.value.code.value == ErrorCode.EGRESS_DENIED.value
+    assert calls["n"] == 0
+
+
+def test_outbound_payload_model_injected_from_profile() -> None:
+    """POS（F1 整改）：实际外发载荷 model 恒为画像注入值（禁止载荷覆盖）。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    captured = {"body": None}
+
+    def handler(request):
+        captured["body"] = request.content.decode()
+        return httpx.Response(200, json=_chat_payload())
+
+    _gateway(handler).invoke(_chat_request())
+    import json as _json
+
+    body = _json.loads(captured["body"])
+    # 画像 model 为 gpt-x：外发载荷必须与画像一致（计费口径与价格版本对齐）。
+    assert body["model"] == "gpt-x"
+
+
+def test_lifecycle_hooks_missing_fail_closed() -> None:
+    """NEG（F2 整改）：生命周期钩子缺失 → 外发前 PRICE_UNKNOWN 拒绝，零传输。
+
+    仅注入 egress/budget checker（无 reserve/settle/release/settle_pending）
+    时网关必须 fail-closed：不真实外发、不返回成功、不假标 settled。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    calls = {"n": 0}
+
+    def handler(request):
+        calls["n"] += 1
+        return httpx.Response(200, json=_chat_payload())
+
+    policy = GatewayPolicyPort(
+        egress_checker=lambda r, p: None, budget_checker=lambda r, p: None
+    )
+    gateway = _gateway(handler, policy)
+    with pytest.raises(DomainError) as exc:
+        gateway.invoke(_chat_request())
+    assert exc.value.code.value == ErrorCode.PRICE_UNKNOWN.value
+    assert calls["n"] == 0
+
+
+def test_route_failure_audited() -> None:
+    """NEG（F8 整改）：路由失败（未登记 Agent 显式路由）→ 审计拒绝后上抛。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    from industrial_ai.platform.security import AuditWriter
+
+    audit = AuditWriter()
+    policy = GatewayPolicyPort(
+        egress_checker=lambda r, p: None,
+        budget_checker=lambda r, p: None,
+        reserve=lambda r, p: None,
+        settle=lambda r, p, res, resp: None,
+        release=lambda r, p, res: None,
+        settle_pending=lambda r, p, res, reason: None,
+        audit=lambda action, allowed, reason, details, request: audit.record(
+            tenant_id=request.tenant_id if request else TENANT,
+            actor_id=uuid4(),
+            action=action,
+            object_ref="model",
+            allowed=allowed,
+            reason=reason,
+            details=details,
+        ),
+    )
+    gateway = _gateway(
+        lambda request: httpx.Response(200, json=_chat_payload()), policy
+    )
+    with pytest.raises(DomainError) as exc:
+        gateway.invoke(_chat_request(agent_ref="unregistered-agent"))
+    assert exc.value.code.value == ErrorCode.ACL_DENIED.value
+    assert any(
+        e.action == "model_gateway.route" and not e.allowed for e in audit.events()
+    )
+
+
+def test_chain_resolve_failure_falls_back() -> None:
+    """POS（F8 整改）：链中画像 resolve 失败（提供商停用）→ 审计并回退成功。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    # 两个同等级 chat 画像：primary 提供商停用（resolve 失败）、fallback 可用。
+    from _wp016_helpers import build_rich_stack, make_chat_profile, make_grant
+
+    principal = uuid4()
+    primary = make_chat_profile(priority=50)
+    fallback = make_chat_profile(
+        priority=90, provider_ref="openai-2", model="gpt-fallback"
+    )
+    calls = {"models": []}
+
+    def handler(request):
+        import json
+
+        body = json.loads(request.content.decode())
+        calls["models"].append(body.get("model"))
+        return httpx.Response(200, json={
+            "id": "cmpl-fb",
+            "model": "gpt-fallback",
+            "choices": [{"message": {"role": "assistant", "content": "回退答复"}}],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 5},
+        })
+
+    gateway, _, audit, _, _ = build_rich_stack(
+        [primary, fallback], [make_grant(TENANT, principal)], handler,
+        tenant_id=TENANT, principal_id=principal,
+    )
+    # 停用主画像提供商（resolve 失败路径；fallback 提供商键不同不受影响）。
+    gateway._catalog._providers["openai"] = gateway._catalog._providers[
+        "openai"
+    ].model_copy(update={"enabled": False})
+    response = gateway.invoke(ModelRequest(
+        tenant_id=TENANT, principal_id=principal, profile_id=primary.profile_id,
+        kind=ModelKind.CHAT, agent_ref="agent-wp016",
+        payload={"messages": [{"role": "user", "content": "诊断帮助"}]},
+        data_level=DataLevel.D2_INTERNAL, purpose="qa",
+    ))
+    assert response.model == "gpt-fallback"
+    assert calls["models"] == ["gpt-fallback"]
+    assert any(
+        e.action == "model_gateway.catalog" and not e.allowed for e in audit.events()
+    )
+
+
+def test_intermediate_retry_attempts_recorded() -> None:
+    """POS（F6 整改）：同预留内 5xx 中间尝试登记对账记录（未知费用可追溯）。
+
+    异常与事务/幂等约束见模块级说明与冻结契约。
+    """
+    calls = {"n": 0}
+
+    def handler(request):
+        calls["n"] += 1
+        if calls["n"] <= 2:
+            return httpx.Response(500, json={"error": "boom"})
+        return httpx.Response(200, json=_chat_payload())
+
+    gateway = _gateway(handler)
+    gateway.invoke(_chat_request())
+    records = gateway.attempt_records()
+    assert [r.attempt_no for r in records] == [1, 2]
+    assert all(r.outcome == "server_error" for r in records)
+    assert all(r.profile_id == CHAT_PROFILE for r in records)

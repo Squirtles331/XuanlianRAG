@@ -49,7 +49,8 @@ class StandardGovernancePort:
             audit_writer: M01 AuditWriter（record 方法）。
             rate_limiter: M03 RateLimiter（acquire/release）。
             catalog: ProviderCatalog（端点/提供商解析）。
-            region_allowlist: 批准区域集合（None=不校验；生产必须提供）。
+            region_allowlist: 批准区域集合（None=缺省拒绝一切外发——F3 整改，
+                生产必须显式提供；不再允许缺省跳过校验）。
             now_fn: 审计时间源（None 时用 UTC 当前时间）。
         """
         self._egress_policy = egress_policy
@@ -80,6 +81,7 @@ class StandardGovernancePort:
             audit=self._audit_event,
             quota_acquire=self._quota_acquire_wrap,
             quota_release=self._quota_release_wrap,
+            record_attempt=self._record_attempt,
         )
 
     def _quota_acquire_wrap(
@@ -119,13 +121,29 @@ class StandardGovernancePort:
             DomainError: EGRESS_DENIED/DATA_RESTRICTED（M01 判定拒绝）。
         """
         resolved = self._catalog.resolve(profile)
-        # 区域批准：配置了白名单时区域必须匹配（未知区域 fail-closed）。
+        # F9 生产硬闸：内联端点（无提供商画像批准）禁止经生产治理端口外发——
+        # 生产必须注入已发布 ProviderProfile，缺省内联目录/通配用途不得
+        # 静默绕过审批；原始 GatewayPolicyPort（测试基线）不受此闸约束。
+        if resolved.provider is None:
+            raise DomainError(
+                ErrorCode.EGRESS_DENIED,
+                "内联端点未获提供商批准（生产禁止）",
+                retryable=False,
+            )
+        # 区域批准（F3 整改）：白名单缺省（None）即拒绝一切外发，不再跳过
+        # 校验；未知区域（None）同样拒绝（fail-closed）。
         region = (
             resolved.provider.region
             if resolved.provider is not None
             else resolved.endpoint.region
         )
-        if self._regions is not None and region not in self._regions:
+        if self._regions is None:
+            raise DomainError(
+                ErrorCode.EGRESS_DENIED,
+                "区域白名单未配置，外发默认拒绝",
+                retryable=False,
+            )
+        if region not in self._regions:
             raise DomainError(
                 ErrorCode.EGRESS_DENIED,
                 "提供商区域未获批准",
@@ -257,6 +275,43 @@ class StandardGovernancePort:
             reason: 未知原因（可诊断，不含原文）。
         """
         self._budget.settle_unknown(reservation.reservation_id)
+
+    def _record_attempt(
+        self,
+        request: ModelRequest,
+        profile: ModelProfile,
+        reservation: Any,
+        attempt_no: int,
+        reason: str,
+    ) -> None:
+        """中间尝试对账登记（F6 整改：审计必写；M02 对账口径扩展接入点）。
+
+        审计 append-only 记录每次被放弃的中间尝试（未知费用可追溯）；
+        M02 侧落账依赖已验收 M02 的 attempt 对账扩展（基线旧版无该口径，
+        duck-typed 调用，合并后按已验收签名对接）——代码侧先行登记，绝不
+        伪造零费用。
+
+        参数:
+            request: 模型请求。
+            profile: 模型画像。
+            reservation: 预留（None 时仅审计，不触 M02）。
+            attempt_no: 尝试序号（1 起）。
+            reason: 可诊断分类（timeout/network/server_error/rate_limit/…）。
+        """
+        self._audit_event(
+            "model_gateway.attempt",
+            False,
+            f"中间尝试失败 attempt={attempt_no}: {reason}",
+            details={"attempt_no": attempt_no, "reason": reason},
+            request=request,
+        )
+        if reservation is None:
+            return
+        hook = getattr(self._budget, "record_attempt", None)
+        if callable(hook):
+            # 已验收 M02 的对账口径扩展（reservation_id, attempt_no, reason）；
+            # 合并时若签名不同，以已验收版为准由 A02 安排对接调整。
+            hook(reservation.reservation_id, attempt_no, reason)
 
     def _audit_event(
         self,

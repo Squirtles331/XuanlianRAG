@@ -9,6 +9,13 @@
 - 组合：anyOf、oneOf、allOf（嵌套递归，深度上限防失控）；
 - 布尔 schema（true/false）与 $ref 本地引用（经注入 resolver 解析）。
 
+pattern 执行约束（F10 整改，ReDoS 硬化，保守 fail-closed）：
+- pattern 必须为字符串且长度 ≤ MAX_PATTERN_LENGTH；
+- 拒绝嵌套无界量词（如 (a+)+、(a*)*、(ab){1,}）与反向引用（\1）；
+- 无界量词总数超上限拒绝（防 a*a*…a* 组合爆炸）。
+被拒绝的 pattern 抛 SchemaValidationError(invalid_pattern/pattern_*)，调用方
+必须简化；生产可注入超时执行器进一步收紧（端口预留，本轮保守启发式）。
+
 违规描述只含「路径 + 规则名」，不含实例值：错误信息不得携带载荷原文
 （05 安全约束：日志/错误不记录原文）。
 """
@@ -18,6 +25,16 @@ from collections.abc import Callable
 from typing import Any
 
 MAX_DEPTH = 16
+# F10：pattern 长度上限（超长 pattern 直接判 schema 非法）。
+MAX_PATTERN_LENGTH = 256
+# F10：单条 pattern 允许的无界量词数量上限（a*a*… 组合可指数回溯）。
+MAX_UNBOUNDED_QUANTIFIERS = 16
+# F10：嵌套无界量词启发式——组后紧跟 +/*/{n,}/{,}/{,} 视为 ReDoS 风险。
+_NESTED_UNBOUNDED = re.compile(r"\)\s*(?:[+*]|\{\s*\d*\s*,\s*\}|\{\s*,\s*\})")
+# F10：反向引用（\1-\9 与多位数字），配合无界量词可指数回溯。
+_BACKREFERENCE = re.compile(r"\\[1-9]\d*")
+# F10：无界量词计数（原子级 +/*/{n,}/{,m} 上限不封顶即计）。
+_UNBOUNDED_COUNT = re.compile(r"[+*]|\{\s*\d*\s*,\s*\}|\{\s*,\s*\}")
 _RefResolver = Callable[[str], Any]
 
 
@@ -269,12 +286,43 @@ def _validate_string(
     if "maxLength" in subschema and len(value) > subschema["maxLength"]:
         fail(path, "maxLength")
     if "pattern" in subschema:
-        try:
-            compiled = re.compile(subschema["pattern"])
-        except re.error as exc:
-            raise SchemaValidationError([f"{path} invalid_pattern"]) from exc
+        compiled = _compile_pattern(subschema["pattern"], path)
         if not compiled.search(value):
             fail(path, "pattern")
+
+
+def _compile_pattern(pattern: Any, path: str) -> re.Pattern[str]:
+    """编译 pattern 并施加执行约束（F10：超长/嵌套无界量词/反向引用拒绝）。
+
+    保守启发式说明：Python re 为回溯引擎，嵌套无界量词与反向引用可在
+    长输入上指数回溯（ReDoS）；本实现直接拒绝该类 pattern（fail-closed），
+    合法业务 pattern（如 ^[A-Z]+$）不受影响。
+
+    参数:
+        pattern: schema 声明的 pattern 值。
+        path: 当前实例路径（违规定位）。
+
+    返回:
+        re.Pattern[str]: 编译后的 pattern。
+
+    异常:
+        SchemaValidationError: pattern 非字符串/超长/嵌套无界量词/
+            反向引用/无界量词过多/语法非法（schema 错误显式失败）。
+    """
+    if not isinstance(pattern, str):
+        raise SchemaValidationError([f"{path} invalid_pattern"])
+    if len(pattern) > MAX_PATTERN_LENGTH:
+        raise SchemaValidationError([f"{path} pattern_too_long"])
+    if _BACKREFERENCE.search(pattern):
+        raise SchemaValidationError([f"{path} pattern_backreference"])
+    if _NESTED_UNBOUNDED.search(pattern):
+        raise SchemaValidationError([f"{path} pattern_nested_quantifier"])
+    if len(_UNBOUNDED_COUNT.findall(pattern)) > MAX_UNBOUNDED_QUANTIFIERS:
+        raise SchemaValidationError([f"{path} pattern_too_complex"])
+    try:
+        return re.compile(pattern)
+    except re.error as exc:
+        raise SchemaValidationError([f"{path} invalid_pattern"]) from exc
 
 
 def _validate_number(

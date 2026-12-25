@@ -189,6 +189,7 @@ def test_embedding_real_http_dimension_and_cost() -> None:
         ModelKind,
         ModelProfile,
         ModelRequest,
+        OutboundGuard,
         SecretProvider,
     )
     from industrial_ai.platform.resources import PriceRegistry, PriceRevision
@@ -216,11 +217,24 @@ def test_embedding_real_http_dimension_and_cost() -> None:
         adapter = HttpxProviderAdapter(
             SecretProvider(lambda provider: "sk-local"),
             transport=httpx.HTTPTransport(),
+            # F3 整改口径：本地回环明文仅离线基线显式启用（出站硬控制）。
+            egress_guard=OutboundGuard(allow_insecure_loopback=True),
+        )
+        # F2 整改口径：生命周期钩子必须齐备（缺失即 fail-closed 拒绝调用）。
+        lifecycle_ok = GatewayPolicyPort(
+            lambda r, p: None,
+            lambda r, p: None,
+            reserve=lambda r, p: None,
+            settle=lambda r, p, res, resp: None,
+            release=lambda r, p, res: None,
+            settle_pending=lambda r, p, res, reason: None,
         )
         gateway = ModelGateway(
             adapter, [profile], prices,
-            GatewayPolicyPort(lambda r, p: None, lambda r, p: None),
+            lifecycle_ok,
             SecretProvider(lambda provider: "sk-local"),
+            # 缺省合成目录需登记本地回环端点（离线基线守卫）。
+            egress_guard=OutboundGuard(allow_insecure_loopback=True),
         )
         request = ModelRequest(
             tenant_id=TENANT, profile_id=profile.profile_id,

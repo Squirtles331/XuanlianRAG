@@ -83,11 +83,23 @@ class RoutePolicy:
         异常:
             DomainError: ACL_DENIED/PROVIDER_UNAVAILABLE（fail-closed）。
         """
-        # 1. 显式配置：白名单存在时仅白名单内可显式路由。
+        # 1. 显式配置：白名单已配置时仅登记 Agent 可显式路由（F4 整改）。
+        #    白名单未配置（空）时为单机基线兼容语义（无「登记」概念，
+        #    S02 冻结集成测试依赖）；一旦配置白名单即强制登记——未登记
+        #    agent / 无 agent 主体一律拒绝（05 契约：节点显式配置只允许
+        #    在 Agent 白名单）。
         if request.profile_id is not None:
-            if request.agent_ref is not None and request.agent_ref in self._whitelist:
-                allowed = self._whitelist[request.agent_ref]
-                if request.profile_id not in allowed:
+            if self._whitelist:
+                if (
+                    request.agent_ref is None
+                    or request.agent_ref not in self._whitelist
+                ):
+                    raise DomainError(
+                        ErrorCode.ACL_DENIED,
+                        "显式路由仅限白名单登记 Agent",
+                        retryable=False,
+                    )
+                if request.profile_id not in self._whitelist[request.agent_ref]:
                     raise DomainError(
                         ErrorCode.ACL_DENIED,
                         "显式画像不在 Agent 白名单",
