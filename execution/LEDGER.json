@@ -257,8 +257,8 @@
       "evidence": [
         "evidence/step-032-wp-016-verification.md"
       ],
-      "commit": "986297e",
-      "notes": "WP-016 验证过早（对基线旧 M02 验证，漏检 F1/F2/F3）；待 STEP-031 整改 + 基线合并后重验"
+      "commit": "682ec93",
+      "notes": "合并树复验（DS-0026）：TC-016-POS/NEG/SECURITY-2 + M02-FUNC/EDGE PASS；F6-DS0026-01（M02 账本级 attempt 对账缺失）FAIL，待整改；TC-016-MODEL-1 BLOCKED(IN02)"
     },
     "STEP-033": {
       "state": "NOT_STARTED",
