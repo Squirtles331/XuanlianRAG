@@ -35,11 +35,14 @@ import httpx
 from industrial_ai.contracts.errors import ErrorCode, ErrorDetail
 from industrial_ai.platform.model_gateway.contracts import (
     GatewayError,
-    ModelKind,
     ModelProfile,
+    ProviderProtocol,
     ResolvedProvider,
 )
 from industrial_ai.platform.model_gateway.egress_control import OutboundGuard
+from industrial_ai.platform.model_gateway.embedding_rerank import (
+    resolve_endpoint_path,
+)
 
 
 class SecretProvider:
@@ -187,7 +190,10 @@ class HttpxProviderAdapter:
                     trust_env=False,
                     proxy=self._proxy,
                 ) as client:
-                    resp = client.post(self._endpoint_path(profile), json=payload)
+                    resp = client.post(
+                        self._endpoint_path(profile, resolved, correlation_id),
+                        json=payload,
+                    )
             except httpx.TimeoutException as exc:
                 # 超时可诊断、可重试（预算内）。
                 last_error = GatewayError(
@@ -278,7 +284,7 @@ class HttpxProviderAdapter:
             # 2xx：校验响应为合法 JSON，非法格式可诊断且禁重试。
             try:
                 return resp.json()
-            except (json.JSONDecodeError, httpx.DecodingError) as exc:
+            except (json.JSONDecodeError, httpx.DecodingError, UnicodeDecodeError) as exc:
                 raise GatewayError(
                     ErrorCode.MODEL_SCHEMA_INVALID,
                     "提供商响应格式非法",
@@ -330,7 +336,7 @@ class HttpxProviderAdapter:
                 trust_env=False,
                 proxy=self._proxy,
             ) as client, client.stream(
-                "POST", self._endpoint_path(profile), json=payload
+                "POST", self._endpoint_path(profile, resolved, correlation_id), json=payload
             ) as resp:
                 # 首输出前状态码分类：非 2xx 直接上抛（网关决定重试/回退）。
                 self._check_stream_status(resp, correlation_id)
@@ -532,20 +538,30 @@ class HttpxProviderAdapter:
         self._sleep(delay)
         return True
 
-    def _endpoint_path(self, profile: ModelProfile) -> str:
-        """按能力类型映射 OpenAI 兼容端点路径。
+    def _endpoint_path(
+        self,
+        profile: ModelProfile,
+        resolved: ResolvedProvider,
+        correlation_id: UUID | None = None,
+    ) -> str:
+        """按 (提供商协议, 能力) 查表得到端点路径（WP-017 协议分派）。
 
         参数:
             profile: 模型画像。
+            resolved: 路由解析结果（含 ProviderProfile.protocol；内联目录
+                回退冻结协议 openai-compatible）。
+            correlation_id: 关联 ID（错误贯穿）。
 
         返回:
-            str: 相对路径（VLM/OCR 按 P1 授权暂映射 chat 协议，未授权禁用）。
+            str: 相对路径（Embedding=/embeddings，Reranker=/rerank，
+                chat 族=/chat/completions）。
+
+        异常:
+            GatewayError: PROVIDER_UNAVAILABLE——协议/能力组合无适配器。
         """
-        return {
-            ModelKind.CHAT: "/chat/completions",
-            ModelKind.JUDGE: "/chat/completions",
-            ModelKind.VLM: "/chat/completions",
-            ModelKind.OCR: "/chat/completions",
-            ModelKind.EMBEDDING: "/embeddings",
-            ModelKind.RERANKER: "/rerank",
-        }.get(profile.kind, "/chat/completions")
+        protocol = (
+            resolved.provider.protocol
+            if resolved.provider is not None
+            else ProviderProtocol.OPENAI_COMPATIBLE
+        )
+        return resolve_endpoint_path(protocol, profile.kind, correlation_id)

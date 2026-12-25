@@ -13,12 +13,17 @@ M03-R01 规定网关依赖 M01/M02「不是直接 import，端口注入」。本
 """
 from collections.abc import Callable
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.platform.model_gateway.contracts import ModelProfile, ModelRequest
-from industrial_ai.platform.resources.contracts import ReservationStatus, UsageReceipt
+from industrial_ai.platform.resources.contracts import (
+    Money,
+    ReservationStatus,
+    UsageReceipt,
+)
 
 
 class StandardGovernancePort:
@@ -178,7 +183,7 @@ class StandardGovernancePort:
         )
 
     def _budget_check(self, request: ModelRequest, profile: ModelProfile) -> None:
-        """M02 预算前置校验：价格版本必须已知（未知 → PRICE_UNKNOWN 拒绝）。
+        """M02 预算前置校验：画像声明的价格 revision 必须当前有效。
 
         参数:
             request: 模型请求。
@@ -187,7 +192,32 @@ class StandardGovernancePort:
         异常:
             DomainError: PRICE_UNKNOWN（价格未知，禁止付费调用）。
         """
-        self._prices.current(profile.profile_id)
+        # WP-017：按画像声明的 price_revision 精确校验（未知/过期/错配均拒绝），
+        # 不用「当前最新版本」悄悄替换画像价格引用。
+        self._prices.revision(profile.profile_id, profile.price_revision)
+
+    def _cost_for(
+        self, profile: ModelProfile, input_tokens: int, output_tokens: int
+    ) -> Money:
+        """按画像 price_revision 计算费用（Decimal + 价格版本币种，禁 float）。
+
+        参数:
+            profile: 模型画像（price_revision 唯一）。
+            input_tokens: 实际输入 token（Embedding/Rerank 为计费 token）。
+            output_tokens: 实际输出 token（Embedding/Rerank 为 0）。
+
+        返回:
+            Money: 按画像价格 revision 计算的金额与币种。
+
+        异常:
+            DomainError: PRICE_UNKNOWN——声明价格版本未知或已过期。
+        """
+        price = self._prices.revision(profile.profile_id, profile.price_revision)
+        amount = (
+            Decimal(input_tokens) / Decimal(1000) * price.input_per_1k
+            + Decimal(output_tokens) / Decimal(1000) * price.output_per_1k
+        )
+        return Money(amount=amount, currency=price.currency)
 
     def _reserve(self, request: ModelRequest, profile: ModelProfile) -> Any:
         """M02 最坏费用原子预占（worst_input + max_output，含价格版本）。
@@ -233,8 +263,10 @@ class StandardGovernancePort:
         异常:
             DomainError: QUOTA_EXCEEDED（预留终态）/PRICE_UNKNOWN。
         """
-        cost = self._prices.cost_of(
-            profile.profile_id, response.input_tokens, response.output_tokens
+        # 与网关响应的成本口径一致：按画像声明的 price_revision 精确结算，
+        # 避免 registry 追加新版本后把旧画像的用量按新价格计费。
+        cost = self._cost_for(
+            profile, response.input_tokens, response.output_tokens
         )
         receipt = UsageReceipt(
             tenant_id=request.tenant_id,

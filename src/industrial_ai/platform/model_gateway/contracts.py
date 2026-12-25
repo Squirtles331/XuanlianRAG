@@ -94,6 +94,25 @@ class ResolvedProvider:
     provider: ProviderProfile | None = None
 
 
+class EmbeddingSpaceMeta(BaseModel):
+    """Embedding 已验证向量空间元数据（响应/审计回传，不含 secret 与原文）。
+
+    冻结契约 08：embedding 能力要求维数 > 0 且绑定 space；distance/metric
+    同属空间身份，三者任一不同即不可比较、不可隐式回退。本对象只承载
+    可脱敏的最小元数据：空间名、维度、度量、画像修订与观测供应商修订。
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    space: str
+    dimensions: int = Field(gt=0)
+    metric: str
+    profile_id: UUID | None = None
+    profile_revision: int | None = Field(default=None, ge=1)
+    model_revision: str | None = None
+    observed_provider_revision: str | None = None
+
+
 class ModelProfile(BaseModel):
     """模型画像：能力/协议/参数边界/价格/向量空间/数据等级（M04 发布固定）。
 
@@ -141,6 +160,84 @@ class ModelProfile(BaseModel):
     data_level_ceiling: DataLevel = DataLevel.D2_INTERNAL
     price_revision: int = Field(ge=1)
     priority: int = Field(default=100, ge=0)
+
+    @model_validator(mode="after")
+    def _validate_embedding_meta(self) -> "ModelProfile":
+        """校验/归一化向量空间元数据（Embedding 必填口径、非 Embedding 禁伪造）。
+
+        冻结契约 08 要求 Embedding 画像绑定 space 且维数 > 0；非 Embedding
+        画像不得携带 embedding_space/dimensions/metric。
+
+        WP-016 已验收画像只声明 space+dimensions，未声明 metric。为不推翻
+        既有已验收行为，这里对缺省 metric 的 Embedding 画像归一为平台
+        基线 ``cosine``（仍要求 space 非空、维数 > 0 在调用前校验）；该
+        归一值同样进入响应/审计的向量空间元数据，保证回退比较可追溯。
+
+        返回:
+            ModelProfile: 归一化后的画像（非 Embedding 原样返回）。
+
+        异常:
+            ValueError: 空串 space/metric、维数 <= 0 或非 Embedding 伪造字段。
+        """
+        if self.kind != ModelKind.EMBEDDING:
+            if any(
+                value is not None
+                for value in (
+                    self.embedding_space,
+                    self.embedding_dimensions,
+                    self.embedding_metric,
+                )
+            ):
+                raise ValueError(
+                    "非 Embedding 画像不得携带 embedding_space/dimensions/metric"
+                )
+            return self
+        space = self.embedding_space
+        metric = self.embedding_metric
+        if space is not None:
+            space = space.strip()
+            if not space:
+                raise ValueError("Embedding 画像 embedding_space 不得为空串")
+        if metric is not None:
+            metric = metric.strip().lower()
+            if not metric:
+                raise ValueError("Embedding 画像 embedding_metric 不得为空串")
+        if self.embedding_dimensions is not None and self.embedding_dimensions <= 0:
+            raise ValueError("Embedding 画像 embedding_dimensions 必须 > 0")
+        if metric is None:
+            # 平台基线度量（兼容 WP-016 未声明 metric 的已验收画像）。
+            metric = "cosine"
+        # pydantic v2 的 after 模型校验器只接受返回 self（返回新对象仅在
+        # 赋值校验场景生效且会告警）；对冻结模型用 object.__setattr__ 归一。
+        if space != self.embedding_space:
+            object.__setattr__(self, "embedding_space", space)
+        if metric != self.embedding_metric:
+            object.__setattr__(self, "embedding_metric", metric)
+        return self
+
+    def embedding_space_meta(self) -> EmbeddingSpaceMeta | None:
+        """返回已验证向量空间元数据；元数据不完整或非 Embedding 返回 None。
+
+        返回:
+            EmbeddingSpaceMeta | None: 空间/维度/度量齐备时的元数据对象。
+        """
+        if (
+            self.kind != ModelKind.EMBEDDING
+            or not self.embedding_space
+            or not self.embedding_dimensions
+            or self.embedding_dimensions <= 0
+            or not self.embedding_metric
+        ):
+            return None
+        return EmbeddingSpaceMeta(
+            space=self.embedding_space,
+            dimensions=self.embedding_dimensions,
+            metric=self.embedding_metric,
+            profile_id=self.profile_id,
+            profile_revision=self.revision,
+            model_revision=self.observed_provider_revision,
+            observed_provider_revision=self.observed_provider_revision,
+        )
 
     @property
     def capability(self) -> ModelKind:
@@ -258,6 +355,55 @@ class ModelResponse(BaseModel):
     finish_reason: str | None = None
     provider_request_id: str | None = None
     usage_status: str = "settled"
+
+
+class CapabilityModelResponse(ModelResponse):
+    """Embedding/Reranker 规范化响应（WP-017 扩展字段，基类字段集保持稳定）。
+
+    冻结基类 ``ModelResponse`` 的字段集不得增删（WP-016 合同测试锁定）；
+    WP-017 需要的向量空间元数据、重排索引、用量来源与价格 revision 以
+    子类扩展承载，网关对 Embedding/Reranker（及 chat）统一返回本子类，
+    基类兼容（isinstance 成立），审计可核对，不含原文/secret。
+    """
+
+    embedding_space: EmbeddingSpaceMeta | None = None
+    rerank_indices: list[int] | None = None
+    usage_source: str = "provider"
+    price_revision: int | None = None
+    batch_size: int | None = None
+
+
+class RerankCandidate(BaseModel):
+    """重排候选：索引 + 分数 + 分数来源。
+
+    ``score_source`` 显式区分外部重排分数（reranker）与既有 RRF 融合分
+    （rrf），来源必须可区分，禁止把 RRF 融合分冒充重排分数。
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    index: int = Field(ge=0)
+    score: float
+    score_source: str
+
+
+class RerankOutcome(BaseModel):
+    """重排结果（含受控 RRF 降级记录；降级绝不冒充重排分数）。
+
+    ``source`` 为 ``reranker`` 时是经验证的外部重排结果；为 ``rrf`` 时是
+    既有融合分降级（``degraded=True``，候选 ``score_source=rrf``）；
+    ``rerank_required=True`` 时失败直接阻塞（不产生本对象）。
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    response: ModelResponse | None = None
+    candidates: tuple[RerankCandidate, ...] = ()
+    degraded: bool = False
+    rerank_required: bool = True
+    source: str
+    degradation_reason: str | None = None
+    error_code: str | None = None
 
 
 class StreamEvent(BaseModel):

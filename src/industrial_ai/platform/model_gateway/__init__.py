@@ -11,6 +11,8 @@ from industrial_ai.platform.model_gateway.adapter import (
 )
 from industrial_ai.platform.model_gateway.contracts import (
     AttemptRecord,
+    CapabilityModelResponse,
+    EmbeddingSpaceMeta,
     GatewayError,
     ModelKind,
     ModelProfile,
@@ -20,10 +22,17 @@ from industrial_ai.platform.model_gateway.contracts import (
     ProviderEndpoint,
     ProviderProfile,
     ProviderProtocol,
+    RerankCandidate,
+    RerankOutcome,
     ResolvedProvider,
     StreamEvent,
 )
 from industrial_ai.platform.model_gateway.egress_control import OutboundGuard
+from industrial_ai.platform.model_gateway.embedding_rerank import (
+    EmbeddingApiAdapter,
+    RerankerApiAdapter,
+    resolve_endpoint_path,
+)
 from industrial_ai.platform.model_gateway.endpoints import (
     EndpointRegistry,
     ProviderCatalog,
@@ -43,6 +52,9 @@ from industrial_ai.platform.model_gateway.schema_validation import (
 
 __all__ = [
     "AttemptRecord",
+    "CapabilityModelResponse",
+    "EmbeddingApiAdapter",
+    "EmbeddingSpaceMeta",
     "EndpointRegistry",
     "GatewayError",
     "GatewayPolicyPort",
@@ -60,6 +72,9 @@ __all__ = [
     "ProviderProfile",
     "ProviderProtocol",
     "RateLimiter",
+    "RerankCandidate",
+    "RerankOutcome",
+    "RerankerApiAdapter",
     "ResolvedProvider",
     "RoutePolicy",
     "SchemaValidationError",
@@ -67,5 +82,6 @@ __all__ = [
     "StandardGovernancePort",
     "StreamEvent",
     "StreamInterrupted",
+    "resolve_endpoint_path",
     "validate_instance",
 ]
