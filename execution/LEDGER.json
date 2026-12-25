@@ -244,12 +244,13 @@
       "notes": "WP-015 验证经两轮整改（DEF-001~005 + BLK-M02-001/002）后 A04 验收 PASS（AC-20261224-DS018）"
     },
     "STEP-031": {
-      "state": "FAIL",
+      "state": "IMPLEMENTED",
       "evidence": [
-        "evidence/step-031-wp-016-implementation.md"
+        "evidence/step-031-wp-016-implementation.md",
+        "evidence/step-031-wp-016-remediation.md"
       ],
-      "commit": "19d8646",
-      "notes": "WP-016 实施 A18 复核发现 3 高危阻断 F1(payload model 覆盖致计费错配)/F2(M02 生命周期钩子半接入仍外发)/F3(冻结05 TLS/私网/回环/rebinding/区域 fail-closed 缺失)，待整改"
+      "commit": "ff9d8eb",
+      "notes": "WP-016 实施经 A18 复验通过（F1/F2/F3 关闭、F4~F10 抽查通过，DS-0023 复验报告）；STEP-032 验收待含已验收 M02 的合并树复验"
     },
     "STEP-032": {
       "state": "FAIL",
