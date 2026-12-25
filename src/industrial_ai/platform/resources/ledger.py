@@ -6,12 +6,15 @@
   （禁止先读后写竞态）。
 - usage_receipt 以 idempotency_key 唯一索引保证重复回执不重复扣款。
 - 未知计费保留 reserved（status=pending），绝不伪造零。
+- 被放弃尝试按（reservation_id, ordinal）在 usage_reconciliation 与 budget_attempt
+  同事务落账；只记录 unknown 事实，不写费用、不改预留状态。
 - 金额以 Decimal 精确换算 minor（scale=1e6），超出精度 fail-closed。
 """
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import ROUND_DOWN, Decimal
 from enum import StrEnum
 from uuid import UUID, uuid4
@@ -21,7 +24,11 @@ from sqlalchemy import Connection, Engine
 
 from industrial_ai.contracts.clock import Clock, SystemClock
 from industrial_ai.contracts.errors import DomainError, ErrorCode
-from industrial_ai.platform.resources.budget import PriceRegistry
+from industrial_ai.platform.resources.budget import (
+    AttemptLedgerRecord,
+    PriceRegistry,
+    normalize_attempt,
+)
 from industrial_ai.platform.resources.contracts import (
     BudgetReservation,
     Money,
@@ -436,6 +443,144 @@ class BudgetLedgerRepository:
             )
             return True
 
+    def record_attempt(
+        self,
+        tenant_id: UUID,
+        reservation_id: UUID,
+        ordinal: int,
+        outcome: str,
+        recorded_at: datetime,
+        conn: Connection | None = None,
+    ) -> bool:
+        """同事务登记被放弃尝试的对账行与明细行（不写费用、不改预留状态）。
+
+        应在 ``BudgetLedgerRepository.transaction()`` 的 conn 内调用；先校验
+        budget_reservation 的权威租户，再插入 usage_reconciliation（status=
+        abandoned、repair_key=attempt:<reservation_id>:<ordinal>）和 budget_attempt
+        （ordinal/outcome/recorded_at，reconciliation_id 一一外键）。两行同属
+        一个数据库事务，任一失败整体回滚。repair_key 与 (reservation_id, ordinal)
+        唯一约束保证并发/重复调用只记一次，先登记者权威且不覆写 outcome/时间。
+
+        参数:
+            tenant_id: 权威预留租户。
+            reservation_id: 预算预留 UUID。
+            ordinal: 预留内从 1 起的尝试序号。
+            outcome: 非空诊断分类文本（最长 64 字符）。
+            recorded_at: 账本登记时间（来自服务的时钟）。
+            conn: 可选事务连接；缺省时使用本仓储自己的短事务。
+
+        返回:
+            bool：True=本次新增；False=同键已登记（幂等重放）。
+
+        异常:
+            DomainError(QUOTA_EXCEEDED)：预留不存在、租户不匹配或对账键冲突。
+            ValueError：ordinal/outcome 非法。
+            数据库异常原样上抛，由事务上下文回滚两行写入。
+        """
+        ordinal, normalized = normalize_attempt(ordinal, outcome)
+        repair_key = f"attempt:{reservation_id}:{ordinal}"
+        with self._connection(conn) as c:
+            # 以权威预留行校验租户，避免调用方仅凭猜测的 UUID 跨租户登记；
+            # FOR SHARE 与结算/释放的 UPDATE 串行，仅持有到本短事务结束。
+            row = c.execute(
+                sa.text(
+                    "SELECT tenant_id FROM budget_reservation WHERE id = :id FOR SHARE"
+                ),
+                {"id": reservation_id},
+            ).one_or_none()
+            if row is None:
+                raise DomainError(ErrorCode.QUOTA_EXCEEDED, "预留不存在")
+            if row.tenant_id != tenant_id:
+                raise DomainError(ErrorCode.QUOTA_EXCEEDED, "预留不属于该租户")
+            inserted_reconciliation = c.execute(
+                sa.text(
+                    "INSERT INTO usage_reconciliation (id, tenant_id, reservation_id,"
+                    " status, repair_key, source_cursor, row_version, created_at)"
+                    " VALUES (:id, :t, :r, 'abandoned', :k, NULL, 1, :at)"
+                    " ON CONFLICT (repair_key) DO NOTHING RETURNING id"
+                ),
+                {
+                    "id": uuid4(),
+                    "t": tenant_id,
+                    "r": reservation_id,
+                    "k": repair_key,
+                    "at": recorded_at,
+                },
+            ).scalar_one_or_none()
+            if inserted_reconciliation is None:
+                existing = c.execute(
+                    sa.text(
+                        "SELECT tenant_id, reservation_id FROM usage_reconciliation"
+                        " WHERE repair_key = :k"
+                    ),
+                    {"k": repair_key},
+                ).one_or_none()
+                if (
+                    existing is None
+                    or existing.tenant_id != tenant_id
+                    or existing.reservation_id != reservation_id
+                ):
+                    raise DomainError(ErrorCode.QUOTA_EXCEEDED, "尝试对账键冲突")
+                return False
+            inserted_detail = c.execute(
+                sa.text(
+                    "INSERT INTO budget_attempt (id, tenant_id, reservation_id,"
+                    " ordinal, outcome, recorded_at, reconciliation_id)"
+                    " VALUES (:id, :t, :r, :o, :out, :at, :rec)"
+                    " ON CONFLICT (reservation_id, ordinal) DO NOTHING RETURNING id"
+                ),
+                {
+                    "id": uuid4(),
+                    "t": tenant_id,
+                    "r": reservation_id,
+                    "o": ordinal,
+                    "out": normalized,
+                    "at": recorded_at,
+                    "rec": inserted_reconciliation,
+                },
+            ).scalar_one_or_none()
+            if inserted_detail is None:
+                # 对账行已插入但明细冲突：显式抛错让外层事务回滚，绝不半写。
+                raise DomainError(ErrorCode.QUOTA_EXCEEDED, "尝试对账明细冲突")
+            return True
+
+    def load_attempts(
+        self, tenant_id: UUID, reservation_id: UUID
+    ) -> tuple[AttemptLedgerRecord, ...]:
+        """按权威租户与预留回查被放弃尝试明细（ordinal 升序）。
+
+        查询同时使用 tenant_id 与 reservation_id 过滤；reservation_id 外键已
+        限制归属，显式租户谓词用于跨租户读取隔离的纵深防御。
+
+        参数:
+            tenant_id: 权威预留租户。
+            reservation_id: 预算预留 UUID。
+
+        返回:
+            tuple[AttemptLedgerRecord, ...]：按 ordinal 升序的只读明细。
+        """
+        with self._engine.connect() as conn:
+            rows = conn.execute(
+                sa.text(
+                    "SELECT id, tenant_id, reservation_id, ordinal, outcome,"
+                    " recorded_at, reconciliation_id FROM budget_attempt"
+                    " WHERE tenant_id = :t AND reservation_id = :r ORDER BY ordinal"
+                ),
+                {"t": tenant_id, "r": reservation_id},
+            ).mappings().all()
+        return tuple(
+            AttemptLedgerRecord(
+                id=row["id"],
+                tenant_id=row["tenant_id"],
+                reservation_id=row["reservation_id"],
+                ordinal=int(row["ordinal"]),
+                outcome=str(row["outcome"]),
+                recorded_at=row["recorded_at"],
+                reconciliation_id=row["reconciliation_id"],
+            )
+            for row in rows
+        )
+
     def balance(self, tenant_id: UUID, root_run_id: UUID) -> LedgerBalance:
         """读取根账本余额与已结算合计（available/reserved/spent）。
 
@@ -667,6 +812,86 @@ class PgBudgetService:
                     raise DomainError(ErrorCode.QUOTA_EXCEEDED, "预留不存在")
             self._reservations[reservation_id] = pending
             return pending
+
+    def record_attempt(
+        self,
+        reservation_id: UUID,
+        attempt_no: int,
+        outcome: str,
+        *,
+        tenant_id: UUID | None = None,
+    ) -> bool:
+        """登记被放弃的中间尝试到 M02 账本（幂等、同事务、两表一致）。
+
+        与 WP-016 的三位置参数钩子兼容：缺省租户取 budget_reservation 权威行，
+        显式 tenant_id 时先做跨租户 fail-closed 校验。每次只在
+        usage_reconciliation 与 budget_attempt 同事务追加一行；不写费用、不改
+        预留状态/余额/回执。重复或并发同 (reservation_id, ordinal) 仅首次
+        True，其余 False（先登记者权威，不覆写 outcome/时间）。
+
+        参数:
+            reservation_id: 预算预留 UUID。
+            attempt_no: 预留内从 1 起的 ordinal。
+            outcome: timeout/network/server_error/rate_limit 等分类文本。
+            tenant_id: 可选调用方租户，用于跨租户拒绝。
+
+        返回:
+            bool：True=本次新增；False=同键已登记（幂等重放）。
+
+        异常:
+            DomainError(QUOTA_EXCEEDED)：预留不存在、不属于 tenant_id 或对账键冲突。
+            ValueError：ordinal/outcome/tenant_id 非法。
+        """
+        ordinal, normalized = normalize_attempt(attempt_no, outcome)
+        if tenant_id is not None and not isinstance(tenant_id, UUID):
+            raise ValueError("tenant_id 必须为 UUID")
+        with self._lock:
+            reservation = self._resolve_reservation(reservation_id)
+            if reservation is None:
+                raise DomainError(ErrorCode.QUOTA_EXCEEDED, "预留不存在")
+            if tenant_id is not None and reservation.tenant_id != tenant_id:
+                raise DomainError(ErrorCode.QUOTA_EXCEEDED, "预留不属于该租户")
+            authoritative_tenant = reservation.tenant_id
+        # 服务层包住两表写入；仓储只复用本事务 conn，提交/回滚由下面 with 决定。
+        with self._repo.transaction() as conn:
+            return self._repo.record_attempt(
+                authoritative_tenant,
+                reservation_id,
+                ordinal,
+                normalized,
+                self._clock.now(),
+                conn=conn,
+            )
+
+    def list_attempts(
+        self, reservation_id: UUID, *, tenant_id: UUID | None = None
+    ) -> tuple[AttemptLedgerRecord, ...]:
+        """按预留读取被放弃尝试明细（ordinal 升序，跨租户 fail-closed）。
+
+        权威数据来自 budget_attempt；审计与网关内存 AttemptRecord 不是本查询
+        的来源。读取前校验预留存在及可选租户匹配，避免泄露他租户存在性。
+
+        参数:
+            reservation_id: 预算预留 UUID。
+            tenant_id: 可选调用方租户；提供时须与权威预留租户一致。
+
+        返回:
+            tuple[AttemptLedgerRecord, ...]：按 ordinal 升序的只读明细。
+
+        异常:
+            DomainError(QUOTA_EXCEEDED)：预留不存在或不属于 tenant_id。
+            ValueError：tenant_id 非法。
+        """
+        if tenant_id is not None and not isinstance(tenant_id, UUID):
+            raise ValueError("tenant_id 必须为 UUID")
+        with self._lock:
+            reservation = self._resolve_reservation(reservation_id)
+            if reservation is None:
+                raise DomainError(ErrorCode.QUOTA_EXCEEDED, "预留不存在")
+            if tenant_id is not None and reservation.tenant_id != tenant_id:
+                raise DomainError(ErrorCode.QUOTA_EXCEEDED, "预留不属于该租户")
+            authoritative_tenant = reservation.tenant_id
+        return self._repo.load_attempts(authoritative_tenant, reservation_id)
 
     def release(self, reservation_id: UUID) -> Money:
         """释放未用预留（退回根账本 available，并回写逐预留终态）。

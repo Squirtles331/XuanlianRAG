@@ -140,6 +140,7 @@ def _rich_stack(
         egress_policy=EgressPolicy(
             destination_allowlist={"llm.test": False},
             approved_data_levels={DataLevel.D1_PUBLIC, DataLevel.D2_INTERNAL},
+            policy_revision=1,
         ),
         grants_loader=lambda t, s, p: [
             g for g in grants if g.tenant_id == t and g.subject_id == s
@@ -345,9 +346,16 @@ def test_payload_content_absent_from_error_details() -> None:
         gateway.invoke(_chat_request(profile.profile_id, json_schema=schema))
     assert exc.value.code == ErrorCode.MODEL_SCHEMA_INVALID
     problem_text = json.dumps(exc.value.to_problem(), ensure_ascii=False)
-    # 值泄露检查聚焦明细（problem 首项为随机关联 UUID，不得参与值检查）。
+    # AD-1：correlation_id 是随机 UUID，可能偶然含 "42"；它不是载荷值。
+    # 值/原文泄露检查只针对非关联 ID 的明细，安全字段名仍在全文（含
+    # correlation_id 的 problem_text）检查，安全属性不弱化。
     details_text = json.dumps(
-        [d.model_dump() for d in exc.value.details], ensure_ascii=False
+        [
+            d.model_dump()
+            for d in exc.value.details
+            if d.type != "correlation_id"
+        ],
+        ensure_ascii=False,
     )
     assert "42" not in details_text and "机密内容" not in details_text
     assert "secret_note" not in problem_text
