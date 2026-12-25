@@ -6,6 +6,8 @@
 - 结算幂等：同一 receipt 重复结算不重复扣款（receipt 唯一约束）。
 - 未知收费：流中断/超时后费用未知 → reservation 转 PENDING 进入对账，
   绝不伪造零成本或按最坏值静默扣款。
+- 被放弃尝试：每次重试前的中间失败按（reservation_id, ordinal）追加对账明细，
+  只记录 outcome/时间，不写费用、不改预留状态，重复登记幂等。
 - 价格未知/过期：price_revision 缺失或失效时拒绝预占（不自动调用付费 API）。
 - 限流/并发/根预算：经 QuotaGovernor 注入执行（None 时向后兼容无限流基线）。
 
@@ -15,8 +17,9 @@ available + committed + spent == root_budget 恒成立；committed 恒等于在�
 """
 import threading
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from industrial_ai.contracts.clock import Clock, SystemClock
 from industrial_ai.contracts.errors import DomainError, ErrorCode, ErrorDetail
@@ -147,6 +150,45 @@ def _zero(currency: str) -> Money:
     return Money(amount=Decimal("0"), currency=currency)
 
 
+_ATTEMPT_OUTCOME_MAX_LENGTH = 64
+
+
+@dataclass(frozen=True)
+class AttemptLedgerRecord:
+    """被放弃尝试的账本明细只读视图（内存与 PostgreSQL 同口径）。
+
+    每次重试前的中间失败对应一条 usage_reconciliation 与一条本明细；
+    outcome 是可诊断分类，recorded_at 是账本登记时间，二者均不代表费用已知。
+    """
+
+    id: UUID
+    tenant_id: UUID
+    reservation_id: UUID
+    ordinal: int
+    outcome: str
+    recorded_at: datetime
+    reconciliation_id: UUID
+
+
+def normalize_attempt(attempt_no: int, outcome: str) -> tuple[int, str]:
+    """校验并规范化被放弃尝试序号与结果文本（内存/PG 共用，fail-closed）。
+
+    参数: attempt_no: 从 1 起的整数序号；outcome: 非空诊断文本。
+    返回: tuple[int, str]（原序号与去除首尾空白后的 outcome）。
+    异常: ValueError：序号非正整数/布尔值，或 outcome 类型、长度、空白非法。
+    """
+    if isinstance(attempt_no, bool) or not isinstance(attempt_no, int) or attempt_no < 1:
+        raise ValueError("attempt_no 必须为从 1 起的整数")
+    if not isinstance(outcome, str):
+        raise ValueError("outcome 必须为字符串")
+    normalized = outcome.strip()
+    if not normalized:
+        raise ValueError("outcome 不得为空")
+    if len(normalized) > _ATTEMPT_OUTCOME_MAX_LENGTH:
+        raise ValueError("outcome 长度不得超过 64")
+    return attempt_no, normalized
+
+
 class BudgetService:
     """预算服务：预留账本（内存基线 + PG 事务实现于 ledger 模块）。
 
@@ -171,6 +213,8 @@ class BudgetService:
         self._receipts: dict[str, UsageReceipt] = {}
         self._settled_receipt_keys: set[str] = set()
         self._ledgers: dict[tuple[UUID, UUID], _RootLedger] = {}
+        # 键为 (reservation_id, ordinal)：ordinal 是预留内唯一序号，值不可变。
+        self._attempts: dict[tuple[UUID, int], AttemptLedgerRecord] = {}
         self._lock = threading.Lock()
 
     # ---- 根账本（根预算不超限 / 账本平衡） ----
@@ -529,6 +573,93 @@ class BudgetService:
             self._reservations[reservation_id] = pending
             self._release_concurrency(reservation)
             return pending
+
+    def record_attempt(
+        self,
+        reservation_id: UUID,
+        attempt_no: int,
+        outcome: str,
+        *,
+        tenant_id: UUID | None = None,
+    ) -> bool:
+        """登记一次被放弃的中间尝试（内存账本，幂等且不改预留/余额）。
+
+        仅追加“被放弃尝试”事实：outcome 为 timeout/network/server_error/rate_limit
+        等诊断分类；未知费用绝不折算为 0，预留状态、账本金额与回执均不变。
+        同一 (reservation_id, ordinal) 首次登记返回 True，重复调用返回 False 且
+        保留首次 outcome/时间。tenant_id 可由可信调用方显式提供用于隔离校验；
+        WP-016 既有三位置参数调用保持兼容，缺省时取权威预留所属租户。
+
+        参数:
+            reservation_id: 预留 UUID。
+            attempt_no: 预留内从 1 起的 ordinal。
+            outcome: 非空诊断分类文本（最长 64 字符）。
+            tenant_id: 可选调用方租户，用于跨租户拒绝。
+
+        返回:
+            bool：True=本次新增；False=同 ordinal 已登记（幂等重放）。
+
+        异常:
+            DomainError(QUOTA_EXCEEDED)：预留不存在或不属于 tenant_id。
+            ValueError：ordinal/outcome/tenant_id 类型或取值非法。
+        """
+        ordinal, normalized = normalize_attempt(attempt_no, outcome)
+        if tenant_id is not None and not isinstance(tenant_id, UUID):
+            raise ValueError("tenant_id 必须为 UUID")
+        with self._lock:
+            reservation = self._reservations.get(reservation_id)
+            if reservation is None:
+                raise DomainError(ErrorCode.QUOTA_EXCEEDED, "预留不存在")
+            if tenant_id is not None and reservation.tenant_id != tenant_id:
+                raise DomainError(ErrorCode.QUOTA_EXCEEDED, "预留不属于该租户")
+            key = (reservation_id, ordinal)
+            if key in self._attempts:
+                # 先登记者权威：重放（包括 outcome 不同的迟到调用）不覆写事实。
+                return False
+            self._attempts[key] = AttemptLedgerRecord(
+                id=uuid4(),
+                tenant_id=reservation.tenant_id,
+                reservation_id=reservation_id,
+                ordinal=ordinal,
+                outcome=normalized,
+                recorded_at=self._clock.now(),
+                reconciliation_id=uuid4(),
+            )
+            return True
+
+    def list_attempts(
+        self, reservation_id: UUID, *, tenant_id: UUID | None = None
+    ) -> tuple[AttemptLedgerRecord, ...]:
+        """按预留读取被放弃尝试明细（ordinal 升序，跨租户 fail-closed）。
+
+        只读本账本内的 AttemptLedgerRecord，不把网关内存或审计事件当作账本；
+        返回不可变 tuple，调用方无法借视图修改内部记录。
+
+        参数:
+            reservation_id: 预留 UUID。
+            tenant_id: 可选调用方租户；提供时须与权威预留租户一致。
+
+        返回:
+            tuple[AttemptLedgerRecord, ...]：ordinal 升序的只读明细。
+
+        异常:
+            DomainError(QUOTA_EXCEEDED)：预留不存在或不属于 tenant_id。
+            ValueError：tenant_id 类型非法。
+        """
+        if tenant_id is not None and not isinstance(tenant_id, UUID):
+            raise ValueError("tenant_id 必须为 UUID")
+        with self._lock:
+            reservation = self._reservations.get(reservation_id)
+            if reservation is None:
+                raise DomainError(ErrorCode.QUOTA_EXCEEDED, "预留不存在")
+            if tenant_id is not None and reservation.tenant_id != tenant_id:
+                raise DomainError(ErrorCode.QUOTA_EXCEEDED, "预留不属于该租户")
+            records = [
+                record
+                for (record_reservation_id, _), record in self._attempts.items()
+                if record_reservation_id == reservation_id
+            ]
+            return tuple(sorted(records, key=lambda record: record.ordinal))
 
     def release(self, reservation_id: UUID) -> Money:
         """释放未用预留（仅 RESERVED 可释放），退回根账本 available。

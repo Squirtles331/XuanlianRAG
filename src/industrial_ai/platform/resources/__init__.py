@@ -2,7 +2,11 @@
 
 归属: src/industrial_ai/platform/resources/__init__.py；分层契约见 specs/02 与 specs/contracts。
 """
-from industrial_ai.platform.resources.budget import BudgetService, PriceRegistry
+from industrial_ai.platform.resources.budget import (
+    AttemptLedgerRecord,
+    BudgetService,
+    PriceRegistry,
+)
 from industrial_ai.platform.resources.contracts import (
     BudgetReservation,
     Money,
@@ -27,6 +31,7 @@ from industrial_ai.platform.resources.quota import (
 )
 
 __all__ = [
+    "AttemptLedgerRecord",
     "BudgetLedgerRepository",
     "BudgetReservation",
     "BudgetService",
