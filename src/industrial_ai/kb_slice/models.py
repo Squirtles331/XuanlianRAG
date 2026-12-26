@@ -3,9 +3,9 @@
 目的：落实冻结的 camelCase 契约；约束：拒绝未知输入和类型强转；边界：无业务副作用。
 """
 
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 
 
 class DataModel(BaseModel):
@@ -15,6 +15,17 @@ class DataModel(BaseModel):
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+    @field_validator("*")
+    @classmethod
+    def validate_unicode(cls, value: Any) -> Any:
+        """禁止无法编码为 UTF-8 的代理码点。
+
+        目的：避免提交后响应编码失败；约束：不修改合法原文；边界：嵌套字段由各自模型校验。
+        """
+        if isinstance(value, str):
+            value.encode("utf-8")
+        return value
 
 
 class CreateSession(DataModel):
