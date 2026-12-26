@@ -1,6 +1,6 @@
 # 工业知识库本地 Java BFF
 
-仅用于 KB-0112 本机开发。使用 Java 17、Spring Boot 3.5.9 和 Maven；Apache HttpClient 5.5.1 由 Boot 管理。冻结的 [OpenAPI](openapi.yaml) 随 JAR 打包。
+仅用于 KB-0112 本机开发。使用 Java 17、Spring Boot 3.5.16 和 Maven。Tomcat、HttpClient、HttpCore、Jackson、Logback 和 Log4j 的安全补丁由 `pom.xml` 统一锁定。冻结的 [OpenAPI](openapi.yaml) 随 JAR 打包。
 
 ## 构建和自测
 
@@ -9,7 +9,7 @@ mvn -B -ntp clean test
 mvn -q -DskipTests package
 ```
 
-先单独执行测试，再打包。编译开启 `-Xlint:all`，警告视为失败。自测通过真实 HTTP 进入 Java，并使用本机协议夹具；真实检索验证使用 A13 的开发切片。依赖从 HTTPS Maven Central 解析。
+先单独执行测试，再打包。编译开启 `-Xlint:all`，警告视为失败。自测通过真实 HTTP 进入 Java，并使用本机协议夹具。真实检索验证使用 A13 的开发切片。依赖从 HTTPS Maven Central 解析。构建和运行可为当前进程指定任务专用的 Java 17。E01 复测使用 Azul Zulu `17.0.21.1+2`。
 
 ## 开启开发模式
 
