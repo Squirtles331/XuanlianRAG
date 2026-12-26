@@ -14,10 +14,11 @@ import { useWorkspace } from '../src/stores/workspace'
 import * as contracts from '../src/api/contracts'
 
 export interface TestNode {
-  tag: string; text: string; children: TestNode[]; props: Record<string, unknown>; parent?: TestNode
+  tag: string; text: string; children: TestNode[]; readonly options: TestNode[]; props: Record<string, unknown>; parent?: TestNode
   addEventListener: () => void; removeEventListener: () => void; getRootNode: () => { activeElement: null }
 }
 const node = (tag: string, text = ''): TestNode => ({ tag, text, children: [], props: {},
+  get options() { return this.children.filter(child => child.tag === 'option') },
   addEventListener() {}, removeEventListener() {}, getRootNode: () => ({ activeElement: null }) })
 function remove(value: TestNode) {
   const index = value.parent?.children.indexOf(value) ?? -1
@@ -85,7 +86,7 @@ export async function mountPage(view: string, routePath: string, pinia: Pinia) {
   vi.stubGlobal('document', { getElementById: () => null, querySelector: () => null })
   vi.stubGlobal('window', { confirm: () => true, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) })
   const router = createRouter({ history: createMemoryHistory(), routes: [
-    { path: '/spaces/:kbId/:page', component }, { path: '/:pathMatch(.*)*', component: { render: () => null } },
+    { path: view === 'SpacesView' ? '/spaces' : '/spaces/:kbId/:page', component }, { path: '/:pathMatch(.*)*', component: { render: () => null } },
   ] })
   await router.push(routePath)
   const app = renderer.createApp({ render: () => h(RouterView) }).use(pinia).use(router)

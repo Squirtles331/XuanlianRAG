@@ -30,7 +30,7 @@ export const isAbort = (error: unknown) => error instanceof Error && error.name 
  * 约束：凭据仅存实例闭包；不记录原始错误/请求，不持久化、不自动重试。
  * 边界：401 仅在原身份仍有效时清理会话；取消及迟到结果绝不能影响新身份。
  */
-export function createClient(onUnauthorized: (error: ApiError) => void, transport: typeof fetch = (...args) => fetch(...args), onInvalidated?: () => void, onDenied?: (error: ApiError, path: string, method: string, final: boolean) => void) {
+export function createClient(onUnauthorized: (error: ApiError) => void, transport: typeof fetch = (...args) => fetch(...args), onInvalidated?: () => void, onDenied?: (error: ApiError, path: string, method: string, final: boolean, requestKey?: string) => void) {
   let credential = ''
   let generation = 0
   const requests = new Set<AbortController>()
@@ -72,7 +72,7 @@ export function createClient(onUnauthorized: (error: ApiError) => void, transpor
       }
       if (response.status === 403 || response.status === 404) {
         const code = response.status === 403 ? 'FORBIDDEN' : 'NOT_FOUND'
-        onDenied?.(new ApiError(code), path, method, false)
+        onDenied?.(new ApiError(code), path, method, false, key)
         const deniedGeneration = generation
         let safeTrace = ''
         try {
@@ -81,7 +81,7 @@ export function createClient(onUnauthorized: (error: ApiError) => void, transpor
         } catch { safeTrace = '' }
         if (deniedGeneration !== generation) throw new DOMException('已取消', 'AbortError')
         const error = new ApiError(code, safeTrace)
-        onDenied?.(error, path, method, true)
+        onDenied?.(error, path, method, true, key)
         throw error
       }
       const payload: unknown = await response.json()

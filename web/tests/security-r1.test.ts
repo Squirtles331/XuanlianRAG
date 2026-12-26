@@ -109,12 +109,14 @@ describe('R1-H01/G6-03 明确拒绝与未知结果分开', () => {
     store.question = message.question; expect(store.canAskQuestion).toBe(true)
     transport.mockResolvedValueOnce(response(message, 201)); expect(await store.ask()).toBe(true)
   })
-  it('已结束的未知原文也在资源拒绝时清理，不永久污染重新获权状态', async () => {
+  it('已结束的未知原文在读拒绝时清理，但重新获权不能解除未知写入保护', async () => {
     const { store, transport } = await setup(); store.question = message.question
     transport.mockResolvedValueOnce(failure('UPSTREAM_TIMEOUT', 504)); await store.ask(); store.dismissPending()
     transport.mockResolvedValueOnce(failure('NOT_FOUND', 404)); await store.loadSessions()
     store.context(kb, sessionId); store.space = { ...space }; store.question = message.question
-    expect(store.canAskQuestion).toBe(true)
+    expect(store.canAskQuestion).toBe(false)
+    expect(await store.ask()).toBe(false)
+    expect(transport.mock.calls.filter(call => call[1]?.method === 'POST')).toHaveLength(1)
   })
   it('空历史、布尔声明、修改公开pending均不能伪造独立证明', async () => {
     const { store, transport } = await setup(); store.question = message.question

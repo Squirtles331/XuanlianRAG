@@ -18,7 +18,12 @@ const emptyPage = <T>(): Page<T> => ({ items: [], nextCursor: null })
 export const useWorkspace = defineStore('workspace', () => {
   const authenticated = ref(false)
   const spacesLoaded = ref(false)
-  const unresolved = new Set<string>()
+  /**
+   * 目的：以请求范围保留未知写入保护，不留问题原文或可重放正文。
+   * 约束：仅保存库/会话/操作与本次幂等键；同范围未知时保守禁止新写。
+   * 边界：读拒绝和切页不能解锁；只有该笔写的明确拒绝/成功或身份清理可解除。
+   */
+  const unresolved = reactive(new Map<string, string>())
   const retryLedger = new Map<string, number>()
   const authError = ref<ApiError | null>(null)
   const accessBlocked = ref(false)
@@ -68,12 +73,16 @@ export const useWorkspace = defineStore('workspace', () => {
    * 约束：client 已核验代次，旧身份/旧资源响应不会进入此回调。
    * 边界：PUT403只撤配置写权，其余拒绝清资源与未知写入原文；无正文也生效。
    */
-  function handleDenied(error: ApiError, path: string, method: string, final: boolean) {
+  function handleDenied(error: ApiError, path: string, method: string, final: boolean, requestKey?: string) {
     const resource = path.split('?')[0] ?? ''
     const channel: Channel = method === 'POST' ? 'write' : resource.endsWith('/retrieval-settings') ? 'settings'
       : resource.endsWith('/messages') ? 'messages' : resource.endsWith('/sessions') ? 'sessions'
         : resource.endsWith('/knowledge-spaces') ? 'spaces' : 'detail'
     if (!final) {
+      // 只有当前被拒 POST 的幂等键能释放其自身范围；GET/PUT 不证明其他 POST 未提交。
+      if (method === 'POST' && requestKey) {
+        for (const [scope, key] of unresolved) { if (key === requestKey) unresolved.delete(scope) }
+      }
       if (method === 'PUT' && error.code === 'FORBIDDEN') {
         draftTopK.value = ''; settingsNeedsRead.value = true
         if (space.value) space.value = { ...space.value, canConfigure: false }
@@ -83,7 +92,7 @@ export const useWorkspace = defineStore('workspace', () => {
   }
   function blockAccess() {
     client.cancel(); accessBlocked.value = true; traceId.value = ''
-    for (const key of unresolved) { if (JSON.parse(key)[1] === kbId.value) unresolved.delete(key) }
+    spaces.value = emptyPage(); spacesLoaded.value = false; failedMore.spaces = false
     for (const channel of ['spaces', 'detail', 'sessions', 'messages', 'write', 'settings'] as Channel[]) invalidate(channel)
     messages.value = emptyPage(); sessions.value = emptyPage(); settings.value = null; draftTopK.value = ''
     sessionId.value = ''; question.value = ''; pending.value = null; notice.value = ''; settingsNeedsRead.value = true
@@ -127,7 +136,7 @@ export const useWorkspace = defineStore('workspace', () => {
         errors[channel] = asApiError(error)
         if (channel === 'write' && pending.value && ['FORBIDDEN', 'NOT_FOUND', 'BAD_REQUEST', 'PARAM_INVALID', 'SPACE_UNAVAILABLE'].includes(errors[channel].code)) {
           const intent = pending.value
-          unresolved.delete(intentId(intent.kind, intent.kbId, intent.sessionId, intent.question))
+          releaseIntent(intent)
         }
         if (['FORBIDDEN', 'NOT_FOUND'].includes(errors[channel].code)) {
           if (channel === 'settings' && settingsWrite && errors[channel].code === 'FORBIDDEN') {
@@ -263,11 +272,17 @@ export const useWorkspace = defineStore('workspace', () => {
     return authenticated.value && !accessBlocked.value && !!space.value?.canAsk && space.value.status === 'AVAILABLE' && !busy.write && !busy.messages
       && (kind === 'question' ? !!sessionId.value : !busy.sessions)
   }
-  const intentId = (kind: PendingWrite['kind'], kb: string, session: string, text: string) => JSON.stringify([kind, kb, session, text])
+  const intentId = (kind: PendingWrite['kind'], kb: string, session: string) => JSON.stringify([kind, kb, session])
+  function releaseIntent(intent: PendingWrite) {
+    const scope = intentId(intent.kind, intent.kbId, intent.sessionId)
+    if (unresolved.get(scope) === intent.key) unresolved.delete(scope)
+  }
+  const questionWriteUnresolved = computed(() => unresolved.has(intentId('question', kbId.value, sessionId.value)))
+  const sessionWriteUnresolved = computed(() => unresolved.has(intentId('session', kbId.value, '')))
   const canAskQuestion = computed(() => canStartWrite('question') && !pending.value
-    && !unresolved.has(intentId('question', kbId.value, sessionId.value, question.value.trim())))
+    && !questionWriteUnresolved.value)
   const canCreateSession = computed(() => canStartWrite('session') && !pending.value
-    && !unresolved.has(intentId('session', kbId.value, '', '')))
+    && !sessionWriteUnresolved.value)
   async function sendPending() {
     const intent = pending.value
     if (!intent || !canStartWrite(intent.kind)) return false
@@ -275,13 +290,13 @@ export const useWorkspace = defineStore('workspace', () => {
     const needsHistory = intent.kind === 'question' && messages.value.items.length > 0
     const started = epoch.value
     messages.value = emptyPage()
-    unresolved.add(intentId(intent.kind, intent.kbId, intent.sessionId, intent.question))
+    unresolved.set(intentId(intent.kind, intent.kbId, intent.sessionId), intent.key)
     if (intent.kind === 'session') {
       return run('write', () => client.createSession(intent.kbId, intent.key), result => {
         invalidate('sessions'); delete errors.sessions
         sessionId.value = result.data.sessionId
         sessions.value.items = [result.data, ...sessions.value.items.filter(item => item.sessionId !== result.data.sessionId)]
-        unresolved.delete(intentId(intent.kind, intent.kbId, intent.sessionId, intent.question))
+        releaseIntent(intent)
         pending.value = null; question.value = ''; traceId.value = result.traceId
       })
     }
@@ -289,7 +304,7 @@ export const useWorkspace = defineStore('workspace', () => {
       invalidate('messages'); delete errors.messages
       messages.value = { items: [result.data], nextCursor: null }
       messageCursor.value = null; messageBack.value = []
-      unresolved.delete(intentId(intent.kind, intent.kbId, intent.sessionId, intent.question))
+      releaseIntent(intent)
       pending.value = null; question.value = ''; traceId.value = result.traceId
       notice.value = '本次检索记录已保存。可刷新历史查看全部记录。'
     })
@@ -339,7 +354,7 @@ export const useWorkspace = defineStore('workspace', () => {
     pending.value.retries++; pending.value.historyChecked = false; pending.value.notSubmittedConfirmed = false
     return sendPending()
   }
-  function dismissPending() { pending.value = null; delete errors.write; notice.value = '已结束本次恢复。原请求仍待核实，本运行身份内禁止以新键重发同一未知写入。' }
+  function dismissPending() { pending.value = null; question.value = ''; delete errors.write; notice.value = '已结束本次恢复并清除问题原文。原请求仍待核实，本运行身份内该请求范围暂停新写入，请查看授权历史或使用追踪 ID 核查。' }
   function canRetryRead(channel: ReadChannel, now = Date.now()) {
     const error = errors[channel]
     return authenticated.value && !accessBlocked.value && !busy[channel] && !!error
@@ -357,7 +372,7 @@ export const useWorkspace = defineStore('workspace', () => {
     return ({ spaces: () => loadSpaces(failedMore.spaces), detail: loadDetail, sessions: () => loadSessions(failedMore.sessions), messages: () => loadMessagePage(failedMessageCursor, failedMessageMove), settings: () => loadSettings(true) })[channel]()
   }
   return { authenticated, spacesLoaded, authError, accessBlocked, canAskQuestion, canCreateSession, epoch, kbId, sessionId, spaces, space, sessions, messages, settings, draftTopK, question,
-    pending, settingsNeedsRead, settingsWriteFailed, messageBack, notice, traceId, busy, errors, readRetries, dirtySettings,
+    pending, questionWriteUnresolved, sessionWriteUnresolved, settingsNeedsRead, settingsWriteFailed, messageBack, notice, traceId, busy, errors, readRetries, dirtySettings,
     login, logout, context, loadSpaces, loadDetail, loadSessions, loadMessages, previousMessages, loadSettings, saveSettings,
     createSession, ask, checkPendingHistory, confirmPendingNotSubmitted, canRetryWrite, retryWrite, dismissPending, canRetryRead, retryRead }
 })

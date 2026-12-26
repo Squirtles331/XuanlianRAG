@@ -73,8 +73,9 @@ describe('KB-0130 同一轮 R1 · A17 复现场景', () => {
   it('B2：新意图写入进行中，历史刷新不能发出或覆盖写结果', async () => {
     const { store, transport } = await setup()
     transport.mockResolvedValueOnce(failure('UPSTREAM_TIMEOUT', 504)).mockResolvedValueOnce(response(page([])))
+    store.context(kb, trace); store.space = { ...space }
     store.question = message.question; await store.ask(); await store.checkPendingHistory(); store.confirmPendingNotSubmitted(true)
-    store.dismissPending(); store.question = '新的独立问题'
+    store.dismissPending(); store.context(kb, sessionId); store.space = { ...space }; store.question = '新的独立问题'
     const waiting = deferred<Response>(); transport.mockReturnValueOnce(waiting.promise)
     const writing = store.ask()
     const refreshed = await store.loadMessages()

@@ -124,7 +124,9 @@ describe('KB-0211 未知写入恢复增量', () => {
     expect(await store.ask()).toBe(false)
     store.context(other); store.context(kb, sessionId); store.space = { ...space }; store.question = message.question
     expect(await store.ask()).toBe(false); expect(transport).toHaveBeenCalledTimes(2)
-    store.question = '明确的新问题'; expect(store.canAskQuestion).toBe(true)
+    store.question = '明确的新问题'; expect(store.canAskQuestion).toBe(false)
+    store.context(kb, other); store.space = { ...space }; store.question = '明确的新问题'
+    expect(store.canAskQuestion).toBe(true)
   })
   it('会话创建未知时结束恢复不补建第二个会话', async () => {
     const { store, transport } = await setup()
