@@ -1,11 +1,12 @@
-"""DS-0043 STEP-036 WP-018 独立验证（INTEGRATION 轨：TC-018-INTEGRATION-1）。
+"""DS-0048（R1 复验；源自 DS-0043）STEP-036 WP-018 独立验证（INTEGRATION 轨）。
 
-A16 独立编写，期望值取自冻结规格 M04-R01/R02、specs/contracts/05 与
-execution/TEST_CASES.json。在**真实 PostgreSQL**（独占隔离库 ds0043_wp018，
-alembic 0006 单 head）与**真实 Redis**（独占 db10）上验证：两连接并发 CAS、
+独立编写，期望值取自冻结规格 M04-R01/R02、specs/contracts/05 与
+execution/TEST_CASES.json。在**真实 PostgreSQL**（独占隔离库 ds0048_wp018，
+alembic 0006 单 head）与**真实 Redis**（A16 自启独占实例 127.0.0.1:16408）上验证：两连接并发 CAS、
 missing refs、撤销复用、在途固定版本、权限活检；以本轨真实执行结果为准，
 不以离线/合同轨代替。
 """
+
 import os
 import sys
 import threading
@@ -17,6 +18,7 @@ from uuid import uuid4
 import pytest
 import sqlalchemy as sa
 
+from industrial_ai.contracts.clock import FrozenClock
 from industrial_ai.contracts.errors import ErrorCode
 from industrial_ai.platform.releases import (
     PgReleaseService,
@@ -47,9 +49,9 @@ pytestmark = pytest.mark.integration
 # 独占隔离库/独立 Redis db；默认值与运行环境变量一致，避免误连他人数据。
 PG_URL = os.environ.get(
     "INDUSTRIAL_TEST_PG_URL",
-    "postgresql+psycopg://postgres@localhost:5432/ds0043_wp018",
+    "postgresql+psycopg://postgres@localhost:5432/ds0048_wp018",
 )
-REDIS_URL = os.environ.get("INDUSTRIAL_TEST_REDIS_URL", "redis://localhost:6379/10")
+REDIS_URL = os.environ.get("INDUSTRIAL_TEST_REDIS_URL", "redis://localhost:16408/0")
 
 
 def _engine() -> sa.Engine:
@@ -72,13 +74,11 @@ def _redis_client():
     """连接隔离 Redis db 并 PING；不可达显式失败（BLOCKED，不静默 skip）。
 
     返回:
-        redis.Redis: 指向独占 db10 的真实 Redis 客户端。
+        redis.Redis: 指向 A16 独占 Redis 实例（16408/0）的真实客户端。
     """
     import redis as redis_lib
 
-    client = redis_lib.Redis.from_url(
-        REDIS_URL, socket_connect_timeout=2, socket_timeout=2
-    )
+    client = redis_lib.Redis.from_url(REDIS_URL, socket_connect_timeout=2, socket_timeout=2)
     try:
         client.ping()
     except Exception as exc:
@@ -107,18 +107,16 @@ def _published(
     返回:
         ReleaseManifest: 持久化后的权威清单。
     """
-    manifest = make_manifest(
-        tenant, kind=kind, key=key, version=version, deps=tuple(deps), **extra
-    )
+    manifest = make_manifest(tenant, kind=kind, key=key, version=version, deps=tuple(deps), **extra)
     published, _binding = publish_manifest(service, manifest)
     return published
 
 
 def test_tc018_integration_1_real_pg_and_redis_environment_fingerprint() -> None:
-    """TC-018-INTEGRATION-1：确认真实 PostgreSQL 独占库（0006）与真实 Redis db10。
+    """TC-018-INTEGRATION-1：确认真实 PostgreSQL 独占库（0006）与独占 Redis。
 
     独立断言数据库方言/版本、当前库名、alembic 单 head、六张 WP-018 新表
-    存在、Redis PING 成功且客户端指向 db10（不是离线替身/其他轨）。
+    存在、Redis PING 成功且客户端指向 A16 自启独占实例（不是离线替身/其他轨）。
     """
     engine = _engine()
     try:
@@ -126,10 +124,8 @@ def test_tc018_integration_1_real_pg_and_redis_environment_fingerprint() -> None
         with engine.connect() as conn:
             version_text = conn.execute(sa.text("SELECT version()")).scalar_one()
             assert "PostgreSQL" in version_text
-            database_name = conn.execute(
-                sa.text("SELECT current_database()")
-            ).scalar_one()
-            assert database_name == "ds0043_wp018"
+            database_name = conn.execute(sa.text("SELECT current_database()")).scalar_one()
+            assert database_name == "ds0048_wp018"
             alembic_version = conn.execute(
                 sa.text("SELECT version_num FROM alembic_version")
             ).scalar_one()
@@ -137,9 +133,7 @@ def test_tc018_integration_1_real_pg_and_redis_environment_fingerprint() -> None
             tables = {
                 row[0]
                 for row in conn.execute(
-                    sa.text(
-                        "SELECT tablename FROM pg_tables WHERE schemaname='public'"
-                    )
+                    sa.text("SELECT tablename FROM pg_tables WHERE schemaname='public'")
                 )
             }
             assert {
@@ -174,7 +168,7 @@ def test_tc018_integration_1_real_pg_and_redis_environment_fingerprint() -> None
         client = _redis_client()
         try:
             assert client.ping() is True
-            assert client.connection_pool.connection_kwargs.get("db") == 10
+            assert client.connection_pool.connection_kwargs.get("db") == 0
         finally:
             client.close()
     finally:
@@ -191,8 +185,8 @@ def test_tc018_integration_1_pg_config_revision_lifecycle_and_revoke_realtime() 
     tenant = make_tenant()
     try:
         schema = make_schema()
-        service = PgReleaseService(engine)
-        service.register_config_schema(schema)
+        service = PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW))
+        service.register_config_schema(tenant, schema)
         saved = service.save_config_revision(make_config_revision(tenant))
         validated = service.validate_config_revision(
             saved.revision_id, schema.schema_id, schema.version
@@ -209,27 +203,35 @@ def test_tc018_integration_1_pg_config_revision_lifecycle_and_revoke_realtime() 
         assert binding.row_version == 1
         assert binding.revision_digest == approved.content_digest
 
-        fresh = PgReleaseService(engine)
+        fresh = PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW))
         active = fresh.resolve_config(tenant, "verify-config")
         assert active.revision_id == saved.revision_id
         assert active.state == ReleaseState.PUBLISHED
         assert active.schema_digest == schema.compute_digest()
         assert active.content_digest == active.compute_digest()
         with engine.connect() as conn:
-            row = conn.execute(
-                sa.text(
-                    "SELECT state, content_digest, schema_digest FROM config_revision"
-                    " WHERE id = :id"
-                ),
-                {"id": saved.revision_id},
-            ).mappings().one()
-            binding_row = conn.execute(
-                sa.text(
-                    "SELECT revision_id, row_version FROM config_binding"
-                    " WHERE tenant_id = :t AND config_key = :k"
-                ),
-                {"t": tenant, "k": "verify-config"},
-            ).mappings().one()
+            row = (
+                conn.execute(
+                    sa.text(
+                        "SELECT state, content_digest, schema_digest FROM config_revision"
+                        " WHERE id = :id"
+                    ),
+                    {"id": saved.revision_id},
+                )
+                .mappings()
+                .one()
+            )
+            binding_row = (
+                conn.execute(
+                    sa.text(
+                        "SELECT revision_id, row_version FROM config_binding"
+                        " WHERE tenant_id = :t AND config_key = :k"
+                    ),
+                    {"t": tenant, "k": "verify-config"},
+                )
+                .mappings()
+                .one()
+            )
         assert row["state"] == "published"
         assert row["content_digest"] == approved.content_digest
         assert row["schema_digest"] == schema.compute_digest()
@@ -238,7 +240,9 @@ def test_tc018_integration_1_pg_config_revision_lifecycle_and_revoke_realtime() 
 
         fresh.revoke_config_revision(saved.revision_id)
         with pytest.raises(ReleaseError) as exc:
-            PgReleaseService(engine).resolve_config(tenant, "verify-config")
+            PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW)).resolve_config(
+                tenant, "verify-config"
+            )
         assert exc.value.code == ErrorCode.REVOKED
         with engine.connect() as conn:
             state = conn.execute(
@@ -261,7 +265,7 @@ def test_tc018_integration_1_pg_concurrent_publish_cas_only_one_winner() -> None
     tenant = make_tenant()
     key = "verify-int-cas"
     try:
-        setup = PgReleaseService(engine)
+        setup = PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW))
         v1 = _published(setup, tenant, key=key, version="1.0.0")
         first = setup.get_active_binding(tenant, "workflow", key)
         assert first is not None
@@ -271,9 +275,7 @@ def test_tc018_integration_1_pg_concurrent_publish_cas_only_one_winner() -> None
         for version in ("2.0.0", "3.0.0"):
             saved = setup.save(make_manifest(tenant, key=key, version=version))
             validated = setup.validate(saved.manifest_id)
-            approved.append(
-                setup.approve(validated.manifest_id, APPROVER, None, NOW)
-            )
+            approved.append(setup.approve(validated.manifest_id, APPROVER, None, NOW))
 
         barrier = threading.Barrier(2)
 
@@ -281,7 +283,7 @@ def test_tc018_integration_1_pg_concurrent_publish_cas_only_one_winner() -> None
             """单线程使用独立引擎与连接，等待屏障后发布同一 binding。"""
             local_engine = sa.create_engine(PG_URL, pool_pre_ping=True)
             try:
-                local = PgReleaseService(local_engine)
+                local = PgReleaseService(local_engine, tenant_id=tenant, clock=FrozenClock(NOW))
                 barrier.wait(timeout=15)
                 local.publish(manifest_id, expected_row_version=1, now=NOW)
                 return ("ok", str(manifest_id), None)
@@ -300,7 +302,7 @@ def test_tc018_integration_1_pg_concurrent_publish_cas_only_one_winner() -> None
         assert [item[2] for item in errors] == ["STALE_FENCE"]
         winner = next(outcome[1] for outcome in outcomes if outcome[0] == "ok")
 
-        fresh = PgReleaseService(engine)
+        fresh = PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW))
         final = fresh.get_active_binding(tenant, "workflow", key)
         assert final is not None
         assert str(final.manifest_id) == winner
@@ -308,14 +310,18 @@ def test_tc018_integration_1_pg_concurrent_publish_cas_only_one_winner() -> None
         states = {fresh.get(m.manifest_id).state.value for m in approved}
         assert states == {"published", "approved"}
         with engine.connect() as conn:
-            row = conn.execute(
-                sa.text(
-                    "SELECT manifest_id, row_version FROM active_binding"
-                    " WHERE tenant_id = :t AND resource_kind = 'workflow'"
-                    " AND resource_key = :k"
-                ),
-                {"t": tenant, "k": key},
-            ).mappings().one()
+            row = (
+                conn.execute(
+                    sa.text(
+                        "SELECT manifest_id, row_version FROM active_binding"
+                        " WHERE tenant_id = :t AND resource_kind = 'workflow'"
+                        " AND resource_key = :k"
+                    ),
+                    {"t": tenant, "k": key},
+                )
+                .mappings()
+                .one()
+            )
         assert str(row["manifest_id"]) == winner
         assert row["row_version"] == 2
 
@@ -323,7 +329,9 @@ def test_tc018_integration_1_pg_concurrent_publish_cas_only_one_winner() -> None
         with pytest.raises(ReleaseError) as exc_late:
             fresh.publish(loser.manifest_id, expected_row_version=1, now=NOW)
         assert exc_late.value.code == ErrorCode.STALE_FENCE
-        still = PgReleaseService(engine).get_active_binding(tenant, "workflow", key)
+        still = PgReleaseService(
+            engine, tenant_id=tenant, clock=FrozenClock(NOW)
+        ).get_active_binding(tenant, "workflow", key)
         assert still is not None
         assert str(still.manifest_id) == winner
         assert still.row_version == 2
@@ -343,13 +351,11 @@ def test_tc018_integration_1_pg_concurrent_config_and_agent_binding_cas() -> Non
         # --- config_binding 并发 CAS ---
         tenant = make_tenant()
         schema = make_schema()
-        setup = PgReleaseService(engine)
-        setup.register_config_schema(schema)
+        setup = PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW))
+        setup.register_config_schema(tenant, schema)
         revisions = []
         for revision in (1, 2):
-            saved = setup.save_config_revision(
-                make_config_revision(tenant, revision=revision)
-            )
+            saved = setup.save_config_revision(make_config_revision(tenant, revision=revision))
             validated = setup.validate_config_revision(
                 saved.revision_id, schema.schema_id, schema.version
             )
@@ -362,11 +368,9 @@ def test_tc018_integration_1_pg_concurrent_config_and_agent_binding_cas() -> Non
             """单线程使用独立引擎并携 expected_row_version=0 并发发布配置。"""
             local_engine = sa.create_engine(PG_URL, pool_pre_ping=True)
             try:
-                local = PgReleaseService(local_engine)
+                local = PgReleaseService(local_engine, tenant_id=tenant, clock=FrozenClock(NOW))
                 barrier.wait(timeout=15)
-                local.publish_config_revision(
-                    revision_id, expected_row_version=0, now=NOW
-                )
+                local.publish_config_revision(revision_id, expected_row_version=0, now=NOW)
                 return ("ok", str(revision_id))
             except ReleaseError as exc:
                 return (exc.code.value, str(revision_id))
@@ -374,33 +378,35 @@ def test_tc018_integration_1_pg_concurrent_config_and_agent_binding_cas() -> Non
                 local_engine.dispose()
 
         with ThreadPoolExecutor(max_workers=2) as pool:
-            futures = [
-                pool.submit(attempt_config, rev.revision_id) for rev in revisions
-            ]
+            futures = [pool.submit(attempt_config, rev.revision_id) for rev in revisions]
             config_outcomes = [future.result(timeout=60) for future in futures]
         config_kinds = sorted(outcome[0] for outcome in config_outcomes)
         assert config_kinds == ["STALE_FENCE", "ok"], config_outcomes
-        winner_revision = next(
-            outcome[1] for outcome in config_outcomes if outcome[0] == "ok"
-        )
-        assert PgReleaseService(engine).resolve_config(tenant, "verify-config").revision_id == (
+        winner_revision = next(outcome[1] for outcome in config_outcomes if outcome[0] == "ok")
+        assert PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW)).resolve_config(
+            tenant, "verify-config"
+        ).revision_id == (
             next(rev.revision_id for rev in revisions if str(rev.revision_id) == winner_revision)
         )
         with engine.connect() as conn:
-            binding = conn.execute(
-                sa.text(
-                    "SELECT revision_id, row_version FROM config_binding"
-                    " WHERE tenant_id = :t AND config_key = :k"
-                ),
-                {"t": tenant, "k": "verify-config"},
-            ).mappings().one()
+            binding = (
+                conn.execute(
+                    sa.text(
+                        "SELECT revision_id, row_version FROM config_binding"
+                        " WHERE tenant_id = :t AND config_key = :k"
+                    ),
+                    {"t": tenant, "k": "verify-config"},
+                )
+                .mappings()
+                .one()
+            )
         assert str(binding["revision_id"]) == winner_revision
         assert binding["row_version"] == 1
 
         # --- agent_binding 并发 CAS ---
         other = make_tenant()
         agent = "verify-int-cas-agent"
-        setup2 = PgReleaseService(engine)
+        setup2 = PgReleaseService(engine, tenant_id=other, clock=FrozenClock(NOW))
         manifests = [
             _published(setup2, other, key="verify-int-agent-cas", version="1.0.0"),
             _published(setup2, other, key="verify-int-agent-cas", version="2.0.0"),
@@ -411,7 +417,7 @@ def test_tc018_integration_1_pg_concurrent_config_and_agent_binding_cas() -> Non
             """单线程使用独立引擎并携 expected_row_version=0 并发 opt-in。"""
             local_engine = sa.create_engine(PG_URL, pool_pre_ping=True)
             try:
-                local = PgReleaseService(local_engine)
+                local = PgReleaseService(local_engine, tenant_id=other, clock=FrozenClock(NOW))
                 barrier2.wait(timeout=15)
                 local.opt_in_agent(
                     other,
@@ -435,12 +441,10 @@ def test_tc018_integration_1_pg_concurrent_config_and_agent_binding_cas() -> Non
             "STALE_FENCE",
             "ok",
         ], agent_outcomes
-        winner_agent = next(
-            outcome[1] for outcome in agent_outcomes if outcome[0] == "ok"
-        )
-        final_agent = PgReleaseService(engine).get_agent_binding(
-            other, agent, "workflow", "verify-int-agent-cas"
-        )
+        winner_agent = next(outcome[1] for outcome in agent_outcomes if outcome[0] == "ok")
+        final_agent = PgReleaseService(
+            engine, tenant_id=other, clock=FrozenClock(NOW)
+        ).get_agent_binding(other, agent, "workflow", "verify-int-agent-cas")
         assert final_agent is not None
         assert str(final_agent.manifest_id) == winner_agent
         assert final_agent.row_version == 1
@@ -458,7 +462,7 @@ def test_tc018_integration_1_pg_missing_refs_refused_and_no_partial_write() -> N
     tenant = make_tenant()
     key = "verify-int-missing"
     try:
-        service = PgReleaseService(engine)
+        service = PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW))
         saved = service.save(
             make_manifest(
                 tenant,
@@ -473,7 +477,7 @@ def test_tc018_integration_1_pg_missing_refs_refused_and_no_partial_write() -> N
         assert "verify-int-absent" in exc.value.message
         assert exc.value.correlation_id == "a16-int-missing"
 
-        fresh = PgReleaseService(engine)
+        fresh = PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW))
         after = fresh.get(saved.manifest_id)
         assert after.state == ReleaseState.DRAFT
         assert after.row_version == 1
@@ -481,13 +485,17 @@ def test_tc018_integration_1_pg_missing_refs_refused_and_no_partial_write() -> N
         assert after.content_digest == saved.content_digest
         assert fresh.get_active_binding(tenant, "workflow", key) is None
         with engine.connect() as conn:
-            row = conn.execute(
-                sa.text(
-                    "SELECT state, row_version, pinned_closure, closure_digest"
-                    " FROM release_manifest WHERE id = :id"
-                ),
-                {"id": saved.manifest_id},
-            ).mappings().one()
+            row = (
+                conn.execute(
+                    sa.text(
+                        "SELECT state, row_version, pinned_closure, closure_digest"
+                        " FROM release_manifest WHERE id = :id"
+                    ),
+                    {"id": saved.manifest_id},
+                )
+                .mappings()
+                .one()
+            )
         assert row["state"] == "draft"
         assert row["row_version"] == 1
         assert not row["pinned_closure"]
@@ -497,7 +505,12 @@ def test_tc018_integration_1_pg_missing_refs_refused_and_no_partial_write() -> N
         with pytest.raises(ReleaseError) as exc_schema:
             fresh.validate(valid.manifest_id, schema=make_schema())
         assert exc_schema.value.code == ErrorCode.MODEL_SCHEMA_INVALID
-        assert PgReleaseService(engine).get(valid.manifest_id).state == ReleaseState.DRAFT
+        assert (
+            PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW))
+            .get(valid.manifest_id)
+            .state
+            == ReleaseState.DRAFT
+        )
 
         first = fresh.save(
             make_manifest(
@@ -519,8 +532,18 @@ def test_tc018_integration_1_pg_missing_refs_refused_and_no_partial_write() -> N
             fresh.validate(first.manifest_id)
         assert exc_cycle.value.code == ErrorCode.VERSION_CONFLICT
         assert "循环" in exc_cycle.value.message
-        assert PgReleaseService(engine).get(first.manifest_id).state == ReleaseState.DRAFT
-        assert PgReleaseService(engine).get(second.manifest_id).state == ReleaseState.DRAFT
+        assert (
+            PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW))
+            .get(first.manifest_id)
+            .state
+            == ReleaseState.DRAFT
+        )
+        assert (
+            PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW))
+            .get(second.manifest_id)
+            .state
+            == ReleaseState.DRAFT
+        )
     finally:
         engine.dispose()
 
@@ -535,15 +558,13 @@ def test_tc018_integration_1_pg_revoked_version_not_reused_or_resurrected() -> N
     tenant = make_tenant()
     key = "verify-int-revoked"
     try:
-        service = PgReleaseService(engine)
+        service = PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW))
         v1 = _published(service, tenant, key=key, version="1.0.0")
         v2 = _published(service, tenant, key=key, version="2.0.0")
         agent = "verify-int-revoked-agent"
-        service.opt_in_agent(
-            tenant, agent, "workflow", key, v1.manifest_id, now=NOW
-        )
+        service.opt_in_agent(tenant, agent, "workflow", key, v1.manifest_id, now=NOW)
         service.revoke(v2.manifest_id)
-        fresh = PgReleaseService(engine)
+        fresh = PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW))
         assert fresh.get(v2.manifest_id).state == ReleaseState.REVOKED
         with pytest.raises(ReleaseError) as exc_save:
             fresh.save(make_manifest(tenant, key=key, version="2.0.0"))
@@ -555,9 +576,7 @@ def test_tc018_integration_1_pg_revoked_version_not_reused_or_resurrected() -> N
             fresh.resume(v2.manifest_id)
         assert exc_resume.value.code == ErrorCode.REVOKED
         with pytest.raises(ReleaseError) as exc_optin:
-            fresh.opt_in_agent(
-                tenant, agent, "workflow", key, v2.manifest_id, now=NOW
-            )
+            fresh.opt_in_agent(tenant, agent, "workflow", key, v2.manifest_id, now=NOW)
         assert exc_optin.value.code == ErrorCode.REVOKED
         with pytest.raises(ReleaseError) as exc_rollback_agent:
             fresh.rollback_agent(tenant, agent, "workflow", key, "2.0.0")
@@ -568,7 +587,7 @@ def test_tc018_integration_1_pg_revoked_version_not_reused_or_resurrected() -> N
 
         legal = fresh.rollback(tenant, "workflow", key, "1.0.0", now=NOW)
         assert legal.manifest_id == v1.manifest_id
-        latest = PgReleaseService(engine)
+        latest = PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW))
         assert latest.get(v2.manifest_id).state == ReleaseState.REVOKED
         assert latest.resolve_active(tenant, "workflow", key).manifest_id == v1.manifest_id
         with engine.connect() as conn:
@@ -591,21 +610,18 @@ def test_tc018_integration_1_pg_inflight_pin_fixed_across_upgrade_and_rollout() 
     tenant = make_tenant()
     key = "verify-int-pin"
     try:
-        service = PgReleaseService(engine)
+        service = PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW))
         v1 = _published(service, tenant, key=key, version="1.0.0")
         service.opt_in_agent(tenant, "agent-a", "workflow", key, v1.manifest_id, now=NOW)
         service.opt_in_agent(tenant, "agent-b", "workflow", key, v1.manifest_id, now=NOW)
         run_old = uuid4()
         assert (
-            service.pin_for_run(
-                tenant, run_old, "agent-a", "workflow", key, now=NOW
-            ).manifest_id
+            service.pin_for_run(tenant, run_old, "agent-a", "workflow", key, now=NOW).manifest_id
             == v1.manifest_id
         )
         v2 = _published(service, tenant, key=key, version="2.0.0")
         assert (
-            service.resolve_for_run(tenant, run_old, "workflow", key).manifest_id
-            == v1.manifest_id
+            service.resolve_for_run(tenant, run_old, "workflow", key).manifest_id == v1.manifest_id
         )
         rollout = service.start_rollout(
             v2.manifest_id,
@@ -629,15 +645,9 @@ def test_tc018_integration_1_pg_inflight_pin_fixed_across_upgrade_and_rollout() 
         assert done.manifest_id == v2.manifest_id
         assert done.row_version == 2
 
-        fresh = PgReleaseService(engine)
-        assert (
-            fresh.resolve_for_run(tenant, run_old, "workflow", key).manifest_id
-            == v1.manifest_id
-        )
-        assert (
-            fresh.resolve_for_run(tenant, run_new, "workflow", key).manifest_id
-            == v2.manifest_id
-        )
+        fresh = PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW))
+        assert fresh.resolve_for_run(tenant, run_old, "workflow", key).manifest_id == v1.manifest_id
+        assert fresh.resolve_for_run(tenant, run_new, "workflow", key).manifest_id == v2.manifest_id
         assert (
             fresh.resolve_for_agent(tenant, "agent-b", "workflow", key).manifest_id
             == v1.manifest_id
@@ -653,27 +663,28 @@ def test_tc018_integration_1_pg_inflight_pin_fixed_across_upgrade_and_rollout() 
         )
         assert repinned.manifest_id == v1.manifest_id
         with engine.connect() as conn:
-            rows = conn.execute(
-                sa.text(
-                    "SELECT run_id, manifest_id FROM run_release_pin"
-                    " WHERE tenant_id = :t"
-                ),
-                {"t": tenant},
-            ).mappings().all()
+            rows = (
+                conn.execute(
+                    sa.text("SELECT run_id, manifest_id FROM run_release_pin WHERE tenant_id = :t"),
+                    {"t": tenant},
+                )
+                .mappings()
+                .all()
+            )
         by_run = {str(row["run_id"]): str(row["manifest_id"]) for row in rows}
         assert by_run[str(run_old)] == str(v1.manifest_id)
         assert by_run[str(run_new)] == str(v2.manifest_id)
 
         fresh.revoke(v1.manifest_id)
         with pytest.raises(ReleaseError) as exc_old:
-            PgReleaseService(engine).resolve_for_run(
+            PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW)).resolve_for_run(
                 tenant, run_old, "workflow", key
             )
         assert exc_old.value.code == ErrorCode.REVOKED
         assert (
-            PgReleaseService(engine).resolve_for_run(
-                tenant, run_new, "workflow", key
-            ).manifest_id
+            PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW))
+            .resolve_for_run(tenant, run_new, "workflow", key)
+            .manifest_id
             == v2.manifest_id
         )
     finally:
@@ -700,24 +711,25 @@ def test_tc018_integration_1_pg_permission_biopsy_denies_pinned_run_and_agent() 
         return bool(gate["allow"])
 
     try:
-        service = PgReleaseService(engine, authorization_probe=probe)
+        service = PgReleaseService(
+            engine, authorization_probe=probe, tenant_id=tenant, clock=FrozenClock(NOW)
+        )
         v1 = _published(service, tenant, key=key, version="1.0.0")
         agent = "verify-int-probe-agent"
         service.opt_in_agent(tenant, agent, "workflow", key, v1.manifest_id, now=NOW)
         run_id = uuid4()
         assert (
-            service.pin_for_run(
-                tenant, run_id, agent, "workflow", key, now=NOW
-            ).manifest_id
+            service.pin_for_run(tenant, run_id, agent, "workflow", key, now=NOW).manifest_id
             == v1.manifest_id
         )
         assert (
-            service.resolve_for_run(tenant, run_id, "workflow", key).manifest_id
-            == v1.manifest_id
+            service.resolve_for_run(tenant, run_id, "workflow", key).manifest_id == v1.manifest_id
         )
 
         gate["allow"] = False
-        denied = PgReleaseService(engine, authorization_probe=probe)
+        denied = PgReleaseService(
+            engine, authorization_probe=probe, tenant_id=tenant, clock=FrozenClock(NOW)
+        )
         for call in (
             lambda: denied.resolve_for_run(tenant, run_id, "workflow", key),
             lambda: denied.resolve_for_agent(tenant, agent, "workflow", key),
@@ -726,7 +738,12 @@ def test_tc018_integration_1_pg_permission_biopsy_denies_pinned_run_and_agent() 
             with pytest.raises(ReleaseError) as exc:
                 call()
             assert exc.value.code == ErrorCode.ACL_DENIED
-        assert PgReleaseService(engine).get(v1.manifest_id).state == ReleaseState.PUBLISHED
+        assert (
+            PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW))
+            .get(v1.manifest_id)
+            .state
+            == ReleaseState.PUBLISHED
+        )
 
         gate["boom"] = True
         with pytest.raises(ReleaseError) as exc_boom:
@@ -736,10 +753,11 @@ def test_tc018_integration_1_pg_permission_biopsy_denies_pinned_run_and_agent() 
 
         gate["boom"] = False
         gate["allow"] = True
-        allowed = PgReleaseService(engine, authorization_probe=probe)
+        allowed = PgReleaseService(
+            engine, authorization_probe=probe, tenant_id=tenant, clock=FrozenClock(NOW)
+        )
         assert (
-            allowed.resolve_for_run(tenant, run_id, "workflow", key).manifest_id
-            == v1.manifest_id
+            allowed.resolve_for_run(tenant, run_id, "workflow", key).manifest_id == v1.manifest_id
         )
         assert gate["calls"] >= 4
         with engine.connect() as conn:
@@ -762,10 +780,8 @@ def test_tc018_integration_1_pg_deep_closure_persisted_and_dependency_revoke_blo
     tenant = make_tenant()
     key = "verify-int-closure"
     try:
-        service = PgReleaseService(engine)
-        leaf = _published(
-            service, tenant, kind="model", key="verify-int-leaf", version="1.0.0"
-        )
+        service = PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW))
+        leaf = _published(service, tenant, kind="model", key="verify-int-leaf", version="1.0.0")
         mid = _published(
             service,
             tenant,
@@ -781,12 +797,9 @@ def test_tc018_integration_1_pg_deep_closure_persisted_and_dependency_revoke_blo
             version="1.0.0",
             deps=(make_dependency("verify-int-mid"),),
         )
-        fresh = PgReleaseService(engine)
+        fresh = PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW))
         active = fresh.resolve_active(tenant, "workflow", key)
-        assert {
-            (p.resource_kind, p.resource_key, p.version)
-            for p in active.pinned_closure
-        } == {
+        assert {(p.resource_kind, p.resource_key, p.version) for p in active.pinned_closure} == {
             ("model", "verify-int-leaf", "1.0.0"),
             ("model", "verify-int-mid", "1.0.0"),
         }
@@ -795,24 +808,25 @@ def test_tc018_integration_1_pg_deep_closure_persisted_and_dependency_revoke_blo
         assert digests["verify-int-mid"] == mid.content_digest
         assert active.closure_digest == closure_digest(active.pinned_closure)
         agent = "verify-int-closure-agent"
-        fresh.opt_in_agent(
-            tenant, agent, "workflow", key, top.manifest_id, now=NOW
-        )
+        fresh.opt_in_agent(tenant, agent, "workflow", key, top.manifest_id, now=NOW)
         run_id = uuid4()
         fresh.pin_for_run(tenant, run_id, agent, "workflow", key, now=NOW)
         with engine.connect() as conn:
-            raw = conn.execute(
-                sa.text(
-                    "SELECT pinned_closure, closure_digest FROM release_manifest"
-                    " WHERE id = :id"
-                ),
-                {"id": top.manifest_id},
-            ).mappings().one()
+            raw = (
+                conn.execute(
+                    sa.text(
+                        "SELECT pinned_closure, closure_digest FROM release_manifest WHERE id = :id"
+                    ),
+                    {"id": top.manifest_id},
+                )
+                .mappings()
+                .one()
+            )
         assert len(raw["pinned_closure"]) == 2
         assert raw["closure_digest"] == top.closure_digest
 
         fresh.revoke(leaf.manifest_id)
-        latest = PgReleaseService(engine)
+        latest = PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW))
         for call in (
             lambda: latest.resolve_active(tenant, "workflow", key),
             lambda: latest.resolve_for_run(tenant, run_id, "workflow", key),
@@ -836,7 +850,9 @@ def test_tc018_integration_1_redis_revocation_signal_is_derived_pg_is_authority(
     tenant = make_tenant()
     key = "verify-int-redis"
     try:
-        service = PgReleaseService(engine, redis_url=REDIS_URL)
+        service = PgReleaseService(
+            engine, redis_url=REDIS_URL, tenant_id=tenant, clock=FrozenClock(NOW)
+        )
         v1 = _published(service, tenant, key=key, version="1.0.0")
         agent = "verify-int-redis-agent"
         service.opt_in_agent(tenant, agent, "workflow", key, v1.manifest_id, now=NOW)
@@ -846,16 +862,15 @@ def test_tc018_integration_1_redis_revocation_signal_is_derived_pg_is_authority(
         assert service.last_signal_error is None
         channel = RevocationSignalChannel(redis_client)
         assert channel.is_announced(tenant, v1.manifest_id) is True
-        assert bool(
-            redis_client.sismember(
-                channel.revoked_set_key(tenant), str(v1.manifest_id)
-            )
-        ) is True
+        assert (
+            bool(redis_client.sismember(channel.revoked_set_key(tenant), str(v1.manifest_id)))
+            is True
+        )
 
         # 派生信号被删除也不影响 PG 权威：无 Redis 实例仍按实时行状态拒绝。
         redis_client.delete(channel.revoked_set_key(tenant))
         assert channel.is_announced(tenant, v1.manifest_id) is False
-        no_redis = PgReleaseService(engine)
+        no_redis = PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW))
         with pytest.raises(ReleaseError) as exc_run:
             no_redis.resolve_for_run(tenant, run_id, "workflow", key)
         assert exc_run.value.code == ErrorCode.REVOKED
@@ -882,17 +897,15 @@ def test_tc018_integration_1_pg_expired_approval_refused_without_binding() -> No
     tenant = make_tenant()
     key = "verify-int-expired"
     try:
-        service = PgReleaseService(engine)
+        service = PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW))
         saved = service.save(make_manifest(tenant, key=key))
         validated = service.validate(saved.manifest_id)
-        approved = service.approve(
-            validated.manifest_id, APPROVER, NOW - timedelta(seconds=1), NOW
-        )
+        approved = service.approve(validated.manifest_id, APPROVER, NOW - timedelta(seconds=1), NOW)
         with pytest.raises(ReleaseError) as exc:
             service.publish(approved.manifest_id, now=NOW)
         assert exc.value.code == ErrorCode.APPROVAL_REQUIRED
         assert "过期" in exc.value.message
-        fresh = PgReleaseService(engine)
+        fresh = PgReleaseService(engine, tenant_id=tenant, clock=FrozenClock(NOW))
         assert fresh.get(approved.manifest_id).state == ReleaseState.APPROVED
         assert fresh.get_active_binding(tenant, "workflow", key) is None
         with engine.connect() as conn:
