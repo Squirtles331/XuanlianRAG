@@ -538,12 +538,18 @@ class ModelGateway:
         # 治理前置失败同样审计（拒绝路径可追溯，不只覆盖调用失败）。
         started = self._clock()
         reservation = None
+        # D-034-01：仅当本画像 quota_acquire 成功占用槽位后才允许释放。
+        # quota_acquire 抛 QUOTA_EXCEEDED（并发已满/限流拒入）时未占用任何
+        # 槽位，若 finally 仍无条件 release 会误减外层在途调用的占用计数，
+        # 令后续并发调用绕过上限；因此用显式成功标记保证占用/释放严格对称。
+        quota_acquired = False
         try:
             self._validate_request(request, profile, resolved)
             self._policy.check_egress(request, profile)
             self._policy.check_budget(request, profile)
             reservation = self._policy.reserve(request, profile)
             self._policy.quota_acquire(request, profile)
+            quota_acquired = True
             payload = self._build_payload(request, profile)
 
             def on_attempt(attempt_no: int, outcome: str) -> None:
@@ -595,8 +601,10 @@ class ModelGateway:
             )
             raise
         finally:
-            # 配额释放与占用严格对称（未占用时释放无副作用）。
-            self._policy.quota_release(request, profile)
+            # 配额释放与占用严格对称：只有本画像 acquire 成功才 release；
+            # acquire 被拒（QUOTA_EXCEEDED/RATE_LIMIT）时不得触碰外层槽位。
+            if quota_acquired:
+                self._policy.quota_release(request, profile)
 
     def rerank_with_degradation(
         self,
@@ -1461,6 +1469,9 @@ class ModelStream:
         first_output = False
         content_parts: list[str] = []
         reservation = None
+        # D-034-01：流式路径同样只在 quota_acquire 成功后释放配额。
+        # 并发/限流拒绝未占用槽位，finally 不得误释放外层在途占用。
+        quota_acquired = False
         attempt = 0
         try:
             # 治理前置（含失败审计）：边界 → M01 外发 → M02 预算 → 预占 → 配额。
@@ -1469,6 +1480,7 @@ class ModelStream:
             gateway._policy.check_budget(request, profile)
             reservation = gateway._policy.reserve(request, profile)
             gateway._policy.quota_acquire(request, profile)
+            quota_acquired = True
             payload = gateway._build_payload(request, profile)
             while True:
                 try:
@@ -1644,8 +1656,9 @@ class ModelStream:
             )
             raise
         finally:
-            # 配额释放与占用严格对称（异常路径亦释放）。
-            gateway._policy.quota_release(request, profile)
+            # 配额释放与占用严格对称（仅 acquire 成功后释放；被拒不触碰外层）。
+            if quota_acquired:
+                gateway._policy.quota_release(request, profile)
 
     def _extract_delta(self, data: dict[str, Any]) -> str:
         """从 SSE delta 载荷提取内容增量（并捕获 provider 请求 ID 与 usage）。
