@@ -222,6 +222,9 @@ class StandardGovernancePort:
     def _reserve(self, request: ModelRequest, profile: ModelProfile) -> Any:
         """M02 最坏费用原子预占（worst_input + max_output，含价格版本）。
 
+        D-034-02：显式传画像声明的 price_revision，M02 按该版本计价并写预留行
+        （不得用 prices.current() 最新版顶替；与响应 cost/usage_receipt 同口径）。
+
         参数:
             request: 模型请求。
             profile: 模型画像。
@@ -240,6 +243,7 @@ class StandardGovernancePort:
             worst_output_tokens=profile.effective_max_output(),
             call_count=1,
             parent_reservation_id=request.reservation_id,
+            price_revision=profile.price_revision,
         )
 
     def _settle(
