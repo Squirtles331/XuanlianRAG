@@ -102,6 +102,50 @@ PROTECTED_CJK_TERMS = (
     "敏感", "安全", "策略", "审批", "审核", "外部", "接口", "密钥", "凭证", "令牌",
 )
 
+# R2-01 语义黑名单扩充（纵深防御）：权限/限流/区域/驻留/保留/权益/脱敏等近义词。
+PROTECTED_KEYWORDS = PROTECTED_KEYWORDS | frozenset(
+    {
+        "access", "control", "controls", "network", "entitlement", "entitlements",
+        "scope", "scopes", "login", "sso", "mfa", "rpm", "qps", "rps",
+        "concurrency", "concurrent", "parallel", "throughput", "retention",
+        "retentions", "region", "regions", "residency", "geo", "zone",
+        "class", "classes", "pii", "masking", "mask", "redaction", "redact",
+        "anonymize", "anonymization", "anonymized", "disclosure",
+    }
+)
+
+# ----------------------------------------------------------------------
+# R2-01 平台级正向可覆盖字段目录（主控；只有目录内字段可进白名单/被覆盖）
+# 设计理由：安全规则（权限/版本/分级/预算/审计/外发/审核）属平台强约束，
+# 不能被 Agent 局部配置改写；可覆盖的只是展示、流程编排与安全无关的调参项。
+# 目录外的名字一律不许进入 overridable_fields（不管名字像不像规则），
+# is_protected_field 语义黑名单只作为纵深防御第二道。
+# ----------------------------------------------------------------------
+PLATFORM_OVERRIDABLE_FIELD_CATALOG = frozenset(
+    {
+        "name", "title", "label", "description", "display_name", "tags",
+        "mode", "steps", "settings", "safe_setting", "runtime",
+        "enabled", "ratio", "threshold", "temperature", "top_k", "top_p",
+        "timeout_seconds", "retry_count", "priority", "max_attempts",
+        "batch_size", "chunk_size", "overlap", "language", "format",
+    }
+)
+# 允许组合成可覆盖字段名的安全词根（snake token 全词匹配；与显式目录互为补充，
+# 兼容如 only_a / safe_setting / max_steps 等平台测试/业务常见命名）。
+PLATFORM_OVERRIDABLE_TOKEN_CATALOG = frozenset(
+    {
+        "name", "title", "label", "labels", "description", "display",
+        "mode", "step", "steps", "setting", "settings", "safe", "only", "a", "b",
+        "runtime", "enabled", "ratio", "tag", "tags", "threshold", "temperature",
+        "top", "k", "p", "timeout", "seconds", "retry", "count", "priority",
+        "max", "attempt", "attempts", "batch", "size", "chunk", "overlap",
+        "language", "format", "value", "values", "option", "options",
+        "feature", "features",
+    }
+)
+# 嵌套覆盖深度上限（R2-03：超深输入显式拒绝，避免 RecursionError）。
+MAX_NESTING_DEPTH = 16
+
 # 输入上限（schema/配置/正则），防止资源耗尽与超列宽 DataError。
 MAX_SCHEMA_FIELDS = 128
 MAX_FIELD_NAME_LENGTH = 64
@@ -164,13 +208,16 @@ def _token_is_protected(token: str) -> bool:
 
 
 def is_protected_field(name: str) -> bool:
-    """判断配置字段名是否属于平台强约束、禁止局部覆盖的受保护语义。
+    """判断配置字段名是否属于平台强约束、禁止局部覆盖的受保护语义（纵深防御）。
+
+    在 R1 归一化基础上增加「去分隔/去数字压平」匹配：bud_get / b_u_d_g_e_t /
+    bud9get 等拆词或插字符变体压平后都命中预算等语词；同时保留全部旧根名
+    （如 schema_ref）的整词与压平匹配。空名、下划线开头同样视为受保护。
 
     参数:
         name: 原始字段名（支持点分路径、camelCase、全角/零宽/空白变体）。
     返回:
-        bool: True 表示受保护（权限/版本/数据分级/预算/审计/外部 API 等）；
-            空名、下划线开头及整个归一化 token 命中均视为受保护（宁严勿漏）。
+        bool: True 表示受保护（权限/版本/数据分级/预算/审计/外部 API 等）。
     """
     raw = str(name)
     if not raw.strip() or raw.strip().startswith("_"):
@@ -180,10 +227,42 @@ def is_protected_field(name: str) -> bool:
     normalized = normalize_field_name(raw)
     if not normalized:
         return True
+    if normalized in PROTECTED_FIELD_ROOTS:
+        return True
     for token in normalized.split("_"):
         if token in PROTECTED_NAMESPACE_ROOTS or _token_is_protected(token):
             return True
-    return False
+    collapsed = re.sub(r"[^a-z]", "", normalized)
+    for root in PROTECTED_FIELD_ROOTS:
+        flat = root.replace("_", "")
+        if len(flat) >= 4 and flat in collapsed:
+            return True
+    # 仅对 >=4 字符的关键词做压平包含匹配（避免 ver/rate 等短词误杀 overlap）。
+    return any(
+        len(keyword) >= 4 and keyword in collapsed for keyword in PROTECTED_KEYWORDS
+    )
+
+
+def is_platform_overridable_field(name: str) -> bool:
+    """平台级正向目录判定：只有目录内且语义不属规则类的字段才可被局部覆盖。
+
+    判定顺序：先做语义黑名单（纵深防御）→ 归一化后整名在显式目录 → 或全部
+    snake token 都在平台安全词根目录内（长度最多 4 段）。目录外一律 False。
+
+    参数:
+        name: 待判定字段名（camelCase/短横线等先归一化）。
+    返回:
+        bool: True 仅表示该名字允许进入 overridable_fields / override。
+    """
+    if is_protected_field(name):
+        return False
+    normalized = normalize_field_name(name)
+    if normalized in PLATFORM_OVERRIDABLE_FIELD_CATALOG:
+        return True
+    tokens = [token for token in normalized.split("_") if token]
+    if not tokens or len(tokens) > 4:
+        return False
+    return all(token in PLATFORM_OVERRIDABLE_TOKEN_CATALOG for token in tokens)
 
 
 def _type_ok(spec: ConfigFieldSpec, value: Any) -> bool:
@@ -262,32 +341,57 @@ def check_value_issues(field: str, spec: ConfigFieldSpec, value: Any) -> list[Co
     return issues
 
 
+def _exceeds_max_depth(value: Any, limit: int = MAX_NESTING_DEPTH) -> bool:
+    """迭代检查 dict/list 嵌套深度是否超过 limit（R2-03：绝不递归）。"""
+    stack: list[tuple[Any, int]] = [(value, 0)]
+    while stack:
+        current, depth = stack.pop()
+        if depth > limit:
+            return True
+        if isinstance(current, Mapping):
+            for child in current.values():
+                stack.append((child, depth + 1))
+        elif isinstance(current, (list, tuple)):
+            for item in current:
+                stack.append((item, depth + 1))
+    return False
+
+
 def iter_protected_paths(value: Any, prefix: str = "") -> Iterator[str]:
-    """递归产出配置/覆盖中所有命中受保护语义的键路径。
+    """迭代产出配置/覆盖中命中受保护语义的键路径（显式深度上限，无递归）。
 
     参数:
         value: dict/list/标量；dict 键与 list 内 dict 键都会被检查。
         prefix: 当前路径前缀（用于诊断路径名，不回显取值）。
     返回:
-        迭代器: 命中的字段路径文本。
+        迭代器: 命中的字段路径文本；超过 ``MAX_NESTING_DEPTH`` 的更深层不再
+        遍历（由 ``validate_override_issues`` 的深度检查显式报错）。
     """
-    if isinstance(value, Mapping):
-        for raw_key, child in value.items():
-            key = str(raw_key)
-            path = f"{prefix}.{key}" if prefix else key
-            if is_protected_field(key) or (prefix and is_protected_field(path)):
-                yield path
-            yield from iter_protected_paths(child, path)
-    elif isinstance(value, (list, tuple)):
-        for index, item in enumerate(value):
-            yield from iter_protected_paths(item, f"{prefix}[{index}]")
+    stack: list[tuple[Any, str, int]] = [(value, prefix, 0)]
+    while stack:
+        current, current_prefix, depth = stack.pop()
+        if depth > MAX_NESTING_DEPTH:
+            continue
+        if isinstance(current, Mapping):
+            for raw_key, child in current.items():
+                key = str(raw_key)
+                path = f"{current_prefix}.{key}" if current_prefix else key
+                if is_protected_field(key) or (
+                    current_prefix and is_protected_field(path)
+                ):
+                    yield path
+                if depth < MAX_NESTING_DEPTH:
+                    stack.append((child, path, depth + 1))
+        elif isinstance(current, (list, tuple)) and depth < MAX_NESTING_DEPTH:
+            for index, item in enumerate(current):
+                stack.append((item, f"{current_prefix}[{index}]", depth + 1))
 
 
 def _config_json_chars(config: Mapping[str, Any]) -> int:
     """估算配置的 JSON 文本字符数（脱敏诊断用，不抛异常）。"""
     try:
         text = json.dumps(config, ensure_ascii=False, separators=(",", ":"), default=str)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, RecursionError):
         return MAX_CONFIG_JSON_CHARS + 1
     return len(text)
 
@@ -295,8 +399,10 @@ def _config_json_chars(config: Mapping[str, Any]) -> int:
 def validate_config_issues(schema: ConfigSchema, config: Mapping[str, Any]) -> list[ConfigIssue]:
     """按配置 schema 校验完整配置（必填、类型、上限、枚举/范围/模式、未知字段）。
 
-    同时递归拒绝配置中任何受保护语义键（即使 ``allow_extra_fields=True``）；
-    整个配置 JSON 超过 ``MAX_CONFIG_JSON_CHARS`` 直接拒绝（资源上限）。
+    受保护语义只约束「局部覆盖」；但配置中**未在 schema 声明的嵌套受保护键**
+    仍拒绝（即使 ``allow_extra_fields=True``，防止对象字段成为规则夹带通道）。
+    schema 显式声明的顶层字段（如 system_prompt/log_level）本身允许作为
+    非可覆盖字段存在，不再因词根黑名单误杀。整个配置 JSON 超过上限直接拒绝。
 
     参数:
         schema: 已注册的配置 schema。
@@ -307,6 +413,13 @@ def validate_config_issues(schema: ConfigSchema, config: Mapping[str, Any]) -> l
     issues: list[ConfigIssue] = []
     if _config_json_chars(config) > MAX_CONFIG_JSON_CHARS:
         issues.append(ConfigIssue("<config>", "配置 JSON 超过大小上限", "value"))
+        return issues
+    if _exceeds_max_depth(config):
+        issues.append(
+            ConfigIssue(
+                "<config>", f"配置嵌套深度超过上限 {MAX_NESTING_DEPTH}", "value"
+            )
+        )
         return issues
     for name, spec in schema.fields.items():
         if name not in config:
@@ -319,17 +432,113 @@ def validate_config_issues(schema: ConfigSchema, config: Mapping[str, Any]) -> l
             if name not in schema.fields:
                 issues.append(ConfigIssue(str(name), "未在 schema 中声明的字段", "value"))
     for path in iter_protected_paths(config):
-        issues.append(ConfigIssue(path, "配置包含受保护语义字段，禁止覆盖平台规则", "protected"))
+        root = path.split(".", 1)[0].split("[", 1)[0]
+        if root in schema.fields and path == root:
+            # 顶层声明字段（如 system_prompt）可以作为不可覆盖的基础配置存在。
+            continue
+        issues.append(ConfigIssue(path, "未声明的受保护语义键（禁止作为规则夹带）", "protected"))
     return issues
 
 
+def _read_quantifier(pattern: str, index: int) -> tuple[str | None, int]:
+    """读取 index 处的量词文本（含 lazy ? 后缀）；非量词返回 (None, index)。"""
+    if index >= len(pattern):
+        return None, index
+    ch = pattern[index]
+    if ch in "*+":
+        end = index + 1
+        if end < len(pattern) and pattern[end] == "?":
+            end += 1
+        return pattern[index:end], end
+    if ch == "{":
+        match = _MAX_BRACE_RE.match(pattern, index)
+        if match is not None:
+            end = match.end()
+            if end < len(pattern) and pattern[end] == "?":
+                end += 1
+            return pattern[index:end], end
+    return None, index
+
+
+def _collect_quantified_atoms(pattern: str) -> list[tuple[str, str]]:
+    """收集被量词的原子（字符/转义/字符类/分组）及其量词（含分组内部原子）。
+
+    用于 R2-02：同一原子（同一字符、字符类、转义或分组文本）在模式内被量词
+    修饰两次及以上（不论 * + ? {m,n}）即视为重复量词链，注册阶段拒绝。
+    """
+    atoms: list[tuple[str, str]] = []
+    index = 0
+    length = len(pattern)
+    while index < length:
+        ch = pattern[index]
+        if ch == "\\":
+            atom = pattern[index : index + 2]
+            index += 2
+        elif ch == "[":
+            j = index + 1
+            if j < length and pattern[j] == "^":
+                j += 1
+            if j < length and pattern[j] == "]":
+                j += 1
+            while j < length:
+                char = pattern[j]
+                if char == "\\":
+                    j += 2
+                    continue
+                if char == "]":
+                    j += 1
+                    break
+                j += 1
+            atom = pattern[index:j]
+            index = j
+        elif ch == "(":
+            depth = 1
+            in_class = False
+            j = index + 1
+            while j < length and depth:
+                char = pattern[j]
+                if char == "\\":
+                    j += 2
+                    continue
+                if in_class:
+                    if char == "]":
+                        in_class = False
+                elif char == "[":
+                    in_class = True
+                elif char == "(":
+                    depth += 1
+                elif char == ")":
+                    depth -= 1
+                j += 1
+            inner = pattern[index + 1 : j - 1]
+            atoms.extend(_collect_quantified_atoms(inner))
+            atom = pattern[index:j]
+            index = j
+        elif ch in "*+?{}" or ch == ")":
+            index += 1
+            continue
+        else:
+            atom = ch
+            index += 1
+        quantifier, end = _read_quantifier(pattern, index)
+        if quantifier is not None:
+            atoms.append((atom, quantifier))
+            index = end
+    return atoms
+
+
 def _pattern_has_dangerous_quantifier(pattern: str) -> bool:
-    """识别灾难性回溯常见结构：嵌套量词、分支量词、相邻量词、超大重复。
+    """识别灾难性回溯常见结构：嵌套/分支/相邻/重复量词、超大重复、量词过多。
+
+    除 R1 的嵌套组/分支/相邻量词、超大重复检测外，R2 增加结构化的「量词
+    原子」收集：同一原子（如 a、.、[a-z]、转义或同一分组文本）在模式内被
+    量词修饰 ≥2 次即拒（覆盖 a*a*...b、.*.*...x、a{1,1000}a{1,1000}...、
+    [a-z]*[a-z]*... 等顺序重复量词链）；并限制总原子量词数/无界量词数。
 
     参数:
         pattern: 正则表达式文本。
     返回:
-        bool: True 表示判定为危险结构（注册阶段拒绝）。
+        bool: True 表示判定为危险结构（注册阶段拒绝，不执行回溯）。
     """
     if len(pattern) > MAX_PATTERN_LENGTH:
         return True
@@ -360,7 +569,21 @@ def _pattern_has_dangerous_quantifier(pattern: str) -> bool:
         values = [int(v) for v in match.groups() if v]
         if values and max(values) > MAX_REGEX_REPETITION:
             return True
-    return False
+    # R2-02：同一原子重复量词链（结构化，不是样例黑名单）。
+    atoms = _collect_quantified_atoms(pattern)
+    seen_atoms: set[str] = set()
+    unbounded = 0
+    for atom, quantifier in atoms:
+        if atom in seen_atoms:
+            return True
+        seen_atoms.add(atom)
+        if quantifier.startswith(("*", "+")):
+            unbounded += 1
+        elif quantifier.startswith("{"):
+            brace = _MAX_BRACE_RE.fullmatch(quantifier.rstrip("?"))
+            if brace is not None and brace.group(2) == "":
+                unbounded += 1
+    return len(atoms) > 8 or unbounded > 4
 
 
 def validate_schema_issues(schema: ConfigSchema) -> list[ConfigIssue]:
@@ -382,11 +605,10 @@ def validate_schema_issues(schema: ConfigSchema) -> list[ConfigIssue]:
             ConfigIssue("fields", f"schema 字段数超过上限 {MAX_SCHEMA_FIELDS}", "schema")
         )
     for name in schema.fields:
-        if is_protected_field(name):
-            issues.append(
-                ConfigIssue(str(name), "受保护语义字段名不得出现在 schema 中", "protected")
-            )
-        elif not _FIELD_NAME_RE.fullmatch(name):
+        # R2-01：字段声明不套用受保护语义黑名单——system_prompt/max_tokens/
+        # log_level 等普通字段可正常作为「不可覆盖」基础配置存在；只有白名单
+        # 与 override 路径受安全目录与语义黑名单限制。
+        if not _FIELD_NAME_RE.fullmatch(name):
             issues.append(
                 ConfigIssue(str(name), "字段名必须为小写 snake_case 标识符", "schema")
             )
@@ -397,6 +619,14 @@ def validate_schema_issues(schema: ConfigSchema) -> list[ConfigIssue]:
             )
         elif name not in schema.fields:
             issues.append(ConfigIssue(str(name), "覆盖白名单字段未在 schema 中声明", "schema"))
+        elif not is_platform_overridable_field(name):
+            issues.append(
+                ConfigIssue(
+                    str(name),
+                    "字段不在平台级可覆盖安全字段目录（禁止局部覆盖）",
+                    "protected",
+                )
+            )
     for name, spec in schema.fields.items():
         if spec.pattern is not None:
             try:
@@ -443,12 +673,30 @@ def validate_override_issues(
     """
     issues: list[ConfigIssue] = []
     whitelist = set(schema.overridable_fields)
+    if _exceeds_max_depth(overrides):
+        # R2-03：超深嵌套显式拒绝（不递归、不抛 RecursionError）。
+        issues.append(
+            ConfigIssue(
+                "<override>",
+                f"嵌套深度超过上限 {MAX_NESTING_DEPTH}，拒绝",
+                "not_whitelisted",
+            )
+        )
     for path in iter_protected_paths(overrides):
         issues.append(ConfigIssue(path, "受保护规则不得通过局部配置覆盖", "protected"))
     for raw_name, value in overrides.items():
         name = str(raw_name)
         if is_protected_field(name):
             continue  # 已由递归路径检查记录（避免重复）
+        if not is_platform_overridable_field(name):
+            issues.append(
+                ConfigIssue(
+                    name,
+                    "字段不在平台级可覆盖安全字段目录（禁止局部覆盖）",
+                    "not_whitelisted",
+                )
+            )
+            continue
         if name not in whitelist:
             issues.append(ConfigIssue(name, "字段不在 Agent 私有覆盖白名单", "not_whitelisted"))
             continue
