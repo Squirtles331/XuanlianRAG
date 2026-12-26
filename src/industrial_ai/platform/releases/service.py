@@ -19,6 +19,7 @@
 内存实现（本类）用于离线单测；``PgReleaseService`` 复用本类同一套规则，
 把状态装载自 / 写回 PostgreSQL，并以 row_version 条件更新保证并发 CAS。
 """
+
 import copy
 import hashlib
 from collections.abc import Iterable, Mapping
@@ -127,9 +128,7 @@ class ReleaseService:
     # ------------------------------------------------------------------
     # 类型化错误与内部校验工具
     # ------------------------------------------------------------------
-    def _resolve_now(
-        self, now: datetime | None, *, correlation_id: str | None = None
-    ) -> datetime:
+    def _resolve_now(self, now: datetime | None, *, correlation_id: str | None = None) -> datetime:
         """解析服务端可信时间：拒绝外部 now 篡改审批/观察期时间门禁。
 
         SystemClock（生产默认）只接受 None 或恰好等于可信时钟的 now；仅当
@@ -508,8 +507,7 @@ class ReleaseService:
         if traffic_percent >= 100:
             return True
         material = (
-            f"{tenant_id}|{agent_key}|{resource_kind}|{resource_key}"
-            f"|{rollout_id}|{traffic_key}"
+            f"{tenant_id}|{agent_key}|{resource_kind}|{resource_key}|{rollout_id}|{traffic_key}"
         )
         bucket = int(hashlib.sha256(material.encode("utf-8")).hexdigest()[:8], 16) % 100
         return bucket < traffic_percent
@@ -627,9 +625,7 @@ class ReleaseService:
         manifest 并纳入 content_digest 与审批绑定；schema_ref 为空时保留
         既有兼容语义（可用显式传入的已注册 schema 做校验）。
         """
-        manifest = self.get(
-            manifest_id, correlation_id=correlation_id, tenant_id=tenant_id
-        )
+        manifest = self.get(manifest_id, correlation_id=correlation_id, tenant_id=tenant_id)
         if manifest.state not in (ReleaseState.DRAFT, ReleaseState.VALIDATED):
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,
@@ -675,9 +671,7 @@ class ReleaseService:
                     f"manifest.schema_ref 格式非法: {manifest.schema_ref}",
                     correlation_id=correlation_id,
                 )
-            bound_schema = self._schemas.get(
-                (manifest.tenant_id, parsed[0], parsed[1])
-            )
+            bound_schema = self._schemas.get((manifest.tenant_id, parsed[0], parsed[1]))
             if bound_schema is None:
                 raise self._error(
                     ErrorCode.MODEL_SCHEMA_INVALID,
@@ -691,9 +685,7 @@ class ReleaseService:
                     correlation_id=correlation_id,
                 )
         elif schema is not None:
-            registered = self._schemas.get(
-                (manifest.tenant_id, schema.schema_id, schema.version)
-            )
+            registered = self._schemas.get((manifest.tenant_id, schema.schema_id, schema.version))
             if registered is None or registered.compute_digest() != schema.compute_digest():
                 raise self._error(
                     ErrorCode.MODEL_SCHEMA_INVALID,
@@ -731,9 +723,7 @@ class ReleaseService:
                 "row_version": manifest.row_version + 1,
             }
         )
-        validated = validated.model_copy(
-            update={"content_digest": validated.compute_digest()}
-        )
+        validated = validated.model_copy(update={"content_digest": validated.compute_digest()})
         self._manifests[manifest_id] = validated
         return validated
 
@@ -753,9 +743,7 @@ class ReleaseService:
         过期时间允许早于当前时刻（由发布时统一以“审批已过期”拒绝）。
         """
         now = self._resolve_now(now, correlation_id=correlation_id)
-        manifest = self.get(
-            manifest_id, correlation_id=correlation_id, tenant_id=tenant_id
-        )
+        manifest = self.get(manifest_id, correlation_id=correlation_id, tenant_id=tenant_id)
         if manifest.state != ReleaseState.VALIDATED:
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,
@@ -797,9 +785,7 @@ class ReleaseService:
         STALE_FENCE 拒绝且不改写绑定或清单状态。
         """
         now = self._resolve_now(now, correlation_id=correlation_id)
-        manifest = self.get(
-            manifest_id, correlation_id=correlation_id, tenant_id=tenant_id
-        )
+        manifest = self.get(manifest_id, correlation_id=correlation_id, tenant_id=tenant_id)
         if manifest.state != ReleaseState.APPROVED:
             raise self._error(
                 ErrorCode.APPROVAL_REQUIRED, "未审批清单不能发布", correlation_id=correlation_id
@@ -811,10 +797,7 @@ class ReleaseService:
                 "审批 digest 与内容不一致（内容已变更）",
                 correlation_id=correlation_id,
             )
-        if (
-            manifest.approval_expires_at is not None
-            and manifest.approval_expires_at <= now
-        ):
+        if manifest.approval_expires_at is not None and manifest.approval_expires_at <= now:
             raise self._error(
                 ErrorCode.APPROVAL_REQUIRED, "审批已过期", correlation_id=correlation_id
             )
@@ -898,9 +881,7 @@ class ReleaseService:
 
         参数/返回同 ReleaseService 同名方法；失败以 ReleaseError 返回；事务约束见类说明。
         """
-        manifest = self.get(
-            manifest_id, correlation_id=correlation_id, tenant_id=tenant_id
-        )
+        manifest = self.get(manifest_id, correlation_id=correlation_id, tenant_id=tenant_id)
         if manifest.state != ReleaseState.PUBLISHED:
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,
@@ -927,9 +908,7 @@ class ReleaseService:
 
         参数/返回同 ReleaseService 同名方法；失败以 ReleaseError 返回；事务约束见类说明。
         """
-        manifest = self.get(
-            manifest_id, correlation_id=correlation_id, tenant_id=tenant_id
-        )
+        manifest = self.get(manifest_id, correlation_id=correlation_id, tenant_id=tenant_id)
         if manifest.state == ReleaseState.REVOKED:
             raise self._error(
                 ErrorCode.REVOKED, "已撤销版本不可恢复", correlation_id=correlation_id
@@ -961,9 +940,7 @@ class ReleaseService:
         撤销只改状态：已发出的绑定/在途固定引用在下次解析立即失败，绝不
         因固定版本引用而恢复权限；被撤销版本的身份也不可再次登记复用。
         """
-        manifest = self.get(
-            manifest_id, correlation_id=correlation_id, tenant_id=tenant_id
-        )
+        manifest = self.get(manifest_id, correlation_id=correlation_id, tenant_id=tenant_id)
         if manifest.state == ReleaseState.REVOKED:
             return manifest
         revoked = manifest.model_copy(
@@ -1068,9 +1045,7 @@ class ReleaseService:
                 "agent_key 必须为 1..128 字符的非空字符串",
                 correlation_id=correlation_id,
             )
-        manifest = self.get(
-            manifest_id, correlation_id=correlation_id, tenant_id=tenant_id
-        )
+        manifest = self.get(manifest_id, correlation_id=correlation_id, tenant_id=tenant_id)
         if (
             manifest.tenant_id != tenant_id
             or manifest.resource_kind != resource_kind
@@ -1185,9 +1160,7 @@ class ReleaseService:
                 "baseline_ref 不得超过 256 字符，rollback_condition 不得超过 512 字符",
                 correlation_id=correlation_id,
             )
-        manifest = self.get(
-            manifest_id, correlation_id=correlation_id, tenant_id=tenant_id
-        )
+        manifest = self.get(manifest_id, correlation_id=correlation_id, tenant_id=tenant_id)
         self._assert_manifest_live(manifest, correlation_id=correlation_id)
         key = (manifest.tenant_id, agent_key, manifest.resource_kind, manifest.resource_key)
         binding = self._agent_bindings.get(key)
@@ -1325,9 +1298,7 @@ class ReleaseService:
         PAUSED 的灰度也可显式完成（避免操作不当只能取消）。
         """
         now = self._resolve_now(now, correlation_id=correlation_id)
-        rollout = self.get_rollout(
-            rollout_id, correlation_id=correlation_id, tenant_id=tenant_id
-        )
+        rollout = self.get_rollout(rollout_id, correlation_id=correlation_id, tenant_id=tenant_id)
         if rollout.state not in (RolloutState.OBSERVING, RolloutState.PAUSED):
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,
@@ -1392,9 +1363,7 @@ class ReleaseService:
         参数/返回同 ReleaseService 同名方法；失败以 ReleaseError 返回；事务约束见类说明。
         """
         _ = self._resolve_now(now, correlation_id=correlation_id)
-        rollout = self.get_rollout(
-            rollout_id, correlation_id=correlation_id, tenant_id=tenant_id
-        )
+        rollout = self.get_rollout(rollout_id, correlation_id=correlation_id, tenant_id=tenant_id)
         if rollout.state not in (RolloutState.OBSERVING, RolloutState.PAUSED):
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,
@@ -1428,9 +1397,7 @@ class ReleaseService:
 
         参数/返回同 ReleaseService 同名方法；失败以 ReleaseError 返回；事务约束见类说明。
         """
-        rollout = self.get_rollout(
-            rollout_id, correlation_id=correlation_id, tenant_id=tenant_id
-        )
+        rollout = self.get_rollout(rollout_id, correlation_id=correlation_id, tenant_id=tenant_id)
         if rollout.state != RolloutState.OBSERVING:
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,
@@ -1465,9 +1432,7 @@ class ReleaseService:
         参数/返回同 ReleaseService 同名方法；失败以 ReleaseError 返回；事务约束见类说明。
         """
         now = self._resolve_now(now, correlation_id=correlation_id)
-        rollout = self.get_rollout(
-            rollout_id, correlation_id=correlation_id, tenant_id=tenant_id
-        )
+        rollout = self.get_rollout(rollout_id, correlation_id=correlation_id, tenant_id=tenant_id)
         if rollout.state != RolloutState.PAUSED:
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,
@@ -1521,9 +1486,7 @@ class ReleaseService:
         写 AUTO_STOPPED + blocked_reason，不外泄异常、不让候选继续分流。
         """
         _ = self._resolve_now(now, correlation_id=correlation_id)
-        rollout = self.get_rollout(
-            rollout_id, correlation_id=correlation_id, tenant_id=tenant_id
-        )
+        rollout = self.get_rollout(rollout_id, correlation_id=correlation_id, tenant_id=tenant_id)
         if rollout.state not in (RolloutState.OBSERVING, RolloutState.PAUSED):
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,
@@ -1732,9 +1695,7 @@ class ReleaseService:
             return AgentImpact(agent_key=agent_key, status="unsubscribed_no_effect")
         current = self._manifests.get(binding.manifest_id)
         current_version = current.version if current is not None else None
-        rollout = self._rollout_for_key(
-            key, states=(RolloutState.OBSERVING, RolloutState.PAUSED)
-        )
+        rollout = self._rollout_for_key(key, states=(RolloutState.OBSERVING, RolloutState.PAUSED))
         if rollout is not None and rollout.manifest_id == manifest.manifest_id:
             return AgentImpact(
                 agent_key=agent_key,
@@ -1781,9 +1742,7 @@ class ReleaseService:
         ``unchanged_requires_opt_in``；未订阅 Agent 为 ``unsubscribed_no_effect``。
         候选版本非 PUBLISHED（含已撤销）时拒绝分析，避免对失效候选给出误导结论。
         """
-        manifest = self.get(
-            manifest_id, correlation_id=correlation_id, tenant_id=tenant_id
-        )
+        manifest = self.get(manifest_id, correlation_id=correlation_id, tenant_id=tenant_id)
         if manifest.tenant_id != tenant_id:
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,
@@ -2099,10 +2058,7 @@ class ReleaseService:
                 "审批 digest 与配置内容不一致（内容已变更）",
                 correlation_id=correlation_id,
             )
-        if (
-            revision.approval_expires_at is not None
-            and revision.approval_expires_at <= now
-        ):
+        if revision.approval_expires_at is not None and revision.approval_expires_at <= now:
             raise self._error(
                 ErrorCode.APPROVAL_REQUIRED,
                 "配置 revision 审批已过期",
@@ -2115,7 +2071,9 @@ class ReleaseService:
                 correlation_id=correlation_id,
             )
         schema = self._require_schema(
-            revision.tenant_id, revision.schema_id, revision.schema_version,
+            revision.tenant_id,
+            revision.schema_id,
+            revision.schema_version,
             correlation_id=correlation_id,
         )
         if schema.compute_digest() != revision.schema_digest:
@@ -2125,9 +2083,7 @@ class ReleaseService:
                 correlation_id=correlation_id,
             )
         issues = validate_config_issues(schema, revision.config)
-        self._raise_config_issues(
-            issues, "配置发布前复核失败", correlation_id=correlation_id
-        )
+        self._raise_config_issues(issues, "配置发布前复核失败", correlation_id=correlation_id)
         key = (revision.tenant_id, revision.config_key)
         current = self._config_bindings.get(key)
         if expected_row_version is not None:

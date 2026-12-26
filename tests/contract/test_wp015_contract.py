@@ -5,6 +5,7 @@
 离线运行（禁公网），时间相关用例注入 FrozenClock，不依赖真实墙钟。缺陷以
 evidence/step-030-wp-015-verification.md 记录，不在本文件伪造绿色。
 """
+
 import threading
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -43,16 +44,27 @@ def _service(budget: Decimal = Decimal("100")):
     clock = FrozenClock(_NOW)
     tenant, root, profile = uuid4(), uuid4(), uuid4()
     registry = PriceRegistry(clock)
-    registry.register(PriceRevision(
-        revision=1, model_profile_id=profile, currency="CNY",
-        input_per_1k=Decimal("0.002"), output_per_1k=Decimal("0.004"), effective_at=_NOW,
-    ))
+    registry.register(
+        PriceRevision(
+            revision=1,
+            model_profile_id=profile,
+            currency="CNY",
+            input_per_1k=Decimal("0.002"),
+            output_per_1k=Decimal("0.004"),
+            effective_at=_NOW,
+        )
+    )
     governor = QuotaGovernor(clock)
-    governor.register(QuotaPolicy(
-        tenant_id=tenant, level=QuotaLevel.TENANT,
-        max_root_budget=Money(amount=budget, currency="CNY"),
-        max_calls_per_minute=1000, max_concurrency=100, price_revision=1,
-    ))
+    governor.register(
+        QuotaPolicy(
+            tenant_id=tenant,
+            level=QuotaLevel.TENANT,
+            max_root_budget=Money(amount=budget, currency="CNY"),
+            max_calls_per_minute=1000,
+            max_concurrency=100,
+            price_revision=1,
+        )
+    )
     return BudgetService(registry, governor, clock), tenant, root, profile
 
 
@@ -66,14 +78,19 @@ def test_quota_policy_field_constraints() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
+
     def _policy(**kw) -> QuotaPolicy:
         """构造配额策略（缺省合法值，kw 覆盖被测字段）。"""
         defaults = dict(
-            tenant_id=uuid4(), max_root_budget=Money(amount=Decimal("1"), currency="CNY"),
-            max_calls_per_minute=10, max_concurrency=10, price_revision=1,
+            tenant_id=uuid4(),
+            max_root_budget=Money(amount=Decimal("1"), currency="CNY"),
+            max_calls_per_minute=10,
+            max_concurrency=10,
+            price_revision=1,
         )
         defaults.update(kw)
         return QuotaPolicy(**defaults)
+
     assert _policy().max_calls_per_minute == 10
     with pytest.raises(ValidationError):
         _policy(max_calls_per_minute=-1)
@@ -105,8 +122,11 @@ def test_price_revision_field_constraints() -> None:
     """
     with pytest.raises(ValidationError):
         PriceRevision(
-            revision=0, model_profile_id=uuid4(), currency="CNY",
-            input_per_1k=Decimal("0.002"), output_per_1k=Decimal("0.004"),
+            revision=0,
+            model_profile_id=uuid4(),
+            currency="CNY",
+            input_per_1k=Decimal("0.002"),
+            output_per_1k=Decimal("0.004"),
             effective_at=_NOW,
         )
 
@@ -119,18 +139,26 @@ def test_reservation_status_state_machine_terminal_guards() -> None:
     service, tenant, root, profile = _service()
     r = service.reserve(tenant, root, profile, 1_000, 0)
     assert r.status == ReservationStatus.RESERVED
-    service.settle(UsageReceipt(
-        reservation_id=r.reservation_id, tenant_id=tenant, actual_tokens=100,
-        actual_cost=Money(amount=Decimal("0.001"), currency="CNY"),
-    ))
+    service.settle(
+        UsageReceipt(
+            reservation_id=r.reservation_id,
+            tenant_id=tenant,
+            actual_tokens=100,
+            actual_cost=Money(amount=Decimal("0.001"), currency="CNY"),
+        )
+    )
     assert service.get(r.reservation_id).status == ReservationStatus.SETTLED
     with pytest.raises(DomainError):
         service.release(r.reservation_id)  # 终态禁止释放
     with pytest.raises(DomainError):
-        service.settle(UsageReceipt(
-            reservation_id=r.reservation_id, tenant_id=tenant, actual_tokens=1,
-            actual_cost=Money(amount=Decimal("0.001"), currency="CNY"),
-        ))  # 终态禁止再结算
+        service.settle(
+            UsageReceipt(
+                reservation_id=r.reservation_id,
+                tenant_id=tenant,
+                actual_tokens=1,
+                actual_cost=Money(amount=Decimal("0.001"), currency="CNY"),
+            )
+        )  # 终态禁止再结算
 
 
 def test_contract_default_ids_unique() -> None:
@@ -139,14 +167,22 @@ def test_contract_default_ids_unique() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     a = BudgetReservation(
-        tenant_id=uuid4(), root_run_id=uuid4(), model_profile_id=uuid4(),
+        tenant_id=uuid4(),
+        root_run_id=uuid4(),
+        model_profile_id=uuid4(),
         reserved=Money(amount=Decimal("1"), currency="CNY"),
-        worst_case_tokens=1, call_count=1, price_revision=1,
+        worst_case_tokens=1,
+        call_count=1,
+        price_revision=1,
     )
     b = BudgetReservation(
-        tenant_id=uuid4(), root_run_id=uuid4(), model_profile_id=uuid4(),
+        tenant_id=uuid4(),
+        root_run_id=uuid4(),
+        model_profile_id=uuid4(),
         reserved=Money(amount=Decimal("1"), currency="CNY"),
-        worst_case_tokens=1, call_count=1, price_revision=1,
+        worst_case_tokens=1,
+        call_count=1,
+        price_revision=1,
     )
     assert a.reservation_id != b.reservation_id
 
@@ -167,9 +203,13 @@ def test_error_problem_no_secret_no_stack() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    err = DomainError(ErrorCode.QUOTA_EXCEEDED, "预占超额", details=[
-        {"type": "correlation_id", "message": "trace-9"},
-    ])
+    err = DomainError(
+        ErrorCode.QUOTA_EXCEEDED,
+        "预占超额",
+        details=[
+            {"type": "correlation_id", "message": "trace-9"},
+        ],
+    )
     problem = err.to_problem()
     assert problem["code"] == "QUOTA_EXCEEDED"
     assert problem["retryable"] is True
@@ -190,19 +230,31 @@ def test_edge_concurrent_reserve_no_overrun_offline() -> None:
     clock = FrozenClock(_NOW)
     tenant, root, profile = uuid4(), uuid4(), uuid4()
     registry = PriceRegistry(clock)
-    registry.register(PriceRevision(
-        revision=1, model_profile_id=profile, currency="CNY",
-        input_per_1k=Decimal("1.0"), output_per_1k=Decimal("0"), effective_at=_NOW,
-    ))
+    registry.register(
+        PriceRevision(
+            revision=1,
+            model_profile_id=profile,
+            currency="CNY",
+            input_per_1k=Decimal("1.0"),
+            output_per_1k=Decimal("0"),
+            effective_at=_NOW,
+        )
+    )
     governor = QuotaGovernor(clock)
-    governor.register(QuotaPolicy(
-        tenant_id=tenant, level=QuotaLevel.TENANT,
-        max_root_budget=Money(amount=Decimal("100"), currency="CNY"),
-        max_calls_per_minute=1000, max_concurrency=100, price_revision=1,
-    ))
+    governor.register(
+        QuotaPolicy(
+            tenant_id=tenant,
+            level=QuotaLevel.TENANT,
+            max_root_budget=Money(amount=Decimal("100"), currency="CNY"),
+            max_calls_per_minute=1000,
+            max_concurrency=100,
+            price_revision=1,
+        )
+    )
     service = BudgetService(registry, governor, clock)
     results: list[bool] = []
     lock = threading.Lock()
+
     def worker() -> None:
         """并发预占 20 元（预算 100 仅允许 5 路成功）。"""
         try:
@@ -212,6 +264,7 @@ def test_edge_concurrent_reserve_no_overrun_offline() -> None:
             ok = False
         with lock:
             results.append(ok)
+
     threads = [threading.Thread(target=worker) for _ in range(8)]
     for t in threads:
         t.start()
@@ -244,7 +297,9 @@ def test_edge_duplicate_receipt_no_double_settle() -> None:
     service, tenant, root, profile = _service(Decimal("1"))
     r = service.reserve(tenant, root, profile, 10_000, 0)  # 0.020
     receipt = UsageReceipt(
-        reservation_id=r.reservation_id, tenant_id=tenant, actual_tokens=5_000,
+        reservation_id=r.reservation_id,
+        tenant_id=tenant,
+        actual_tokens=5_000,
         actual_cost=Money(amount=Decimal("0.010"), currency="CNY"),
     )
     service.settle(receipt, idempotency_key="edge-rcpt")
@@ -260,8 +315,9 @@ def test_edge_parent_child_total_within_root() -> None:
     """
     service, tenant, root, profile = _service(Decimal("0.020"))
     parent = service.reserve(tenant, root, profile, 10_000, 0)  # 0.020
-    child = service.reserve(tenant, root, profile, 4_000, 0,
-                            parent_reservation_id=parent.reservation_id)  # 0.008
+    child = service.reserve(
+        tenant, root, profile, 4_000, 0, parent_reservation_id=parent.reservation_id
+    )  # 0.008
     assert child.reserved.amount == Decimal("0.008")
     ledger = service.ledger(tenant, root)
     assert ledger is not None and ledger.committed.amount == Decimal("0.020")

@@ -9,6 +9,7 @@
 缺陷用例以 `test_defect_` 前缀标识并保留失败断言（不 xfail/skip），
 对应 evidence/step-030-wp-015-verification.md 的缺陷清单；不修改 src/** 业务实现。
 """
+
 from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
@@ -47,8 +48,11 @@ def _registry(clock: FrozenClock | None = None) -> tuple[PriceRegistry, UUID]:
     registry = PriceRegistry(clock)
     registry.register(
         PriceRevision(
-            revision=1, model_profile_id=profile, currency="CNY",
-            input_per_1k=Decimal("0.002"), output_per_1k=Decimal("0.004"),
+            revision=1,
+            model_profile_id=profile,
+            currency="CNY",
+            input_per_1k=Decimal("0.002"),
+            output_per_1k=Decimal("0.004"),
             effective_at=_NOW,
         )
     )
@@ -73,9 +77,11 @@ def _governed(
     governor = QuotaGovernor(clock)
     governor.register(
         QuotaPolicy(
-            tenant_id=tenant, level=QuotaLevel.TENANT,
+            tenant_id=tenant,
+            level=QuotaLevel.TENANT,
             max_root_budget=Money(amount=budget, currency="CNY"),
-            max_calls_per_minute=max_calls, max_concurrency=max_concurrency,
+            max_calls_per_minute=max_calls,
+            max_concurrency=max_concurrency,
             price_revision=1,
         )
     )
@@ -127,10 +133,14 @@ def test_ledger_balance_identity_across_lifecycle() -> None:
     budget = Decimal("0.050")
     r1 = service.reserve(tenant, root, profile, 10_000, 0)  # 0.020
     _assert_balanced(service, tenant, root, budget)
-    service.settle(UsageReceipt(
-        reservation_id=r1.reservation_id, tenant_id=tenant, actual_tokens=5_000,
-        actual_cost=Money(amount=Decimal("0.010"), currency="CNY"),
-    ))
+    service.settle(
+        UsageReceipt(
+            reservation_id=r1.reservation_id,
+            tenant_id=tenant,
+            actual_tokens=5_000,
+            actual_cost=Money(amount=Decimal("0.010"), currency="CNY"),
+        )
+    )
     _assert_balanced(service, tenant, root, budget)
     r2 = service.reserve(tenant, root, profile, 10_000, 0)  # 0.020
     _assert_balanced(service, tenant, root, budget)
@@ -164,10 +174,12 @@ def test_child_carve_multi_level_total_within_root() -> None:
     """
     service, tenant, root, profile = _governed(Decimal("0.020"))
     parent = service.reserve(tenant, root, profile, 10_000, 0)  # 0.020
-    child = service.reserve(tenant, root, profile, 4_000, 0,
-                            parent_reservation_id=parent.reservation_id)  # 0.008
-    grandchild = service.reserve(tenant, root, profile, 2_000, 0,
-                                 parent_reservation_id=child.reservation_id)  # 0.004
+    child = service.reserve(
+        tenant, root, profile, 4_000, 0, parent_reservation_id=parent.reservation_id
+    )  # 0.008
+    grandchild = service.reserve(
+        tenant, root, profile, 2_000, 0, parent_reservation_id=child.reservation_id
+    )  # 0.004
     assert grandchild.reserved.amount == Decimal("0.004")
     assert service.get(child.reservation_id).reserved.amount == Decimal("0.004")
     assert service.get(parent.reservation_id).reserved.amount == Decimal("0.012")
@@ -184,16 +196,19 @@ def test_quota_levels_resolution_wired() -> None:
     clock = FrozenClock(_NOW)
     tenant, project, agent, root, profile = uuid4(), uuid4(), uuid4(), uuid4(), uuid4()
     governor = QuotaGovernor(clock)
+
     def _policy(level: QuotaLevel, **kw) -> QuotaPolicy:
         """构造一条指定层级的配额策略（限流/并发可调）。"""
         return QuotaPolicy(
-            tenant_id=tenant, level=level,
+            tenant_id=tenant,
+            level=level,
             max_root_budget=Money(amount=Decimal("1"), currency="CNY"),
             max_calls_per_minute=kw.get("max_calls", 1000),
             max_concurrency=kw.get("max_concurrency", 100),
             price_revision=1,
             **{k: v for k, v in kw.items() if k not in ("max_calls", "max_concurrency")},
         )
+
     governor.register(_policy(QuotaLevel.TENANT))
     governor.register(_policy(QuotaLevel.PROJECT, project_id=project))
     governor.register(_policy(QuotaLevel.AGENT, agent_id=agent))
@@ -235,14 +250,26 @@ def test_price_highest_effective_revision_used() -> None:
     clock = FrozenClock(_NOW)
     profile = uuid4()
     registry = PriceRegistry(clock)
-    registry.register(PriceRevision(
-        revision=1, model_profile_id=profile, currency="CNY",
-        input_per_1k=Decimal("0.002"), output_per_1k=Decimal("0.004"), effective_at=_NOW,
-    ))
-    registry.register(PriceRevision(
-        revision=2, model_profile_id=profile, currency="CNY",
-        input_per_1k=Decimal("0.003"), output_per_1k=Decimal("0.005"), effective_at=_NOW,
-    ))
+    registry.register(
+        PriceRevision(
+            revision=1,
+            model_profile_id=profile,
+            currency="CNY",
+            input_per_1k=Decimal("0.002"),
+            output_per_1k=Decimal("0.004"),
+            effective_at=_NOW,
+        )
+    )
+    registry.register(
+        PriceRevision(
+            revision=2,
+            model_profile_id=profile,
+            currency="CNY",
+            input_per_1k=Decimal("0.003"),
+            output_per_1k=Decimal("0.005"),
+            effective_at=_NOW,
+        )
+    )
     cost = registry.cost_of(profile, 1000, 1000)
     assert cost.amount == Decimal("0.008")  # 0.003 + 0.005，取 revision=2
     assert cost.currency == "CNY"
@@ -284,7 +311,9 @@ def test_duplicate_receipt_idempotent_no_double_settle() -> None:
     service, tenant, root, profile = _governed(Decimal("0.050"))
     r = service.reserve(tenant, root, profile, 1_000, 0)  # 0.002
     receipt = UsageReceipt(
-        reservation_id=r.reservation_id, tenant_id=tenant, actual_tokens=100,
+        reservation_id=r.reservation_id,
+        tenant_id=tenant,
+        actual_tokens=100,
         actual_cost=Money(amount=Decimal("0.001"), currency="CNY"),
     )
     first = service.settle(receipt, idempotency_key="rcpt-1")
@@ -302,7 +331,9 @@ def test_settle_over_reserved_rejected() -> None:
     service, tenant, root, profile = _governed(Decimal("0.050"))
     r = service.reserve(tenant, root, profile, 1_000, 0)  # 0.002
     receipt = UsageReceipt(
-        reservation_id=r.reservation_id, tenant_id=tenant, actual_tokens=1_000,
+        reservation_id=r.reservation_id,
+        tenant_id=tenant,
+        actual_tokens=1_000,
         actual_cost=Money(amount=Decimal("0.003"), currency="CNY"),
     )
     with pytest.raises(DomainError) as exc:
@@ -319,7 +350,9 @@ def test_settle_after_release_rejected() -> None:
     r = service.reserve(tenant, root, profile, 1_000, 0)
     service.release(r.reservation_id)
     receipt = UsageReceipt(
-        reservation_id=r.reservation_id, tenant_id=tenant, actual_tokens=10,
+        reservation_id=r.reservation_id,
+        tenant_id=tenant,
+        actual_tokens=10,
         actual_cost=Money(amount=Decimal("0.001"), currency="CNY"),
     )
     with pytest.raises(DomainError):
@@ -333,10 +366,14 @@ def test_release_after_settle_rejected() -> None:
     """
     service, tenant, root, profile = _governed(Decimal("0.050"))
     r = service.reserve(tenant, root, profile, 1_000, 0)
-    service.settle(UsageReceipt(
-        reservation_id=r.reservation_id, tenant_id=tenant, actual_tokens=100,
-        actual_cost=Money(amount=Decimal("0.001"), currency="CNY"),
-    ))
+    service.settle(
+        UsageReceipt(
+            reservation_id=r.reservation_id,
+            tenant_id=tenant,
+            actual_tokens=100,
+            actual_cost=Money(amount=Decimal("0.001"), currency="CNY"),
+        )
+    )
     with pytest.raises(DomainError):
         service.release(r.reservation_id)
 
@@ -365,8 +402,9 @@ def test_child_carve_beyond_parent_denied() -> None:
     service, tenant, root, profile = _governed(Decimal("0.020"))
     parent = service.reserve(tenant, root, profile, 1_000, 0)  # 0.002
     with pytest.raises(DomainError) as exc:
-        service.reserve(tenant, root, profile, 2_000, 0,
-                        parent_reservation_id=parent.reservation_id)
+        service.reserve(
+            tenant, root, profile, 2_000, 0, parent_reservation_id=parent.reservation_id
+        )
     assert exc.value.code == ErrorCode.QUOTA_EXCEEDED
 
 
@@ -377,8 +415,7 @@ def test_child_carve_parent_missing_denied() -> None:
     """
     service, tenant, root, profile = _governed(Decimal("0.020"))
     with pytest.raises(DomainError) as exc:
-        service.reserve(tenant, root, profile, 1_000, 0,
-                        parent_reservation_id=uuid4())
+        service.reserve(tenant, root, profile, 1_000, 0, parent_reservation_id=uuid4())
     assert exc.value.code == ErrorCode.QUOTA_EXCEEDED
 
 
@@ -389,13 +426,16 @@ def test_child_carve_parent_terminal_denied() -> None:
     """
     service, tenant, root, profile = _governed(Decimal("0.020"))
     parent = service.reserve(tenant, root, profile, 1_000, 0)  # 0.002
-    service.settle(UsageReceipt(
-        reservation_id=parent.reservation_id, tenant_id=tenant, actual_tokens=100,
-        actual_cost=Money(amount=Decimal("0.001"), currency="CNY"),
-    ))
+    service.settle(
+        UsageReceipt(
+            reservation_id=parent.reservation_id,
+            tenant_id=tenant,
+            actual_tokens=100,
+            actual_cost=Money(amount=Decimal("0.001"), currency="CNY"),
+        )
+    )
     with pytest.raises(DomainError):
-        service.reserve(tenant, root, profile, 400, 0,
-                        parent_reservation_id=parent.reservation_id)
+        service.reserve(tenant, root, profile, 400, 0, parent_reservation_id=parent.reservation_id)
 
 
 def test_child_carve_cross_currency_denied() -> None:
@@ -407,20 +447,33 @@ def test_child_carve_cross_currency_denied() -> None:
     profile = uuid4()
     usd_profile = uuid4()
     registry = PriceRegistry(clock)
-    registry.register(PriceRevision(
-        revision=1, model_profile_id=profile, currency="CNY",
-        input_per_1k=Decimal("0.002"), output_per_1k=Decimal("0.004"), effective_at=_NOW,
-    ))
-    registry.register(PriceRevision(
-        revision=1, model_profile_id=usd_profile, currency="USD",
-        input_per_1k=Decimal("0.002"), output_per_1k=Decimal("0.004"), effective_at=_NOW,
-    ))
+    registry.register(
+        PriceRevision(
+            revision=1,
+            model_profile_id=profile,
+            currency="CNY",
+            input_per_1k=Decimal("0.002"),
+            output_per_1k=Decimal("0.004"),
+            effective_at=_NOW,
+        )
+    )
+    registry.register(
+        PriceRevision(
+            revision=1,
+            model_profile_id=usd_profile,
+            currency="USD",
+            input_per_1k=Decimal("0.002"),
+            output_per_1k=Decimal("0.004"),
+            effective_at=_NOW,
+        )
+    )
     service = BudgetService(registry)
     tenant, root = uuid4(), uuid4()
     parent = service.reserve(tenant, root, profile, 1_000, 0)  # CNY 0.002
     with pytest.raises(DomainError) as exc:
-        service.reserve(tenant, root, usd_profile, 400, 0,
-                        parent_reservation_id=parent.reservation_id)
+        service.reserve(
+            tenant, root, usd_profile, 400, 0, parent_reservation_id=parent.reservation_id
+        )
     assert exc.value.code == ErrorCode.QUOTA_EXCEEDED
 
 
@@ -443,12 +496,17 @@ def test_price_expired_fail_closed() -> None:
     clock = FrozenClock(_NOW)
     profile = uuid4()
     registry = PriceRegistry(clock)
-    registry.register(PriceRevision(
-        revision=1, model_profile_id=profile, currency="CNY",
-        input_per_1k=Decimal("0.002"), output_per_1k=Decimal("0.004"),
-        effective_at=datetime(2026, 12, 23, 12, 0, tzinfo=UTC),
-        expires_at=datetime(2026, 12, 24, 0, 0, tzinfo=UTC),
-    ))
+    registry.register(
+        PriceRevision(
+            revision=1,
+            model_profile_id=profile,
+            currency="CNY",
+            input_per_1k=Decimal("0.002"),
+            output_per_1k=Decimal("0.004"),
+            effective_at=datetime(2026, 12, 23, 12, 0, tzinfo=UTC),
+            expires_at=datetime(2026, 12, 24, 0, 0, tzinfo=UTC),
+        )
+    )
     with pytest.raises(DomainError) as exc:
         registry.current(profile)
     assert exc.value.code == ErrorCode.PRICE_UNKNOWN
@@ -462,11 +520,16 @@ def test_price_not_effective_fail_closed() -> None:
     clock = FrozenClock(_NOW)
     profile = uuid4()
     registry = PriceRegistry(clock)
-    registry.register(PriceRevision(
-        revision=1, model_profile_id=profile, currency="CNY",
-        input_per_1k=Decimal("0.002"), output_per_1k=Decimal("0.004"),
-        effective_at=datetime(2026, 12, 25, 0, 0, tzinfo=UTC),
-    ))
+    registry.register(
+        PriceRevision(
+            revision=1,
+            model_profile_id=profile,
+            currency="CNY",
+            input_per_1k=Decimal("0.002"),
+            output_per_1k=Decimal("0.004"),
+            effective_at=datetime(2026, 12, 25, 0, 0, tzinfo=UTC),
+        )
+    )
     with pytest.raises(DomainError) as exc:
         registry.current(profile)
     assert exc.value.code == ErrorCode.PRICE_UNKNOWN
@@ -480,8 +543,11 @@ def test_sliding_window_recovery_frozen_clock() -> None:
     clock = FrozenClock(_NOW)
     limiter = SlidingWindowRateLimiter(clock)
     policy = QuotaPolicy(
-        tenant_id=uuid4(), max_root_budget=Money(amount=Decimal("1"), currency="CNY"),
-        max_calls_per_minute=2, max_concurrency=10, price_revision=1,
+        tenant_id=uuid4(),
+        max_root_budget=Money(amount=Decimal("1"), currency="CNY"),
+        max_calls_per_minute=2,
+        max_concurrency=10,
+        price_revision=1,
     )
     limiter.acquire(policy)
     limiter.acquire(policy)
@@ -526,8 +592,9 @@ def test_defect_cross_tenant_child_carve_rejected() -> None:
     parent_tenant, child_tenant = uuid4(), uuid4()
     parent = service.reserve(parent_tenant, uuid4(), profile, 1_000, 0)  # 0.002
     with pytest.raises(DomainError):
-        service.reserve(child_tenant, uuid4(), profile, 400, 0,
-                        parent_reservation_id=parent.reservation_id)
+        service.reserve(
+            child_tenant, uuid4(), profile, 400, 0, parent_reservation_id=parent.reservation_id
+        )
 
 
 def test_defect_project_level_budget_not_enforced() -> None:
@@ -540,21 +607,38 @@ def test_defect_project_level_budget_not_enforced() -> None:
     clock = FrozenClock(_NOW)
     tenant, project, root, profile = uuid4(), uuid4(), uuid4(), uuid4()
     registry = PriceRegistry(clock)
-    registry.register(PriceRevision(
-        revision=1, model_profile_id=profile, currency="CNY",
-        input_per_1k=Decimal("0.002"), output_per_1k=Decimal("0.004"), effective_at=_NOW,
-    ))
+    registry.register(
+        PriceRevision(
+            revision=1,
+            model_profile_id=profile,
+            currency="CNY",
+            input_per_1k=Decimal("0.002"),
+            output_per_1k=Decimal("0.004"),
+            effective_at=_NOW,
+        )
+    )
     governor = QuotaGovernor(clock)
-    governor.register(QuotaPolicy(
-        tenant_id=tenant, level=QuotaLevel.TENANT,
-        max_root_budget=Money(amount=Decimal("1.00"), currency="CNY"),
-        max_calls_per_minute=1000, max_concurrency=100, price_revision=1,
-    ))
-    governor.register(QuotaPolicy(
-        tenant_id=tenant, level=QuotaLevel.PROJECT, project_id=project,
-        max_root_budget=Money(amount=Decimal("0.010"), currency="CNY"),
-        max_calls_per_minute=1000, max_concurrency=100, price_revision=1,
-    ))
+    governor.register(
+        QuotaPolicy(
+            tenant_id=tenant,
+            level=QuotaLevel.TENANT,
+            max_root_budget=Money(amount=Decimal("1.00"), currency="CNY"),
+            max_calls_per_minute=1000,
+            max_concurrency=100,
+            price_revision=1,
+        )
+    )
+    governor.register(
+        QuotaPolicy(
+            tenant_id=tenant,
+            level=QuotaLevel.PROJECT,
+            project_id=project,
+            max_root_budget=Money(amount=Decimal("0.010"), currency="CNY"),
+            max_calls_per_minute=1000,
+            max_concurrency=100,
+            price_revision=1,
+        )
+    )
     service = BudgetService(registry, governor, clock)
     # 0.020 在租户预算内但超出项目预算 0.010，分层限额下应被拒绝。
     with pytest.raises(DomainError):

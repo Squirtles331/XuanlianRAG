@@ -5,6 +5,7 @@
 本文件覆盖 TC-016-POS/NEG 核心控制分支：治理前置、错误分类、回退
 （同空间/同授权域）、结构化校验、维度校验、成本记录、无 secret 日志。
 """
+
 import logging
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -52,8 +53,11 @@ def _prices():
     ):
         registry.register(
             PriceRevision(
-                revision=1, model_profile_id=profile_id, currency="CNY",
-                input_per_1k=Decimal("0.002"), output_per_1k=out,
+                revision=1,
+                model_profile_id=profile_id,
+                currency="CNY",
+                input_per_1k=Decimal("0.002"),
+                output_per_1k=out,
                 effective_at=NOW,
             )
         )
@@ -63,26 +67,45 @@ def _prices():
 def _profiles():
     """构造画像集：chat + embedding（A/B 同空间不同优先级）+ reranker。"""
     chat = ModelProfile(
-        profile_id=CHAT_PROFILE, kind=ModelKind.CHAT,
-        provider="openai", model="gpt-x", api_endpoint="https://llm.test/v1",
-        price_revision=1, data_level_ceiling=DataLevel.D2_INTERNAL,
+        profile_id=CHAT_PROFILE,
+        kind=ModelKind.CHAT,
+        provider="openai",
+        model="gpt-x",
+        api_endpoint="https://llm.test/v1",
+        price_revision=1,
+        data_level_ceiling=DataLevel.D2_INTERNAL,
         stream_supported=True,
     )
     embed_a = ModelProfile(
-        profile_id=EMBED_PROFILE, kind=ModelKind.EMBEDDING,
-        provider="openai", model="embed-a", api_endpoint="https://llm.test/v1",
-        embedding_space="space-v3", embedding_dimensions=4, max_batch_size=2,
-        price_revision=1, priority=50,
+        profile_id=EMBED_PROFILE,
+        kind=ModelKind.EMBEDDING,
+        provider="openai",
+        model="embed-a",
+        api_endpoint="https://llm.test/v1",
+        embedding_space="space-v3",
+        embedding_dimensions=4,
+        max_batch_size=2,
+        price_revision=1,
+        priority=50,
     )
     embed_b = ModelProfile(
-        profile_id=EMBED_FALLBACK, kind=ModelKind.EMBEDDING,
-        provider="openai", model="embed-b", api_endpoint="https://llm.test/v1",
-        embedding_space="space-v3", embedding_dimensions=4, max_batch_size=2,
-        price_revision=1, priority=90,
+        profile_id=EMBED_FALLBACK,
+        kind=ModelKind.EMBEDDING,
+        provider="openai",
+        model="embed-b",
+        api_endpoint="https://llm.test/v1",
+        embedding_space="space-v3",
+        embedding_dimensions=4,
+        max_batch_size=2,
+        price_revision=1,
+        priority=90,
     )
     rerank = ModelProfile(
-        profile_id=RERANK_PROFILE, kind=ModelKind.RERANKER,
-        provider="openai", model="rerank-x", api_endpoint="https://llm.test/v1",
+        profile_id=RERANK_PROFILE,
+        kind=ModelKind.RERANKER,
+        provider="openai",
+        model="rerank-x",
+        api_endpoint="https://llm.test/v1",
         price_revision=1,
     )
     return [embed_b, chat, embed_a, rerank]
@@ -99,12 +122,8 @@ def _policy_ok():
     policy = GatewayPolicyPort(
         egress_checker=lambda r, p: calls.__setitem__("egress", calls["egress"] + 1),
         budget_checker=lambda r, p: calls.__setitem__("budget", calls["budget"] + 1),
-        reserve=lambda r, p: lifecycle.__setitem__(
-            "reserve", lifecycle["reserve"] + 1
-        ),
-        settle=lambda r, p, res, resp: lifecycle.__setitem__(
-            "settle", lifecycle["settle"] + 1
-        ),
+        reserve=lambda r, p: lifecycle.__setitem__("reserve", lifecycle["reserve"] + 1),
+        settle=lambda r, p, res, resp: lifecycle.__setitem__("settle", lifecycle["settle"] + 1),
         release=lambda r, p, res: None,
         settle_pending=lambda r, p, res, reason: None,
     )
@@ -141,7 +160,10 @@ def _gateway(handler, policy=None, **kwargs):
         egress_guard=make_test_guard(),
     )
     return ModelGateway(
-        adapter, _profiles(), _prices(), policy or _policy_ok()[0],
+        adapter,
+        _profiles(),
+        _prices(),
+        policy or _policy_ok()[0],
         SecretProvider(lambda provider: "sk-test"),
         route_policy=_route_policy(_profiles()),
         egress_guard=make_test_guard(),
@@ -155,7 +177,9 @@ def _chat_request(**overrides):
     参数: overrides: 覆盖字段。
     """
     base = dict(
-        tenant_id=TENANT, profile_id=CHAT_PROFILE, kind=ModelKind.CHAT,
+        tenant_id=TENANT,
+        profile_id=CHAT_PROFILE,
+        kind=ModelKind.CHAT,
         agent_ref=AGENT,
         payload={"messages": [{"role": "user", "content": "诊断帮助"}]},
         data_level=DataLevel.D2_INTERNAL,
@@ -169,8 +193,9 @@ def _chat_payload(content='{"diagnosis": "ok"}'):
     return {
         "id": "cmpl-123",
         "model": "gpt-x",
-        "choices": [{"message": {"role": "assistant", "content": content},
-                     "finish_reason": "stop"}],
+        "choices": [
+            {"message": {"role": "assistant", "content": content}, "finish_reason": "stop"}
+        ],
         "usage": {"prompt_tokens": 1000, "completion_tokens": 500},
     }
 
@@ -269,9 +294,7 @@ def test_structured_output_schema_failure() -> None:
         json_schema={"required": ["diagnosis", "severity"]},
     )
     with pytest.raises(DomainError) as exc:
-        _gateway(
-            lambda request_: httpx.Response(200, json=_chat_payload())
-        ).invoke(request)
+        _gateway(lambda request_: httpx.Response(200, json=_chat_payload())).invoke(request)
     assert exc.value.code.value == "MODEL_SCHEMA_INVALID"
 
 
@@ -286,8 +309,11 @@ def test_embedding_dimension_mismatch_refused() -> None:
         "usage": {"prompt_tokens": 10},
     }
     request = ModelRequest(
-        tenant_id=TENANT, profile_id=EMBED_PROFILE, kind=ModelKind.EMBEDDING,
-        agent_ref=AGENT, payload={"input": ["文本"]},
+        tenant_id=TENANT,
+        profile_id=EMBED_PROFILE,
+        kind=ModelKind.EMBEDDING,
+        agent_ref=AGENT,
+        payload={"input": ["文本"]},
     )
     with pytest.raises(DomainError) as exc:
         _gateway(lambda request_: httpx.Response(200, json=bad)).invoke(request)
@@ -315,8 +341,11 @@ def test_embedding_fallback_same_space_only() -> None:
         )
 
     request = ModelRequest(
-        tenant_id=TENANT, profile_id=EMBED_PROFILE, kind=ModelKind.EMBEDDING,
-        agent_ref=AGENT, payload={"input": ["文本"]},
+        tenant_id=TENANT,
+        profile_id=EMBED_PROFILE,
+        kind=ModelKind.EMBEDDING,
+        agent_ref=AGENT,
+        payload={"input": ["文本"]},
     )
     response = _gateway(handler).invoke(request)
     assert response.model == "embed-b"
@@ -335,8 +364,11 @@ def test_reranker_scores_normalized() -> None:
         "results": [{"index": 0, "score": 0.9}, {"index": 1, "score": 0.4}],
     }
     request = ModelRequest(
-        tenant_id=TENANT, profile_id=RERANK_PROFILE, kind=ModelKind.RERANKER,
-        agent_ref=AGENT, payload={"query": "q", "documents": ["a", "b"]},
+        tenant_id=TENANT,
+        profile_id=RERANK_PROFILE,
+        kind=ModelKind.RERANKER,
+        agent_ref=AGENT,
+        payload={"query": "q", "documents": ["a", "b"]},
     )
     response = _gateway(lambda request_: httpx.Response(200, json=ok)).invoke(request)
     assert response.scores == [0.9, 0.4]
@@ -352,8 +384,11 @@ def test_reranker_index_out_of_range_refused() -> None:
         "results": [{"index": 0, "score": 0.9}, {"index": 2, "score": 0.4}],
     }
     request = ModelRequest(
-        tenant_id=TENANT, profile_id=RERANK_PROFILE, kind=ModelKind.RERANKER,
-        agent_ref=AGENT, payload={"query": "q", "documents": ["a", "b"]},
+        tenant_id=TENANT,
+        profile_id=RERANK_PROFILE,
+        kind=ModelKind.RERANKER,
+        agent_ref=AGENT,
+        payload={"query": "q", "documents": ["a", "b"]},
     )
     with pytest.raises(DomainError) as exc:
         _gateway(lambda request_: httpx.Response(200, json=bad)).invoke(request)
@@ -387,9 +422,7 @@ def test_empty_response_diagnosed() -> None:
         "usage": {"prompt_tokens": 10, "completion_tokens": 0},
     }
     with pytest.raises(DomainError) as exc:
-        _gateway(lambda request_: httpx.Response(200, json=empty)).invoke(
-            _chat_request()
-        )
+        _gateway(lambda request_: httpx.Response(200, json=empty)).invoke(_chat_request())
     assert exc.value.code.value == "MODEL_SCHEMA_INVALID"
 
 
@@ -405,16 +438,15 @@ def test_input_over_window_rejected_before_call() -> None:
         return httpx.Response(200, json=_chat_payload())
 
     gateway = _gateway(handler)
-    tiny = _profiles()[1].model_copy(
-        update={"max_input_tokens": 2, "hard_max_input_tokens": 2}
-    )
+    tiny = _profiles()[1].model_copy(update={"max_input_tokens": 2, "hard_max_input_tokens": 2})
     profiles = [tiny] + [p for p in _profiles() if p.profile_id != CHAT_PROFILE]
     transport = httpx.MockTransport(handler)
-    adapter = HttpxProviderAdapter(
-        SecretProvider(lambda provider: "sk-test"), transport=transport
-    )
+    adapter = HttpxProviderAdapter(SecretProvider(lambda provider: "sk-test"), transport=transport)
     gateway = ModelGateway(
-        adapter, profiles, _prices(), _policy_ok()[0],
+        adapter,
+        profiles,
+        _prices(),
+        _policy_ok()[0],
         SecretProvider(lambda provider: "sk-test"),
         route_policy=_route_policy(profiles),
         egress_guard=make_test_guard(),
@@ -437,8 +469,7 @@ def test_output_over_cap_rejected_before_call() -> None:
         return httpx.Response(200, json=_chat_payload())
 
     request = _chat_request(
-        payload={"messages": [{"role": "user", "content": "诊断帮助"}],
-                 "max_tokens": 4097},
+        payload={"messages": [{"role": "user", "content": "诊断帮助"}], "max_tokens": 4097},
     )
     with pytest.raises(DomainError) as exc:
         _gateway(handler).invoke(request)
@@ -487,8 +518,11 @@ def test_embedding_batch_over_limit_rejected() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     request = ModelRequest(
-        tenant_id=TENANT, profile_id=EMBED_PROFILE, kind=ModelKind.EMBEDDING,
-        agent_ref=AGENT, payload={"input": ["a", "b", "c"]},
+        tenant_id=TENANT,
+        profile_id=EMBED_PROFILE,
+        kind=ModelKind.EMBEDDING,
+        agent_ref=AGENT,
+        payload={"input": ["a", "b", "c"]},
     )
     with pytest.raises(DomainError) as exc:
         _gateway(lambda request_: httpx.Response(200, json={})).invoke(request)
@@ -507,11 +541,12 @@ def test_missing_secret_fail_closed() -> None:
         return httpx.Response(200, json=_chat_payload())
 
     transport = httpx.MockTransport(handler)
-    adapter = HttpxProviderAdapter(
-        SecretProvider(lambda ref: None), transport=transport
-    )
+    adapter = HttpxProviderAdapter(SecretProvider(lambda ref: None), transport=transport)
     gateway = ModelGateway(
-        adapter, _profiles(), _prices(), _policy_ok()[0],
+        adapter,
+        _profiles(),
+        _prices(),
+        _policy_ok()[0],
         SecretProvider(lambda ref: None),
         route_policy=_route_policy(_profiles()),
         egress_guard=make_test_guard(),
@@ -529,9 +564,10 @@ def test_payload_api_key_rejected_at_model() -> None:
     """
     with pytest.raises(ValueError):
         ModelRequest(
-            tenant_id=TENANT, profile_id=CHAT_PROFILE, kind=ModelKind.CHAT,
-            payload={"messages": [{"role": "user", "content": "hi"}],
-                     "api_key": "sk-test"},
+            tenant_id=TENANT,
+            profile_id=CHAT_PROFILE,
+            kind=ModelKind.CHAT,
+            payload={"messages": [{"role": "user", "content": "hi"}], "api_key": "sk-test"},
         )
 
 
@@ -541,8 +577,11 @@ def test_request_kind_mismatch_refused() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     request = ModelRequest(
-        tenant_id=TENANT, profile_id=CHAT_PROFILE, kind=ModelKind.EMBEDDING,
-        agent_ref=AGENT, payload={"input": ["x"]},
+        tenant_id=TENANT,
+        profile_id=CHAT_PROFILE,
+        kind=ModelKind.EMBEDDING,
+        agent_ref=AGENT,
+        payload={"input": ["x"]},
     )
     with pytest.raises(DomainError) as exc:
         _gateway(lambda request_: httpx.Response(200, json={})).invoke(request)
@@ -605,9 +644,7 @@ def test_lifecycle_hooks_missing_fail_closed() -> None:
         calls["n"] += 1
         return httpx.Response(200, json=_chat_payload())
 
-    policy = GatewayPolicyPort(
-        egress_checker=lambda r, p: None, budget_checker=lambda r, p: None
-    )
+    policy = GatewayPolicyPort(egress_checker=lambda r, p: None, budget_checker=lambda r, p: None)
     gateway = _gateway(handler, policy)
     with pytest.raises(DomainError) as exc:
         gateway.invoke(_chat_request())
@@ -640,15 +677,11 @@ def test_route_failure_audited() -> None:
             details=details,
         ),
     )
-    gateway = _gateway(
-        lambda request: httpx.Response(200, json=_chat_payload()), policy
-    )
+    gateway = _gateway(lambda request: httpx.Response(200, json=_chat_payload()), policy)
     with pytest.raises(DomainError) as exc:
         gateway.invoke(_chat_request(agent_ref="unregistered-agent"))
     assert exc.value.code.value == ErrorCode.ACL_DENIED.value
-    assert any(
-        e.action == "model_gateway.route" and not e.allowed for e in audit.events()
-    )
+    assert any(e.action == "model_gateway.route" and not e.allowed for e in audit.events())
 
 
 def test_chain_resolve_failure_falls_back() -> None:
@@ -661,9 +694,7 @@ def test_chain_resolve_failure_falls_back() -> None:
 
     principal = uuid4()
     primary = make_chat_profile(priority=50)
-    fallback = make_chat_profile(
-        priority=90, provider_ref="openai-2", model="gpt-fallback"
-    )
+    fallback = make_chat_profile(priority=90, provider_ref="openai-2", model="gpt-fallback")
     calls = {"models": []}
 
     def handler(request):
@@ -671,32 +702,42 @@ def test_chain_resolve_failure_falls_back() -> None:
 
         body = json.loads(request.content.decode())
         calls["models"].append(body.get("model"))
-        return httpx.Response(200, json={
-            "id": "cmpl-fb",
-            "model": "gpt-fallback",
-            "choices": [{"message": {"role": "assistant", "content": "回退答复"}}],
-            "usage": {"prompt_tokens": 10, "completion_tokens": 5},
-        })
+        return httpx.Response(
+            200,
+            json={
+                "id": "cmpl-fb",
+                "model": "gpt-fallback",
+                "choices": [{"message": {"role": "assistant", "content": "回退答复"}}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 5},
+            },
+        )
 
     gateway, _, audit, _, _ = build_rich_stack(
-        [primary, fallback], [make_grant(TENANT, principal)], handler,
-        tenant_id=TENANT, principal_id=principal,
+        [primary, fallback],
+        [make_grant(TENANT, principal)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=principal,
     )
     # 停用主画像提供商（resolve 失败路径；fallback 提供商键不同不受影响）。
-    gateway._catalog._providers["openai"] = gateway._catalog._providers[
-        "openai"
-    ].model_copy(update={"enabled": False})
-    response = gateway.invoke(ModelRequest(
-        tenant_id=TENANT, principal_id=principal, profile_id=primary.profile_id,
-        kind=ModelKind.CHAT, agent_ref="agent-wp016",
-        payload={"messages": [{"role": "user", "content": "诊断帮助"}]},
-        data_level=DataLevel.D2_INTERNAL, purpose="qa",
-    ))
+    gateway._catalog._providers["openai"] = gateway._catalog._providers["openai"].model_copy(
+        update={"enabled": False}
+    )
+    response = gateway.invoke(
+        ModelRequest(
+            tenant_id=TENANT,
+            principal_id=principal,
+            profile_id=primary.profile_id,
+            kind=ModelKind.CHAT,
+            agent_ref="agent-wp016",
+            payload={"messages": [{"role": "user", "content": "诊断帮助"}]},
+            data_level=DataLevel.D2_INTERNAL,
+            purpose="qa",
+        )
+    )
     assert response.model == "gpt-fallback"
     assert calls["models"] == ["gpt-fallback"]
-    assert any(
-        e.action == "model_gateway.catalog" and not e.allowed for e in audit.events()
-    )
+    assert any(e.action == "model_gateway.catalog" and not e.allowed for e in audit.events())
 
 
 def test_intermediate_retry_attempts_recorded() -> None:

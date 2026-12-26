@@ -10,6 +10,7 @@ AuditWriter + M02 BudgetService 内存账本，MockTransport 无任何外网）�
 - 必须重排时失败阻塞（不返回假分数）；可选重排受控降级显式标记 rrf；
 - 全部外部不可用时绝不回落本地模型/伪造向量或分数。
 """
+
 import json
 import logging
 import math
@@ -58,9 +59,7 @@ _KEY = "sk-wp017-security-secret"
 
 def _guard() -> OutboundGuard:
     """构造离线出站守卫（仅 llm.test 解析为公网地址，无真实网络/DNS）。"""
-    return OutboundGuard(
-        resolver=lambda host: ["93.184.216.34"] if host == "llm.test" else []
-    )
+    return OutboundGuard(resolver=lambda host: ["93.184.216.34"] if host == "llm.test" else [])
 
 
 def _embedding_profile(
@@ -170,9 +169,7 @@ def _rich_stack(
             ),
         )
         registry.register(
-            ProviderEndpoint(
-                ref=f"ep:{key}", base_url=profile.api_endpoint, region="cn-east"
-            )
+            ProviderEndpoint(ref=f"ep:{key}", base_url=profile.api_endpoint, region="cn-east")
         )
     prices = PriceRegistry(FrozenClock(NOW))
     for profile in profiles:
@@ -269,9 +266,7 @@ def test_wp017_logs_errors_and_audit_contain_no_secret_or_raw_text(caplog) -> No
     profile = _embedding_profile()
     gateway, _, audit, _ = _rich_stack(
         [profile],
-        lambda request: httpx.Response(
-            200, json=_embed_ok(usage={"prompt_tokens": 9})
-        ),
+        lambda request: httpx.Response(200, json=_embed_ok(usage={"prompt_tokens": 9})),
     )
     response = gateway.invoke(_request(profile, {"input": [sentinel]}))
     assert response.cost is not None
@@ -292,9 +287,7 @@ def test_wp017_logs_errors_and_audit_contain_no_secret_or_raw_text(caplog) -> No
     # 失败路径（维度不符）：异常结构、审计同样不泄原文/secret。
     bad_gateway, bad_budget, bad_audit, _ = _rich_stack(
         [profile],
-        lambda request: httpx.Response(
-            200, json=_embed_ok(vector=[0.1, 0.2, 0.3])
-        ),
+        lambda request: httpx.Response(200, json=_embed_ok(vector=[0.1, 0.2, 0.3])),
     )
     with pytest.raises(DomainError) as exc:
         bad_gateway.invoke(_request(profile, {"input": [sentinel]}))
@@ -333,9 +326,7 @@ def test_wp017_egress_denied_zero_transport_zero_reservation() -> None:
             gateway.invoke(_request(profile, payload))
         assert exc.value.code == ErrorCode.EGRESS_DENIED
         assert calls == [] and _states(budget) == []
-        assert any(
-            e.action == "model_gateway.invoke" and not e.allowed for e in audit.events()
-        )
+        assert any(e.action == "model_gateway.invoke" and not e.allowed for e in audit.events())
 
 
 def test_wp017_embedding_cross_space_candidates_never_called_or_fabricated() -> None:
@@ -346,9 +337,7 @@ def test_wp017_embedding_cross_space_candidates_never_called_or_fabricated() -> 
     primary = _embedding_profile(space="space-a", model="embed-a", priority=0)
     cross_space = _embedding_profile(space="space-b", model="embed-c", priority=1)
     cross_dim = _embedding_profile(space="space-a", dims=8, model="embed-d", priority=2)
-    cross_metric = _embedding_profile(
-        space="space-a", metric="dot", model="embed-e", priority=3
-    )
+    cross_metric = _embedding_profile(space="space-a", metric="dot", model="embed-e", priority=3)
 
     def down(request: httpx.Request) -> httpx.Response:
         return httpx.Response(500, json={"error": "down"})
@@ -363,9 +352,7 @@ def test_wp017_embedding_cross_space_candidates_never_called_or_fabricated() -> 
     assert _states(budget) == ["released"]
     # 没有任何向量/假成功返回；回退审计未发生（无兼容候选）。
     assert not any(e.action == "model_gateway.fallback" for e in audit.events())
-    assert not any(
-        e.action == "model_gateway.invoke" and e.allowed for e in audit.events()
-    )
+    assert not any(e.action == "model_gateway.invoke" and e.allowed for e in audit.events())
 
 
 def test_wp017_embedding_same_space_fallback_records_space_and_settles() -> None:
@@ -380,13 +367,9 @@ def test_wp017_embedding_same_space_fallback_records_space_and_settles() -> None
         model = json.loads(request.content)["model"]
         if model == "embed-a":
             return httpx.Response(500, json={"error": "down"})
-        return httpx.Response(
-            200, json=_embed_ok(body_model="embed-b", usage={"prompt_tokens": 4})
-        )
+        return httpx.Response(200, json=_embed_ok(body_model="embed-b", usage={"prompt_tokens": 4}))
 
-    gateway, budget, audit, calls = _rich_stack(
-        [primary, same], handler, max_retries=0
-    )
+    gateway, budget, audit, calls = _rich_stack([primary, same], handler, max_retries=0)
     response = gateway.invoke(_request(primary, {"input": ["文本"]}))
     assert [json.loads(r.content)["model"] for r in calls] == ["embed-a", "embed-b"]
     assert response.model == "embed-b"
@@ -424,12 +407,8 @@ def test_wp017_401_no_retry_and_429_retry_bounded_for_embedding_and_rerank() -> 
     def handler_429(request: httpx.Request) -> httpx.Response:
         counters["n"] += 1
         if counters["n"] == 1:
-            return httpx.Response(
-                429, headers={"Retry-After": "0"}, json={"error": "rate"}
-            )
-        return httpx.Response(
-            200, json=_embed_ok(usage={"prompt_tokens": 3})
-        )
+            return httpx.Response(429, headers={"Retry-After": "0"}, json={"error": "rate"})
+        return httpx.Response(200, json=_embed_ok(usage={"prompt_tokens": 3}))
 
     gateway, budget, _, calls = _rich_stack([profile], handler_429, max_retries=1)
     response = gateway.invoke(_request(profile, {"input": ["文本"]}))
@@ -441,9 +420,7 @@ def test_wp017_401_no_retry_and_429_retry_bounded_for_embedding_and_rerank() -> 
     # 429 持续（max_retries=1）：有限重试耗尽 → RATE_LIMIT，预留释放。
     always_gateway, always_budget, _, always_calls = _rich_stack(
         [profile],
-        lambda request: httpx.Response(
-            429, headers={"Retry-After": "0"}, json={"error": "rate"}
-        ),
+        lambda request: httpx.Response(429, headers={"Retry-After": "0"}, json={"error": "rate"}),
         max_retries=1,
     )
     with pytest.raises(DomainError) as exc2:
@@ -511,9 +488,7 @@ def test_wp017_rerank_required_blocks_optional_rrf_degrades_marked() -> None:
     gateway, budget, audit, _ = _rich_stack([profile], down, max_retries=0)
     request = _request(profile, {"query": "q", "documents": ["a", "b"]})
     with pytest.raises(DomainError) as exc:
-        gateway.rerank_with_degradation(
-            request, rrf_scores=[0.4, 0.2], rerank_required=True
-        )
+        gateway.rerank_with_degradation(request, rrf_scores=[0.4, 0.2], rerank_required=True)
     assert exc.value.code == ErrorCode.PROVIDER_UNAVAILABLE
     assert _states(budget) == ["released"]
     actions = [e.action for e in audit.events()]
@@ -551,9 +526,7 @@ def test_wp017_rerank_required_blocks_optional_rrf_degrades_marked() -> None:
         ),
     )
     with pytest.raises(DomainError) as exc_dup:
-        dup_gateway.invoke(
-            _request(profile, {"query": "q", "documents": ["a", "b"]})
-        )
+        dup_gateway.invoke(_request(profile, {"query": "q", "documents": ["a", "b"]}))
     assert exc_dup.value.code == ErrorCode.MODEL_SCHEMA_INVALID
     assert _states(dup_budget) == ["released"]
     invokes = [e for e in dup_audit.events() if e.action == "model_gateway.invoke"]
@@ -568,18 +541,14 @@ def test_wp017_cancel_maps_to_pending_no_fake_zero_cost() -> None:
     profile = _embedding_profile()
     gateway, budget, audit, calls = _rich_stack(
         [profile],
-        lambda request: httpx.Response(
-            200, json=_embed_ok(usage={"prompt_tokens": 3})
-        ),
+        lambda request: httpx.Response(200, json=_embed_ok(usage={"prompt_tokens": 3})),
     )
     with pytest.raises(DomainError) as exc:
         gateway.invoke(_request(profile, {"input": ["文本"]}), should_cancel=lambda: True)
     assert exc.value.code == ErrorCode.EFFECT_UNKNOWN
     assert calls == []
     assert _states(budget) == ["pending"]
-    assert any(
-        e.action == "model_gateway.invoke" and not e.allowed for e in audit.events()
-    )
+    assert any(e.action == "model_gateway.invoke" and not e.allowed for e in audit.events())
 
 
 def test_wp017_request_cannot_carry_secret_or_model_override() -> None:

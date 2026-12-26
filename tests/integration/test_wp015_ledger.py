@@ -7,6 +7,7 @@
   （pending）绝不伪造零。
 - 子任务预算从父预留划拨（聚合账本 reserved 不新增，父子合计不超根预算）。
 """
+
 import os
 import threading
 from datetime import UTC, datetime
@@ -60,8 +61,11 @@ def _registry(profile_id: UUID) -> PriceRegistry:
     registry = PriceRegistry(FrozenClock(NOW))
     registry.register(
         PriceRevision(
-            revision=1, model_profile_id=profile_id, currency="CNY",
-            input_per_1k=Decimal("0.002"), output_per_1k=Decimal("0.004"),
+            revision=1,
+            model_profile_id=profile_id,
+            currency="CNY",
+            input_per_1k=Decimal("0.002"),
+            output_per_1k=Decimal("0.004"),
             effective_at=NOW,
         )
     )
@@ -75,9 +79,7 @@ def test_atomic_concurrent_reserve_no_overrun() -> None:
     """
     repo = _repo()
     tenant, root = uuid4(), uuid4()
-    assert repo.create_root(
-        tenant, root, Money(amount=Decimal("100"), currency="CNY")
-    )
+    assert repo.create_root(tenant, root, Money(amount=Decimal("100"), currency="CNY"))
     results: list[bool] = []
     lock = threading.Lock()
 
@@ -162,7 +164,11 @@ def test_pg_service_child_carve_and_settle_balance() -> None:
     service = PgBudgetService(repo, _registry(profile), FrozenClock(NOW))
     parent = service.reserve(tenant, root, profile, 10_000, 0)  # 0.020
     child = service.reserve(
-        tenant, root, profile, 4_000, 0,
+        tenant,
+        root,
+        profile,
+        4_000,
+        0,
         parent_reservation_id=parent.reservation_id,
     )
     assert child.reserved.amount == Decimal("0.008")
@@ -171,7 +177,8 @@ def test_pg_service_child_carve_and_settle_balance() -> None:
     assert bal.reserved_minor == 20_000
     # 子任务按实际 0.004 结算：释放未用，reserved→0.012，spent=0.004。
     receipt = UsageReceipt(
-        reservation_id=child.reservation_id, tenant_id=tenant,
+        reservation_id=child.reservation_id,
+        tenant_id=tenant,
         actual_tokens=2_000,
         actual_cost=Money(amount=Decimal("0.004"), currency="CNY"),
     )
@@ -194,7 +201,8 @@ def test_pg_service_duplicate_receipt_no_double_charge() -> None:
     service = PgBudgetService(repo, _registry(profile), FrozenClock(NOW))
     reservation = service.reserve(tenant, root, profile, 10_000, 0)  # 0.020
     receipt = UsageReceipt(
-        reservation_id=reservation.reservation_id, tenant_id=tenant,
+        reservation_id=reservation.reservation_id,
+        tenant_id=tenant,
         actual_tokens=5_000,
         actual_cost=Money(amount=Decimal("0.010"), currency="CNY"),
     )
@@ -256,10 +264,14 @@ def test_crash_consistency_reserve_no_partial_commit() -> None:
     with repo.transaction() as conn:
         repo.insert_reservation(
             BudgetReservation(
-                reservation_id=collision, tenant_id=tenant, root_run_id=root,
+                reservation_id=collision,
+                tenant_id=tenant,
+                root_run_id=root,
                 model_profile_id=profile,
                 reserved=Money(amount=Decimal("0"), currency="CNY"),
-                worst_case_tokens=0, call_count=1, price_revision=1,
+                worst_case_tokens=0,
+                call_count=1,
+                price_revision=1,
             ),
             repo.ledger_id(tenant, root, conn=conn),
             conn=conn,
@@ -310,11 +322,10 @@ def test_crash_consistency_settle_no_partial_commit() -> None:
                     c.execute(sa.text("SELECT 1/0"))
             return True  # 不可达
 
-    failing = PgBudgetService(
-        _FailingStatusRepo(engine), _registry(profile), FrozenClock(NOW)
-    )
+    failing = PgBudgetService(_FailingStatusRepo(engine), _registry(profile), FrozenClock(NOW))
     receipt = UsageReceipt(
-        reservation_id=reservation.reservation_id, tenant_id=tenant,
+        reservation_id=reservation.reservation_id,
+        tenant_id=tenant,
         actual_tokens=5_000,
         actual_cost=Money(amount=Decimal("0.010"), currency="CNY"),
     )

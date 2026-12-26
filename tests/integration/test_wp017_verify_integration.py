@@ -11,6 +11,7 @@ ModelGateway 验证：真实 HTTP I/O、协议/路径、维度/索引/空间回�
 每个用例使用独立 uuid4 tenant/root_run；不清理/不删除既有数据，不触达真实
 外网或商业 provider（本地 HTTP 仅测试 fixture），因此不代表 TC-017-MODEL-1。
 """
+
 import json
 import os
 import threading
@@ -103,9 +104,7 @@ class _LocalServer:
                 body = json.loads(raw_body)
                 outer.calls.append({"path": self.path, "body": body})
                 status, payload, headers = outer.responder(body, len(outer.calls))
-                raw = json.dumps(
-                    payload, allow_nan=True, ensure_ascii=False
-                ).encode("utf-8")
+                raw = json.dumps(payload, allow_nan=True, ensure_ascii=False).encode("utf-8")
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(raw)))
@@ -118,9 +117,7 @@ class _LocalServer:
                 """静默访问日志（避免测试输出噪声）。"""
 
         self.server = HTTPServer(("127.0.0.1", 0), _Handler)
-        self.thread = threading.Thread(
-            target=self.server.serve_forever, daemon=True
-        )
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         self.base_url = f"http://127.0.0.1:{self.server.server_address[1]}/v1"
 
@@ -229,9 +226,7 @@ def _build_stack(
     engine = _engine()
     repo = BudgetLedgerRepository(engine)
     tenant, principal, root = uuid4(), uuid4(), uuid4()
-    assert repo.create_root(
-        tenant, root, Money(amount=Decimal("1"), currency="CNY")
-    )
+    assert repo.create_root(tenant, root, Money(amount=Decimal("1"), currency="CNY"))
     guard = OutboundGuard(allow_insecure_loopback=True)
     registry = EndpointRegistry(guard=guard)
     catalog = ProviderCatalog(registry=registry)
@@ -255,9 +250,7 @@ def _build_stack(
             ),
         )
         registry.register(
-            ProviderEndpoint(
-                ref=f"ep:{key}", base_url=profile.api_endpoint, region="cn-east"
-            )
+            ProviderEndpoint(ref=f"ep:{key}", base_url=profile.api_endpoint, region="cn-east")
         )
     prices = PriceRegistry(FrozenClock(NOW))
     overrides = price_overrides or {}
@@ -373,30 +366,38 @@ def _request(stack: _Stack, profile: ModelProfile, payload: dict) -> ModelReques
 def _reservations(stack: _Stack) -> list[dict]:
     """回查本用例根任务的权威 budget_reservation 行（创建顺序）。"""
     with stack.engine.connect() as conn:
-        rows = conn.execute(
-            sa.text(
-                "SELECT id, status, reserved_minor, price_revision,"
-                " worst_case_tokens, parent_reservation_id, model_profile_id"
-                " FROM budget_reservation WHERE tenant_id = :t AND root_run_id = :r"
-                " ORDER BY created_at, id"
-            ),
-            {"t": stack.tenant, "r": stack.root_run},
-        ).mappings().all()
+        rows = (
+            conn.execute(
+                sa.text(
+                    "SELECT id, status, reserved_minor, price_revision,"
+                    " worst_case_tokens, parent_reservation_id, model_profile_id"
+                    " FROM budget_reservation WHERE tenant_id = :t AND root_run_id = :r"
+                    " ORDER BY created_at, id"
+                ),
+                {"t": stack.tenant, "r": stack.root_run},
+            )
+            .mappings()
+            .all()
+        )
     return [dict(row) for row in rows]
 
 
 def _receipts(stack: _Stack) -> list[dict]:
     """回查本租户 authoritative usage_receipt 行（金额/币种/状态/幂等键）。"""
     with stack.engine.connect() as conn:
-        rows = conn.execute(
-            sa.text(
-                "SELECT r.id, r.ledger_id, r.actual_minor, r.currency, r.status,"
-                " r.idempotency_key"
-                " FROM usage_receipt r"
-                " WHERE r.tenant_id = :t ORDER BY r.created_at, r.id"
-            ),
-            {"t": stack.tenant},
-        ).mappings().all()
+        rows = (
+            conn.execute(
+                sa.text(
+                    "SELECT r.id, r.ledger_id, r.actual_minor, r.currency, r.status,"
+                    " r.idempotency_key"
+                    " FROM usage_receipt r"
+                    " WHERE r.tenant_id = :t ORDER BY r.created_at, r.id"
+                ),
+                {"t": stack.tenant},
+            )
+            .mappings()
+            .all()
+        )
     return [dict(row) for row in rows]
 
 
@@ -441,14 +442,12 @@ def test_tc017_integration_2_embedding_batch_real_http_pg_settle_cost() -> None:
     usage_receipt(actual 60 minor, settled)、账本余额守恒；审计含向量空间
     meta 且不含原文/secret。
     """
+
     def responder(body: dict, call_no: int) -> Reply:
         """倒序返回 3 条向量（index 与向量内容一致）与 usage=30 tokens。"""
         inputs = body["input"]
         count = len(inputs)
-        data = [
-            {"index": i, "embedding": [float(i + 1)] * 4}
-            for i in reversed(range(count))
-        ]
+        data = [{"index": i, "embedding": [float(i + 1)] * 4} for i in reversed(range(count))]
         return (
             200,
             {"model": body.get("model"), "data": data, "usage": {"prompt_tokens": 30}},
@@ -510,9 +509,7 @@ def test_tc017_integration_2_embedding_batch_real_http_pg_settle_cost() -> None:
         assert details["vector_space"]["metric"] == "cosine"
         assert details["price_revision"] == 1
         assert details["usage_source"] == "provider"
-        dumped = json.dumps(
-            [e.model_dump() for e in events], ensure_ascii=False, default=str
-        )
+        dumped = json.dumps([e.model_dump() for e in events], ensure_ascii=False, default=str)
         assert RAW_SENTINEL not in dumped and "乙" not in dumped
         assert _KEY not in dumped
     finally:
@@ -560,6 +557,7 @@ def test_tc017_integration_2_embedding_estimated_usage_settled_nonzero_pg() -> N
     "abcd" 估算 1 token → 费用 0.000002 CNY = 2 minor；PG receipt actual_minor
     必须为 2（不是 0），usage_source=estimated 进入响应与成功审计。
     """
+
     def responder(body: dict, call_no: int) -> Reply:
         """不返回 usage 的合法 Embedding 响应。"""
         return (
@@ -575,9 +573,7 @@ def test_tc017_integration_2_embedding_estimated_usage_settled_nonzero_pg() -> N
     try:
         profile = _embedding_profile(server.base_url)
         stack = _build_stack([profile])
-        response = stack.gateway.invoke(
-            _request(stack, profile, {"input": "abcd"})
-        )
+        response = stack.gateway.invoke(_request(stack, profile, {"input": "abcd"}))
 
         assert response.usage_source == "estimated"
         assert response.input_tokens == 1 and response.output_tokens == 0
@@ -592,9 +588,7 @@ def test_tc017_integration_2_embedding_estimated_usage_settled_nonzero_pg() -> N
             "reserved": 0,
             "spent": 2,
         }
-        invokes = [
-            e for e in stack.audit.events() if e.action == "model_gateway.invoke"
-        ]
+        invokes = [e for e in stack.audit.events() if e.action == "model_gateway.invoke"]
         assert invokes[-1].allowed is True
         assert (invokes[-1].details or {})["usage_source"] == "estimated"
     finally:
@@ -608,6 +602,7 @@ def test_tc017_integration_2_429_retry_attempt_ledger_and_settle_once_pg() -> No
     join usage_reconciliation：ordinal=1、outcome=rate_limit、status=abandoned、
     repair_key=attempt:<reservation_id>:1；结算恰 1 回执 20 minor。
     """
+
     def responder(body: dict, call_no: int) -> Reply:
         """首次 429 带 Retry-After=0，其后返回合法带 usage 响应。"""
         if call_no == 1:
@@ -647,17 +642,21 @@ def test_tc017_integration_2_429_retry_attempt_ledger_and_settle_once_pg() -> No
             "spent": 20,
         }
         with stack.engine.connect() as conn:
-            joined = conn.execute(
-                sa.text(
-                    "SELECT a.ordinal, a.outcome, r.status AS recon_status,"
-                    " r.repair_key, r.tenant_id AS recon_tenant,"
-                    " r.reservation_id AS recon_reservation_id"
-                    " FROM budget_attempt a JOIN usage_reconciliation r"
-                    " ON r.id = a.reconciliation_id"
-                    " WHERE a.tenant_id = :t ORDER BY a.ordinal"
-                ),
-                {"t": stack.tenant},
-            ).mappings().all()
+            joined = (
+                conn.execute(
+                    sa.text(
+                        "SELECT a.ordinal, a.outcome, r.status AS recon_status,"
+                        " r.repair_key, r.tenant_id AS recon_tenant,"
+                        " r.reservation_id AS recon_reservation_id"
+                        " FROM budget_attempt a JOIN usage_reconciliation r"
+                        " ON r.id = a.reconciliation_id"
+                        " WHERE a.tenant_id = :t ORDER BY a.ordinal"
+                    ),
+                    {"t": stack.tenant},
+                )
+                .mappings()
+                .all()
+            )
         rows = [dict(row) for row in joined]
         assert len(rows) == 1
         assert rows[0]["ordinal"] == 1
@@ -682,6 +681,7 @@ def test_tc017_integration_2_rerank_top_n_success_pg_cost() -> None:
     reservation settled、usage_receipt actual_minor=80（40 tokens）、余额守恒；
     成功审计含 rerank_result_count=2 且无 query/documents 原文。
     """
+
     def responder(body: dict, call_no: int) -> Reply:
         """返回两条带 relevance_score 别名的合法重排结果。"""
         return (
@@ -741,9 +741,7 @@ def test_tc017_integration_2_rerank_top_n_success_pg_cost() -> None:
             "reserved": 0,
             "spent": 80,
         }
-        invokes = [
-            e for e in stack.audit.events() if e.action == "model_gateway.invoke"
-        ]
+        invokes = [e for e in stack.audit.events() if e.action == "model_gateway.invoke"]
         assert invokes[-1].allowed is True
         details = invokes[-1].details or {}
         assert details["rerank_result_count"] == 2
@@ -850,6 +848,7 @@ def test_tc017_integration_2_cross_space_excluded_same_space_fallback_pg() -> No
     主模型 500 → 同空间备份成功；跨空间候选从未被 HTTP 调用。PG 两行预留
     [released, settled]、1 回执 40 minor、余额守恒；fallback 审计含 vector_space。
     """
+
     def responder(body: dict, call_no: int) -> Reply:
         """embed-a 恒 500；同空间 embed-b 成功；跨空间 embed-c 不应被调用。"""
         if body.get("model") == "embed-a":
@@ -896,9 +895,7 @@ def test_tc017_integration_2_cross_space_excluded_same_space_fallback_pg() -> No
             "reserved": 0,
             "spent": 40,
         }
-        fallback = [
-            e for e in stack.audit.events() if e.action == "model_gateway.fallback"
-        ]
+        fallback = [e for e in stack.audit.events() if e.action == "model_gateway.fallback"]
         assert fallback, "回退必须有审计"
         details = fallback[-1].details or {}
         assert details["error"] == "PROVIDER_UNAVAILABLE"
@@ -916,6 +913,7 @@ def test_tc017_integration_2_pinned_price_revision_pg_reservation_and_receipt() 
     actual_minor=20（rev1）、budget_reservation.price_revision=1 且
     reserved_minor=200（rev1 最坏预占），不得按最新 rev2 计价/记录。
     """
+
     def responder(body: dict, call_no: int) -> Reply:
         """返回带 usage=10 tokens 的合法 Embedding 响应。"""
         return (
@@ -931,12 +929,8 @@ def test_tc017_integration_2_pinned_price_revision_pg_reservation_and_receipt() 
     server = _LocalServer(responder)
     try:
         profile = _embedding_profile(server.base_url, price_revision=1)
-        stack = _build_stack(
-            [profile], price_overrides={1: "0.002", 2: "0.004"}
-        )
-        response = stack.gateway.invoke(
-            _request(stack, profile, {"input": "押价版本"})
-        )
+        stack = _build_stack([profile], price_overrides={1: "0.002", 2: "0.004"})
+        response = stack.gateway.invoke(_request(stack, profile, {"input": "押价版本"}))
 
         assert response.price_revision == 1
         assert response.cost is not None
@@ -994,11 +988,7 @@ def test_tc017_integration_2_unknown_price_zero_http_zero_pg() -> None:
         assert _receipts(stack) == []
         assert _balance(stack) == _full_balance()
         events = stack.audit.events()
-        denies = [
-            e
-            for e in events
-            if e.action == "model_gateway.invoke" and e.allowed is False
-        ]
+        denies = [e for e in events if e.action == "model_gateway.invoke" and e.allowed is False]
         assert denies
     finally:
         server.close()
@@ -1010,6 +1000,7 @@ def test_tc017_integration_2_invalid_index_responses_release_pg() -> None:
     两类非法索引响应 → MODEL_SCHEMA_INVALID（不可重试）；PG 预留 released、
     零回执、余额全额；不产生假成功。
     """
+
     def responder(body: dict, call_no: int) -> Reply:
         """同时覆盖 Embedding 重复 index 与 Reranker 重复 index 的非法响应。"""
         if "input" in body:
@@ -1050,9 +1041,7 @@ def test_tc017_integration_2_invalid_index_responses_release_pg() -> None:
         assert exc1.value.code == ErrorCode.MODEL_SCHEMA_INVALID
         assert exc1.value.retryable is False
 
-        rerank_req = _request(
-            stack, rerank, {"query": "q", "documents": ["d0", "d1"], "top_n": 2}
-        )
+        rerank_req = _request(stack, rerank, {"query": "q", "documents": ["d0", "d1"], "top_n": 2})
         with pytest.raises(DomainError) as exc2:
             stack.gateway.invoke(rerank_req)
         assert exc2.value.code == ErrorCode.MODEL_SCHEMA_INVALID

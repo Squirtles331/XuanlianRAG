@@ -21,6 +21,7 @@
   Authorization 头只发给已批准端点；日志/错误不含 secret 与 payload 原文。
 - 时钟/睡眠/抖动均可注入（测试固定时钟，不依赖真实墙钟）。
 """
+
 import email.utils
 import json
 import math
@@ -267,9 +268,7 @@ class HttpxProviderAdapter:
                     ErrorCode.PROVIDER_UNAVAILABLE,
                     "提供商重定向被拒（禁跨主机重定向）",
                     correlation_id,
-                    details=[
-                        ErrorDetail(type="redirect_refused", message=str(status))
-                    ],
+                    details=[ErrorDetail(type="redirect_refused", message=str(status))],
                     retryable=False,
                 )
             if status >= 400:
@@ -327,17 +326,20 @@ class HttpxProviderAdapter:
         if self._proxy is not None:
             self._guard.check_proxy(self._proxy)
         try:
-            with httpx.Client(
-                base_url=resolved.endpoint.base_url,
-                headers=headers,
-                timeout=httpx.Timeout(profile.timeout_seconds),
-                transport=self._transport,
-                follow_redirects=False,
-                trust_env=False,
-                proxy=self._proxy,
-            ) as client, client.stream(
-                "POST", self._endpoint_path(profile, resolved, correlation_id), json=payload
-            ) as resp:
+            with (
+                httpx.Client(
+                    base_url=resolved.endpoint.base_url,
+                    headers=headers,
+                    timeout=httpx.Timeout(profile.timeout_seconds),
+                    transport=self._transport,
+                    follow_redirects=False,
+                    trust_env=False,
+                    proxy=self._proxy,
+                ) as client,
+                client.stream(
+                    "POST", self._endpoint_path(profile, resolved, correlation_id), json=payload
+                ) as resp,
+            ):
                 # 首输出前状态码分类：非 2xx 直接上抛（网关决定重试/回退）。
                 self._check_stream_status(resp, correlation_id)
                 for raw_line in resp.iter_lines():
@@ -359,9 +361,7 @@ class HttpxProviderAdapter:
             # 连接断开（含流建立阶段）：断流语义（网关产出 partial 标识）。
             raise StreamInterrupted("disconnect") from exc
 
-    def _build_headers(
-        self, secret_ref: str, correlation_id: UUID | None
-    ) -> dict[str, str]:
+    def _build_headers(self, secret_ref: str, correlation_id: UUID | None) -> dict[str, str]:
         """构造请求头：secret 经注入端口取最新值（None → 拒绝调用）。
 
         参数:
@@ -387,9 +387,7 @@ class HttpxProviderAdapter:
             "Content-Type": "application/json",
         }
 
-    def _check_stream_status(
-        self, resp: httpx.Response, correlation_id: UUID | None
-    ) -> None:
+    def _check_stream_status(self, resp: httpx.Response, correlation_id: UUID | None) -> None:
         """流式首响应状态码分类（非 2xx 上抛，禁自动重试）。
 
         参数:
@@ -448,9 +446,7 @@ class HttpxProviderAdapter:
                 retryable=False,
             )
 
-    def _parse_sse_line(
-        self, raw: str, correlation_id: UUID | None
-    ) -> dict[str, Any] | None:
+    def _parse_sse_line(self, raw: str, correlation_id: UUID | None) -> dict[str, Any] | None:
         """解析单行 SSE：data:/[DONE]/注释行；非法 data 载荷显式失败。
 
         参数:

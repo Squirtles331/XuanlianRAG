@@ -5,6 +5,7 @@
 与断言辅助。期望值取自冻结规格（M03-R01/R02、05/08、execution/TEST_CASES.json），
 不引用 A09 测试文件中的断言；仅验证控制分支，不代表真实 provider 轨。
 """
+
 import json
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
@@ -45,9 +46,7 @@ Handler = Callable[[httpx.Request], httpx.Response]
 
 def _guard() -> OutboundGuard:
     """离线出站守卫：llm.test 固定解析为文档地址，不走真实 DNS。"""
-    return OutboundGuard(
-        resolver=lambda host: ["93.184.216.34"] if host == "llm.test" else []
-    )
+    return OutboundGuard(resolver=lambda host: ["93.184.216.34"] if host == "llm.test" else [])
 
 
 class _VerifyClock:
@@ -508,9 +507,7 @@ def _build_offline_stack(
     )
     registry = prices if prices is not None else _prices_for(*profile_list)
     options = dict(gateway_options or {})
-    resolved_route = options.pop("route_policy", None) or route_policy or RoutePolicy(
-        profile_list
-    )
+    resolved_route = options.pop("route_policy", None) or route_policy or RoutePolicy(profile_list)
     gateway = ModelGateway(
         adapter,
         profile_list,
@@ -604,9 +601,9 @@ def _json_reply(
     merged.update(headers or {})
     if raw is not None:
         return httpx.Response(status, content=raw.encode("utf-8"), headers=merged)
-    content = json.dumps(
-        {} if body is None else body, allow_nan=True, ensure_ascii=False
-    ).encode("utf-8")
+    content = json.dumps({} if body is None else body, allow_nan=True, ensure_ascii=False).encode(
+        "utf-8"
+    )
     return httpx.Response(status, content=content, headers=merged)
 
 

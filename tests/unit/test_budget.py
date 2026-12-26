@@ -2,6 +2,7 @@
 
 归属: tests/unit/test_budget.py；分层契约见 specs/02 与 specs/contracts。
 """
+
 from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import uuid4
@@ -37,8 +38,11 @@ def _registry(clock: FrozenClock | None = None):
     registry = PriceRegistry(clock)
     registry.register(
         PriceRevision(
-            revision=1, model_profile_id=PROFILE, currency="CNY",
-            input_per_1k=Decimal("0.002"), output_per_1k=Decimal("0.004"),
+            revision=1,
+            model_profile_id=PROFILE,
+            currency="CNY",
+            input_per_1k=Decimal("0.002"),
+            output_per_1k=Decimal("0.004"),
             effective_at=NOW,
         )
     )
@@ -94,7 +98,8 @@ def test_reserve_and_settle_real_cost() -> None:
     reservation = service.reserve(TENANT, ROOT_RUN, PROFILE, 10_000, 0)
     assert reservation.reserved.amount == Decimal("0.020")
     receipt = UsageReceipt(
-        reservation_id=reservation.reservation_id, tenant_id=TENANT,
+        reservation_id=reservation.reservation_id,
+        tenant_id=TENANT,
         actual_tokens=5_000,
         actual_cost=Money(amount=Decimal("0.010"), currency="CNY"),
     )
@@ -111,8 +116,10 @@ def test_duplicate_receipt_no_double_charge() -> None:
     service = _service()
     reservation = service.reserve(TENANT, ROOT_RUN, PROFILE, 1_000, 0)
     receipt = UsageReceipt(
-        reservation_id=reservation.reservation_id, tenant_id=TENANT,
-        actual_tokens=100, actual_cost=Money(amount=Decimal("0.001"), currency="CNY"),
+        reservation_id=reservation.reservation_id,
+        tenant_id=TENANT,
+        actual_tokens=100,
+        actual_cost=Money(amount=Decimal("0.001"), currency="CNY"),
     )
     first = service.settle(receipt, idempotency_key="rcpt-1")
     second = service.settle(receipt, idempotency_key="rcpt-1")
@@ -139,7 +146,11 @@ def test_child_carve_beyond_parent_denied() -> None:
     parent = service.reserve(TENANT, ROOT_RUN, PROFILE, 1_000, 0)
     with pytest.raises(DomainError) as exc:
         service.reserve(
-            TENANT, ROOT_RUN, PROFILE, 2_000, 0,
+            TENANT,
+            ROOT_RUN,
+            PROFILE,
+            2_000,
+            0,
             parent_reservation_id=parent.reservation_id,
         )
     assert exc.value.code.value == "QUOTA_EXCEEDED"
@@ -153,7 +164,11 @@ def test_child_carve_within_parent_allowed() -> None:
     service = _service()
     parent = service.reserve(TENANT, ROOT_RUN, PROFILE, 1_000, 0)
     child = service.reserve(
-        TENANT, ROOT_RUN, PROFILE, 400, 0,
+        TENANT,
+        ROOT_RUN,
+        PROFILE,
+        400,
+        0,
         parent_reservation_id=parent.reservation_id,
     )
     assert child.reserved.amount == Decimal("0.0008")
@@ -194,8 +209,10 @@ def test_settle_after_release_denied() -> None:
     reservation = service.reserve(TENANT, ROOT_RUN, PROFILE, 1_000, 0)
     service.release(reservation.reservation_id)
     receipt = UsageReceipt(
-        reservation_id=reservation.reservation_id, tenant_id=TENANT,
-        actual_tokens=10, actual_cost=Money(amount=Decimal("0.001"), currency="CNY"),
+        reservation_id=reservation.reservation_id,
+        tenant_id=TENANT,
+        actual_tokens=10,
+        actual_cost=Money(amount=Decimal("0.001"), currency="CNY"),
     )
     with pytest.raises(DomainError):
         service.settle(receipt)
@@ -207,9 +224,7 @@ def test_currency_mismatch_denied() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     with pytest.raises(ValueError):
-        Money(amount=Decimal("1"), currency="CNY").add(
-            Money(amount=Decimal("1"), currency="USD")
-        )
+        Money(amount=Decimal("1"), currency="CNY").add(Money(amount=Decimal("1"), currency="USD"))
 
 
 def test_root_budget_not_exceeded() -> None:
@@ -243,9 +258,8 @@ def test_ledger_balance_after_settle() -> None:
     assert ledger.available.amount == Decimal("0.040")
     assert ledger.committed.amount == Decimal("0")
     assert ledger.spent.amount == Decimal("0.010")
-    assert (
-        ledger.available.amount + ledger.committed.amount + ledger.spent.amount
-        == Decimal("0.050")
+    assert ledger.available.amount + ledger.committed.amount + ledger.spent.amount == Decimal(
+        "0.050"
     )
 
 
@@ -285,7 +299,11 @@ def test_child_carve_does_not_add_to_root_budget() -> None:
     service = _governed_service(Decimal("0.020"))
     parent = service.reserve(TENANT, ROOT_RUN, PROFILE, 10_000, 0)  # 0.020
     child = service.reserve(
-        TENANT, ROOT_RUN, PROFILE, 4_000, 0,
+        TENANT,
+        ROOT_RUN,
+        PROFILE,
+        4_000,
+        0,
         parent_reservation_id=parent.reservation_id,
     )
     assert child.reserved.amount == Decimal("0.008")
@@ -323,8 +341,11 @@ def test_price_expired_fail_closed() -> None:
     registry = PriceRegistry(FrozenClock(NOW))
     registry.register(
         PriceRevision(
-            revision=1, model_profile_id=PROFILE, currency="CNY",
-            input_per_1k=Decimal("0.002"), output_per_1k=Decimal("0.004"),
+            revision=1,
+            model_profile_id=PROFILE,
+            currency="CNY",
+            input_per_1k=Decimal("0.002"),
+            output_per_1k=Decimal("0.004"),
             effective_at=datetime(2026, 12, 23, 12, 0, tzinfo=UTC),
             expires_at=datetime(2026, 12, 24, 0, 0, tzinfo=UTC),
         )
@@ -342,8 +363,11 @@ def test_price_not_yet_effective_fail_closed() -> None:
     registry = PriceRegistry(FrozenClock(NOW))
     registry.register(
         PriceRevision(
-            revision=1, model_profile_id=PROFILE, currency="CNY",
-            input_per_1k=Decimal("0.002"), output_per_1k=Decimal("0.004"),
+            revision=1,
+            model_profile_id=PROFILE,
+            currency="CNY",
+            input_per_1k=Decimal("0.002"),
+            output_per_1k=Decimal("0.004"),
             effective_at=datetime(2026, 12, 25, 0, 0, tzinfo=UTC),
         )
     )
@@ -430,10 +454,7 @@ def test_correlation_id_in_error_details() -> None:
     with pytest.raises(DomainError) as exc:
         service.reserve(TENANT, ROOT_RUN, PROFILE, 10_000, 0, trace_id="trace-123")
     assert exc.value.code.value == "QUOTA_EXCEEDED"
-    assert any(
-        d.type == "correlation_id" and d.message == "trace-123"
-        for d in exc.value.details
-    )
+    assert any(d.type == "correlation_id" and d.message == "trace-123" for d in exc.value.details)
 
 
 def test_currency_mismatch_root_budget_denied() -> None:
@@ -445,8 +466,11 @@ def test_currency_mismatch_root_budget_denied() -> None:
     registry = PriceRegistry()
     registry.register(
         PriceRevision(
-            revision=1, model_profile_id=usd_profile, currency="USD",
-            input_per_1k=Decimal("0.002"), output_per_1k=Decimal("0.004"),
+            revision=1,
+            model_profile_id=usd_profile,
+            currency="USD",
+            input_per_1k=Decimal("0.002"),
+            output_per_1k=Decimal("0.004"),
             effective_at=NOW,
         )
     )
