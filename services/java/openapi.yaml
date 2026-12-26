@@ -1,0 +1,1264 @@
+openapi: "3.0.3"
+info:
+  title: "本地知识库问答 Java BFF"
+  version: "1.0.0"
+  description: |-
+    CR-20261226-01 / KB-0112。本机开发契约草案，待 A18 审查及 A01 确认 G2。
+    依据 ADR-KB-0108 和 docs/architecture/api-contract-kb.md，基线 ddfbd302e7ca47c2d86e06ae77f1b0783fbe7209。
+    业务仅在显式开发模式、切片开关开启且配置齐备时注册路由。生产模式与开发开关同时出现时拒绝启动。
+    浏览器只向同源相对路径发送本人 Bearer。首次调用库列表验证登录，空列表 200 也有效。凭据仅存内存，401、登出或刷新后清除。
+    切身份、库或会话时，取消旧请求并推进页面请求代次，只使用身份、库、会话和代次均匹配的响应。
+    两跳拒绝未知请求字段和未知或重复查询参数。请求体使用 UTF-8 JSON，GET 无请求体。输入禁止覆盖主体、租户、角色、用途和上游地址。ID 使用 UUID，响应时间为 UTC ISO-8601。JSON 整数字段不接受布尔值、字符串或小数，文本边界按 Unicode 码点计数。
+    浏览器提交保留内部名称时，Java 返回 400 BAD_REQUEST，在出站前拒绝。
+    统一业务响应采用 code、message、data、traceId，各业务响应禁止缓存。错误使用固定安全文案，不透传 Python 错误正文。
+    Python 负责授权范围、设置、历史、检索和来源。运行期跨浏览器刷新可回读，Python 重启清除本轮数据与幂等回执。独立健康探针使用原生响应。
+    冻结后的兼容扩展只增加可选响应字段，读方忽略未知可选响应字段。破坏性变更须经 ADR 评审并升主版本。
+servers:
+  -
+    url: "/"
+    description: "浏览器同源入口，开发代理负责转发 /api/v1/kb/**。"
+security:
+  -
+    BrowserBearer: []
+tags:
+  -
+    name: "知识库"
+    description: "授权范围内的知识库列表及详情。"
+  -
+    name: "会话与问答"
+    description: "本人本库的会话、消息历史与同步抽取式检索。"
+  -
+    name: "检索设置"
+    description: "独立管理页读写个人按库设置。"
+  -
+    name: "健康"
+    description: "本机 Java 进程探针。"
+x-python-upstream:
+  server: "http://127.0.0.1:8000"
+  basePath: "/api/v1/dev-kb"
+  security:
+    -
+      PythonDelegationBearer: []
+  traceHeader: X-Trace-Id
+  outboundHeaderAllowlist:
+    required: [Authorization, X-Trace-Id, X-KB-Expected-Subject]
+    whenApplicable: [Content-Type, Idempotency-Key]
+  subjectBinding:
+    review: SEC-G2-01
+    header: X-KB-Expected-Subject
+    required: true
+    occurrences: 1
+    schema:
+      type: string
+      format: uuid
+      minLength: 36
+      maxLength: 36
+      pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    description: |-
+      Java 从已验证的浏览器用户登记独立取得规范小写 UUID，每次内部业务请求恰好发送一个。预期主体必须源自用户登记，禁止从所选委派凭据反推。
+      Java 在出站前检查入站请求头、查询参数和 JSON 字段名称，按 ASCII 大小写不敏感匹配。同名项即拒绝，包括空值或等于本人主体的值。
+      Python 独立核验委派 Bearer，读取全部同名头值。拒绝重复行、逗号合并多值和非规范格式，禁止取首值或转换大小写后放行。
+      规范头值与委派登记的规范主体逐字符比对。比对先于任何业务权限决策、读写、幂等回执查询、预占和重放。
+      预期主体仅作一致性检查，Python 的授权主体和权限只来自独立核验的委派登记及当前授权策略。日志仅保留服务、操作、决定、耗时及 traceId，禁止记录或回显主体头、登记主体、Bearer 或其他敏感值。
+    browserCollision:
+      status: 400
+      code: BAD_REQUEST
+      data: null
+      upstreamCalled: false
+    internalFailure:
+      triggers: [missing, duplicate, invalid, mismatch]
+      upstreamStatus: 401
+      upstreamCode: INTERNAL_AUTH_FAILED
+      bffStatus: 503
+      bffCode: UPSTREAM_UNAVAILABLE
+      data: null
+      businessSideEffects: false
+    verification:
+      - case: matched
+        expectation: "A、B 分别用自己的有效凭据列库，主体与有效委派一致时按现行 ACL 返回 200，仍无法跨主体读取历史。"
+      - case: mismatched
+        expectation: "已验证用户 A 配有效的 B 委派，读取、写入及已有成功键重放均在主体核对阶段失败。Python 返回 401，BFF 返回 503，data 为 null。比较两人的会话数、消息数、设置版本和幂等回执，确认均无变化且无回执内容返回。"
+      - case: browserForgery
+        expectation: "有效用户分别用请求头、查询或 JSON 发送保留名称，覆盖大小写变体及空值，BFF 返回 400，data 为 null，该 trace 无 Python 业务请求。"
+      - case: invalidInternalHeader
+        expectation: "覆盖缺头、同值重复、逗号多值、格式非法和大写 UUID，结果与错配相同。复验证据仅保留脱敏结果、状态码、计数差和 traceId。"
+  errorSchema:
+    "$ref": "#/components/schemas/PythonProblem"
+  description: |-
+    仅 Java 服务端访问固定环回地址。按已验证主体从服务端登记选取专用委派 Bearer，与浏览器凭据分离。
+    出站白名单仅为 Authorization、X-Trace-Id、X-KB-Expected-Subject 及适用的 Content-Type、Idempotency-Key。不得转发浏览器凭据、Cookie、代理身份头或浏览器提供的预期主体，不跟随重定向。
+    Python 成功直接返回各操作 data 类型，成功和失败均在 X-Trace-Id 响应头回显 Java 的 UUID。Java 检查相关标识、schema 和 trace 后包装。
+    Python 逐次验证凭据受众、主体、时效、状态、动作及用途，授权范围取交；Java 验证 Host/Origin。权限依赖不可用时拒绝业务访问。
+    保留有效委派主体的 403/404 原义。Python 401 INTERNAL_AUTH_FAILED 映射到 503 UPSTREAM_UNAVAILABLE，和浏览器 401 区分。
+  errorMapping:
+    preserve:
+      -
+        status: 400
+        codes: [BAD_REQUEST]
+      -
+        status: 403
+        codes: [FORBIDDEN]
+      -
+        status: 404
+        codes: [NOT_FOUND]
+      -
+        status: 409
+        codes: [SPACE_UNAVAILABLE, REVISION_CONFLICT, IDEMPOTENCY_CONFLICT, REQUEST_IN_PROGRESS]
+      -
+        status: 422
+        codes: [PARAM_INVALID]
+      -
+        status: 429
+        codes: [CAPACITY_LIMIT]
+    upstreamUnavailable:
+      status: 503
+      code: UPSTREAM_UNAVAILABLE
+      when: "拒绝连接、Python 503、权限/语料依赖不可用，或 Python 401 INTERNAL_AUTH_FAILED。"
+    upstreamTimeout:
+      status: 504
+      code: UPSTREAM_TIMEOUT
+      when: "上游调用超时，或 Python 约定返回 504 UPSTREAM_TIMEOUT。"
+    upstreamError:
+      status: 502
+      code: UPSTREAM_ERROR
+      when: "未约定错误、异常 5xx、响应 schema、来源或 trace 不符。"
+x-timeouts:
+  upstreamConnectMs: 1000
+  upstreamRequestMs: 5000
+  browserRequestMs: 8000
+  pythonRetrievalBudgetUpperBoundMs: 5000
+  autoRetries: 0
+  manualRetryLimit: 1
+  description: |-
+    5 秒为包含连接的单次上游总时限，Python 检索预算严格小于 5 秒。两跳均无自动重试。
+    瞬时故障最多手动重试一次，始终保持原身份、原库及同一服务运行期。POST 复用原幂等键与原请求，429 先按 Retry-After 等待。
+    授权服务、配置或内部认证故障先排查；同键请求未结束先查历史。Java 超时不推断 Python 未提交，PUT 超时先重读设置。
+x-capacity:
+  maxSessionsPerPrincipalAndSpace: 50
+  maxMessagesPerSession: 100
+  maxChunksPerSpace: 256
+  maxChunkCodePoints: 2000
+  description: "记录满额拒绝新写入，已有记录与授权仍有效的成功回执可读。超出语料片数或片段长度的输入拒绝载入。"
+paths:
+  /api/v1/kb/knowledge-spaces:
+    get:
+      operationId: listSpaces
+      tags: ["知识库"]
+      summary: "列出授权知识库及状态"
+      description: "先按当前身份筛选可见库，再按 kbId 升序进行键集分页。已认证身份无可见库时返回空页。"
+      x-required-actions: [authenticated]
+      x-python-upstream:
+        method: GET
+        path: "/api/v1/dev-kb/knowledge-spaces"
+        successStatus: 200
+        dataSchema:
+          "$ref": "#/components/schemas/SpacePage"
+      parameters:
+        -
+          "$ref": "#/components/parameters/Cursor"
+        -
+          "$ref": "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: "可见知识库及实际状态。"
+          headers:
+            Cache-Control:
+              "$ref": "#/components/headers/NoStore"
+          content:
+            "application/json":
+              schema:
+                allOf:
+                  -
+                    "$ref": "#/components/schemas/SuccessEnvelope"
+                  -
+                    type: object
+                    required: [data]
+                    properties:
+                      data:
+                        "$ref": "#/components/schemas/SpacePage"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "401":
+          "$ref": "#/components/responses/Unauthenticated"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "422":
+          "$ref": "#/components/responses/InvalidParameter"
+        "500":
+          "$ref": "#/components/responses/InternalError"
+        "502":
+          "$ref": "#/components/responses/UpstreamError"
+        "503":
+          "$ref": "#/components/responses/UpstreamUnavailable"
+        "504":
+          "$ref": "#/components/responses/UpstreamTimeout"
+  /api/v1/kb/knowledge-spaces/{kbId}:
+    get:
+      operationId: getSpace
+      tags: ["知识库"]
+      summary: "读取知识库详情"
+      description: "返回有权库和实时能力状态。可见的不可用库仍可查看详情及已授权历史。"
+      x-required-actions: [view]
+      x-python-upstream:
+        method: GET
+        path: "/api/v1/dev-kb/knowledge-spaces/{kbId}"
+        successStatus: 200
+        dataSchema:
+          "$ref": "#/components/schemas/Space"
+      parameters:
+        -
+          "$ref": "#/components/parameters/KbId"
+      responses:
+        "200":
+          description: "授权的知识库详情。"
+          headers:
+            Cache-Control:
+              "$ref": "#/components/headers/NoStore"
+          content:
+            "application/json":
+              schema:
+                allOf:
+                  -
+                    "$ref": "#/components/schemas/SuccessEnvelope"
+                  -
+                    type: object
+                    required: [data]
+                    properties:
+                      data:
+                        "$ref": "#/components/schemas/Space"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "401":
+          "$ref": "#/components/responses/Unauthenticated"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "404":
+          "$ref": "#/components/responses/NotFound"
+        "500":
+          "$ref": "#/components/responses/InternalError"
+        "502":
+          "$ref": "#/components/responses/UpstreamError"
+        "503":
+          "$ref": "#/components/responses/UpstreamUnavailable"
+        "504":
+          "$ref": "#/components/responses/UpstreamTimeout"
+  /api/v1/kb/knowledge-spaces/{kbId}/sessions:
+    get:
+      operationId: listSessions
+      tags: ["会话与问答"]
+      summary: "列出本人会话"
+      description: "只返回当前主体在指定库下创建的会话。按 createdAt、sessionId 均倒序进行键集分页。"
+      x-required-actions: [view]
+      x-python-upstream:
+        method: GET
+        path: "/api/v1/dev-kb/knowledge-spaces/{kbId}/sessions"
+        successStatus: 200
+        dataSchema:
+          "$ref": "#/components/schemas/SessionPage"
+      parameters:
+        -
+          "$ref": "#/components/parameters/KbId"
+        -
+          "$ref": "#/components/parameters/Cursor"
+        -
+          "$ref": "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: "本人本库会话分页。"
+          headers:
+            Cache-Control:
+              "$ref": "#/components/headers/NoStore"
+          content:
+            "application/json":
+              schema:
+                allOf:
+                  -
+                    "$ref": "#/components/schemas/SuccessEnvelope"
+                  -
+                    type: object
+                    required: [data]
+                    properties:
+                      data:
+                        "$ref": "#/components/schemas/SessionPage"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "401":
+          "$ref": "#/components/responses/Unauthenticated"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "404":
+          "$ref": "#/components/responses/NotFound"
+        "422":
+          "$ref": "#/components/responses/InvalidParameter"
+        "500":
+          "$ref": "#/components/responses/InternalError"
+        "502":
+          "$ref": "#/components/responses/UpstreamError"
+        "503":
+          "$ref": "#/components/responses/UpstreamUnavailable"
+        "504":
+          "$ref": "#/components/responses/UpstreamTimeout"
+    post:
+      operationId: createSession
+      tags: ["会话与问答"]
+      summary: "创建会话"
+      description: "验证当前主体的 ask 权限和库可用性。新会话历史为空。业务资源和幂等回执一次登记，合法重放仍为 201。"
+      x-required-actions: [ask]
+      x-python-upstream:
+        method: POST
+        path: "/api/v1/dev-kb/knowledge-spaces/{kbId}/sessions"
+        successStatus: 201
+        dataSchema:
+          "$ref": "#/components/schemas/Session"
+      parameters:
+        -
+          "$ref": "#/components/parameters/KbId"
+        -
+          "$ref": "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/CreateSessionRequest"
+            example: {}
+      responses:
+        "201":
+          description: "新建会话，或授权复核后的同请求重放。"
+          headers:
+            Cache-Control:
+              "$ref": "#/components/headers/NoStore"
+          content:
+            "application/json":
+              schema:
+                allOf:
+                  -
+                    "$ref": "#/components/schemas/SuccessEnvelope"
+                  -
+                    type: object
+                    required: [data]
+                    properties:
+                      data:
+                        "$ref": "#/components/schemas/Session"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "401":
+          "$ref": "#/components/responses/Unauthenticated"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "404":
+          "$ref": "#/components/responses/NotFound"
+        "409":
+          "$ref": "#/components/responses/PostConflict"
+        "422":
+          "$ref": "#/components/responses/InvalidParameter"
+        "429":
+          "$ref": "#/components/responses/CapacityLimit"
+        "500":
+          "$ref": "#/components/responses/InternalError"
+        "502":
+          "$ref": "#/components/responses/UpstreamError"
+        "503":
+          "$ref": "#/components/responses/UpstreamUnavailable"
+        "504":
+          "$ref": "#/components/responses/UpstreamTimeout"
+  /api/v1/kb/knowledge-spaces/{kbId}/sessions/{sessionId}/messages:
+    get:
+      operationId: listMessages
+      tags: ["会话与问答"]
+      summary: "读取本人会话问答历史"
+      description: "限本人在指定库的会话，逐条验证当前引用权限和版本。剔除不可见消息后按 createdAt、messageId 均倒序分页。"
+      x-required-actions: [view]
+      x-python-upstream:
+        method: GET
+        path: "/api/v1/dev-kb/knowledge-spaces/{kbId}/sessions/{sessionId}/messages"
+        successStatus: 200
+        dataSchema:
+          "$ref": "#/components/schemas/MessagePage"
+      parameters:
+        -
+          "$ref": "#/components/parameters/KbId"
+        -
+          "$ref": "#/components/parameters/SessionId"
+        -
+          "$ref": "#/components/parameters/Cursor"
+        -
+          "$ref": "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: "经当前授权复核的问答记录分页。"
+          headers:
+            Cache-Control:
+              "$ref": "#/components/headers/NoStore"
+          content:
+            "application/json":
+              schema:
+                allOf:
+                  -
+                    "$ref": "#/components/schemas/SuccessEnvelope"
+                  -
+                    type: object
+                    required: [data]
+                    properties:
+                      data:
+                        "$ref": "#/components/schemas/MessagePage"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "401":
+          "$ref": "#/components/responses/Unauthenticated"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "404":
+          "$ref": "#/components/responses/NotFound"
+        "422":
+          "$ref": "#/components/responses/InvalidParameter"
+        "500":
+          "$ref": "#/components/responses/InternalError"
+        "502":
+          "$ref": "#/components/responses/UpstreamError"
+        "503":
+          "$ref": "#/components/responses/UpstreamUnavailable"
+        "504":
+          "$ref": "#/components/responses/UpstreamTimeout"
+    post:
+      operationId: askQuestion
+      tags: ["会话与问答"]
+      summary: "提交问题并保存一条完整问答"
+      description: |-
+        仅对本人本库会话且库可用、具有 ask 和来源权限时检索。开始检索时读取已提交的个人设置快照，提交前复核主体、库、授权版本及来源。
+        Python 先筛授权语料，再执行有界确定性词法匹配，正命中以稳定片段 ID 打破平分，按当前 topK 返回原文段落及对应来源。
+        ANSWERED 的段数为 1 至 appliedTopK，每段对应唯一来源。NO_RESULTS 表示检索已完成但零命中，段数组为空，仍作为正常记录返回 201。
+        记录和幂等回执原子发布。相同请求重放原结果与实际设置版本，并重新校验当前授权。失去来源访问权时返回 404。
+      x-required-actions: [ask]
+      x-python-upstream:
+        method: POST
+        path: "/api/v1/dev-kb/knowledge-spaces/{kbId}/sessions/{sessionId}/messages"
+        successStatus: 201
+        dataSchema:
+          "$ref": "#/components/schemas/Message"
+      parameters:
+        -
+          "$ref": "#/components/parameters/KbId"
+        -
+          "$ref": "#/components/parameters/SessionId"
+        -
+          "$ref": "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/AskQuestionRequest"
+            example:
+              question: "冷却检查"
+      responses:
+        "201":
+          description: "已登记或合法重放的完整抽取结果，含零命中记录。"
+          headers:
+            Cache-Control:
+              "$ref": "#/components/headers/NoStore"
+          content:
+            "application/json":
+              schema:
+                allOf:
+                  -
+                    "$ref": "#/components/schemas/SuccessEnvelope"
+                  -
+                    type: object
+                    required: [data]
+                    properties:
+                      data:
+                        "$ref": "#/components/schemas/Message"
+              examples:
+                answered:
+                  summary: "虚构样例的非模型抽取结果"
+                  value:
+                    code: OK
+                    message: success
+                    data:
+                      messageId: "00000000-0000-4000-8000-000000000001"
+                      sessionId: "00000000-0000-4000-8000-000000000002"
+                      kbId: "00000000-0000-4000-8000-000000000003"
+                      createdAt: "2026-12-26T05:00:00Z"
+                      question: "冷却检查"
+                      answerMode: EXTRACTIVE
+                      resultStatus: ANSWERED
+                      appliedTopK: 1
+                      settingsRevision: 2
+                      segments:
+                        -
+                          text: "冷却检查前确认样例设备已停机。"
+                          source:
+                            documentId: "00000000-0000-4000-8000-000000000005"
+                            documentVersion: 1
+                            chunkId: "00000000-0000-4000-8000-000000000006"
+                            locator: "第 1 行"
+                    traceId: "00000000-0000-4000-8000-000000000004"
+                noResults:
+                  summary: "已完成检索但零命中"
+                  value:
+                    code: OK
+                    message: success
+                    data:
+                      messageId: "00000000-0000-4000-8000-000000000001"
+                      sessionId: "00000000-0000-4000-8000-000000000002"
+                      kbId: "00000000-0000-4000-8000-000000000003"
+                      createdAt: "2026-12-26T05:00:00Z"
+                      question: "冷却检查"
+                      answerMode: EXTRACTIVE
+                      resultStatus: NO_RESULTS
+                      appliedTopK: 5
+                      settingsRevision: 1
+                      segments: []
+                    traceId: "00000000-0000-4000-8000-000000000004"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "401":
+          "$ref": "#/components/responses/Unauthenticated"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "404":
+          "$ref": "#/components/responses/NotFound"
+        "409":
+          "$ref": "#/components/responses/PostConflict"
+        "422":
+          "$ref": "#/components/responses/InvalidParameter"
+        "429":
+          "$ref": "#/components/responses/CapacityLimit"
+        "500":
+          "$ref": "#/components/responses/InternalError"
+        "502":
+          "$ref": "#/components/responses/UpstreamError"
+        "503":
+          "$ref": "#/components/responses/UpstreamUnavailable"
+        "504":
+          "$ref": "#/components/responses/UpstreamTimeout"
+  /api/v1/kb/knowledge-spaces/{kbId}/retrieval-settings:
+    get:
+      operationId: getSettings
+      tags: ["检索设置"]
+      summary: "读取本人本库检索设置"
+      description: "从 Python 读取本人本库的已提交设置。首次读取返回 topK 5、revision 1。"
+      x-required-actions: [view]
+      x-python-upstream:
+        method: GET
+        path: "/api/v1/dev-kb/knowledge-spaces/{kbId}/retrieval-settings"
+        successStatus: 200
+        dataSchema:
+          "$ref": "#/components/schemas/Settings"
+      parameters:
+        -
+          "$ref": "#/components/parameters/KbId"
+      responses:
+        "200":
+          description: "当前已提交的有效设置。"
+          headers:
+            Cache-Control:
+              "$ref": "#/components/headers/NoStore"
+          content:
+            "application/json":
+              schema:
+                allOf:
+                  -
+                    "$ref": "#/components/schemas/SuccessEnvelope"
+                  -
+                    type: object
+                    required: [data]
+                    properties:
+                      data:
+                        "$ref": "#/components/schemas/Settings"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "401":
+          "$ref": "#/components/responses/Unauthenticated"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "404":
+          "$ref": "#/components/responses/NotFound"
+        "500":
+          "$ref": "#/components/responses/InternalError"
+        "502":
+          "$ref": "#/components/responses/UpstreamError"
+        "503":
+          "$ref": "#/components/responses/UpstreamUnavailable"
+        "504":
+          "$ref": "#/components/responses/UpstreamTimeout"
+    put:
+      operationId: saveSettings
+      tags: ["检索设置"]
+      summary: "按版本保存本人本库检索设置"
+      description: |-
+        仅当前主体有 configure 权限且库可用时保存。必须提供读取到的 expectedRevision。版本匹配才写入新值并将 revision 加一，同值写入也加一。
+        保存返回服务端已提交值。前端重新 GET 核对后展示已生效，后续问答以 appliedTopK 和 settingsRevision 返回实际采用的快照。
+        版本冲突或结果因超时未确认时先重新 GET 检查。不得盲重发，问答入参也不允许覆盖 topK。
+      x-required-actions: [configure]
+      x-python-upstream:
+        method: PUT
+        path: "/api/v1/dev-kb/knowledge-spaces/{kbId}/retrieval-settings"
+        successStatus: 200
+        dataSchema:
+          "$ref": "#/components/schemas/Settings"
+      parameters:
+        -
+          "$ref": "#/components/parameters/KbId"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/SaveSettingsRequest"
+            example:
+              topK: 3
+              expectedRevision: 1
+      responses:
+        "200":
+          description: "保存后的已提交值及新版本。"
+          headers:
+            Cache-Control:
+              "$ref": "#/components/headers/NoStore"
+          content:
+            "application/json":
+              schema:
+                allOf:
+                  -
+                    "$ref": "#/components/schemas/SuccessEnvelope"
+                  -
+                    type: object
+                    required: [data]
+                    properties:
+                      data:
+                        "$ref": "#/components/schemas/Settings"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "401":
+          "$ref": "#/components/responses/Unauthenticated"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "404":
+          "$ref": "#/components/responses/NotFound"
+        "409":
+          "$ref": "#/components/responses/SettingsConflict"
+        "422":
+          "$ref": "#/components/responses/InvalidParameter"
+        "429":
+          "$ref": "#/components/responses/CapacityLimit"
+        "500":
+          "$ref": "#/components/responses/InternalError"
+        "502":
+          "$ref": "#/components/responses/UpstreamError"
+        "503":
+          "$ref": "#/components/responses/UpstreamUnavailable"
+        "504":
+          "$ref": "#/components/responses/UpstreamTimeout"
+  /actuator/health:
+    get:
+      operationId: getHealth
+      tags: ["健康"]
+      summary: "检查本机 Java 进程健康"
+      description: "只返回最小原生状态，无详情，不执行 Python 业务调用。"
+      security: []
+      servers:
+        - url: "http://127.0.0.1:8080"
+          description: "直接访问本机 Java 监听端口。"
+      responses:
+        "200":
+          description: "Java 健康。"
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [UP]
+                additionalProperties: false
+        "503":
+          description: "Java 不健康。"
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [DOWN]
+                additionalProperties: false
+components:
+  securitySchemes:
+    BrowserBearer:
+      type: http
+      scheme: bearer
+      description: "本次运行面向浏览器的不透明凭据。服务端验证有效期、受众、主体及启停状态。浏览器仅内存保存，禁止写入 URL、持久化存储、构建变量、日志或截图。"
+    PythonDelegationBearer:
+      type: http
+      scheme: bearer
+      description: "仅内部使用。Java 依据已验证主体选用独立委派凭据，Python 按本地切片受众、具体主体、有效时间、用途和动作独立核验。"
+  parameters:
+    KbId:
+      name: kbId
+      in: path
+      required: true
+      description: "知识库 UUID。"
+      schema:
+        type: string
+        format: uuid
+    SessionId:
+      name: sessionId
+      in: path
+      required: true
+      description: "会话 UUID，必须归当前主体且属于路径中的库。"
+      schema:
+        type: string
+        format: uuid
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: "绑定本运行、主体、库/会话、操作及排序末键的不透明游标。过期或错域为 400，每次使用仍重新鉴权。"
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 512
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: "每页条目上限，十进制正整数。"
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |-
+        客户端为一次写入意图生成 UUID。键域为 Python 运行实例、可信主体、HTTP 方法、实际完整资源路径和本键。
+        请求指纹仅比较规范入参，问题去首尾空白。traceId 和当前设置不参与比较。合法重放返回原资源 ID、原始结果与新 traceId。
+        同键异参返回 IDEMPOTENCY_CONFLICT，尚在执行返回 REQUEST_IN_PROGRESS。未提交失败释放占用，成功回执在本次运行内保留。
+        重放前复核当前授权。Python 重启进入新作用域，不跨重启自动重发结果未知的写入。
+      schema:
+        type: string
+        format: uuid
+  headers:
+    NoStore:
+      required: true
+      description: "所有业务响应均禁止缓存。"
+      schema:
+        type: string
+        enum: [no-store]
+    RetryAfter:
+      description: "临时拥塞时返回，表示可重试前至少等待的整数秒数。"
+      schema:
+        type: integer
+        minimum: 0
+  responses:
+    BadRequest:
+      description: "JSON、游标或 UUID 格式错误，未知字段，未知或重复查询参数，缺失或非法幂等键，非法身份覆盖，或浏览器请求包含保留内部名称。"
+      headers:
+        Cache-Control:
+          "$ref": "#/components/headers/NoStore"
+      content:
+        "application/json":
+          schema:
+            allOf:
+              -
+                "$ref": "#/components/schemas/ErrorEnvelope"
+              -
+                type: object
+                required: [code]
+                properties:
+                  code:
+                    type: string
+                    enum: [BAD_REQUEST]
+    Unauthenticated:
+      description: "浏览器凭据缺失、过期或无效。Java 终止请求，用户重新认证。"
+      headers:
+        Cache-Control:
+          "$ref": "#/components/headers/NoStore"
+      content:
+        "application/json":
+          schema:
+            allOf:
+              -
+                "$ref": "#/components/schemas/ErrorEnvelope"
+              -
+                type: object
+                required: [code]
+                properties:
+                  code:
+                    type: string
+                    enum: [UNAUTHENTICATED]
+    Forbidden:
+      description: "页面来源不被允许，或当前主体对可见库缺少所需动作。"
+      headers:
+        Cache-Control:
+          "$ref": "#/components/headers/NoStore"
+      content:
+        "application/json":
+          schema:
+            allOf:
+              -
+                "$ref": "#/components/schemas/ErrorEnvelope"
+              -
+                type: object
+                required: [code]
+                properties:
+                  code:
+                    type: string
+                    enum: [FORBIDDEN]
+    NotFound:
+      description: "对象不存在或不可见，包括未知库、非本人或错库会话，以及当前不可重放的来源。"
+      headers:
+        Cache-Control:
+          "$ref": "#/components/headers/NoStore"
+      content:
+        "application/json":
+          schema:
+            allOf:
+              -
+                "$ref": "#/components/schemas/ErrorEnvelope"
+              -
+                type: object
+                required: [code]
+                properties:
+                  code:
+                    type: string
+                    enum: [NOT_FOUND]
+    PostConflict:
+      description: "库不可用、同幂等键的规范请求不同，或同键首次写入仍在执行。"
+      headers:
+        Cache-Control:
+          "$ref": "#/components/headers/NoStore"
+      content:
+        "application/json":
+          schema:
+            allOf:
+              -
+                "$ref": "#/components/schemas/ErrorEnvelope"
+              -
+                type: object
+                required: [code]
+                properties:
+                  code:
+                    type: string
+                    enum: [SPACE_UNAVAILABLE, IDEMPOTENCY_CONFLICT, REQUEST_IN_PROGRESS]
+    SettingsConflict:
+      description: "库不可用或版本冲突。版本冲突时重新读取设置，再由用户决定是否重改。"
+      headers:
+        Cache-Control:
+          "$ref": "#/components/headers/NoStore"
+      content:
+        "application/json":
+          schema:
+            allOf:
+              -
+                "$ref": "#/components/schemas/ErrorEnvelope"
+              -
+                type: object
+                required: [code]
+                properties:
+                  code:
+                    type: string
+                    enum: [SPACE_UNAVAILABLE, REVISION_CONFLICT]
+    InvalidParameter:
+      description: "空问题、越界、不接受的字段类型、非法 limit 或版本。"
+      headers:
+        Cache-Control:
+          "$ref": "#/components/headers/NoStore"
+      content:
+        "application/json":
+          schema:
+            allOf:
+              -
+                "$ref": "#/components/schemas/ErrorEnvelope"
+              -
+                type: object
+                required: [code]
+                properties:
+                  code:
+                    type: string
+                    enum: [PARAM_INVALID]
+    CapacityLimit:
+      description: "新写入前发现运行容量或并发已满。临时拥塞返回 Retry-After，记录满额时提示本轮容量已满。"
+      headers:
+        Cache-Control:
+          "$ref": "#/components/headers/NoStore"
+        Retry-After:
+          "$ref": "#/components/headers/RetryAfter"
+      content:
+        "application/json":
+          schema:
+            allOf:
+              -
+                "$ref": "#/components/schemas/ErrorEnvelope"
+              -
+                type: object
+                required: [code]
+                properties:
+                  code:
+                    type: string
+                    enum: [CAPACITY_LIMIT]
+    InternalError:
+      description: "Java 自身异常。固定安全文案附本次 traceId。"
+      headers:
+        Cache-Control:
+          "$ref": "#/components/headers/NoStore"
+      content:
+        "application/json":
+          schema:
+            allOf:
+              -
+                "$ref": "#/components/schemas/ErrorEnvelope"
+              -
+                type: object
+                required: [code]
+                properties:
+                  code:
+                    type: string
+                    enum: [INTERNAL_ERROR]
+    UpstreamError:
+      description: "未约定的 Python 错误、异常 5xx、成功体缺来源或 schema/trace 不符。"
+      headers:
+        Cache-Control:
+          "$ref": "#/components/headers/NoStore"
+      content:
+        "application/json":
+          schema:
+            allOf:
+              -
+                "$ref": "#/components/schemas/ErrorEnvelope"
+              -
+                type: object
+                required: [code]
+                properties:
+                  code:
+                    type: string
+                    enum: [UPSTREAM_ERROR]
+    UpstreamUnavailable:
+      description: "Python 拒绝连接、权限依赖或检索语料不可用、Python 503，或内部凭据被拒。"
+      headers:
+        Cache-Control:
+          "$ref": "#/components/headers/NoStore"
+      content:
+        "application/json":
+          schema:
+            allOf:
+              -
+                "$ref": "#/components/schemas/ErrorEnvelope"
+              -
+                type: object
+                required: [code]
+                properties:
+                  code:
+                    type: string
+                    enum: [UPSTREAM_UNAVAILABLE]
+    UpstreamTimeout:
+      description: "本机上游调用超时或 Python 明确返回超时。写入结果可能尚未确认。"
+      headers:
+        Cache-Control:
+          "$ref": "#/components/headers/NoStore"
+      content:
+        "application/json":
+          schema:
+            allOf:
+              -
+                "$ref": "#/components/schemas/ErrorEnvelope"
+              -
+                type: object
+                required: [code]
+                properties:
+                  code:
+                    type: string
+                    enum: [UPSTREAM_TIMEOUT]
+  schemas:
+    SuccessEnvelope:
+      type: object
+      required: [code, message, traceId]
+      properties:
+        code:
+          type: string
+          enum: [OK]
+        message:
+          type: string
+          enum: [success]
+        traceId:
+          type: string
+          format: uuid
+          description: "每次 Java 调用生成的新追踪 UUID，幂等重放也生成新值。"
+    ErrorEnvelope:
+      type: object
+      required: [code, message, data, traceId]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+          description: "固定安全提示。无堆栈、受限对象名、内部地址、凭据或原文。"
+        data:
+          type: object
+          nullable: true
+          enum: [null]
+        traceId:
+          type: string
+          format: uuid
+          description: "本次 Java 调用的追踪 UUID。"
+    Space:
+      type: object
+      required: [kbId, name, status, canAsk, canConfigure]
+      properties:
+        kbId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        status:
+          type: string
+          enum: [AVAILABLE, UNAVAILABLE]
+        canAsk:
+          type: boolean
+          description: "当前主体可见、库可用且具有 ask 动作。"
+        canConfigure:
+          type: boolean
+          description: "当前主体可见、库可用且具有 configure 动作。"
+    Session:
+      type: object
+      required: [sessionId, kbId, createdAt]
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        kbId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+          pattern: "Z$"
+          description: "UTC ISO-8601 时间，使用 Z 后缀。"
+    Settings:
+      type: object
+      required: [kbId, topK, revision]
+      properties:
+        kbId:
+          type: string
+          format: uuid
+        topK:
+          type: integer
+          minimum: 1
+          maximum: 20
+          description: "个人按库配置。默认值为 5。"
+          default: 5
+        revision:
+          type: integer
+          minimum: 1
+          description: "已提交的设置版本。初始为 1，每次成功保存加一。"
+    SaveSettingsRequest:
+      type: object
+      additionalProperties: false
+      required: [topK, expectedRevision]
+      properties:
+        topK:
+          type: integer
+          minimum: 1
+          maximum: 20
+          description: "待保存的个人按库配置。"
+        expectedRevision:
+          type: integer
+          minimum: 1
+          description: "最近一次读取时取得的设置版本。"
+    CreateSessionRequest:
+      type: object
+      additionalProperties: false
+      maxProperties: 0
+    CanonicalQuestion:
+      type: string
+      minLength: 1
+      maxLength: 2000
+      description: "去除首尾空白后的规范问题，以 Unicode 码点计数。"
+    AskQuestionRequest:
+      type: object
+      additionalProperties: false
+      required: [question]
+      properties:
+        question:
+          type: string
+          minLength: 1
+          description: "原始文本允许首尾空白。两跳均先去首尾空白，再按 CanonicalQuestion 校验非空及 1–2000 Unicode 码点。"
+          x-normalized-schema:
+            "$ref": "#/components/schemas/CanonicalQuestion"
+    MessageFields:
+      type: object
+      required: [messageId, sessionId, kbId, createdAt, question, answerMode, appliedTopK, settingsRevision]
+      properties:
+        messageId:
+          type: string
+          format: uuid
+        sessionId:
+          type: string
+          format: uuid
+        kbId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+          pattern: "Z$"
+          description: "UTC ISO-8601 时间，使用 Z 后缀。"
+        question:
+          "$ref": "#/components/schemas/CanonicalQuestion"
+        answerMode:
+          type: string
+          enum: [EXTRACTIVE]
+        appliedTopK:
+          type: integer
+          minimum: 1
+          maximum: 20
+          description: "本条问答实际使用的 topK 快照值。"
+        settingsRevision:
+          type: integer
+          minimum: 1
+          description: "本条问答实际使用的设置快照版本。"
+    Message:
+      oneOf:
+        -
+          "$ref": "#/components/schemas/AnsweredMessage"
+        -
+          "$ref": "#/components/schemas/NoResultsMessage"
+      discriminator:
+        propertyName: resultStatus
+        mapping:
+          ANSWERED: "#/components/schemas/AnsweredMessage"
+          NO_RESULTS: "#/components/schemas/NoResultsMessage"
+    AnsweredMessage:
+      allOf:
+        -
+          "$ref": "#/components/schemas/MessageFields"
+        -
+          type: object
+          required: [resultStatus, segments]
+          properties:
+            resultStatus:
+              type: string
+              enum: [ANSWERED]
+            segments:
+              type: array
+              minItems: 1
+              maxItems: 20
+              description: "按检索排名排列。数量不得超过同一记录的 appliedTopK，由两跳按关联字段校验。"
+              items:
+                "$ref": "#/components/schemas/Segment"
+    NoResultsMessage:
+      allOf:
+        -
+          "$ref": "#/components/schemas/MessageFields"
+        -
+          type: object
+          required: [resultStatus, segments]
+          properties:
+            resultStatus:
+              type: string
+              enum: [NO_RESULTS]
+            segments:
+              type: array
+              maxItems: 0
+              description: "零命中，原样返回空数组。"
+              items:
+                "$ref": "#/components/schemas/Segment"
+    Segment:
+      type: object
+      required: [text, source]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: "来自唯一来源的连续原文，按纯文本展示。"
+        source:
+          "$ref": "#/components/schemas/Source"
+    Source:
+      type: object
+      required: [documentId, documentVersion, chunkId, locator]
+      properties:
+        documentId:
+          type: string
+          format: uuid
+        documentVersion:
+          type: integer
+          minimum: 1
+          description: "与引用对应的文档版本。"
+        chunkId:
+          type: string
+          format: uuid
+        locator:
+          type: string
+          minLength: 1
+          maxLength: 160
+          description: "能够回查授权样例的定位，例如行号范围。禁止系统绝对路径。"
+    SpacePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            "$ref": "#/components/schemas/Space"
+        nextCursor:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 512
+    SessionPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            "$ref": "#/components/schemas/Session"
+        nextCursor:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 512
+    MessagePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            "$ref": "#/components/schemas/Message"
+        nextCursor:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 512
+    PythonProblem:
+      type: object
+      description: "Python 内部失败形状。Java 按状态、code 和错误对照映射，浏览器接收 ErrorEnvelope。"
+      required: [code, message, trace_id, retryable, details]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        trace_id:
+          type: string
+          format: uuid
+        retryable:
+          type: boolean
+        details:
+          type: array
+          maxItems: 0
+          description: "本地切片固定为空数组。"
+          items:
+            type: object
