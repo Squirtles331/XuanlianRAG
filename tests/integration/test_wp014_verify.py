@@ -11,6 +11,7 @@ Case ↔ 测试映射：
 - 环境变量：INDUSTRIAL_TEST_PG_URL / INDUSTRIAL_DATABASE_URL 指向隔离库
   s01_migration_test；实例不可达时显式 skip（等价 BLOCKED，不假称通过）。
 """
+
 import json
 import os
 from datetime import UTC, datetime, timedelta
@@ -53,10 +54,15 @@ def _engine():
 def _grant():
     """构造有效外发授权基线（集成测试独立 fixture）。"""
     return EgressGrant(
-        grant_id=uuid4(), tenant_id=TENANT, subject_id=SUBJECT,
-        object_version="v3", purpose="supplier_report", destination=DEST,
+        grant_id=uuid4(),
+        tenant_id=TENANT,
+        subject_id=SUBJECT,
+        object_version="v3",
+        purpose="supplier_report",
+        destination=DEST,
         max_data_level=DataLevel.D2_INTERNAL,
-        expires_at=NOW + timedelta(hours=1), policy_revision=1,
+        expires_at=NOW + timedelta(hours=1),
+        policy_revision=1,
     )
 
 
@@ -65,7 +71,8 @@ def _policy(audit):
     return EgressPolicy(
         destination_allowlist={"api.partner.example": False},
         approved_data_levels={DataLevel.D1_PUBLIC, DataLevel.D2_INTERNAL},
-        policy_revision=1, audit=audit,
+        policy_revision=1,
+        audit=audit,
     )
 
 
@@ -81,10 +88,12 @@ def test_wp014_egress_audit_persisted_masked_tenant_isolated() -> None:
     policy = _policy(writer)
     # 拒绝与放行各产生一条审计事件（真实判定，非手工 record）。
     with pytest.raises(DomainError):
-        policy.evaluate([], DataLevel.D2_INTERNAL, DEST, "supplier_report", "v3",
-                        TENANT, SUBJECT, NOW)
-    policy.evaluate([_grant()], DataLevel.D2_INTERNAL, DEST, "supplier_report", "v3",
-                    TENANT, SUBJECT, NOW)
+        policy.evaluate(
+            [], DataLevel.D2_INTERNAL, DEST, "supplier_report", "v3", TENANT, SUBJECT, NOW
+        )
+    policy.evaluate(
+        [_grant()], DataLevel.D2_INTERNAL, DEST, "supplier_report", "v3", TENANT, SUBJECT, NOW
+    )
     events = writer.events()
     assert len(events) == 2
     deny_event = next(e for e in events if e.allowed is False)
@@ -95,27 +104,36 @@ def test_wp014_egress_audit_persisted_masked_tenant_isolated() -> None:
     # 逐条真实入库（details 经 JSON 序列化，已是脱敏结果）。
     for event in (deny_event, allow_event):
         with engine.begin() as conn:
-            conn.execute(sa.text(
-                "INSERT INTO audit_event (id, tenant_id, actor_id, action, object_ref,"
-                " allowed, reason, details) VALUES (:id, :t, :a, :act, :ref, :al, :r,"
-                " CAST(:d AS json))"
-            ), {"id": event.event_id, "t": TENANT, "a": event.actor_id,
-                "act": event.action, "ref": event.object_ref, "al": event.allowed,
-                "r": event.reason, "d": json.dumps(event.details, ensure_ascii=False)})
+            conn.execute(
+                sa.text(
+                    "INSERT INTO audit_event (id, tenant_id, actor_id, action, object_ref,"
+                    " allowed, reason, details) VALUES (:id, :t, :a, :act, :ref, :al, :r,"
+                    " CAST(:d AS json))"
+                ),
+                {
+                    "id": event.event_id,
+                    "t": TENANT,
+                    "a": event.actor_id,
+                    "act": event.action,
+                    "ref": event.object_ref,
+                    "al": event.allowed,
+                    "r": event.reason,
+                    "d": json.dumps(event.details, ensure_ascii=False),
+                },
+            )
     # 同租户可读，且策略版本/主机名/拒绝原因持久化。
     with engine.connect() as conn:
-        rows = conn.execute(sa.text(
-            "SELECT allowed, reason, details FROM audit_event WHERE tenant_id=:t"
-        ), {"t": TENANT}).all()
-    assert any(r.allowed is False and "policy_revision" in json.dumps(r.details)
-               for r in rows)
-    assert any(r.allowed is True and "api.partner.example" in json.dumps(r.details)
-               for r in rows)
+        rows = conn.execute(
+            sa.text("SELECT allowed, reason, details FROM audit_event WHERE tenant_id=:t"),
+            {"t": TENANT},
+        ).all()
+    assert any(r.allowed is False and "policy_revision" in json.dumps(r.details) for r in rows)
+    assert any(r.allowed is True and "api.partner.example" in json.dumps(r.details) for r in rows)
     # 跨租户读取为空（审计按租户隔离）。
     with engine.connect() as conn:
-        cross = conn.execute(sa.text(
-            "SELECT id FROM audit_event WHERE tenant_id=:t"
-        ), {"t": uuid4()}).first()
+        cross = conn.execute(
+            sa.text("SELECT id FROM audit_event WHERE tenant_id=:t"), {"t": uuid4()}
+        ).first()
     assert cross is None
 
 
@@ -128,8 +146,12 @@ def test_wp014_audit_masked_secret_before_persistence() -> None:
     engine = _engine()
     writer = AuditWriter()
     event = writer.record(
-        tenant_id=TENANT, actor_id=SUBJECT, action="egress.evaluate",
-        object_ref="api.partner.example", allowed=False, reason="无授权",
+        tenant_id=TENANT,
+        actor_id=SUBJECT,
+        action="egress.evaluate",
+        object_ref="api.partner.example",
+        allowed=False,
+        reason="无授权",
         details={"api_key": "sup3r-s3cret-value-xyz", "token": "bearer-tok-xyz"},
     )
     # 原语脱敏：secret 不入库。
@@ -137,18 +159,28 @@ def test_wp014_audit_masked_secret_before_persistence() -> None:
     assert "bearer-tok-xyz" not in str(event.details)
     details_json = json.dumps(event.details, ensure_ascii=False)
     with engine.begin() as conn:
-        conn.execute(sa.text(
-            "INSERT INTO audit_event (id, tenant_id, actor_id, action, object_ref,"
-            " allowed, reason, details) VALUES (:id, :t, :a, :act, :ref, false, :r,"
-            " CAST(:d AS json))"
-        ), {"id": event.event_id, "t": TENANT, "a": event.actor_id,
-            "act": event.action, "ref": event.object_ref, "r": event.reason,
-            "d": details_json})
+        conn.execute(
+            sa.text(
+                "INSERT INTO audit_event (id, tenant_id, actor_id, action, object_ref,"
+                " allowed, reason, details) VALUES (:id, :t, :a, :act, :ref, false, :r,"
+                " CAST(:d AS json))"
+            ),
+            {
+                "id": event.event_id,
+                "t": TENANT,
+                "a": event.actor_id,
+                "act": event.action,
+                "ref": event.object_ref,
+                "r": event.reason,
+                "d": details_json,
+            },
+        )
     # 同租户回读，脱敏后内容无 secret 明文。
     with engine.connect() as conn:
-        row = conn.execute(sa.text(
-            "SELECT details FROM audit_event WHERE id=:id AND tenant_id=:t"
-        ), {"id": event.event_id, "t": TENANT}).one()
+        row = conn.execute(
+            sa.text("SELECT details FROM audit_event WHERE id=:id AND tenant_id=:t"),
+            {"id": event.event_id, "t": TENANT},
+        ).one()
     persisted = json.dumps(row.details, ensure_ascii=False)
     assert "sup3r-s3cret-value-xyz" not in persisted
     assert "bearer-tok-xyz" not in persisted

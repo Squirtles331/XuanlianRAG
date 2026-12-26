@@ -8,6 +8,7 @@
 - 治理门禁在真实栈上 fail-closed（无授权零连接）。
 全部经 M01 外发 + M02 预算（富装配），本地 HTTPServer 线程内服务。
 """
+
 import json
 import threading
 from datetime import UTC, datetime
@@ -81,12 +82,14 @@ class _GatewayHandler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         if _GatewayHandler.mode in ("json", "ratelimit"):
-            payload = json.dumps({
-                "id": "cmpl-local",
-                "model": "gpt-x",
-                "choices": [{"message": {"role": "assistant", "content": "本地答复"}}],
-                "usage": {"prompt_tokens": 12, "completion_tokens": 8},
-            }).encode()
+            payload = json.dumps(
+                {
+                    "id": "cmpl-local",
+                    "model": "gpt-x",
+                    "choices": [{"message": {"role": "assistant", "content": "本地答复"}}],
+                    "usage": {"prompt_tokens": 12, "completion_tokens": 8},
+                }
+            ).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(payload)))
@@ -185,9 +188,7 @@ def _rich_stack(
             enabled=True,
         ),
     )
-    registry.register(
-        ProviderEndpoint(ref="ep:local", base_url=endpoint_url, region="cn-east")
-    )
+    registry.register(ProviderEndpoint(ref="ep:local", base_url=endpoint_url, region="cn-east"))
     prices = PriceRegistry()
     prices.register(
         PriceRevision(
@@ -208,9 +209,7 @@ def _rich_stack(
             approved_data_levels={DataLevel.D1_PUBLIC, DataLevel.D2_INTERNAL},
             policy_revision=1,
         ),
-        grants_loader=lambda t, s, p: [
-            g for g in grants if g.tenant_id == t and g.subject_id == s
-        ],
+        grants_loader=lambda t, s, p: [g for g in grants if g.tenant_id == t and g.subject_id == s],
         budget_service=budget,
         prices=prices,
         audit_writer=audit,
@@ -226,12 +225,14 @@ def _rich_stack(
         egress_guard=OutboundGuard() if strict_adapter_guard else baseline_guard,
     )
     gateway = ModelGateway(
-        adapter, [profile], prices, policy,
+        adapter,
+        [profile],
+        prices,
+        policy,
         SecretProvider(lambda ref: "sk-local"),
-        catalog=catalog, now_fn=lambda: NOW,
-        route_policy=RoutePolicy(
-            [profile], explicit_whitelist={AGENT: {profile.profile_id}}
-        ),
+        catalog=catalog,
+        now_fn=lambda: NOW,
+        route_policy=RoutePolicy([profile], explicit_whitelist={AGENT: {profile.profile_id}}),
     )
     return gateway, budget, audit, profile
 
@@ -260,10 +261,14 @@ def _chat_request(profile_id, **overrides) -> ModelRequest:
     参数: profile_id: 画像 ID。overrides: 覆盖字段。
     """
     base = dict(
-        tenant_id=TENANT, principal_id=PRINCIPAL, profile_id=profile_id,
-        agent_ref=AGENT, kind=ModelKind.CHAT,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
+        profile_id=profile_id,
+        agent_ref=AGENT,
+        kind=ModelKind.CHAT,
         payload={"messages": [{"role": "user", "content": "集成诊断"}]},
-        data_level=DataLevel.D2_INTERNAL, purpose="qa",
+        data_level=DataLevel.D2_INTERNAL,
+        purpose="qa",
     )
     base.update(overrides)
     return ModelRequest(**base)
@@ -381,9 +386,7 @@ def test_real_http_strict_guard_denies_unapproved_endpoint() -> None:
     _GatewayHandler.calls = 0
     server, thread, url = _start_server(_GatewayHandler)
     try:
-        gateway, _, _, profile = _rich_stack(
-            url, [_grant()], strict_adapter_guard=True
-        )
+        gateway, _, _, profile = _rich_stack(url, [_grant()], strict_adapter_guard=True)
         with pytest.raises(DomainError) as exc:
             gateway.invoke(_chat_request(profile.profile_id))
         assert exc.value.code == ErrorCode.EGRESS_DENIED

@@ -7,6 +7,7 @@
 - 审计敏感字段脱敏，无 secret 入库。
 本轨为真实执行的安全测试（无 mock 顶替），独立于离线 POS/NEG 与真实 PG 集成轨。
 """
+
 import hmac
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
@@ -55,9 +56,7 @@ def _claims(**overrides):
 
 def _sign(claims, key=KEY):
     """按验证器算法签名（伪造/篡改测试用）。"""
-    return hmac.new(
-        key.encode(), repr(sorted(claims.items())).encode(), "sha256"
-    ).hexdigest()
+    return hmac.new(key.encode(), repr(sorted(claims.items())).encode(), "sha256").hexdigest()
 
 
 def _signed(**overrides):
@@ -68,9 +67,7 @@ def _signed(**overrides):
 
 def _verifier(revoked=None):
     """构建验证器（可注入已撤销 jti 集合）。"""
-    return IdentityVerifier(
-        ISSUER, AUD, {"k1": KEY}, revocation_registry=revoked or set()
-    )
+    return IdentityVerifier(ISSUER, AUD, {"k1": KEY}, revocation_registry=revoked or set())
 
 
 def _principal(**overrides):
@@ -96,8 +93,10 @@ def _acl(**overrides):
     """构造资源 ACL（operator 对资源持 read）。"""
     entries = overrides.pop("entries", None) or [
         AclEntry(
-            tenant_id=TENANT, resource_id=uuid4(),
-            role="operator", actions=frozenset({Action.READ}),
+            tenant_id=TENANT,
+            resource_id=uuid4(),
+            role="operator",
+            actions=frozenset({Action.READ}),
         )
     ]
     return ResourceAcl(
@@ -162,9 +161,7 @@ def test_security_supervisor_cross_tenant_denied() -> None:
     """
     supervisor = _principal(roles=("admin",))
     with pytest.raises(DomainError) as exc:
-        AclEvaluator().evaluate(
-            supervisor, _scope(TENANT_B), Action.READ, _acl(), now=NOW
-        )
+        AclEvaluator().evaluate(supervisor, _scope(TENANT_B), Action.READ, _acl(), now=NOW)
     assert exc.value.code == ErrorCode.ACL_DENIED
 
 
@@ -174,9 +171,7 @@ def test_security_egress_separated_from_read() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     with pytest.raises(DomainError) as exc:
-        AclEvaluator().evaluate(
-            _principal(), _scope(), Action.READ, _acl(), egress=True, now=NOW
-        )
+        AclEvaluator().evaluate(_principal(), _scope(), Action.READ, _acl(), egress=True, now=NOW)
     assert exc.value.code == ErrorCode.ACL_DENIED
 
 
@@ -187,8 +182,12 @@ def test_security_audit_writer_masks_sensitive() -> None:
     """
     writer = AuditWriter()
     event = writer.record(
-        tenant_id=TENANT, actor_id=USER, action="read", object_ref="doc/1",
-        allowed=False, reason="动作未授权",
+        tenant_id=TENANT,
+        actor_id=USER,
+        action="read",
+        object_ref="doc/1",
+        allowed=False,
+        reason="动作未授权",
         details={"api_key": "sk-super-secret", "token": "bearer-x", "note": "尝试读取"},
     )
     serialized = str(event.details)
@@ -206,9 +205,7 @@ def test_security_denial_auto_audited() -> None:
     """
     writer = AuditWriter()
     with pytest.raises(DomainError) as exc:
-        AclEvaluator(audit=writer).evaluate(
-            _principal(), _scope(), Action.WRITE, _acl(), now=NOW
-        )
+        AclEvaluator(audit=writer).evaluate(_principal(), _scope(), Action.WRITE, _acl(), now=NOW)
     assert exc.value.code == ErrorCode.ACL_DENIED
     events = writer.events()
     assert events != ()

@@ -20,6 +20,7 @@
   尝试对账登记；F7 流式 429 Retry-After + 退避；F8 路由/resolve 失败
   审计且链中回退；F9 缺省内联目录生产硬闸；F10 见 schema_validation。
 """
+
 import json
 import math
 import time
@@ -86,9 +87,7 @@ RERANK_DEGRADATION_ELIGIBLE = frozenset(
 _ResponseT = TypeVar("_ResponseT", bound=ModelResponse)
 
 # 需要 messages 载荷的能力（chat 协议族）。
-_CHAT_KINDS = frozenset(
-    {ModelKind.CHAT, ModelKind.JUDGE, ModelKind.VLM, ModelKind.OCR}
-)
+_CHAT_KINDS = frozenset({ModelKind.CHAT, ModelKind.JUDGE, ModelKind.VLM, ModelKind.OCR})
 
 
 class GatewayPolicyPort:
@@ -109,9 +108,7 @@ class GatewayPolicyPort:
         audit: Callable[..., None] | None = None,
         quota_acquire: Callable[..., None] | None = None,
         quota_release: Callable[..., None] | None = None,
-        record_attempt: (
-            Callable[[ModelRequest, ModelProfile, Any, int, str], None] | None
-        ) = None,
+        record_attempt: (Callable[[ModelRequest, ModelProfile, Any, int, str], None] | None) = None,
     ) -> None:
         """注入判定函数与 M02 生命周期钩子（生命周期钩子缺失即 fail-closed）。
 
@@ -145,9 +142,7 @@ class GatewayPolicyPort:
         异常与事务/幂等约束见模块级说明与冻结契约。
         """
         if self._egress is None:
-            raise DomainError(
-                ErrorCode.EGRESS_DENIED, "治理端口未接入，外发默认拒绝"
-            )
+            raise DomainError(ErrorCode.EGRESS_DENIED, "治理端口未接入，外发默认拒绝")
         self._egress(request, profile)
 
     def check_budget(self, request: ModelRequest, profile: ModelProfile) -> None:
@@ -157,9 +152,7 @@ class GatewayPolicyPort:
         异常与事务/幂等约束见模块级说明与冻结契约。
         """
         if self._budget is None:
-            raise DomainError(
-                ErrorCode.PRICE_UNKNOWN, "预算端口未接入，付费调用默认拒绝"
-            )
+            raise DomainError(ErrorCode.PRICE_UNKNOWN, "预算端口未接入，付费调用默认拒绝")
         self._budget(request, profile)
 
     def reserve(self, request: ModelRequest, profile: ModelProfile) -> Any:
@@ -207,9 +200,7 @@ class GatewayPolicyPort:
             )
         return self._settle_fn(request, profile, reservation, response)
 
-    def release(
-        self, request: ModelRequest, profile: ModelProfile, reservation: Any
-    ) -> None:
+    def release(self, request: ModelRequest, profile: ModelProfile, reservation: Any) -> None:
         """失败释放未用预留（F2 整改：有预留而释放钩子缺失即拒绝，防预留泄漏）。
 
         参数: request/profile/reservation: 释放上下文。
@@ -444,9 +435,7 @@ class ModelGateway:
                 if request.kind == ModelKind.EMBEDDING:
                     space_meta = profile.embedding_space_meta()
                     if space_meta is not None:
-                        fallback_details["vector_space"] = space_meta.model_dump(
-                            mode="json"
-                        )
+                        fallback_details["vector_space"] = space_meta.model_dump(mode="json")
                 self._policy.audit(
                     "model_gateway.fallback",
                     True,
@@ -588,9 +577,7 @@ class ModelGateway:
             # 5. 失败处理：费用未知 → PENDING 对账；其余 → 释放未用预留。
             if reservation is not None:
                 if exc.code == ErrorCode.EFFECT_UNKNOWN:
-                    self._policy.settle_pending(
-                        request, profile, reservation, str(exc.code)
-                    )
+                    self._policy.settle_pending(request, profile, reservation, str(exc.code))
                 else:
                     self._policy.release(request, profile, reservation)
             self._policy.audit(
@@ -650,9 +637,7 @@ class ModelGateway:
         # 而落到 RRF 降级产生假成功（非法输入绝不降级成功）。
         chain, _reason = self._route.route(request)
         if request.kind == ModelKind.RERANKER and chain:
-            RerankerApiAdapter().validate_request(
-                request.payload, chain[0], request.request_id
-            )
+            RerankerApiAdapter().validate_request(request.payload, chain[0], request.request_id)
         try:
             response = self.invoke(request, should_cancel=should_cancel)
         except DomainError as exc:
@@ -719,9 +704,7 @@ class ModelGateway:
             )
         ranked_candidates = tuple(
             RerankCandidate(index=idx, score=float(score), score_source="reranker")
-            for idx, score in zip(
-                response.rerank_indices, response.scores, strict=True
-            )
+            for idx, score in zip(response.rerank_indices, response.scores, strict=True)
         )
         return RerankOutcome(
             response=response,
@@ -786,11 +769,7 @@ class ModelGateway:
                     details=[ErrorDetail(type="rrf_scores", message="not_finite_number")],
                     retryable=False,
                 )
-            candidates.append(
-                RerankCandidate(
-                    index=index, score=float(score), score_source="rrf"
-                )
-            )
+            candidates.append(RerankCandidate(index=index, score=float(score), score_source="rrf"))
         return candidates
 
     def _success_audit_details(
@@ -806,8 +785,7 @@ class ModelGateway:
             dict: 计费口径/用量来源/向量空间 meta/重排结果计数等最小元数据。
         """
         details: dict[str, Any] = {
-            "price_revision": getattr(response, "price_revision", None)
-            or profile.price_revision,
+            "price_revision": getattr(response, "price_revision", None) or profile.price_revision,
             "usage_source": getattr(response, "usage_source", "provider"),
             "input_tokens": response.input_tokens,
             "output_tokens": response.output_tokens,
@@ -852,10 +830,7 @@ class ModelGateway:
         # 通配 "*" 仅在合成目录显式启用时存在）。
         if provider is not None:
             purpose = request.purpose or "general"
-            if (
-                "*" not in provider.approved_purposes
-                and purpose not in provider.approved_purposes
-            ):
+            if "*" not in provider.approved_purposes and purpose not in provider.approved_purposes:
                 raise GatewayError(
                     ErrorCode.EGRESS_DENIED,
                     "用途未获提供商批准",
@@ -914,10 +889,7 @@ class ModelGateway:
                     retryable=False,
                 )
             max_tokens = payload.get("max_tokens")
-            if (
-                isinstance(max_tokens, int)
-                and max_tokens > profile.effective_max_output()
-            ):
+            if isinstance(max_tokens, int) and max_tokens > profile.effective_max_output():
                 raise GatewayError(
                     ErrorCode.DOC_LIMIT,
                     "输出超画像上限",
@@ -941,9 +913,7 @@ class ModelGateway:
                     ],
                     retryable=False,
                 )
-            EmbeddingApiAdapter().validate_request(
-                payload, profile, request.request_id
-            )
+            EmbeddingApiAdapter().validate_request(payload, profile, request.request_id)
             estimate = self._estimate_input_tokens({"input": payload.get("input")})
             if estimate > profile.effective_max_input():
                 raise GatewayError(
@@ -955,9 +925,7 @@ class ModelGateway:
         # WP-017 Reranker：query/documents/top_n 形态与批量上限发送前校验；
         # 输入 token 保守上界（query + documents）不得超画像窗口。
         elif request.kind == ModelKind.RERANKER:
-            RerankerApiAdapter().validate_request(
-                payload, profile, request.request_id
-            )
+            RerankerApiAdapter().validate_request(payload, profile, request.request_id)
             estimate = self._estimate_input_tokens(
                 {"query": payload.get("query"), "documents": payload.get("documents")}
             )
@@ -1005,9 +973,7 @@ class ModelGateway:
             total += 4 * len(messages)  # 消息结构开销保守计入
         return int(total)
 
-    def _build_payload(
-        self, request: ModelRequest, profile: ModelProfile
-    ) -> dict[str, Any]:
+    def _build_payload(self, request: ModelRequest, profile: ModelProfile) -> dict[str, Any]:
         """按能力适配器构造外部请求载荷（注入画像 model，白名单参数）。
 
         参数:
@@ -1072,9 +1038,7 @@ class ModelGateway:
                 raw, document_count, top_n, request.request_id
             )
             batch_size = document_count
-        input_tokens, output_tokens, usage_source = self._extract_usage(
-            request, profile, raw
-        )
+        input_tokens, output_tokens, usage_source = self._extract_usage(request, profile, raw)
         raw_model = raw.get("model")
         fields: dict[str, Any] = {
             "request_id": request.request_id,
@@ -1083,9 +1047,7 @@ class ModelGateway:
             "input_tokens": input_tokens,
             "output_tokens": output_tokens,
             "finished_at": self._now(),
-            "provider_request_id": (
-                str(raw["id"]) if raw.get("id") is not None else None
-            ),
+            "provider_request_id": (str(raw["id"]) if raw.get("id") is not None else None),
             "usage_source": usage_source,
             "price_revision": profile.price_revision,
         }
@@ -1181,9 +1143,7 @@ class ModelGateway:
         completion = self._token_count(usage_dict.get("completion_tokens"))
         return prompt or 0, completion or 0, "provider"
 
-    def _parse_structured(
-        self, request: ModelRequest, content: str | None
-    ) -> Any:
+    def _parse_structured(self, request: ModelRequest, content: str | None) -> Any:
         """结构化输出解析：限一次修正（去 markdown 围栏），失败即拒绝。
 
         参数:
@@ -1328,9 +1288,7 @@ class ModelGateway:
         )
         self._policy.record_attempt(request, profile, reservation, attempt_no, outcome)
 
-    def _stream_retry_delay(
-        self, exc: DomainError | None, attempt: int
-    ) -> float:
+    def _stream_retry_delay(self, exc: DomainError | None, attempt: int) -> float:
         """流式首输出前重试退避秒数（F7：尊重 Retry-After，缺省指数退避）。
 
         参数:
@@ -1510,9 +1468,7 @@ class ModelStream:
                             usage = event["data"].get("usage") or {}
                             if usage:
                                 self.input_tokens = int(usage.get("prompt_tokens") or 0)
-                                self.output_tokens = int(
-                                    usage.get("completion_tokens") or 0
-                                )
+                                self.output_tokens = int(usage.get("completion_tokens") or 0)
                     if not done_received:
                         # EOF 无 [DONE]：断流 partial（费用未知 → PENDING）。
                         self._finalize_partial(profile, reservation, "stream_interrupted")
@@ -1577,9 +1533,7 @@ class ModelStream:
                     # 首输出后错误（取消/格式非法）：partial + 未知费用对账。
                     self._finalize_partial(profile, reservation, f"error:{exc.code.value}")
                     seq += 1
-                    yield StreamEvent(
-                        event="error", data=exc.to_problem(), seq=seq
-                    )
+                    yield StreamEvent(event="error", data=exc.to_problem(), seq=seq)
                     seq += 1
                     yield StreamEvent(
                         event="partial",
@@ -1620,9 +1574,7 @@ class ModelStream:
                     )
                     return
                 self.structured = parsed
-            response = gateway._record_cost(
-                request, profile, self._as_response(profile, content)
-            )
+            response = gateway._record_cost(request, profile, self._as_response(profile, content))
             gateway._policy.settle(request, profile, reservation, response)
             gateway._policy.audit(
                 "model_gateway.stream", True, "流式调用成功并结算", request=request
@@ -1643,9 +1595,7 @@ class ModelStream:
             # 首输出前失败：费用未知 → PENDING，其余释放；审计后上抛。
             if reservation is not None:
                 if exc.code == ErrorCode.EFFECT_UNKNOWN:
-                    gateway._policy.settle_pending(
-                        request, profile, reservation, str(exc.code)
-                    )
+                    gateway._policy.settle_pending(request, profile, reservation, str(exc.code))
                 else:
                     gateway._policy.release(request, profile, reservation)
             gateway._policy.audit(
@@ -1682,9 +1632,7 @@ class ModelStream:
         delta = choices[0].get("delta") or {}
         return str(delta.get("content") or "")
 
-    def _finalize_partial(
-        self, profile: ModelProfile, reservation: Any, reason: str
-    ) -> None:
+    def _finalize_partial(self, profile: ModelProfile, reservation: Any, reason: str) -> None:
         """partial 收尾：费用未知转 PENDING 对账（绝不伪造零成本）。
 
         参数:
@@ -1692,9 +1640,7 @@ class ModelStream:
             reservation: 预留。
             reason: 中断原因（可诊断，不含原文）。
         """
-        self._gateway._policy.settle_pending(
-            self._request, profile, reservation, reason
-        )
+        self._gateway._policy.settle_pending(self._request, profile, reservation, reason)
         self._gateway._policy.audit(
             "model_gateway.stream",
             False,

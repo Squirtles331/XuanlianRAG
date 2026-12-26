@@ -23,6 +23,7 @@ RerankerApiAdapter）与协议-能力端点分派表：
 HTTP 传输仍在 adapter.HttpxProviderAdapter；治理（M01）、预算（M02）、
 结算/审计编排在 gateway.ModelGateway。本模块只依赖契约对象。
 """
+
 import math
 from typing import Any, cast
 from uuid import UUID
@@ -37,9 +38,7 @@ from industrial_ai.platform.model_gateway.contracts import (
 )
 
 # 会话类能力（chat/judge/vlm/ocr）在 OpenAI 兼容协议下共用 chat 路径。
-_CHAT_KINDS = frozenset(
-    {ModelKind.CHAT, ModelKind.JUDGE, ModelKind.VLM, ModelKind.OCR}
-)
+_CHAT_KINDS = frozenset({ModelKind.CHAT, ModelKind.JUDGE, ModelKind.VLM, ModelKind.OCR})
 
 # 协议 → 能力 → 端点路径的显式分派表（未知组合 fail-closed，不写死单一分支）。
 _ENDPOINTS: dict[ProviderProtocol, dict[ModelKind, str]] = {
@@ -51,9 +50,7 @@ _ENDPOINTS: dict[ProviderProtocol, dict[ModelKind, str]] = {
 }
 
 # 各能力允许透传到提供商的请求参数（model 由画像强制注入，不在白名单中）。
-_EMBEDDING_ALLOWED_PARAMS = frozenset(
-    {"input", "dimensions", "encoding_format", "user"}
-)
+_EMBEDDING_ALLOWED_PARAMS = frozenset({"input", "dimensions", "encoding_format", "user"})
 _RERANK_ALLOWED_PARAMS = frozenset(
     {
         "query",
@@ -237,9 +234,7 @@ class EmbeddingApiAdapter:
             )
         return count
 
-    def build_payload(
-        self, payload: dict[str, Any], profile: ModelProfile
-    ) -> dict[str, Any]:
+    def build_payload(self, payload: dict[str, Any], profile: ModelProfile) -> dict[str, Any]:
         """构造 Embedding 外部请求载荷（白名单参数 + 画像强制 model）。
 
         参数:
@@ -249,11 +244,7 @@ class EmbeddingApiAdapter:
         返回:
             dict: 发往 /embeddings 的 JSON 载荷（不含端点/密钥）。
         """
-        shaped = {
-            key: value
-            for key, value in payload.items()
-            if key in _EMBEDDING_ALLOWED_PARAMS
-        }
+        shaped = {key: value for key, value in payload.items() if key in _EMBEDDING_ALLOWED_PARAMS}
         shaped["model"] = profile.external_model_id or profile.model
         return shaped
 
@@ -343,9 +334,7 @@ class EmbeddingApiAdapter:
                     ErrorCode.MODEL_SCHEMA_INVALID,
                     "Embedding 批量响应缺少 index，无法恢复原始顺序",
                     correlation_id,
-                    details=[
-                        ErrorDetail(type="embedding_index", message="missing_batch_index")
-                    ],
+                    details=[ErrorDetail(type="embedding_index", message="missing_batch_index")],
                     retryable=False,
                 )
             positions = [0]
@@ -368,10 +357,7 @@ class EmbeddingApiAdapter:
                     retryable=False,
                 )
             resolved_positions.append(position)
-        if any(
-            position < 0 or position >= expected_count
-            for position in resolved_positions
-        ):
+        if any(position < 0 or position >= expected_count for position in resolved_positions):
             raise GatewayError(
                 ErrorCode.MODEL_SCHEMA_INVALID,
                 "Embedding 响应 index 越界",
@@ -416,9 +402,7 @@ class EmbeddingApiAdapter:
                     ErrorCode.EMBED_SPACE_MISMATCH,
                     "向量含非数值或非有限值",
                     correlation_id,
-                    details=[
-                        ErrorDetail(type="embedding_value", message="not_finite_number")
-                    ],
+                    details=[ErrorDetail(type="embedding_value", message="not_finite_number")],
                     retryable=False,
                 )
             vectors[position] = [float(value) for value in embedding]
@@ -509,9 +493,7 @@ class RerankerApiAdapter:
             )
         return len(documents), top_n
 
-    def build_payload(
-        self, payload: dict[str, Any], profile: ModelProfile
-    ) -> dict[str, Any]:
+    def build_payload(self, payload: dict[str, Any], profile: ModelProfile) -> dict[str, Any]:
         """构造 Reranker 外部请求载荷（白名单参数 + 画像强制 model）。
 
         参数:
@@ -521,15 +503,11 @@ class RerankerApiAdapter:
         返回:
             dict: 发往 /rerank 的 JSON 载荷（不含端点/密钥）。
         """
-        shaped = {
-            key: value for key, value in payload.items() if key in _RERANK_ALLOWED_PARAMS
-        }
+        shaped = {key: value for key, value in payload.items() if key in _RERANK_ALLOWED_PARAMS}
         shaped["model"] = profile.external_model_id or profile.model
         return shaped
 
-    def expected_result_count(
-        self, document_count: int, top_n: int | None
-    ) -> int:
+    def expected_result_count(self, document_count: int, top_n: int | None) -> int:
         """计算合法重排结果条数：指定 top_n 时为 min(top_n, 文档数)。
 
         参数:
@@ -613,11 +591,7 @@ class RerankerApiAdapter:
                     details=[ErrorDetail(type="rerank_index", message="range_or_type")],
                     retryable=False,
                 )
-            raw_score = (
-                result.get("score")
-                if "score" in result
-                else result.get("relevance_score")
-            )
+            raw_score = result.get("score") if "score" in result else result.get("relevance_score")
             if not _is_number(raw_score):
                 raise GatewayError(
                     ErrorCode.MODEL_SCHEMA_INVALID,
@@ -639,9 +613,7 @@ class RerankerApiAdapter:
         return indices, scores
 
 
-def build_capability_payload(
-    profile: ModelProfile, payload: dict[str, Any]
-) -> dict[str, Any]:
+def build_capability_payload(profile: ModelProfile, payload: dict[str, Any]) -> dict[str, Any]:
     """按能力整形外部 API 请求载荷（Embedding/Reranker 适配器分派）。
 
     参数:

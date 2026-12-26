@@ -8,6 +8,7 @@
   D4 禁止；审批绑定对象版本/用途/目的地/有效期。
 - 权限版本（policy_revision）与实时二次校验：撤权后重放必须失败。
 """
+
 from datetime import datetime
 from enum import StrEnum
 from uuid import UUID

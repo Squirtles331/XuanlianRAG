@@ -6,6 +6,7 @@
   脱敏表），无 secret/原文入库（M01-R02、05 安全约束）。
 - 关联 ID：decision/grant/run/task/trace 贯穿，满足追溯要求。
 """
+
 from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4

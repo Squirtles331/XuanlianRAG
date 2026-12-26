@@ -15,6 +15,7 @@ DNS rebinding / 出口代理白名单。
 - 实际网络隔离与生产代理/Resolver 接线由 A13/A19 在生产接线前另行
   落地（本模块为代码级 fail-closed 组件，可注入缓存 resolver）。
 """
+
 import ipaddress
 import socket
 from collections.abc import Callable
@@ -100,9 +101,7 @@ class OutboundGuard:
         if self._is_loopback_host(host):
             if self._allow_loopback:
                 return
-            raise DomainError(
-                ErrorCode.EGRESS_DENIED, "端点主机为回环地址", retryable=False
-            )
+            raise DomainError(ErrorCode.EGRESS_DENIED, "端点主机为回环地址", retryable=False)
         try:
             address = ipaddress.ip_address(host)
         except ValueError:
@@ -159,9 +158,7 @@ class OutboundGuard:
         if address.is_loopback:
             if self._allow_loopback:
                 return
-            raise DomainError(
-                ErrorCode.EGRESS_DENIED, "端点地址为回环地址", retryable=False
-            )
+            raise DomainError(ErrorCode.EGRESS_DENIED, "端点地址为回环地址", retryable=False)
         if (
             address.is_private
             or address.is_link_local
