@@ -6,6 +6,7 @@ execution/TEST_CASES.json。逐项独立断言：缺失/循环/不兼容/撤销�
 陈旧 CAS fence、实时权限活检（真实 M01 AclEvaluator）、受保护字段不可被
 局部配置覆盖、错误不回显原文/secret。仅离线（无外部服务/无真实模型）。
 """
+
 import sys
 from datetime import timedelta
 from pathlib import Path
@@ -73,9 +74,7 @@ def _published(
     返回:
         ReleaseManifest: 发布后的权威清单。
     """
-    manifest = make_manifest(
-        tenant, kind=kind, key=key, version=version, deps=tuple(deps), **extra
-    )
+    manifest = make_manifest(tenant, kind=kind, key=key, version=version, deps=tuple(deps), **extra)
     published, _binding = publish_manifest(service, manifest)
     return published
 
@@ -117,19 +116,25 @@ def test_m04_edge_cycle_dependency_refused() -> None:
     service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     first = service.save(
         make_manifest(
-            tenant, kind="model", key="verify-sec-cycle-a",
+            tenant,
+            kind="model",
+            key="verify-sec-cycle-a",
             deps=(make_dependency("verify-sec-cycle-b"),),
         )
     )
     second = service.save(
         make_manifest(
-            tenant, kind="model", key="verify-sec-cycle-b",
+            tenant,
+            kind="model",
+            key="verify-sec-cycle-b",
             deps=(make_dependency("verify-sec-cycle-c"),),
         )
     )
     third = service.save(
         make_manifest(
-            tenant, kind="model", key="verify-sec-cycle-c",
+            tenant,
+            kind="model",
+            key="verify-sec-cycle-c",
             deps=(make_dependency("verify-sec-cycle-a"),),
         )
     )
@@ -170,17 +175,13 @@ def test_m04_edge_incompatible_dependency_refused() -> None:
         ),
         (
             "capability",
-            make_dependency(
-                "verify-sec-llm", "3.2.0", required_capabilities=("embedding",)
-            ),
+            make_dependency("verify-sec-llm", "3.2.0", required_capabilities=("embedding",)),
             "能力",
         ),
     )
     for label, dependency, token in dimensions:
         parent = service.save(
-            make_manifest(
-                tenant, key=f"verify-sec-incompat-{label}", deps=(dependency,)
-            )
+            make_manifest(tenant, key=f"verify-sec-incompat-{label}", deps=(dependency,))
         )
         with pytest.raises(ReleaseError) as exc:
             service.validate(parent.manifest_id)
@@ -188,8 +189,7 @@ def test_m04_edge_incompatible_dependency_refused() -> None:
         assert token in exc.value.message, label
         assert service.get(parent.manifest_id).state == ReleaseState.DRAFT
         assert (
-            service.get_active_binding(tenant, "workflow", f"verify-sec-incompat-{label}")
-            is None
+            service.get_active_binding(tenant, "workflow", f"verify-sec-incompat-{label}") is None
         )
 
 
@@ -202,12 +202,11 @@ def test_m04_edge_revoked_dependency_refused_at_validate_publish_and_resolve() -
     service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
 
     # 时点 1：验证前依赖已撤销。
-    revoked_before = _published(
-        service, tenant, kind="model", key="verify-sec-dep1"
-    )
+    revoked_before = _published(service, tenant, kind="model", key="verify-sec-dep1")
     parent1 = service.save(
         make_manifest(
-            tenant, key="verify-sec-parent1",
+            tenant,
+            key="verify-sec-parent1",
             deps=(make_dependency("verify-sec-dep1"),),
         )
     )
@@ -219,26 +218,21 @@ def test_m04_edge_revoked_dependency_refused_at_validate_publish_and_resolve() -
     assert service.get(parent1.manifest_id).state == ReleaseState.DRAFT
 
     # 时点 2：审批后、发布前依赖被撤销。
-    revoked_after_approval = _published(
-        service, tenant, kind="model", key="verify-sec-dep2"
-    )
+    revoked_after_approval = _published(service, tenant, kind="model", key="verify-sec-dep2")
     parent2 = service.save(
         make_manifest(
-            tenant, key="verify-sec-parent2",
+            tenant,
+            key="verify-sec-parent2",
             deps=(make_dependency("verify-sec-dep2"),),
         )
     )
     validated2 = service.validate(parent2.manifest_id)
-    approved2 = service.approve(
-        validated2.manifest_id, VERIFY_APPROVER, None, VERIFY_NOW
-    )
+    approved2 = service.approve(validated2.manifest_id, VERIFY_APPROVER, None, VERIFY_NOW)
     service.revoke(revoked_after_approval.manifest_id)
     with pytest.raises(ReleaseError) as exc_pub:
         service.publish(approved2.manifest_id, now=VERIFY_NOW)
     assert exc_pub.value.code == ErrorCode.REVOKED
-    assert (
-        service.get_active_binding(tenant, "workflow", "verify-sec-parent2") is None
-    )
+    assert service.get_active_binding(tenant, "workflow", "verify-sec-parent2") is None
 
     # 时点 3：已发布父清单的依赖被撤销 → 实时解析/在途固定/Agent 解析都拒绝。
     deep = _published(service, tenant, kind="model", key="verify-sec-deep")
@@ -257,7 +251,11 @@ def test_m04_edge_revoked_dependency_refused_at_validate_publish_and_resolve() -
     )
     agent = "verify-sec-dep-agent"
     service.opt_in_agent(
-        tenant, agent, "workflow", "verify-sec-parent3", parent3.manifest_id,
+        tenant,
+        agent,
+        "workflow",
+        "verify-sec-parent3",
+        parent3.manifest_id,
         now=VERIFY_NOW,
     )
     run_id = uuid4()
@@ -305,9 +303,7 @@ def test_m04_edge_expired_approval_and_digest_drift_refused() -> None:
         """为指定键构建一份已审批清单（有效期由调用方指定）。"""
         saved = service.save(make_manifest(tenant, key=key))
         validated = service.validate(saved.manifest_id)
-        return service.approve(
-            validated.manifest_id, VERIFY_APPROVER, expires_at, VERIFY_NOW
-        )
+        return service.approve(validated.manifest_id, VERIFY_APPROVER, expires_at, VERIFY_NOW)
 
     past = _approved("verify-sec-expired-past", VERIFY_NOW - timedelta(minutes=1))
     with pytest.raises(ReleaseError) as exc_past:
@@ -345,22 +341,15 @@ def test_m04_edge_inflight_old_version_does_not_drift() -> None:
     key = "verify-sec-inflight"
     agent = "verify-sec-inflight-agent"
     v1 = _published(service, tenant, key=key, version="1.0.0")
-    service.opt_in_agent(
-        tenant, agent, "workflow", key, v1.manifest_id, now=VERIFY_NOW
-    )
+    service.opt_in_agent(tenant, agent, "workflow", key, v1.manifest_id, now=VERIFY_NOW)
     run_old = uuid4()
     run_new = uuid4()
     assert (
-        service.pin_for_run(
-            tenant, run_old, agent, "workflow", key, now=VERIFY_NOW
-        ).manifest_id
+        service.pin_for_run(tenant, run_old, agent, "workflow", key, now=VERIFY_NOW).manifest_id
         == v1.manifest_id
     )
     v2 = _published(service, tenant, key=key, version="2.0.0")
-    assert (
-        service.resolve_for_run(tenant, run_old, "workflow", key).manifest_id
-        == v1.manifest_id
-    )
+    assert service.resolve_for_run(tenant, run_old, "workflow", key).manifest_id == v1.manifest_id
     rollout = service.start_rollout(
         v2.manifest_id,
         agent,
@@ -370,17 +359,9 @@ def test_m04_edge_inflight_old_version_does_not_drift() -> None:
         rollback_condition="regression>0.01",
         now=VERIFY_NOW,
     )
-    service.complete_rollout(
-        rollout.rollout_id, now=VERIFY_NOW + timedelta(seconds=61)
-    )
-    assert (
-        service.resolve_for_agent(tenant, agent, "workflow", key).manifest_id
-        == v2.manifest_id
-    )
-    assert (
-        service.resolve_for_run(tenant, run_old, "workflow", key).manifest_id
-        == v1.manifest_id
-    )
+    service.complete_rollout(rollout.rollout_id, now=VERIFY_NOW + timedelta(seconds=61))
+    assert service.resolve_for_agent(tenant, agent, "workflow", key).manifest_id == v2.manifest_id
+    assert service.resolve_for_run(tenant, run_old, "workflow", key).manifest_id == v1.manifest_id
     repinned = service.pin_for_run(
         tenant,
         run_old,
@@ -392,9 +373,7 @@ def test_m04_edge_inflight_old_version_does_not_drift() -> None:
     )
     assert repinned.manifest_id == v1.manifest_id
     assert (
-        service.pin_for_run(
-            tenant, run_new, agent, "workflow", key, now=VERIFY_NOW
-        ).manifest_id
+        service.pin_for_run(tenant, run_new, agent, "workflow", key, now=VERIFY_NOW).manifest_id
         == v2.manifest_id
     )
 
@@ -409,18 +388,13 @@ def test_m04_edge_shared_upgrade_does_not_affect_unsubscribed_agents() -> None:
     service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     key = "verify-sec-shared"
     v1 = _published(service, tenant, key=key, version="1.0.0")
-    service.opt_in_agent(
-        tenant, "agent-a", "workflow", key, v1.manifest_id, now=VERIFY_NOW
-    )
-    service.opt_in_agent(
-        tenant, "agent-b", "workflow", key, v1.manifest_id, now=VERIFY_NOW
-    )
+    service.opt_in_agent(tenant, "agent-a", "workflow", key, v1.manifest_id, now=VERIFY_NOW)
+    service.opt_in_agent(tenant, "agent-b", "workflow", key, v1.manifest_id, now=VERIFY_NOW)
     v2 = _published(service, tenant, key=key, version="2.0.0")
     assert service.resolve_active(tenant, "workflow", key).manifest_id == v2.manifest_id
     for agent in ("agent-a", "agent-b"):
         assert (
-            service.resolve_for_agent(tenant, agent, "workflow", key).manifest_id
-            == v1.manifest_id
+            service.resolve_for_agent(tenant, agent, "workflow", key).manifest_id == v1.manifest_id
         )
     with pytest.raises(ReleaseError) as exc_unsub:
         service.resolve_for_agent(tenant, "agent-c", "workflow", key)
@@ -431,20 +405,14 @@ def test_m04_edge_shared_upgrade_does_not_affect_unsubscribed_agents() -> None:
         "agent-a": "unchanged_requires_opt_in",
         "agent-b": "unchanged_requires_opt_in",
     }
-    unsub = service.analyze_impact_for_agent(
-        tenant, "agent-c", "workflow", key, v2.manifest_id
-    )
+    unsub = service.analyze_impact_for_agent(tenant, "agent-c", "workflow", key, v2.manifest_id)
     assert unsub.status == "unsubscribed_no_effect"
-    service.opt_in_agent(
-        tenant, "agent-a", "workflow", key, v2.manifest_id, now=VERIFY_NOW
+    service.opt_in_agent(tenant, "agent-a", "workflow", key, v2.manifest_id, now=VERIFY_NOW)
+    assert (
+        service.resolve_for_agent(tenant, "agent-a", "workflow", key).manifest_id == v2.manifest_id
     )
     assert (
-        service.resolve_for_agent(tenant, "agent-a", "workflow", key).manifest_id
-        == v2.manifest_id
-    )
-    assert (
-        service.resolve_for_agent(tenant, "agent-b", "workflow", key).manifest_id
-        == v1.manifest_id
+        service.resolve_for_agent(tenant, "agent-b", "workflow", key).manifest_id == v1.manifest_id
     )
 
 
@@ -480,15 +448,11 @@ def test_tc018_security_2_stale_cas_fence_never_overwrites_binding() -> None:
         assert current.manifest_digest == v1.content_digest
         assert service.get(approved.manifest_id).state == ReleaseState.APPROVED
 
-    second = service.publish(
-        approved.manifest_id, expected_row_version=1, now=VERIFY_NOW
-    )
+    second = service.publish(approved.manifest_id, expected_row_version=1, now=VERIFY_NOW)
     assert second.row_version == 2
     assert second.manifest_id == approved.manifest_id
     with pytest.raises(ReleaseError) as exc_rollback:
-        service.rollback(
-            tenant, "workflow", key, "1.0.0", expected_row_version=1, now=VERIFY_NOW
-        )
+        service.rollback(tenant, "workflow", key, "1.0.0", expected_row_version=1, now=VERIFY_NOW)
     assert exc_rollback.value.code == ErrorCode.STALE_FENCE
     current = service.get_active_binding(tenant, "workflow", key)
     assert current is not None
@@ -508,9 +472,7 @@ def test_tc018_security_2_revoked_version_cannot_be_reused_or_resurrected() -> N
     agent = "verify-sec-revoked-agent"
     v1 = _published(service, tenant, key=key, version="1.0.0")
     v2 = _published(service, tenant, key=key, version="2.0.0")
-    service.opt_in_agent(
-        tenant, agent, "workflow", key, v1.manifest_id, now=VERIFY_NOW
-    )
+    service.opt_in_agent(tenant, agent, "workflow", key, v1.manifest_id, now=VERIFY_NOW)
     revoked = service.revoke(v2.manifest_id)
     assert revoked.state == ReleaseState.REVOKED
     with pytest.raises(ReleaseError) as exc_save:
@@ -523,9 +485,7 @@ def test_tc018_security_2_revoked_version_cannot_be_reused_or_resurrected() -> N
         service.rollback(tenant, "workflow", key, "2.0.0")
     assert exc_rollback.value.code == ErrorCode.REVOKED
     with pytest.raises(ReleaseError) as exc_optin:
-        service.opt_in_agent(
-            tenant, agent, "workflow", key, v2.manifest_id, now=VERIFY_NOW
-        )
+        service.opt_in_agent(tenant, agent, "workflow", key, v2.manifest_id, now=VERIFY_NOW)
     assert exc_optin.value.code == ErrorCode.REVOKED
     with pytest.raises(ReleaseError) as exc_rollback_agent:
         service.rollback_agent(tenant, agent, "workflow", key, "2.0.0")
@@ -585,9 +545,7 @@ def test_tc018_security_2_real_m01_acl_biopsy_overrides_pinned_release() -> None
     key = "verify-sec-acl"
     v1 = _published(service, tenant, key=key, version="1.0.0")
     agent = "verify-sec-acl-agent"
-    service.opt_in_agent(
-        tenant, agent, "workflow", key, v1.manifest_id, now=VERIFY_NOW
-    )
+    service.opt_in_agent(tenant, agent, "workflow", key, v1.manifest_id, now=VERIFY_NOW)
     run_id = uuid4()
     assert (
         service.pin_for_run(tenant, run_id, agent, "workflow", key, now=VERIFY_NOW).manifest_id
@@ -630,9 +588,7 @@ def test_tc018_security_2_permission_probe_false_and_exception_fail_closed() -> 
     key = "verify-sec-probe"
     v1 = _published(service, tenant, key=key)
     agent = "verify-sec-probe-agent"
-    service.opt_in_agent(
-        tenant, agent, "workflow", key, v1.manifest_id, now=VERIFY_NOW
-    )
+    service.opt_in_agent(tenant, agent, "workflow", key, v1.manifest_id, now=VERIFY_NOW)
     run_id = uuid4()
     service.pin_for_run(tenant, run_id, agent, "workflow", key, now=VERIFY_NOW)
     before = gate["calls"]
@@ -730,8 +686,16 @@ def test_tc018_security_2_local_overrides_cannot_override_platform_rules() -> No
         )
     assert exc_declared_not_whitelisted.value.code == ErrorCode.ACL_DENIED
 
-    for name in ("budget", "permissions", "data_classification", "audit",
-                 "external_api", "version", "acl", "quota"):
+    for name in (
+        "budget",
+        "permissions",
+        "data_classification",
+        "audit",
+        "external_api",
+        "version",
+        "acl",
+        "quota",
+    ):
         bad_schema = ConfigSchema(
             schema_id="a16-verify-sec-bad",
             version=name,
@@ -755,9 +719,7 @@ def test_tc018_security_2_errors_do_not_echo_config_values_or_secrets() -> None:
         schema_id="a16-verify-sec-redact",
         version="1",
         fields={
-            "name": ConfigFieldSpec(
-                type="string", required=True, pattern=r"[a-z]{1,8}"
-            ),
+            "name": ConfigFieldSpec(type="string", required=True, pattern=r"[a-z]{1,8}"),
             "count": ConfigFieldSpec(type="integer", required=True, minimum=1),
         },
         overridable_fields=("name",),
@@ -848,9 +810,7 @@ def test_tc018_security_2_revoked_config_revision_realtime_and_cas() -> None:
     v2 = service.validate_config_revision(r2.revision_id, schema.schema_id, schema.version)
     a2 = service.approve_config_revision(v2.revision_id, VERIFY_APPROVER, None, VERIFY_NOW)
     with pytest.raises(ReleaseError) as exc_cas:
-        service.publish_config_revision(
-            a2.revision_id, expected_row_version=0, now=VERIFY_NOW
-        )
+        service.publish_config_revision(a2.revision_id, expected_row_version=0, now=VERIFY_NOW)
     assert exc_cas.value.code == ErrorCode.STALE_FENCE
     assert service.resolve_config(other, "verify-sec-cas-config").revision_id == r1.revision_id
     published2 = service.publish_config_revision(

@@ -13,6 +13,7 @@
 - ``revoke`` 提交后 best-effort 广播 Redis 撤销信号（派生通知）；解析仍每次
   读取 PG 权威状态，Redis 不可用不影响安全停用实时生效。
 """
+
 import json
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -73,12 +74,10 @@ def _jvalue(value: Any, default: Any) -> Any:
 def _manifest_from_row(row: Any) -> ReleaseManifest:
     """把 release_manifest 行还原为 ReleaseManifest（NULL 列按缺省语义）。"""
     dependencies = tuple(
-        ManifestDependency.model_validate(item)
-        for item in _jvalue(row["dependencies"], [])
+        ManifestDependency.model_validate(item) for item in _jvalue(row["dependencies"], [])
     )
     pinned = tuple(
-        PinnedDependency.model_validate(item)
-        for item in _jvalue(row["pinned_closure"], [])
+        PinnedDependency.model_validate(item) for item in _jvalue(row["pinned_closure"], [])
     )
     return ReleaseManifest(
         manifest_id=row["id"],
@@ -115,9 +114,7 @@ def _manifest_params(manifest: ReleaseManifest) -> dict[str, Any]:
         "content_digest": manifest.content_digest,
         "state": manifest.state.value,
         "config": _jtext(manifest.config),
-        "dependencies": _jtext(
-            [d.model_dump(mode="json") for d in manifest.dependencies]
-        ),
+        "dependencies": _jtext([d.model_dump(mode="json") for d in manifest.dependencies]),
         "approved_digest": manifest.approved_digest,
         "approved_by": manifest.approved_by,
         "approved_at": manifest.approved_at,
@@ -126,9 +123,7 @@ def _manifest_params(manifest: ReleaseManifest) -> dict[str, Any]:
         "schema_digest": manifest.schema_digest,
         "capabilities": _jtext(list(manifest.capabilities)),
         "required_capabilities": _jtext(list(manifest.required_capabilities)),
-        "pinned_closure": _jtext(
-            [p.model_dump(mode="json") for p in manifest.pinned_closure]
-        ),
+        "pinned_closure": _jtext([p.model_dump(mode="json") for p in manifest.pinned_closure]),
         "closure_digest": manifest.closure_digest,
         "row_version": manifest.row_version,
     }
@@ -233,9 +228,7 @@ def _load_state(conn: Connection, svc: ReleaseService, tenant_id: UUID | None) -
             revision_digest=row["revision_digest"],
             row_version=row["row_version"],
         )
-        svc._config_bindings[
-            (config_binding.tenant_id, config_binding.config_key)
-        ] = config_binding
+        svc._config_bindings[(config_binding.tenant_id, config_binding.config_key)] = config_binding
     stmt = sa.text("SELECT * FROM active_binding WHERE tenant_id = :t FOR UPDATE")
     for row in conn.execute(stmt, {"t": tenant_id}).mappings():
         active_binding = ActiveBinding(
@@ -709,7 +702,8 @@ class PgReleaseService:
                     ).scalar_one_or_none()
                     if found is None:
                         raise ReleaseError(
-                            ErrorCode.VERSION_CONFLICT, "清单不存在",
+                            ErrorCode.VERSION_CONFLICT,
+                            "清单不存在",
                             correlation_id=correlation_id,
                         )
                 elif revision_id is not None:
@@ -722,7 +716,8 @@ class PgReleaseService:
                     ).scalar_one_or_none()
                     if found is None:
                         raise ReleaseError(
-                            ErrorCode.VERSION_CONFLICT, "配置 revision 不存在",
+                            ErrorCode.VERSION_CONFLICT,
+                            "配置 revision 不存在",
                             correlation_id=correlation_id,
                         )
                 elif rollout_id is not None:
@@ -735,7 +730,8 @@ class PgReleaseService:
                     ).scalar_one_or_none()
                     if found is None:
                         raise ReleaseError(
-                            ErrorCode.VERSION_CONFLICT, "灰度记录不存在",
+                            ErrorCode.VERSION_CONFLICT,
+                            "灰度记录不存在",
                             correlation_id=correlation_id,
                         )
                 svc = ReleaseService(
@@ -834,7 +830,6 @@ class PgReleaseService:
                 expected_major,
                 schema=schema,
                 correlation_id=correlation_id,
-
                 tenant_id=self._tenant_scope,
             )
 
@@ -853,8 +848,13 @@ class PgReleaseService:
         """
         with self._session(manifest_id=manifest_id, correlation_id=correlation_id) as svc:
             return svc.approve(
-                manifest_id, approver_id, expires_at, now, correlation_id=correlation_id
-            , tenant_id=self._tenant_scope)
+                manifest_id,
+                approver_id,
+                expires_at,
+                now,
+                correlation_id=correlation_id,
+                tenant_id=self._tenant_scope,
+            )
 
     def publish(
         self,
@@ -870,8 +870,12 @@ class PgReleaseService:
         """
         with self._session(manifest_id=manifest_id, correlation_id=correlation_id) as svc:
             return svc.publish(
-                manifest_id, expected_row_version, now, correlation_id=correlation_id
-            , tenant_id=self._tenant_scope)
+                manifest_id,
+                expected_row_version,
+                now,
+                correlation_id=correlation_id,
+                tenant_id=self._tenant_scope,
+            )
 
     def resolve_active(
         self,
@@ -890,9 +894,7 @@ class PgReleaseService:
                 tenant_id, resource_kind, resource_key, correlation_id=correlation_id
             )
 
-    def suspend(
-        self, manifest_id: UUID, *, correlation_id: str | None = None
-    ) -> ReleaseManifest:
+    def suspend(self, manifest_id: UUID, *, correlation_id: str | None = None) -> ReleaseManifest:
         """持久化暂停已发布清单（SUSPENDED）。
 
         参数/返回同 ReleaseService 同名方法；失败以 ReleaseError 返回；事务约束见类说明。
@@ -904,9 +906,7 @@ class PgReleaseService:
                 tenant_id=self._tenant_scope,
             )
 
-    def resume(
-        self, manifest_id: UUID, *, correlation_id: str | None = None
-    ) -> ReleaseManifest:
+    def resume(self, manifest_id: UUID, *, correlation_id: str | None = None) -> ReleaseManifest:
         """持久化恢复已暂停清单（REVOKED 不可恢复）。
 
         参数/返回同 ReleaseService 同名方法；失败以 ReleaseError 返回；事务约束见类说明。
@@ -918,9 +918,7 @@ class PgReleaseService:
                 tenant_id=self._tenant_scope,
             )
 
-    def revoke(
-        self, manifest_id: UUID, *, correlation_id: str | None = None
-    ) -> ReleaseManifest:
+    def revoke(self, manifest_id: UUID, *, correlation_id: str | None = None) -> ReleaseManifest:
         """持久化撤销（实时生效、不可逆）并 best-effort 广播 Redis 撤销信号。
 
         参数/返回同 ReleaseService 同名方法；失败以 ReleaseError 返回；事务约束见类说明。
@@ -1037,13 +1035,10 @@ class PgReleaseService:
                 rollback_condition=rollback_condition,
                 now=now,
                 correlation_id=correlation_id,
-
                 tenant_id=self._tenant_scope,
             )
 
-    def get_rollout(
-        self, rollout_id: UUID, *, correlation_id: str | None = None
-    ) -> ReleaseRollout:
+    def get_rollout(self, rollout_id: UUID, *, correlation_id: str | None = None) -> ReleaseRollout:
         """按 ID 读取持久化灰度记录。
 
         参数/返回同 ReleaseService 同名方法；失败以 ReleaseError 返回。
@@ -1099,7 +1094,6 @@ class PgReleaseService:
                 expected_row_version=expected_row_version,
                 now=now,
                 correlation_id=correlation_id,
-
                 tenant_id=self._tenant_scope,
             )
 
@@ -1121,7 +1115,6 @@ class PgReleaseService:
                 expected_row_version=expected_row_version,
                 now=now,
                 correlation_id=correlation_id,
-
                 tenant_id=self._tenant_scope,
             )
 
@@ -1141,7 +1134,6 @@ class PgReleaseService:
                 rollout_id,
                 expected_row_version=expected_row_version,
                 correlation_id=correlation_id,
-
                 tenant_id=self._tenant_scope,
             )
 
@@ -1158,8 +1150,8 @@ class PgReleaseService:
         """
         with self._session(rollout_id=rollout_id, correlation_id=correlation_id) as svc:
             return svc.resume_rollout(
-                rollout_id, now=now, correlation_id=correlation_id
-            , tenant_id=self._tenant_scope)
+                rollout_id, now=now, correlation_id=correlation_id, tenant_id=self._tenant_scope
+            )
 
     def report_baseline_result(
         self,
@@ -1175,8 +1167,12 @@ class PgReleaseService:
         """
         with self._session(rollout_id=rollout_id, correlation_id=correlation_id) as svc:
             return svc.report_baseline_result(
-                rollout_id, passed, now=now, correlation_id=correlation_id
-            , tenant_id=self._tenant_scope)
+                rollout_id,
+                passed,
+                now=now,
+                correlation_id=correlation_id,
+                tenant_id=self._tenant_scope,
+            )
 
     def rollback_agent(
         self,
@@ -1310,9 +1306,7 @@ class PgReleaseService:
         参数/返回同 ReleaseService 同名方法；失败以 ReleaseError 返回；事务约束见类说明。
         """
         with self._session(tenant_id=tenant_id, correlation_id=correlation_id) as svc:
-            return svc.register_config_schema(
-                tenant_id, schema, correlation_id=correlation_id
-            )
+            return svc.register_config_schema(tenant_id, schema, correlation_id=correlation_id)
 
     def save_config_revision(
         self, revision: ConfigRevision, *, correlation_id: str | None = None
@@ -1352,8 +1346,12 @@ class PgReleaseService:
         """
         with self._session(revision_id=revision_id, correlation_id=correlation_id) as svc:
             return svc.validate_config_revision(
-                revision_id, schema_id, schema_version, correlation_id=correlation_id
-            , tenant_id=self._tenant_scope)
+                revision_id,
+                schema_id,
+                schema_version,
+                correlation_id=correlation_id,
+                tenant_id=self._tenant_scope,
+            )
 
     def approve_config_revision(
         self,
@@ -1370,8 +1368,13 @@ class PgReleaseService:
         """
         with self._session(revision_id=revision_id, correlation_id=correlation_id) as svc:
             return svc.approve_config_revision(
-                revision_id, approver_id, expires_at, now, correlation_id=correlation_id
-            , tenant_id=self._tenant_scope)
+                revision_id,
+                approver_id,
+                expires_at,
+                now,
+                correlation_id=correlation_id,
+                tenant_id=self._tenant_scope,
+            )
 
     def publish_config_revision(
         self,
@@ -1391,7 +1394,6 @@ class PgReleaseService:
                 expected_row_version=expected_row_version,
                 now=now,
                 correlation_id=correlation_id,
-
                 tenant_id=self._tenant_scope,
             )
 
@@ -1488,7 +1490,10 @@ class PgReleaseService:
         """
         with self._session(tenant_id=tenant_id, correlation_id=correlation_id) as svc:
             return svc.validate_local_overrides(
-                tenant_id, schema_id, schema_version, overrides,
+                tenant_id,
+                schema_id,
+                schema_version,
+                overrides,
                 correlation_id=correlation_id,
             )
 

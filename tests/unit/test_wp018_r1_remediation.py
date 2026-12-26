@@ -6,6 +6,7 @@ M-02（now 不可绕过可信时钟）、L-01（ReDoS/输入上限）、L-03（�
 fail-safe 落态）、A16 O-036-02（空 agent_key 的类型化错误）以及
 A15 O-046-01/02（暂停期满可完成、失效候选影响分析拒绝）。
 """
+
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -104,7 +105,8 @@ def test_schema_ref_forces_registered_schema_validation_and_digest_binding() -> 
     schema = service.register_config_schema(TENANT, _strict_schema())
     bad = service.save(
         _manifest(
-            key="bad", schema_ref="strict-api@1",
+            key="bad",
+            schema_ref="strict-api@1",
             config={"name": "BAD-999", "steps": "x"},
         )
     )
@@ -113,17 +115,16 @@ def test_schema_ref_forces_registered_schema_validation_and_digest_binding() -> 
     assert exc.value.code == ErrorCode.MODEL_SCHEMA_INVALID
     assert service.get(bad.manifest_id).state == ReleaseState.DRAFT
 
-    good = service.save(
-        _manifest(schema_ref="strict-api@1", config={"name": "alpha", "steps": 3})
-    )
+    good = service.save(_manifest(schema_ref="strict-api@1", config={"name": "alpha", "steps": 3}))
     validated = service.validate(good.manifest_id)
     assert validated.state == ReleaseState.VALIDATED
     assert validated.schema_digest == schema.compute_digest()
     assert validated.content_digest == validated.compute_digest()
     # schema 摘要纳入内容摘要：改动 schema_digest 即改变 digest / 审批失配。
-    assert validated.compute_digest() != validated.model_copy(
-        update={"schema_digest": None}
-    ).compute_digest()
+    assert (
+        validated.compute_digest()
+        != validated.model_copy(update={"schema_digest": None}).compute_digest()
+    )
     approved = service.approve(validated.manifest_id, APPROVER, None, NOW)
     service.publish(approved.manifest_id, now=NOW)
     assert service.resolve_active(TENANT, "workflow", "wf").schema_digest == (
@@ -160,9 +161,7 @@ def test_schema_ref_unregistered_mismatched_or_lenient_schema_rejected() -> None
     assert exc2.value.code == ErrorCode.MODEL_SCHEMA_INVALID
     assert "不一致" in exc2.value.message
 
-    good = service.save(
-        _manifest(schema_ref="strict-api@1", config={"name": "alpha", "steps": 2})
-    )
+    good = service.save(_manifest(schema_ref="strict-api@1", config={"name": "alpha", "steps": 2}))
     validated = service.validate(good.manifest_id, schema=strict)
     assert validated.schema_digest == strict.compute_digest()
     # 同名同引用但传入与注册内容不同的 schema 对象 → 拒绝。
@@ -200,8 +199,10 @@ def test_required_schema_only_matches_actually_validated_schema_digest() -> None
         key="parent",
         deps=(
             ManifestDependency(
-                resource_kind="workflow", resource_key="llm",
-                required_version="1.0.0", required_schema="strict-api@1",
+                resource_kind="workflow",
+                resource_key="llm",
+                required_version="1.0.0",
+                required_schema="strict-api@1",
             ),
         ),
     )
@@ -225,8 +226,10 @@ def test_required_schema_only_matches_actually_validated_schema_digest() -> None
         key="child-forged",
         deps=(
             ManifestDependency(
-                resource_kind="workflow", resource_key="llm2",
-                required_version="1.0.0", required_schema="strict-api@1",
+                resource_kind="workflow",
+                resource_key="llm2",
+                required_version="1.0.0",
+                required_schema="strict-api@1",
             ),
         ),
     )
@@ -242,7 +245,8 @@ def test_required_schema_only_matches_actually_validated_schema_digest() -> None
     _publish(
         service2,
         _manifest(
-            key="llm3", schema_ref="strict-api@1",
+            key="llm3",
+            schema_ref="strict-api@1",
             config={"name": "gamma", "steps": 2},
         ),
     )
@@ -251,8 +255,10 @@ def test_required_schema_only_matches_actually_validated_schema_digest() -> None
         key="child-unreg",
         deps=(
             ManifestDependency(
-                resource_kind="workflow", resource_key="llm3",
-                required_version="1.0.0", required_schema="strict-api@1",
+                resource_kind="workflow",
+                resource_key="llm3",
+                required_version="1.0.0",
+                required_schema="strict-api@1",
             ),
         ),
     )
@@ -272,18 +278,22 @@ def test_schema_registry_tenant_isolated() -> None:
     """
     service = _svc()
     schema_a = ConfigSchema(
-        schema_id="shared-api", version="1",
+        schema_id="shared-api",
+        version="1",
         fields={"name": ConfigFieldSpec(type="string", required=True)},
     )
     schema_b = ConfigSchema(
-        schema_id="shared-api", version="1",
+        schema_id="shared-api",
+        version="1",
         fields={"title": ConfigFieldSpec(type="string", required=True)},
     )
     service.register_config_schema(TENANT, schema_a)
     # OTHER 用 TENANT 注册的 schema 校验自己的 revision → 不可见。
     rev_b = service.save_config_revision(
         ConfigRevision(
-            tenant_id=OTHER_TENANT, config_key="k", revision=1,
+            tenant_id=OTHER_TENANT,
+            config_key="k",
+            revision=1,
             config={"title": "hello"},
         )
     )
@@ -297,9 +307,7 @@ def test_schema_registry_tenant_isolated() -> None:
     assert validated_b.schema_digest == schema_b.compute_digest()
     # TENANT 的 schema_a 仍是自身定义：符合 schema_b 的 title 配置对 A 不通过。
     rev_a = service.save_config_revision(
-        ConfigRevision(
-            tenant_id=TENANT, config_key="k", revision=1, config={"title": "hello"}
-        )
+        ConfigRevision(tenant_id=TENANT, config_key="k", revision=1, config={"title": "hello"})
     )
     with pytest.raises(ReleaseError) as exc2:
         service.validate_config_revision(rev_a.revision_id, "shared-api", "1")
@@ -322,8 +330,9 @@ def test_memory_tenant_scope_denies_cross_tenant_and_keeps_state() -> None:
     v1 = _publish(service, _manifest(version="1.0.0"))
     draft = service.save(_manifest(version="2.0.0"))
     decoded = service.save(_manifest(version="3.0.0"))
-    approved = service.approve(service.validate(decoded.manifest_id).manifest_id,
-                               APPROVER, None, NOW)
+    approved = service.approve(
+        service.validate(decoded.manifest_id).manifest_id, APPROVER, None, NOW
+    )
     with pytest.raises(ReleaseError) as exc:
         service.get(v1.manifest_id, tenant_id=OTHER_TENANT)
     assert exc.value.code == ErrorCode.VERSION_CONFLICT
@@ -332,8 +341,7 @@ def test_memory_tenant_scope_denies_cross_tenant_and_keeps_state() -> None:
         lambda: service.revoke(v1.manifest_id, tenant_id=OTHER_TENANT),
         lambda: service.suspend(v1.manifest_id, tenant_id=OTHER_TENANT),
         lambda: service.validate(draft.manifest_id, tenant_id=OTHER_TENANT),
-        lambda: service.approve(draft.manifest_id, APPROVER, None, NOW,
-                                tenant_id=OTHER_TENANT),
+        lambda: service.approve(draft.manifest_id, APPROVER, None, NOW, tenant_id=OTHER_TENANT),
         lambda: service.publish(approved.manifest_id, now=NOW, tenant_id=OTHER_TENANT),
     ):
         with pytest.raises(ReleaseError) as exc2:
@@ -359,9 +367,7 @@ def test_system_clock_rejects_external_now_override() -> None:
     saved = service.save(_manifest())
     validated = service.validate(saved.manifest_id)
     real_now = datetime.now(UTC)
-    expired = service.approve(
-        validated.manifest_id, APPROVER, real_now - timedelta(seconds=1)
-    )
+    expired = service.approve(validated.manifest_id, APPROVER, real_now - timedelta(seconds=1))
     with pytest.raises(ReleaseError) as exc:
         service.publish(expired.manifest_id, now=NOW - timedelta(hours=1))
     assert exc.value.code == ErrorCode.MODEL_SCHEMA_INVALID
@@ -382,9 +388,7 @@ def test_frozen_clock_advance_controls_expiry_and_observation() -> None:
     service = ReleaseService(clock=clock)
     saved = service.save(_manifest())
     validated = service.validate(saved.manifest_id)
-    approved = service.approve(
-        validated.manifest_id, APPROVER, NOW + timedelta(seconds=1)
-    )
+    approved = service.approve(validated.manifest_id, APPROVER, NOW + timedelta(seconds=1))
     clock.advance(2)
     with pytest.raises(ReleaseError) as exc:
         service.publish(approved.manifest_id)
@@ -397,8 +401,13 @@ def test_frozen_clock_advance_controls_expiry_and_observation() -> None:
     service2.opt_in_agent(TENANT, "agent-a", "workflow", "wf", v1.manifest_id, now=NOW)
     v2 = _publish(service2, _manifest(version="2.0.0"))
     rollout = service2.start_rollout(
-        v2.manifest_id, "agent-a", traffic_percent=100, observation_seconds=60,
-        baseline_ref="eval:v1", rollback_condition="regress>0", now=NOW,
+        v2.manifest_id,
+        "agent-a",
+        traffic_percent=100,
+        observation_seconds=60,
+        baseline_ref="eval:v1",
+        rollback_condition="regress>0",
+        now=NOW,
     )
     with pytest.raises(ReleaseError) as exc2:
         service2.complete_rollout(rollout.rollout_id)
@@ -420,7 +429,8 @@ def test_schema_rejects_dangerous_pattern_and_length_limits() -> None:
     service = _svc()
     for pattern in ("(a+)+$", "([a-z]+)*$", "(a|aa)+$", "a" * 257):
         schema = ConfigSchema(
-            schema_id="unsafe", version="1",
+            schema_id="unsafe",
+            version="1",
             fields={"name": ConfigFieldSpec(type="string", pattern=pattern)},
         )
         with pytest.raises(ReleaseError) as exc:
@@ -431,20 +441,17 @@ def test_schema_rejects_dangerous_pattern_and_length_limits() -> None:
         ConfigFieldSpec(type="integer", max_length=5),
         ConfigFieldSpec(type="string", max_items=5),
     ):
-        schema = ConfigSchema(
-            schema_id="badlimit", version="1", fields={"field": spec}
-        )
+        schema = ConfigSchema(schema_id="badlimit", version="1", fields={"field": spec})
         with pytest.raises(ReleaseError) as exc2:
             service.register_config_schema(TENANT, schema)
         assert exc2.value.code == ErrorCode.MODEL_SCHEMA_INVALID
     service.register_config_schema(
         TENANT,
         ConfigSchema(
-            schema_id="safe-api", version="1",
+            schema_id="safe-api",
+            version="1",
             fields={
-                "name": ConfigFieldSpec(
-                    type="string", pattern=r"[a-z]+", max_length=5
-                ),
+                "name": ConfigFieldSpec(type="string", pattern=r"[a-z]+", max_length=5),
                 "tags": ConfigFieldSpec(type="array", items_type="string", max_items=2),
                 "blob": ConfigFieldSpec(type="string"),
             },
@@ -457,16 +464,16 @@ def test_schema_rejects_dangerous_pattern_and_length_limits() -> None:
     }
     for index, config in cases.items():
         rev = service.save_config_revision(
-            ConfigRevision(
-                tenant_id=TENANT, config_key="k", revision=index, config=config
-            )
+            ConfigRevision(tenant_id=TENANT, config_key="k", revision=index, config=config)
         )
         with pytest.raises(ReleaseError) as exc3:
             service.validate_config_revision(rev.revision_id, "safe-api", "1")
         assert exc3.value.code == ErrorCode.MODEL_SCHEMA_INVALID, index
     ok = service.save_config_revision(
         ConfigRevision(
-            tenant_id=TENANT, config_key="k", revision=10,
+            tenant_id=TENANT,
+            config_key="k",
+            revision=10,
             config={"name": "alpha", "tags": ["a"], "blob": "ok"},
         )
     )
@@ -497,8 +504,13 @@ def test_baseline_failure_autostop_when_probe_raises_domain_or_runtime_error() -
     service.opt_in_agent(TENANT, "agent-a", "workflow", "wf", v1.manifest_id, now=NOW)
     v2 = _publish(service, _manifest(version="2.0.0"))
     rollout = service.start_rollout(
-        v2.manifest_id, "agent-a", traffic_percent=100, observation_seconds=60,
-        baseline_ref="eval:v1", rollback_condition="regress>0", now=NOW,
+        v2.manifest_id,
+        "agent-a",
+        traffic_percent=100,
+        observation_seconds=60,
+        baseline_ref="eval:v1",
+        rollback_condition="regress>0",
+        now=NOW,
     )
     state["mode"] = "acl"
     stopped = service.report_baseline_result(rollout.rollout_id, False, now=NOW)
@@ -514,8 +526,13 @@ def test_baseline_failure_autostop_when_probe_raises_domain_or_runtime_error() -
 
     state["mode"] = "ok"
     rollout2 = service.start_rollout(
-        v2.manifest_id, "agent-a", traffic_percent=100, observation_seconds=60,
-        baseline_ref="eval:v1", rollback_condition="regress>0", now=NOW,
+        v2.manifest_id,
+        "agent-a",
+        traffic_percent=100,
+        observation_seconds=60,
+        baseline_ref="eval:v1",
+        rollback_condition="regress>0",
+        now=NOW,
     )
     state["mode"] = "broken"
     stopped2 = service.report_baseline_result(rollout2.rollout_id, False, now=NOW)
@@ -543,9 +560,7 @@ def test_opt_in_agent_invalid_agent_key_is_typed_error() -> None:
         assert exc.value.code == ErrorCode.MODEL_SCHEMA_INVALID
         assert exc.value.correlation_id
     assert service.get_agent_binding(TENANT, "", "workflow", "wf") is None
-    binding = service.opt_in_agent(
-        TENANT, "agent-ok", "workflow", "wf", v1.manifest_id, now=NOW
-    )
+    binding = service.opt_in_agent(TENANT, "agent-ok", "workflow", "wf", v1.manifest_id, now=NOW)
     assert binding.agent_key == "agent-ok"
 
 
@@ -562,12 +577,18 @@ def test_paused_rollout_can_complete_after_observation_end() -> None:
     service.opt_in_agent(TENANT, "agent-a", "workflow", "wf", v1.manifest_id, now=NOW)
     v2 = _publish(service, _manifest(version="2.0.0"))
     rollout = service.start_rollout(
-        v2.manifest_id, "agent-a", traffic_percent=100, observation_seconds=60,
-        baseline_ref="eval:v1", rollback_condition="regress>0", now=NOW,
+        v2.manifest_id,
+        "agent-a",
+        traffic_percent=100,
+        observation_seconds=60,
+        baseline_ref="eval:v1",
+        rollback_condition="regress>0",
+        now=NOW,
     )
     paused = service.pause_rollout(rollout.rollout_id)
     binding = service.complete_rollout(
-        paused.rollout_id, expected_row_version=paused.row_version,
+        paused.rollout_id,
+        expected_row_version=paused.row_version,
         now=NOW + timedelta(seconds=61),
     )
     assert binding.manifest_id == v2.manifest_id
@@ -588,9 +609,7 @@ def test_impact_analysis_rejects_revoked_or_draft_candidate() -> None:
         service.analyze_impact(TENANT, v2.manifest_id)
     assert exc.value.code == ErrorCode.REVOKED
     with pytest.raises(ReleaseError) as exc2:
-        service.analyze_impact_for_agent(
-            TENANT, "agent-a", "workflow", "wf", v2.manifest_id
-        )
+        service.analyze_impact_for_agent(TENANT, "agent-a", "workflow", "wf", v2.manifest_id)
     assert exc2.value.code == ErrorCode.REVOKED
     draft = service.save(_manifest(version="3.0.0"))
     with pytest.raises(ReleaseError) as exc3:
@@ -607,7 +626,9 @@ def test_schema_digest_and_content_digest_cover_schema_binding() -> None:
     service.register_config_schema(TENANT, _strict_schema())
     rev = service.save_config_revision(
         ConfigRevision(
-            tenant_id=TENANT, config_key="k", revision=1,
+            tenant_id=TENANT,
+            config_key="k",
+            revision=1,
             config={"name": "alpha", "steps": 2},
         )
     )

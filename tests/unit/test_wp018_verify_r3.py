@@ -7,6 +7,7 @@ A16 独立编写，针对 A01 DS-0057 R3 收口清单：A17 `?` 三例 + A18 两
 懒惰量词/反向引用/环视等）一律 MODEL_SCHEMA_INVALID。R1/R2 回归由携带的 52 例
 offline 测试 + 18 例 integration 测试覆盖。
 """
+
 import sys
 import time
 from pathlib import Path
@@ -141,9 +142,7 @@ def test_tc018_security_2_r3_safe_subset_positive_patterns_register_and_match() 
             )
         )
         with pytest.raises(ReleaseError) as exc:
-            service.validate_config_revision(
-                bad_rev.revision_id, schema.schema_id, schema.version
-            )
+            service.validate_config_revision(bad_rev.revision_id, schema.schema_id, schema.version)
         assert exc.value.code == ErrorCode.MODEL_SCHEMA_INVALID, (pattern, bad)
 
 

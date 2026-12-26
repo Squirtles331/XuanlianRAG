@@ -10,6 +10,7 @@
 - ``retryable`` 缺省沿用既有 ``RETRYABLE_BY_DEFAULT`` 分类，调用方可显式覆盖；
 - message 与 details 仅含字段名/原因等脱敏诊断，不得包含配置原文或 secret。
 """
+
 from uuid import uuid4
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode, ErrorDetail

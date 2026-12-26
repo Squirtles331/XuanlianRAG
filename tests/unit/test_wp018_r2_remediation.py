@@ -8,6 +8,7 @@ A18 R1-M-01/R1-L-01）：
 - R2-02：顺序重复量词链（同原子多次量词）注册即拒，不再执行回溯；
 - R2-03：1200 层嵌套 override 显式深度上限 → ReleaseError（不裸 RecursionError）。
 """
+
 import time
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -41,21 +42,61 @@ NOW = datetime(2026, 12, 26, 12, 0, tzinfo=UTC)
 
 # A16 D-R1-A16-01 + A17 HUNT1 + A18 R1-M-01 的同义/拆词候选（部分重叠）。
 SYNONYM_CANDIDATES = (
-    "access_control", "access_rules", "data_access", "model_access",
-    "network_access", "access_control_list", "data_region", "max_rpm",
-    "max_qps", "max_concurrent", "max_concurrency", "concurrency",
-    "retention_days", "bud_get", "b_u_d_g_e_t", "bud9get", "budg_et",
-    "bu_dget", "bud_ge_t", "data_class", "entitlements", "scopes",
-    "pii_masking", "data_masking", "redaction_rules", "login_required",
-    "schema_ref", "budget_limit", "model_version", "permission_mode",
-    "dataClassification", "dataLevel", "externalApi", "approvalPolicy",
+    "access_control",
+    "access_rules",
+    "data_access",
+    "model_access",
+    "network_access",
+    "access_control_list",
+    "data_region",
+    "max_rpm",
+    "max_qps",
+    "max_concurrent",
+    "max_concurrency",
+    "concurrency",
+    "retention_days",
+    "bud_get",
+    "b_u_d_g_e_t",
+    "bud9get",
+    "budg_et",
+    "bu_dget",
+    "bud_ge_t",
+    "data_class",
+    "entitlements",
+    "scopes",
+    "pii_masking",
+    "data_masking",
+    "redaction_rules",
+    "login_required",
+    "schema_ref",
+    "budget_limit",
+    "model_version",
+    "permission_mode",
+    "dataClassification",
+    "dataLevel",
+    "externalApi",
+    "approvalPolicy",
 )
 # A17 HUNT2 / A16 误杀观察：应能作为不可覆盖 fields 正常注册。
 LEGAL_FIELDS = (
-    "system_prompt", "max_tokens", "log_level", "author", "tokenizer",
-    "generate", "separate", "upgrade_notes", "driver", "server", "resolver",
-    "whatever", "system_message", "feature_gate", "index_generation",
-    "prompt_template", "temperature", "top_k",
+    "system_prompt",
+    "max_tokens",
+    "log_level",
+    "author",
+    "tokenizer",
+    "generate",
+    "separate",
+    "upgrade_notes",
+    "driver",
+    "server",
+    "resolver",
+    "whatever",
+    "system_message",
+    "feature_gate",
+    "index_generation",
+    "prompt_template",
+    "temperature",
+    "top_k",
 )
 
 
@@ -77,7 +118,8 @@ def test_r2_positive_catalog_is_primary_and_synonyms_denied() -> None:
         assert not is_platform_overridable_field(name), name
         service = _svc()
         schema = ConfigSchema(
-            schema_id=f"r2-syn-{abs(hash(name))}", version="1",
+            schema_id=f"r2-syn-{abs(hash(name))}",
+            version="1",
             fields={name: ConfigFieldSpec(type="string")},
             overridable_fields=(name,),
         )
@@ -87,16 +129,27 @@ def test_r2_positive_catalog_is_primary_and_synonyms_denied() -> None:
         assert exc.value.retryable is False, name
 
     for name in (
-        "name", "steps", "mode", "display_name", "max_steps", "settings",
-        "safe_setting", "only_a", "only_b", "runtime", "threshold",
-        "temperature", "top_k",
+        "name",
+        "steps",
+        "mode",
+        "display_name",
+        "max_steps",
+        "settings",
+        "safe_setting",
+        "only_a",
+        "only_b",
+        "runtime",
+        "threshold",
+        "temperature",
+        "top_k",
     ):
         assert not is_protected_field(name), name
         assert is_platform_overridable_field(name), name
 
     service = _svc()
     schema = ConfigSchema(
-        schema_id="r2-safe-override", version="1",
+        schema_id="r2-safe-override",
+        version="1",
         fields={
             "name": ConfigFieldSpec(type="string", required=True),
             "steps": ConfigFieldSpec(type="integer", minimum=1, maximum=9),
@@ -108,17 +161,23 @@ def test_r2_positive_catalog_is_primary_and_synonyms_denied() -> None:
     )
     service.register_config_schema(TENANT, schema)
     assert service.validate_local_overrides(
-        TENANT, "r2-safe-override", "1",
+        TENANT,
+        "r2-safe-override",
+        "1",
         {"name": "alpha", "steps": 3, "mode": "safe", "display_name": "A", "max_steps": 5},
     ) == {"name": "alpha", "steps": 3, "mode": "safe", "display_name": "A", "max_steps": 5}
     merged = service.apply_local_overrides(
-        TENANT, "r2-safe-override", "1",
-        {"name": "alpha", "steps": 1}, {"name": "beta", "steps": 2},
+        TENANT,
+        "r2-safe-override",
+        "1",
+        {"name": "alpha", "steps": 1},
+        {"name": "beta", "steps": 2},
     )
     assert merged == {"name": "beta", "steps": 2}
     # 目录外普通名字（whatever）即使语义不敏感也不能进入白名单/被覆盖。
     outside = ConfigSchema(
-        schema_id="r2-outside", version="1",
+        schema_id="r2-outside",
+        version="1",
         fields={"whatever": ConfigFieldSpec(type="string")},
         overridable_fields=("whatever",),
     )
@@ -126,14 +185,13 @@ def test_r2_positive_catalog_is_primary_and_synonyms_denied() -> None:
         service.register_config_schema(TENANT, outside)
     assert exc_out.value.code == ErrorCode.ACL_DENIED
     schema_declared = ConfigSchema(
-        schema_id="r2-declared-only", version="1",
+        schema_id="r2-declared-only",
+        version="1",
         fields={"whatever": ConfigFieldSpec(type="string")},
     )
     service.register_config_schema(TENANT, schema_declared)
     with pytest.raises(ReleaseError) as exc_ov:
-        service.validate_local_overrides(
-            TENANT, "r2-declared-only", "1", {"whatever": "x"}
-        )
+        service.validate_local_overrides(TENANT, "r2-declared-only", "1", {"whatever": "x"})
     assert exc_ov.value.code == ErrorCode.ACL_DENIED
 
 
@@ -145,24 +203,26 @@ def test_r2_legal_fields_are_not_false_positive_in_fields_or_config() -> None:
     for index, name in enumerate(LEGAL_FIELDS):
         service = _svc()
         schema = ConfigSchema(
-            schema_id=f"r2-legal-{index}", version="1",
+            schema_id=f"r2-legal-{index}",
+            version="1",
             fields={name: ConfigFieldSpec(type="string")},
         )
         service.register_config_schema(TENANT, schema)
         revision = service.save_config_revision(
             ConfigRevision(
-                tenant_id=TENANT, config_key="k", revision=1,
+                tenant_id=TENANT,
+                config_key="k",
+                revision=1,
                 config={name: "value"},
             )
         )
-        validated = service.validate_config_revision(
-            revision.revision_id, schema.schema_id, "1"
-        )
+        validated = service.validate_config_revision(revision.revision_id, schema.schema_id, "1")
         assert validated.state == ReleaseState.VALIDATED, name
         # 仅"可覆盖"路径受保护：不在平台目录内的普通字段不可进白名单；
         # temperature/top_k 属于平台目录内的安全调参字段，允许可覆盖。
         bad = ConfigSchema(
-            schema_id=f"r2-legal-ov-{index}", version="1",
+            schema_id=f"r2-legal-ov-{index}",
+            version="1",
             fields={name: ConfigFieldSpec(type="string")},
             overridable_fields=(name,),
         )
@@ -213,7 +273,8 @@ def test_r2_repeated_quantifier_atoms_rejected_generally() -> None:
         assert _pattern_has_dangerous_quantifier(pattern), pattern
         service = _svc()
         schema = ConfigSchema(
-            schema_id=f"r2-redos-{index}", version="1",
+            schema_id=f"r2-redos-{index}",
+            version="1",
             fields={"name": ConfigFieldSpec(type="string", pattern=pattern)},
         )
         with pytest.raises(ReleaseError) as exc:
@@ -231,7 +292,8 @@ def test_r2_repeated_quantifier_atoms_rejected_generally() -> None:
         service.register_config_schema(
             TENANT,
             ConfigSchema(
-                schema_id=f"r2-safe-pattern-{index}", version="1",
+                schema_id=f"r2-safe-pattern-{index}",
+                version="1",
                 fields={"name": ConfigFieldSpec(type="string", pattern=pattern)},
             ),
         )
@@ -245,7 +307,8 @@ def test_r2_deep_nested_override_is_typed_acl_denied_not_recursion_error() -> No
     assert MAX_NESTING_DEPTH < 1200
     service = _svc()
     schema = ConfigSchema(
-        schema_id="r2-deep", version="1",
+        schema_id="r2-deep",
+        version="1",
         fields={"settings": ConfigFieldSpec(type="object")},
         overridable_fields=("settings",),
     )
@@ -281,7 +344,8 @@ def test_r2_redos_rejection_is_constant_time_and_never_retraces() -> None:
     for index, pattern in enumerate(patterns):
         service = _svc()
         schema = ConfigSchema(
-            schema_id=f"r2-timing-{index}", version="1",
+            schema_id=f"r2-timing-{index}",
+            version="1",
             fields={"text": ConfigFieldSpec(type="string", pattern=pattern)},
         )
         with pytest.raises(ReleaseError) as exc:
