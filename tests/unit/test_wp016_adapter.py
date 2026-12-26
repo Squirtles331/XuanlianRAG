@@ -8,6 +8,7 @@
 - 流式 SSE 逐行解析（data:/[DONE]/注释），断流/超时 StreamInterrupted。
 传输边界：httpx.MockTransport（真实 httpx 协议栈，无外部网络）。
 """
+
 from uuid import uuid4
 
 import httpx
@@ -29,8 +30,11 @@ from industrial_ai.platform.model_gateway import (
 pytestmark = pytest.mark.unit
 
 PROFILE = ModelProfile(
-    profile_id=uuid4(), kind=ModelKind.CHAT,
-    provider="openai", model="gpt-x", api_endpoint="https://llm.test/v1",
+    profile_id=uuid4(),
+    kind=ModelKind.CHAT,
+    provider="openai",
+    model="gpt-x",
+    api_endpoint="https://llm.test/v1",
     price_revision=1,
 )
 RESOLVED = ResolvedProvider(
@@ -46,9 +50,7 @@ def _test_guard() -> OutboundGuard:
     返回:
         OutboundGuard: 注入 stub resolver 的守卫。
     """
-    return OutboundGuard(
-        resolver=lambda host: ["93.184.216.34"] if host == "llm.test" else []
-    )
+    return OutboundGuard(resolver=lambda host: ["93.184.216.34"] if host == "llm.test" else [])
 
 
 class _Clock:
@@ -180,6 +182,7 @@ def test_429_over_retry_budget_fails_fast() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
+
     def handler(request):
         return httpx.Response(429, headers={"Retry-After": "25"}, json={})
 
@@ -195,6 +198,7 @@ def test_5xx_exponential_backoff_with_jitter() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
+
     def handler(request):
         return httpx.Response(500, json={"error": "boom"})
 
@@ -236,6 +240,7 @@ def test_timeout_classified_as_unavailable() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
+
     def handler(request):
         raise httpx.ReadTimeout("timeout")
 
@@ -290,6 +295,7 @@ def test_redirect_refused_no_retry() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
+
     def handler(request):
         return httpx.Response(302, headers={"Location": "https://evil.test/x"})
 
@@ -314,9 +320,7 @@ def test_cancel_probe_effect_unknown() -> None:
 
     adapter, _, _ = _adapter(handler)
     with pytest.raises(GatewayError) as exc:
-        adapter.execute(
-            PROFILE, RESOLVED, PAYLOAD, should_cancel=lambda: True
-        )
+        adapter.execute(PROFILE, RESOLVED, PAYLOAD, should_cancel=lambda: True)
     assert exc.value.code == ErrorCode.EFFECT_UNKNOWN
     assert exc.value.retryable is False
     assert calls["n"] == 0
@@ -376,6 +380,7 @@ def test_stream_sse_parse_delta_and_done() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
+
     def handler(request):
         body = _sse_body(
             [
@@ -399,6 +404,7 @@ def test_stream_malformed_sse_data_diagnosed() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
+
     def handler(request):
         return httpx.Response(200, content=_sse_body(["data: not-json{{"]))
 
@@ -413,6 +419,7 @@ def test_stream_disconnect_mid_stream_interrupted() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
+
     def chunks():
         """分段迭代：先给一个数据块，再抛连接错误（模拟断流）。
 
@@ -436,6 +443,7 @@ def test_stream_timeout_mid_stream_interrupted() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
+
     def chunks():
         """分段迭代：先给一个数据块，再抛读超时（模拟流超时）。
 
@@ -459,6 +467,7 @@ def test_stream_status_error_before_output_raises() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
+
     def handler(request):
         return httpx.Response(429, headers={"Retry-After": "1"}, json={})
 
@@ -473,6 +482,7 @@ def test_stream_429_carries_retry_after_detail() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
+
     def handler(request):
         return httpx.Response(429, headers={"Retry-After": "5"}, json={})
 
@@ -488,6 +498,7 @@ def test_stream_429_without_header_no_retry_after_detail() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
+
     def handler(request):
         return httpx.Response(429, json={})
 
@@ -513,7 +524,9 @@ def test_on_attempt_callback_fires_for_intermediate_retries() -> None:
 
     adapter, _, _ = _adapter(handler)
     adapter.execute(
-        PROFILE, RESOLVED, PAYLOAD,
+        PROFILE,
+        RESOLVED,
+        PAYLOAD,
         on_attempt=lambda attempt_no, outcome: attempts.append((attempt_no, outcome)),
     )
     assert attempts == [(1, "server_error"), (2, "server_error")]
@@ -532,7 +545,8 @@ def test_adapter_guard_denies_unapproved_endpoint_before_dial() -> None:
 
     strict = OutboundGuard()
     adapter = HttpxProviderAdapter(
-        SecretProvider(lambda ref: "sk-test"), transport=httpx.MockTransport(handler),
+        SecretProvider(lambda ref: "sk-test"),
+        transport=httpx.MockTransport(handler),
         egress_guard=strict,
     )
     private = ResolvedProvider(

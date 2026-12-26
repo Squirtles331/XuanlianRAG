@@ -19,6 +19,7 @@ pattern 执行约束（F10 整改，ReDoS 硬化，保守 fail-closed）：
 违规描述只含「路径 + 规则名」，不含实例值：错误信息不得携带载荷原文
 （05 安全约束：日志/错误不记录原文）。
 """
+
 import math
 import re
 from collections.abc import Callable

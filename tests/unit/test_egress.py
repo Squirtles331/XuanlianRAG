@@ -7,6 +7,7 @@ D1/D2 放行、D3/D4 禁止、未批准分级拒绝、授权绑定（对象版�
 allow_redirect 语义、拒绝与放行自动审计、审计脱敏无 secret。
 所有带 now 的判定显式注入冻结时钟（确定性，不随运行墙钟翻转）。
 """
+
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -46,8 +47,7 @@ def _grant(**overrides):
     return EgressGrant(**base)
 
 
-def _policy(levels=(DataLevel.D1_PUBLIC, DataLevel.D2_INTERNAL), audit=None,
-            policy_revision=1):
+def _policy(levels=(DataLevel.D1_PUBLIC, DataLevel.D2_INTERNAL), audit=None, policy_revision=1):
     """构建策略（白名单含目标主机；api 为直接端点、sso 为重定向目标）。"""
     return EgressPolicy(
         destination_allowlist={"api.partner.example": False, "sso.partner.example": True},
@@ -63,8 +63,14 @@ def test_d2_with_valid_grant_allowed() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     decision = _policy().evaluate(
-        [_grant()], DataLevel.D2_INTERNAL, DEST, "supplier_report", "v3",
-        TENANT, SUBJECT, NOW,
+        [_grant()],
+        DataLevel.D2_INTERNAL,
+        DEST,
+        "supplier_report",
+        "v3",
+        TENANT,
+        SUBJECT,
+        NOW,
     )
     assert decision.allowed and decision.grant_id is not None
     assert decision.policy_revision == 1
@@ -77,8 +83,14 @@ def test_d1_with_valid_grant_allowed() -> None:
     """
     grant = _grant(max_data_level=DataLevel.D1_PUBLIC)
     decision = _policy().evaluate(
-        [grant], DataLevel.D1_PUBLIC, DEST, "supplier_report", "v3",
-        TENANT, SUBJECT, NOW,
+        [grant],
+        DataLevel.D1_PUBLIC,
+        DEST,
+        "supplier_report",
+        "v3",
+        TENANT,
+        SUBJECT,
+        NOW,
     )
     assert decision.allowed
 
@@ -90,8 +102,14 @@ def test_d4_always_denied() -> None:
     """
     with pytest.raises(DomainError) as exc:
         _policy().evaluate(
-            [_grant()], DataLevel.D4_PROHIBITED, DEST, "supplier_report", "v3",
-            TENANT, SUBJECT, NOW,
+            [_grant()],
+            DataLevel.D4_PROHIBITED,
+            DEST,
+            "supplier_report",
+            "v3",
+            TENANT,
+            SUBJECT,
+            NOW,
         )
     assert exc.value.code.value == "DATA_RESTRICTED"
 
@@ -103,8 +121,14 @@ def test_d3_default_denied() -> None:
     """
     with pytest.raises(DomainError) as exc:
         _policy().evaluate(
-            [_grant()], DataLevel.D3_RESTRICTED, DEST, "supplier_report", "v3",
-            TENANT, SUBJECT, NOW,
+            [_grant()],
+            DataLevel.D3_RESTRICTED,
+            DEST,
+            "supplier_report",
+            "v3",
+            TENANT,
+            SUBJECT,
+            NOW,
         )
     assert exc.value.code.value == "DATA_RESTRICTED"
 
@@ -116,8 +140,14 @@ def test_unapproved_level_denied() -> None:
     """
     with pytest.raises(DomainError):
         _policy(levels=(DataLevel.D1_PUBLIC,)).evaluate(
-            [_grant()], DataLevel.D2_INTERNAL, DEST, "supplier_report", "v3",
-            TENANT, SUBJECT, NOW,
+            [_grant()],
+            DataLevel.D2_INTERNAL,
+            DEST,
+            "supplier_report",
+            "v3",
+            TENANT,
+            SUBJECT,
+            NOW,
         )
 
 
@@ -128,8 +158,14 @@ def test_no_matching_grant_denied() -> None:
     """
     with pytest.raises(DomainError) as exc:
         _policy().evaluate(
-            [], DataLevel.D2_INTERNAL, DEST, "supplier_report", "v3",
-            TENANT, SUBJECT, NOW,
+            [],
+            DataLevel.D2_INTERNAL,
+            DEST,
+            "supplier_report",
+            "v3",
+            TENANT,
+            SUBJECT,
+            NOW,
         )
     assert exc.value.code.value == "EGRESS_DENIED"
 
@@ -142,8 +178,14 @@ def test_expired_grant_denied() -> None:
     expired = _grant(expires_at=NOW - timedelta(minutes=1))
     with pytest.raises(DomainError):
         _policy().evaluate(
-            [expired], DataLevel.D2_INTERNAL, DEST, "supplier_report", "v3",
-            TENANT, SUBJECT, NOW,
+            [expired],
+            DataLevel.D2_INTERNAL,
+            DEST,
+            "supplier_report",
+            "v3",
+            TENANT,
+            SUBJECT,
+            NOW,
         )
 
 
@@ -154,8 +196,14 @@ def test_object_version_binding_denied() -> None:
     """
     with pytest.raises(DomainError):
         _policy().evaluate(
-            [_grant()], DataLevel.D2_INTERNAL, DEST, "supplier_report", "v9",
-            TENANT, SUBJECT, NOW,
+            [_grant()],
+            DataLevel.D2_INTERNAL,
+            DEST,
+            "supplier_report",
+            "v9",
+            TENANT,
+            SUBJECT,
+            NOW,
         )
 
 
@@ -166,8 +214,14 @@ def test_purpose_mismatch_denied() -> None:
     """
     with pytest.raises(DomainError):
         _policy().evaluate(
-            [_grant()], DataLevel.D2_INTERNAL, DEST, "other_purpose", "v3",
-            TENANT, SUBJECT, NOW,
+            [_grant()],
+            DataLevel.D2_INTERNAL,
+            DEST,
+            "other_purpose",
+            "v3",
+            TENANT,
+            SUBJECT,
+            NOW,
         )
 
 
@@ -179,8 +233,14 @@ def test_policy_revision_mismatch_denied() -> None:
     stale = _grant(policy_revision=2)
     with pytest.raises(DomainError) as exc:
         _policy().evaluate(
-            [stale], DataLevel.D2_INTERNAL, DEST, "supplier_report", "v3",
-            TENANT, SUBJECT, NOW,
+            [stale],
+            DataLevel.D2_INTERNAL,
+            DEST,
+            "supplier_report",
+            "v3",
+            TENANT,
+            SUBJECT,
+            NOW,
         )
     assert exc.value.code.value == "EGRESS_DENIED"
 
@@ -191,15 +251,31 @@ def test_revoked_grant_replay_denied() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     grant = _grant()
-    assert _policy().evaluate(
-        [grant], DataLevel.D2_INTERNAL, DEST, "supplier_report", "v3",
-        TENANT, SUBJECT, NOW,
-    ).allowed
+    assert (
+        _policy()
+        .evaluate(
+            [grant],
+            DataLevel.D2_INTERNAL,
+            DEST,
+            "supplier_report",
+            "v3",
+            TENANT,
+            SUBJECT,
+            NOW,
+        )
+        .allowed
+    )
     # 撤权：仓储不再加载该授权，旧授权重放必须拒绝。
     with pytest.raises(DomainError):
         _policy().evaluate(
-            [], DataLevel.D2_INTERNAL, DEST, "supplier_report", "v3",
-            TENANT, SUBJECT, NOW,
+            [],
+            DataLevel.D2_INTERNAL,
+            DEST,
+            "supplier_report",
+            "v3",
+            TENANT,
+            SUBJECT,
+            NOW,
         )
 
 
@@ -210,8 +286,14 @@ def test_non_allowlisted_destination_denied() -> None:
     """
     with pytest.raises(DomainError):
         _policy().evaluate(
-            [_grant()], DataLevel.D2_INTERNAL, "https://evil.example/x",
-            "supplier_report", "v3", TENANT, SUBJECT, NOW,
+            [_grant()],
+            DataLevel.D2_INTERNAL,
+            "https://evil.example/x",
+            "supplier_report",
+            "v3",
+            TENANT,
+            SUBJECT,
+            NOW,
         )
 
 
@@ -222,9 +304,14 @@ def test_non_https_scheme_denied() -> None:
     """
     with pytest.raises(DomainError) as exc:
         _policy().evaluate(
-            [_grant()], DataLevel.D2_INTERNAL,
-            "http://api.partner.example/v1", "supplier_report", "v3",
-            TENANT, SUBJECT, NOW,
+            [_grant()],
+            DataLevel.D2_INTERNAL,
+            "http://api.partner.example/v1",
+            "supplier_report",
+            "v3",
+            TENANT,
+            SUBJECT,
+            NOW,
         )
     assert "https" in exc.value.message
 
@@ -236,9 +323,14 @@ def test_explicit_non_443_port_denied() -> None:
     """
     with pytest.raises(DomainError):
         _policy().evaluate(
-            [_grant()], DataLevel.D2_INTERNAL,
-            "https://api.partner.example:8443/v1", "supplier_report", "v3",
-            TENANT, SUBJECT, NOW,
+            [_grant()],
+            DataLevel.D2_INTERNAL,
+            "https://api.partner.example:8443/v1",
+            "supplier_report",
+            "v3",
+            TENANT,
+            SUBJECT,
+            NOW,
         )
 
 
@@ -247,12 +339,22 @@ def test_ip_literal_and_private_destination_denied() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    for bad in ("https://10.0.0.5/v1", "https://192.168.1.1/v1",
-                "https://127.0.0.1/v1", "https://8.8.8.8/v1"):
+    for bad in (
+        "https://10.0.0.5/v1",
+        "https://192.168.1.1/v1",
+        "https://127.0.0.1/v1",
+        "https://8.8.8.8/v1",
+    ):
         with pytest.raises(DomainError):
             _policy().evaluate(
-                [_grant()], DataLevel.D2_INTERNAL, bad, "supplier_report", "v3",
-                TENANT, SUBJECT, NOW,
+                [_grant()],
+                DataLevel.D2_INTERNAL,
+                bad,
+                "supplier_report",
+                "v3",
+                TENANT,
+                SUBJECT,
+                NOW,
             )
 
 
@@ -263,9 +365,14 @@ def test_suffix_similar_host_denied() -> None:
     """
     with pytest.raises(DomainError):
         _policy().evaluate(
-            [_grant()], DataLevel.D2_INTERNAL,
-            "https://api.partner.example.evil.com/v1", "supplier_report", "v3",
-            TENANT, SUBJECT, NOW,
+            [_grant()],
+            DataLevel.D2_INTERNAL,
+            "https://api.partner.example.evil.com/v1",
+            "supplier_report",
+            "v3",
+            TENANT,
+            SUBJECT,
+            NOW,
         )
 
 
@@ -275,9 +382,14 @@ def test_hostname_case_and_trailing_dot_normalized() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     decision = _policy().evaluate(
-        [_grant()], DataLevel.D2_INTERNAL,
-        "https://API.Partner.Example./v1", "supplier_report", "v3",
-        TENANT, SUBJECT, NOW,
+        [_grant()],
+        DataLevel.D2_INTERNAL,
+        "https://API.Partner.Example./v1",
+        "supplier_report",
+        "v3",
+        TENANT,
+        SUBJECT,
+        NOW,
     )
     assert decision.allowed
 
@@ -291,9 +403,14 @@ def test_userinfo_destination_denied_no_secret_leak() -> None:
     probe = "sup3r-s3cret-marker"
     with pytest.raises(DomainError) as exc:
         _policy(audit=writer).evaluate(
-            [_grant()], DataLevel.D2_INTERNAL,
+            [_grant()],
+            DataLevel.D2_INTERNAL,
             f"https://user:{probe}@api.partner.example/v1",
-            "supplier_report", "v3", TENANT, SUBJECT, NOW,
+            "supplier_report",
+            "v3",
+            TENANT,
+            SUBJECT,
+            NOW,
         )
     assert "userinfo" in exc.value.message
     assert probe not in exc.value.message
@@ -350,12 +467,24 @@ def test_deny_and_allow_are_audited() -> None:
     policy = _policy(audit=writer)
     with pytest.raises(DomainError):
         policy.evaluate(
-            [], DataLevel.D2_INTERNAL, DEST, "supplier_report", "v3",
-            TENANT, SUBJECT, NOW,
+            [],
+            DataLevel.D2_INTERNAL,
+            DEST,
+            "supplier_report",
+            "v3",
+            TENANT,
+            SUBJECT,
+            NOW,
         )
     policy.evaluate(
-        [_grant()], DataLevel.D2_INTERNAL, DEST, "supplier_report", "v3",
-        TENANT, SUBJECT, NOW,
+        [_grant()],
+        DataLevel.D2_INTERNAL,
+        DEST,
+        "supplier_report",
+        "v3",
+        TENANT,
+        SUBJECT,
+        NOW,
     )
     events = writer.events()
     assert any(e.allowed is False for e in events)
@@ -369,8 +498,12 @@ def test_audit_details_masked_no_secret() -> None:
     """
     writer = AuditWriter()
     writer.record(
-        tenant_id=TENANT, actor_id=SUBJECT, action="egress.evaluate",
-        object_ref="api.partner.example", allowed=False, reason="无授权",
+        tenant_id=TENANT,
+        actor_id=SUBJECT,
+        action="egress.evaluate",
+        object_ref="api.partner.example",
+        allowed=False,
+        reason="无授权",
         details={"api_key": "sk-fake-secret-value", "token": "bearer-xyz"},
     )
     serialized = str(writer.events()[0].details)

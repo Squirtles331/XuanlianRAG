@@ -13,6 +13,7 @@
 - 无 secret 日志：不记录原文/凭据/token；目的地细节仅记录归一化主机名，
   复用 bootstrap.logging.sanitize 作为脱敏真源（M01-R02）。
 """
+
 from contextlib import suppress
 from datetime import UTC, datetime
 from ipaddress import ip_address
@@ -61,8 +62,10 @@ def _is_ip_literal(host: str) -> bool:
 def _level_rank(level: DataLevel) -> int:
     """分级序值（D1 < D2 < D3 < D4），用于授权上限比较。"""
     order = [
-        DataLevel.D1_PUBLIC, DataLevel.D2_INTERNAL,
-        DataLevel.D3_RESTRICTED, DataLevel.D4_PROHIBITED,
+        DataLevel.D1_PUBLIC,
+        DataLevel.D2_INTERNAL,
+        DataLevel.D3_RESTRICTED,
+        DataLevel.D4_PROHIBITED,
     ]
     return order.index(level)
 
@@ -167,33 +170,52 @@ class EgressPolicy:
         # 1. D4 一律禁止；D3 默认禁止（专项脱敏+复核通道未实现即拒绝，不得假成功）。
         if data_level == DataLevel.D4_PROHIBITED:
             self._deny(
-                ErrorCode.DATA_RESTRICTED, "D4 数据禁止外发",
-                tenant_id, subject_id, decision_id, base_details,
+                ErrorCode.DATA_RESTRICTED,
+                "D4 数据禁止外发",
+                tenant_id,
+                subject_id,
+                decision_id,
+                base_details,
             )
         if data_level == DataLevel.D3_RESTRICTED:
             self._deny(
                 ErrorCode.DATA_RESTRICTED,
                 "D3 受限数据默认禁止外发（专用脱敏+复核通道未实现，fail-closed）",
-                tenant_id, subject_id, decision_id, base_details,
+                tenant_id,
+                subject_id,
+                decision_id,
+                base_details,
             )
         # 2. 分级未获批准（审批绑定分级集合）。
         if data_level not in self._approved_levels:
             self._deny(
-                ErrorCode.DATA_RESTRICTED, f"{data_level.value} 未获外发批准",
-                tenant_id, subject_id, decision_id, base_details,
+                ErrorCode.DATA_RESTRICTED,
+                f"{data_level.value} 未获外发批准",
+                tenant_id,
+                subject_id,
+                decision_id,
+                base_details,
             )
         # 3. 目的地校验（协议/端口/userinfo/IP/私网/rebinding）+ 白名单主机。
         host, err = self._destination_host(destination)
         if err is not None:
             self._deny(
-                ErrorCode.EGRESS_DENIED, err,
-                tenant_id, subject_id, decision_id, base_details,
+                ErrorCode.EGRESS_DENIED,
+                err,
+                tenant_id,
+                subject_id,
+                decision_id,
+                base_details,
             )
         details = {**base_details, "host": host}
         if host not in self._allowlist:
             self._deny(
-                ErrorCode.EGRESS_DENIED, f"目的地 {host} 不在白名单",
-                tenant_id, subject_id, decision_id, details,
+                ErrorCode.EGRESS_DENIED,
+                f"目的地 {host} 不在白名单",
+                tenant_id,
+                subject_id,
+                decision_id,
+                details,
             )
         # 4. 授权校验：对象版本/用途/目的地/有效期/租户/主体/分级上限/策略版本全匹配。
         valid = [
@@ -213,7 +235,10 @@ class EgressPolicy:
             self._deny(
                 ErrorCode.EGRESS_DENIED,
                 "无匹配外发授权（版本/用途/目的地/有效期/策略版本）",
-                tenant_id, subject_id, decision_id, details,
+                tenant_id,
+                subject_id,
+                decision_id,
+                details,
             )
         grant = max(valid, key=lambda g: _level_rank(g.max_data_level))
         allow_details = {**details, "grant_id": str(grant.grant_id)}
@@ -228,8 +253,11 @@ class EgressPolicy:
             details=allow_details,
         )
         return EgressDecision(
-            allowed=True, reason="外发授权匹配", grant_id=grant.grant_id,
-            decision_id=decision_id, policy_revision=self._policy_revision,
+            allowed=True,
+            reason="外发授权匹配",
+            grant_id=grant.grant_id,
+            decision_id=decision_id,
+            policy_revision=self._policy_revision,
         )
 
     def _destination_host(self, destination: str) -> tuple[str | None, str | None]:
@@ -332,25 +360,29 @@ class RedirectGuard:
         if origin_host not in self._policy._allowlist:
             self._reject(
                 f"起始目的地 {origin_host} 不在白名单",
-                tenant_id, actor_id, object_ref=origin_host or "egress",
+                tenant_id,
+                actor_id,
+                object_ref=origin_host or "egress",
             )
         hops = [origin_host]
         final = chain[0]
         for hop in chain[1:]:
             host, hop_err = self._policy._destination_host(hop)
             if hop_err is not None:
-                self._reject(
-                    hop_err, tenant_id, actor_id, object_ref="egress"
-                )
+                self._reject(hop_err, tenant_id, actor_id, object_ref="egress")
             if host not in self._policy._allowlist:
                 self._reject(
                     f"重定向跨出白名单: {host}",
-                    tenant_id, actor_id, object_ref=host or "egress",
+                    tenant_id,
+                    actor_id,
+                    object_ref=host or "egress",
                 )
             if not self._policy._allowlist[host]:
                 self._reject(
                     f"重定向目标 {host} 未声明 allow_redirect",
-                    tenant_id, actor_id, object_ref=host or "egress",
+                    tenant_id,
+                    actor_id,
+                    object_ref=host or "egress",
                 )
             hops.append(host)
             final = hop

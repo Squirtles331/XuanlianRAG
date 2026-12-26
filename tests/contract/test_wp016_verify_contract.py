@@ -8,6 +8,7 @@
 Case ↔ 测试映射：本文件覆盖 TC-016-POS/NEG 的契约口径（M03-FUNC/M03-EDGE）。
 期望值取自冻结契约/05 规格，不照抄实现。
 """
+
 from uuid import uuid4
 
 import pytest
@@ -104,14 +105,19 @@ def test_provider_profile_secret_ref_not_value() -> None:
     独立断言：画像额外字段（如 secret 值）被拒绝（extra=forbid），密钥不入画像。
     """
     provider = ProviderProfile(
-        provider_id=uuid4(), revision=1, allowed_endpoint_ref="ep:x", secret_ref="sec:x",
+        provider_id=uuid4(),
+        revision=1,
+        allowed_endpoint_ref="ep:x",
+        secret_ref="sec:x",
         region="cn-east",
     )
     assert provider.secret_ref == "sec:x"
     assert "secret" not in provider.model_dump()
     with pytest.raises(ValidationError):
         ProviderProfile(
-            provider_id=uuid4(), allowed_endpoint_ref="ep:x", secret_ref="sec:x",
+            provider_id=uuid4(),
+            allowed_endpoint_ref="ep:x",
+            secret_ref="sec:x",
             unknown_field="plaintext-key",  # 密钥值不得进画像（extra=forbid）
         )
     with pytest.raises(ValidationError):
@@ -124,9 +130,14 @@ def test_model_profile_capability_matches_kind() -> None:
     独立断言：capability 属性返回 kind，能力匹配不产生跨能力错配。
     """
     profile = ModelProfile(
-        profile_id=uuid4(), kind=ModelKind.EMBEDDING, provider="emb", model="emb",
-        api_endpoint="https://llm.test/v1", price_revision=1,
-        embedding_dimensions=1536, embedding_space="space-1",
+        profile_id=uuid4(),
+        kind=ModelKind.EMBEDDING,
+        provider="emb",
+        model="emb",
+        api_endpoint="https://llm.test/v1",
+        price_revision=1,
+        embedding_dimensions=1536,
+        embedding_space="space-1",
     )
     assert profile.capability == ModelKind.EMBEDDING
     assert profile.effective_batch_limit == profile.max_batch_size
@@ -138,7 +149,9 @@ def test_model_request_frozen_and_credentials_rejected() -> None:
     独立断言：冻结对象不可变，api_key/base_url/tenant_id/roles 构造即拒。
     """
     request = ModelRequest(
-        tenant_id=uuid4(), profile_id=uuid4(), kind=ModelKind.CHAT,
+        tenant_id=uuid4(),
+        profile_id=uuid4(),
+        kind=ModelKind.CHAT,
         payload={"messages": [{"role": "user", "content": "x"}]},
     )
     with pytest.raises(ValidationError):
@@ -146,7 +159,9 @@ def test_model_request_frozen_and_credentials_rejected() -> None:
     for bad in ("api_key", "base_url", "api_endpoint", "tenant_id", "roles"):
         with pytest.raises(ValueError):
             ModelRequest(
-                tenant_id=uuid4(), profile_id=uuid4(), kind=ModelKind.CHAT,
+                tenant_id=uuid4(),
+                profile_id=uuid4(),
+                kind=ModelKind.CHAT,
                 payload={"messages": [{"role": "user", "content": "x"}], bad: "evil"},
             )
 
@@ -173,7 +188,11 @@ def test_data_level_ceiling_prohibits_egress() -> None:
     """
     assert DataLevel.D4_PROHIBITED.value == "D4_prohibited"
     profile = ModelProfile(
-        profile_id=uuid4(), kind=ModelKind.CHAT, provider="p", model="m",
-        api_endpoint="https://llm.test/v1", price_revision=1,
+        profile_id=uuid4(),
+        kind=ModelKind.CHAT,
+        provider="p",
+        model="m",
+        api_endpoint="https://llm.test/v1",
+        price_revision=1,
     )
     assert profile.data_level_ceiling == DataLevel.D2_INTERNAL

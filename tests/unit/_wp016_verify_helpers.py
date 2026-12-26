@@ -6,6 +6,7 @@ M03（ProviderCatalog/RateLimiter/StandardGovernancePort/HttpxProviderAdapter）
 固定时钟推进（不依赖真实墙钟），传输边界注入 httpx.MockTransport，并以
 显式调用计数器断言「所有调用经 M01/M02、拒绝时传输零调用」。
 """
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -53,9 +54,7 @@ def make_test_guard() -> OutboundGuard:
     返回:
         OutboundGuard: 注入 stub resolver 的守卫（未知主机解析失败拒绝）。
     """
-    return OutboundGuard(
-        resolver=lambda host: [RESOLVED_PUBLIC_IP] if host == HOST else []
-    )
+    return OutboundGuard(resolver=lambda host: [RESOLVED_PUBLIC_IP] if host == HOST else [])
 
 
 class FrozenClock:
@@ -234,9 +233,7 @@ def build_stack(
             ),
         )
         registry.register(
-            ProviderEndpoint(
-                ref=f"ep:{key}", base_url=profile.api_endpoint, region=profile.region
-            )
+            ProviderEndpoint(ref=f"ep:{key}", base_url=profile.api_endpoint, region=profile.region)
         )
     prices = PriceRegistry()
     for profile in profiles:
@@ -267,9 +264,7 @@ def build_stack(
         audit_writer=audit,
         rate_limiter=limiter,
         catalog=catalog,
-        region_allowlist=(
-            region_allowlist if region_allowlist is not None else {"cn-east"}
-        ),
+        region_allowlist=(region_allowlist if region_allowlist is not None else {"cn-east"}),
         now_fn=lambda: FIXED_NOW,
     )
     policy = builder.build()

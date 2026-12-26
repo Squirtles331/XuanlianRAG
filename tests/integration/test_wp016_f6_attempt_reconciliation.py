@@ -15,6 +15,7 @@ A01 裁定 F6 代码侧闭环，但「中间尝试是否真实进入已验收 M0
 
 这两个用例是缺陷复现断言：在实现补齐前应真实 FAIL，不得 xfail/skip。
 """
+
 from uuid import UUID
 
 import httpx
@@ -46,9 +47,7 @@ def _attempt_diagnostics(stack: PgStack, reservation_id: UUID) -> str:
         str: 供断言消息使用的诊断文本。
     """
     memory = [a.attempt_no for a in stack.gateway.attempt_records()]
-    audit_attempts = [
-        e for e in stack.audit.events() if e.action == "model_gateway.attempt"
-    ]
+    audit_attempts = [e for e in stack.audit.events() if e.action == "model_gateway.attempt"]
     recon = reconciliation_rows(stack, reservation_id)
     hook = getattr(stack.budget, "record_attempt", None)
     with stack.engine.connect() as conn:
@@ -92,9 +91,7 @@ def test_f6_retry_then_success_attempts_persisted_in_m02_reconciliation() -> Non
     assert counter["n"] == 3
     # 内存/审计侧确实记录了两次中间尝试（但这不能替代账本位对账）。
     assert [a.attempt_no for a in stack.gateway.attempt_records()] == [1, 2]
-    assert len(
-        [e for e in stack.audit.events() if e.action == "model_gateway.attempt"]
-    ) == 2
+    assert len([e for e in stack.audit.events() if e.action == "model_gateway.attempt"]) == 2
     rows = reservation_rows(stack)
     assert len(rows) == 1
     reservation = rows[0]
@@ -113,17 +110,13 @@ def test_f6_exhausted_retries_attempts_persisted_in_m02_reconciliation() -> None
 
     独立断言：失败释放后仍应能从 M02 权威对账表追溯两次被放弃尝试。
     """
-    stack = build_pg_stack(
-        lambda req: httpx.Response(500, json={"error": "boom"}), max_retries=2
-    )
+    stack = build_pg_stack(lambda req: httpx.Response(500, json={"error": "boom"}), max_retries=2)
     with pytest.raises(DomainError) as exc:
         stack.gateway.invoke(make_request(stack))
     assert exc.value.code == ErrorCode.PROVIDER_UNAVAILABLE
     assert len(stack.calls) == 3  # 初始 + 2 次重试 = 3 次被计费风险尝试
     assert [a.attempt_no for a in stack.gateway.attempt_records()] == [1, 2]
-    assert len(
-        [e for e in stack.audit.events() if e.action == "model_gateway.attempt"]
-    ) == 2
+    assert len([e for e in stack.audit.events() if e.action == "model_gateway.attempt"]) == 2
     rows = reservation_rows(stack)
     assert len(rows) == 1
     reservation = rows[0]
@@ -132,6 +125,5 @@ def test_f6_exhausted_retries_attempts_persisted_in_m02_reconciliation() -> None
     diagnostics = _attempt_diagnostics(stack, reservation["id"])
     assert len(recon) >= 2, (
         "F6 缺陷：重试耗尽失败路径的中间尝试未进入已验收 M02 的账本/对账"
-        "（usage_reconciliation），仅内存 AttemptRecord 与审计可见。诊断："
-        + diagnostics
+        "（usage_reconciliation），仅内存 AttemptRecord 与审计可见。诊断：" + diagnostics
     )

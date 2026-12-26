@@ -8,6 +8,7 @@
 - 端点注册表与提供商目录的 fail-closed 语义；
 - GatewayError problem 结构与可重试分类（05 契约错误口径）。
 """
+
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -40,9 +41,7 @@ def _test_guard() -> OutboundGuard:
     返回:
         OutboundGuard: 注入 stub resolver 的守卫。
     """
-    return OutboundGuard(
-        resolver=lambda host: ["93.184.216.34"] if host == "llm.test" else []
-    )
+    return OutboundGuard(resolver=lambda host: ["93.184.216.34"] if host == "llm.test" else [])
 
 
 def _profile(**overrides):
@@ -51,8 +50,11 @@ def _profile(**overrides):
     参数: overrides: 覆盖字段。
     """
     base = dict(
-        profile_id=uuid4(), kind=ModelKind.CHAT,
-        provider="openai", model="gpt-x", api_endpoint="https://llm.test/v1",
+        profile_id=uuid4(),
+        kind=ModelKind.CHAT,
+        provider="openai",
+        model="gpt-x",
+        api_endpoint="https://llm.test/v1",
         price_revision=1,
     )
     base.update(overrides)
@@ -90,22 +92,30 @@ def test_provider_profile_contract_fields() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     provider = ProviderProfile(
-        provider_id=uuid4(), revision=1,
-        allowed_endpoint_ref="ep:openai", secret_ref="sec:openai",
-        region="cn-east", approved_purposes=("qa",),
-        data_classes=(DataLevel.D2_INTERNAL,), enabled=True,
+        provider_id=uuid4(),
+        revision=1,
+        allowed_endpoint_ref="ep:openai",
+        secret_ref="sec:openai",
+        region="cn-east",
+        approved_purposes=("qa",),
+        data_classes=(DataLevel.D2_INTERNAL,),
+        enabled=True,
     )
     assert provider.protocol == ProviderProtocol.OPENAI_COMPATIBLE
     with pytest.raises(ValidationError):
         ProviderProfile(
-            provider_id=uuid4(), revision=1,
-            allowed_endpoint_ref="ep:x", secret_ref="sec:x",
+            provider_id=uuid4(),
+            revision=1,
+            allowed_endpoint_ref="ep:x",
+            secret_ref="sec:x",
             unknown_field="x",
         )
     with pytest.raises(ValidationError):
         ProviderProfile(
-            provider_id=uuid4(), revision=0,
-            allowed_endpoint_ref="ep:x", secret_ref="sec:x",
+            provider_id=uuid4(),
+            revision=0,
+            allowed_endpoint_ref="ep:x",
+            secret_ref="sec:x",
         )
 
 
@@ -115,19 +125,27 @@ def test_model_request_frozen_and_credentials_rejected() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     request = ModelRequest(
-        tenant_id=uuid4(), profile_id=uuid4(), kind=ModelKind.CHAT,
+        tenant_id=uuid4(),
+        profile_id=uuid4(),
+        kind=ModelKind.CHAT,
         payload={"messages": [{"role": "user", "content": "x"}]},
     )
     with pytest.raises(ValidationError):
         request.tenant_id = uuid4()  # 冻结对象禁止原地修改
     for bad_key in (
-        "api_key", "base_url", "api_endpoint", "tenant_id", "roles", "model",
+        "api_key",
+        "base_url",
+        "api_endpoint",
+        "tenant_id",
+        "roles",
+        "model",
     ):
         with pytest.raises(ValueError):
             ModelRequest(
-                tenant_id=uuid4(), profile_id=uuid4(), kind=ModelKind.CHAT,
-                payload={"messages": [{"role": "user", "content": "x"}],
-                         bad_key: "evil"},
+                tenant_id=uuid4(),
+                profile_id=uuid4(),
+                kind=ModelKind.CHAT,
+                payload={"messages": [{"role": "user", "content": "x"}], bad_key: "evil"},
             )
 
 
@@ -137,17 +155,36 @@ def test_model_response_frozen_stable_fields() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     response = ModelResponse(
-        request_id=uuid4(), profile_id=uuid4(), model="gpt-x",
-        content="ok", input_tokens=1, output_tokens=2,
-        cost=("0.001", "CNY"), finished_at=datetime.now(UTC),
-        partial=False, usage_status="settled",
+        request_id=uuid4(),
+        profile_id=uuid4(),
+        model="gpt-x",
+        content="ok",
+        input_tokens=1,
+        output_tokens=2,
+        cost=("0.001", "CNY"),
+        finished_at=datetime.now(UTC),
+        partial=False,
+        usage_status="settled",
     )
     data = response.model_dump()
     expected = {
-        "response_id", "request_id", "profile_id", "model", "content",
-        "structured", "vectors", "scores", "input_tokens", "output_tokens",
-        "cost", "latency_ms", "finished_at", "partial", "finish_reason",
-        "provider_request_id", "usage_status",
+        "response_id",
+        "request_id",
+        "profile_id",
+        "model",
+        "content",
+        "structured",
+        "vectors",
+        "scores",
+        "input_tokens",
+        "output_tokens",
+        "cost",
+        "latency_ms",
+        "finished_at",
+        "partial",
+        "finish_reason",
+        "provider_request_id",
+        "usage_status",
     }
     assert set(data) == expected
     with pytest.raises(ValidationError):
@@ -160,8 +197,7 @@ def test_stream_event_structure_stable() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     event = StreamEvent(event="token.delta", data={"content": "x"}, seq=1)
-    assert event.model_dump() == {"event": "token.delta",
-                                  "data": {"content": "x"}, "seq": 1}
+    assert event.model_dump() == {"event": "token.delta", "data": {"content": "x"}, "seq": 1}
     with pytest.raises(ValidationError):
         StreamEvent(event="token.delta", data={}, seq=-1)
 
@@ -176,9 +212,7 @@ def test_gateway_error_problem_structure_and_retry_classification() -> None:
     problem = rate.to_problem()
     assert problem["code"] == "RATE_LIMIT"
     assert problem["retryable"] is True
-    assert problem["details"][0] == {
-        "type": "correlation_id", "message": str(correlation)
-    }
+    assert problem["details"][0] == {"type": "correlation_id", "message": str(correlation)}
     auth = GatewayError(ErrorCode.PROVIDER_AUTH, "无授权", correlation)
     assert auth.to_problem()["retryable"] is False
     assert "traceback" not in json_dumps(rate.to_problem())
@@ -213,14 +247,15 @@ def test_provider_catalog_disabled_or_missing_provider() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     registry = EndpointRegistry(guard=_test_guard())
-    registry.register(ProviderEndpoint(ref="ep:openai",
-                                        base_url="https://llm.test/v1"))
+    registry.register(ProviderEndpoint(ref="ep:openai", base_url="https://llm.test/v1"))
     catalog = ProviderCatalog(registry=registry)
     catalog.register(
         "openai",
         ProviderProfile(
-            provider_id=uuid4(), allowed_endpoint_ref="ep:openai",
-            secret_ref="sec:openai", enabled=False,
+            provider_id=uuid4(),
+            allowed_endpoint_ref="ep:openai",
+            secret_ref="sec:openai",
+            enabled=False,
         ),
     )
     profile = _profile(provider_ref="openai")
@@ -235,8 +270,7 @@ def test_provider_catalog_inline_fallback_explicit_only() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     registry = EndpointRegistry(guard=_test_guard())
-    registry.register(ProviderEndpoint(ref="ep:openai",
-                                        base_url="https://llm.test/v1"))
+    registry.register(ProviderEndpoint(ref="ep:openai", base_url="https://llm.test/v1"))
     unknown = _profile(provider_ref="missing")
     # 缺省：内联回退禁用 → PROVIDER_UNAVAILABLE（生产禁绕过审批）。
     strict_catalog = ProviderCatalog(registry=registry)

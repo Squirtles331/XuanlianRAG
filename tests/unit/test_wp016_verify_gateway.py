@@ -16,6 +16,7 @@ Case ↔ 测试映射（本文件）：
 所有测试使用固定时钟（FrozenClock）与注入 sleep/jitter（无真实墙钟/睡眠），
 期望值取自冻结规格/契约，不照抄 A09 实现。
 """
+
 from uuid import uuid4
 
 import httpx
@@ -89,8 +90,11 @@ def test_invoke_success_full_lifecycle() -> None:
     """
     profile = make_profile()
     gateway, budget, audit, _, _, calls = build_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], _ok_handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        _ok_handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     response = gateway.invoke(_chat_request(profile.profile_id))
     assert response.content == "验证答复"
@@ -112,8 +116,11 @@ def test_egress_denied_zero_transport() -> None:
     """
     profile = make_profile()
     gateway, budget, audit, _, _, calls = build_stack(
-        [profile], [], lambda req: httpx.Response(200, json=_ok_response()),
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [profile],
+        [],
+        lambda req: httpx.Response(200, json=_ok_response()),
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     with pytest.raises(DomainError) as exc:
         gateway.invoke(_chat_request(profile.profile_id))
@@ -139,7 +146,8 @@ def test_price_unknown_rejected_at_m02() -> None:
     assert exc.value.code == ErrorCode.PRICE_UNKNOWN
     with pytest.raises(DomainError) as exc:
         budget.reserve(
-            tenant_id=TENANT, root_run_id=uuid4(),
+            tenant_id=TENANT,
+            root_run_id=uuid4(),
             model_profile_id=profile.profile_id,
             worst_input_tokens=profile.effective_max_input(),
             worst_output_tokens=profile.effective_max_output(),
@@ -155,9 +163,11 @@ def test_provider_failure_releases_reservation() -> None:
     """
     profile = make_profile()
     gateway, budget, audit, _, _, calls = build_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)],
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
         lambda req: httpx.Response(500, json={"error": "boom"}),
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     with pytest.raises(DomainError) as exc:
         gateway.invoke(_chat_request(profile.profile_id))
@@ -176,8 +186,11 @@ def test_cancel_effect_unknown_pending() -> None:
     """
     profile = make_profile()
     gateway, budget, _, _, _, calls = build_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], _ok_handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        _ok_handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     with pytest.raises(DomainError) as exc:
         gateway.invoke(_chat_request(profile.profile_id), should_cancel=lambda: True)
@@ -195,6 +208,7 @@ def test_invoke_fallback_same_level() -> None:
     primary = make_profile(provider="provider-a", model="model-a", priority=100)
     fallback = make_profile(provider="provider-b", model="model-b", priority=200)
     primary = primary.model_copy(update={"fallback_refs": (fallback.profile_id,)})
+
     # 主画像 429（可重试的限流错误），回退画像成功；以载荷 model 名区分画像。
     def handler(request: httpx.Request) -> httpx.Response:
         body = (request.content or b"").decode(errors="ignore")
@@ -203,8 +217,11 @@ def test_invoke_fallback_same_level() -> None:
         return httpx.Response(200, json=_ok_response())
 
     gateway, budget, audit, _, _, _ = build_stack(
-        [primary, fallback], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [primary, fallback],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     response = gateway.invoke(_chat_request(primary.profile_id))
     assert response.content == "验证答复"
@@ -222,9 +239,11 @@ def test_no_fallback_on_auth_error() -> None:
     fallback = make_profile(provider="provider-b", model="model-b", priority=200)
     primary = primary.model_copy(update={"fallback_refs": (fallback.profile_id,)})
     gateway, _, audit, _, _, calls = build_stack(
-        [primary, fallback], [make_grant(TENANT, PRINCIPAL)],
+        [primary, fallback],
+        [make_grant(TENANT, PRINCIPAL)],
         lambda req: httpx.Response(401, json={"error": "unauthorized"}),
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     with pytest.raises(DomainError) as exc:
         gateway.invoke(_chat_request(primary.profile_id))
@@ -240,24 +259,40 @@ def test_embedding_fallback_same_space_only() -> None:
     独立断言：跨空间画像不进入回退链（防向量空间污染）；同空间同维度进入。
     """
     primary = make_profile(
-        kind=ModelKind.EMBEDDING, provider="emb-a", model="emb-a",
-        embedding_space="space-1", embedding_dimensions=1536, priority=100,
+        kind=ModelKind.EMBEDDING,
+        provider="emb-a",
+        model="emb-a",
+        embedding_space="space-1",
+        embedding_dimensions=1536,
+        priority=100,
     )
     same = make_profile(
-        kind=ModelKind.EMBEDDING, provider="emb-b", model="emb-b",
-        embedding_space="space-1", embedding_dimensions=1536, priority=200,
+        kind=ModelKind.EMBEDDING,
+        provider="emb-b",
+        model="emb-b",
+        embedding_space="space-1",
+        embedding_dimensions=1536,
+        priority=200,
     )
     cross = make_profile(
-        kind=ModelKind.EMBEDDING, provider="emb-c", model="emb-c",
-        embedding_space="space-2", embedding_dimensions=1536, priority=150,
+        kind=ModelKind.EMBEDDING,
+        provider="emb-c",
+        model="emb-c",
+        embedding_space="space-2",
+        embedding_dimensions=1536,
+        priority=150,
     )
     from industrial_ai.platform.model_gateway.routing import RoutePolicy
 
     policy = RoutePolicy([primary, same, cross])
-    chain, _ = policy.route(ModelRequest(
-        tenant_id=TENANT, profile_id=primary.profile_id, kind=ModelKind.EMBEDDING,
-        payload={"input": ["a"]},
-    ))
+    chain, _ = policy.route(
+        ModelRequest(
+            tenant_id=TENANT,
+            profile_id=primary.profile_id,
+            kind=ModelKind.EMBEDDING,
+            payload={"input": ["a"]},
+        )
+    )
     chain_ids = [p.profile_id for p in chain]
     assert same.profile_id in chain_ids  # 同空间同维度可回退
     assert cross.profile_id not in chain_ids  # 跨空间绝不隐式替换
@@ -277,10 +312,15 @@ def test_explicit_whitelist_denied() -> None:
         explicit_whitelist={"agent-x": {allowed.profile_id}},
     )
     with pytest.raises(DomainError) as exc:
-        policy.route(ModelRequest(
-            tenant_id=TENANT, agent_ref="agent-x", profile_id=denied.profile_id,
-            kind=ModelKind.CHAT, payload={"messages": [{"role": "user", "content": "x"}]},
-        ))
+        policy.route(
+            ModelRequest(
+                tenant_id=TENANT,
+                agent_ref="agent-x",
+                profile_id=denied.profile_id,
+                kind=ModelKind.CHAT,
+                payload={"messages": [{"role": "user", "content": "x"}]},
+            )
+        )
     assert exc.value.code == ErrorCode.ACL_DENIED
 
 
@@ -291,16 +331,23 @@ def test_input_over_window_rejected() -> None:
     """
     profile = make_profile(max_input=8)
     gateway, _, _, _, _, calls = build_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], _ok_handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        _ok_handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     with pytest.raises(DomainError) as exc:
-        gateway.invoke(_chat_request(
-            profile.profile_id,
-            payload={"messages": [
-                {"role": "user", "content": "这是一段明显超过窗口上限的长文本" * 20}
-            ]},
-        ))
+        gateway.invoke(
+            _chat_request(
+                profile.profile_id,
+                payload={
+                    "messages": [
+                        {"role": "user", "content": "这是一段明显超过窗口上限的长文本" * 20}
+                    ]
+                },
+            )
+        )
     assert exc.value.code == ErrorCode.DOC_LIMIT
     assert len(calls) == 0
 
@@ -318,22 +365,28 @@ def test_structured_schema_fail_no_value_leak() -> None:
     }
 
     def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={
-            "model": "model-a",
-            "choices": [
-                {
-                    "message": {
-                        "role": "assistant",
-                        "content": '{"diagnosis": 42, "机密": "绝密原文"}',
+        return httpx.Response(
+            200,
+            json={
+                "model": "model-a",
+                "choices": [
+                    {
+                        "message": {
+                            "role": "assistant",
+                            "content": '{"diagnosis": 42, "机密": "绝密原文"}',
+                        }
                     }
-                }
-            ],
-            "usage": {},
-        })
+                ],
+                "usage": {},
+            },
+        )
 
     gateway, _, _, _, _, _ = build_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     with pytest.raises(DomainError) as exc:
         gateway.invoke(_chat_request(profile.profile_id, json_schema=schema))
@@ -358,8 +411,11 @@ def test_rate_limit_rejected_before_call_and_symmetric_release() -> None:
     """
     profile = make_profile(rate_limit_per_minute=1, concurrency_limit=2)
     gateway, _, _, limiter, _, calls = build_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], _ok_handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        _ok_handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     gateway.invoke(_chat_request(profile.profile_id))
     assert len(calls) == 1
@@ -377,8 +433,11 @@ def test_quota_release_symmetric_on_success() -> None:
     """
     profile = make_profile(concurrency_limit=1)
     gateway, _, _, limiter, _, _ = build_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], _ok_handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        _ok_handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     gateway.invoke(_chat_request(profile.profile_id))
     assert limiter._inflight.get((TENANT, profile.profile_id), 0) == 0
@@ -391,9 +450,11 @@ def test_region_not_approved_fail_closed() -> None:
     """
     profile = make_profile()  # region="cn-east"
     gateway, _, _, _, _, calls = build_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)],
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
         lambda req: httpx.Response(200, json=_ok_response()),
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
         region_allowlist={"eu-west"},
     )
     with pytest.raises(DomainError) as exc:

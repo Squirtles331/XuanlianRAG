@@ -7,6 +7,7 @@
 仍有效。确定性时钟注入 FrozenClock，不依赖真实墙钟；连接真实 PG 隔离库
 s01_migration_test；测试数据独立 uuid4 自清理；不 xfail/skip，不伪造绿色。
 """
+
 import os
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -51,8 +52,11 @@ def _registry(profile_id) -> PriceRegistry:
     registry = PriceRegistry(FrozenClock(NOW))
     registry.register(
         PriceRevision(
-            revision=1, model_profile_id=profile_id, currency="CNY",
-            input_per_1k=Decimal("0.002"), output_per_1k=Decimal("0.004"),
+            revision=1,
+            model_profile_id=profile_id,
+            currency="CNY",
+            input_per_1k=Decimal("0.002"),
+            output_per_1k=Decimal("0.004"),
             effective_at=NOW,
         )
     )
@@ -78,9 +82,7 @@ def test_r2_fault_reserve_root_no_partial_commit() -> None:
             conn.execute(sa.text("SELECT 1/0"))  # 注入故障
             return True  # 不可达
 
-    service = PgBudgetService(
-        _FailAfterLedgerReserve(engine), _registry(profile), FrozenClock(NOW)
-    )
+    service = PgBudgetService(_FailAfterLedgerReserve(engine), _registry(profile), FrozenClock(NOW))
     with pytest.raises(sa.exc.DBAPIError):
         service.reserve(tenant, root, profile, 10_000, 0)  # 0.020
     # 回滚后：ledger 未扣减，逐预留未插入（无部分提交）。
@@ -116,12 +118,14 @@ def test_r2_fault_reserve_child_carve_no_partial_commit() -> None:
             conn.execute(sa.text("SELECT 1/0"))  # 注入故障
             return True  # 不可达
 
-    failing = PgBudgetService(
-        _FailAfterParentCarve(engine), _registry(profile), FrozenClock(NOW)
-    )
+    failing = PgBudgetService(_FailAfterParentCarve(engine), _registry(profile), FrozenClock(NOW))
     with pytest.raises(sa.exc.DBAPIError):
         failing.reserve(
-            tenant, root, profile, 4_000, 0,
+            tenant,
+            root,
+            profile,
+            4_000,
+            0,
             parent_reservation_id=parent.reservation_id,
         )  # 0.008
     # 回滚后：父预留金额未变，无子预留，账本 reserved 不变。
@@ -129,9 +133,7 @@ def test_r2_fault_reserve_child_carve_no_partial_commit() -> None:
     assert loaded is not None and loaded.reserved.amount == Decimal("0.020")
     with engine.connect() as conn:
         n = conn.execute(
-            sa.text(
-                "SELECT count(*) FROM budget_reservation WHERE parent_reservation_id = :p"
-            ),
+            sa.text("SELECT count(*) FROM budget_reservation WHERE parent_reservation_id = :p"),
             {"p": parent.reservation_id},
         ).scalar_one()
     assert n == 0
@@ -163,11 +165,10 @@ def test_r2_fault_settle_no_partial_commit() -> None:
             conn.execute(sa.text("SELECT 1/0"))  # 注入故障（ledger 已结算 + 回执已写入）
             return outcome  # 不可达
 
-    failing = PgBudgetService(
-        _FailAfterReceipt(engine), _registry(profile), FrozenClock(NOW)
-    )
+    failing = PgBudgetService(_FailAfterReceipt(engine), _registry(profile), FrozenClock(NOW))
     receipt = UsageReceipt(
-        reservation_id=reservation.reservation_id, tenant_id=tenant,
+        reservation_id=reservation.reservation_id,
+        tenant_id=tenant,
         actual_tokens=5_000,
         actual_cost=Money(amount=Decimal("0.010"), currency="CNY"),
     )
@@ -201,13 +202,18 @@ def test_r2_normal_path_balance_and_idempotent_receipt() -> None:
     service = PgBudgetService(repo, _registry(profile), FrozenClock(NOW))
     parent = service.reserve(tenant, root, profile, 10_000, 0)  # 0.020
     child = service.reserve(
-        tenant, root, profile, 4_000, 0,
+        tenant,
+        root,
+        profile,
+        4_000,
+        0,
         parent_reservation_id=parent.reservation_id,
     )  # 0.008
     assert service.get(parent.reservation_id).reserved.amount == Decimal("0.012")
     assert child.reserved.amount == Decimal("0.008")
     receipt = UsageReceipt(
-        reservation_id=child.reservation_id, tenant_id=tenant,
+        reservation_id=child.reservation_id,
+        tenant_id=tenant,
         actual_tokens=2_000,
         actual_cost=Money(amount=Decimal("0.004"), currency="CNY"),
     )

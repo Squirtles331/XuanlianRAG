@@ -12,6 +12,7 @@
 
 Case ↔ 测试映射：本文件覆盖 TC-016-POS（往返/SSE/429）与 TC-016-NEG（断流/拒绝）。
 """
+
 import json
 import threading
 from datetime import UTC, datetime
@@ -79,11 +80,14 @@ class _Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         if _Handler.mode in ("json", "ratelimit"):
-            payload = json.dumps({
-                "id": "cmpl-verify", "model": "gpt-x",
-                "choices": [{"message": {"role": "assistant", "content": "本地答复"}}],
-                "usage": {"prompt_tokens": 12, "completion_tokens": 8},
-            }).encode()
+            payload = json.dumps(
+                {
+                    "id": "cmpl-verify",
+                    "model": "gpt-x",
+                    "choices": [{"message": {"role": "assistant", "content": "本地答复"}}],
+                    "usage": {"prompt_tokens": 12, "completion_tokens": 8},
+                }
+            ).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(payload)))
@@ -143,11 +147,19 @@ def _stack(
         tuple: (网关, 预算服务, 审计器, 画像)。
     """
     profile = ModelProfile(
-        profile_id=uuid4(), kind=ModelKind.CHAT, provider_ref="local", provider="local",
-        model="gpt-x", api_endpoint=endpoint_url, secret_ref="sec:local", region="cn-east",
+        profile_id=uuid4(),
+        kind=ModelKind.CHAT,
+        provider_ref="local",
+        provider="local",
+        model="gpt-x",
+        api_endpoint=endpoint_url,
+        secret_ref="sec:local",
+        region="cn-east",
         approved_purposes=("qa",),
         data_classes=(DataLevel.D1_PUBLIC, DataLevel.D2_INTERNAL),
-        data_level_ceiling=DataLevel.D2_INTERNAL, stream_supported=True, price_revision=1,
+        data_level_ceiling=DataLevel.D2_INTERNAL,
+        stream_supported=True,
+        price_revision=1,
     )
     guard = OutboundGuard(allow_insecure_loopback=True)
     registry = EndpointRegistry(guard=guard)
@@ -155,17 +167,26 @@ def _stack(
     catalog.register(
         "local",
         ProviderProfile(
-            provider_id=uuid4(), revision=1, allowed_endpoint_ref="ep:local",
-            secret_ref="sec:local", region="cn-east", approved_purposes=("qa",),
-            data_classes=(DataLevel.D1_PUBLIC, DataLevel.D2_INTERNAL), enabled=True,
+            provider_id=uuid4(),
+            revision=1,
+            allowed_endpoint_ref="ep:local",
+            secret_ref="sec:local",
+            region="cn-east",
+            approved_purposes=("qa",),
+            data_classes=(DataLevel.D1_PUBLIC, DataLevel.D2_INTERNAL),
+            enabled=True,
         ),
     )
     registry.register(ProviderEndpoint(ref="ep:local", base_url=endpoint_url, region="cn-east"))
     prices = PriceRegistry()
     prices.register(
         PriceRevision(
-            revision=1, model_profile_id=profile.profile_id, currency="CNY",
-            input_per_1k=Decimal("0.002"), output_per_1k=Decimal("0.004"), effective_at=NOW,
+            revision=1,
+            model_profile_id=profile.profile_id,
+            currency="CNY",
+            input_per_1k=Decimal("0.002"),
+            output_per_1k=Decimal("0.004"),
+            effective_at=NOW,
         )
     )
     budget = BudgetService(prices)
@@ -177,9 +198,13 @@ def _stack(
             policy_revision=1,
         ),
         grants_loader=lambda t, s, p: [g for g in grants if g.tenant_id == t and g.subject_id == s],
-        budget_service=budget, prices=prices, audit_writer=audit,
-        rate_limiter=RateLimiter(), catalog=catalog,
-        region_allowlist={"cn-east"}, now_fn=lambda: NOW,
+        budget_service=budget,
+        prices=prices,
+        audit_writer=audit,
+        rate_limiter=RateLimiter(),
+        catalog=catalog,
+        region_allowlist={"cn-east"},
+        now_fn=lambda: NOW,
     )
     policy = builder.build()
     adapter = HttpxProviderAdapter(
@@ -188,8 +213,13 @@ def _stack(
         egress_guard=guard,
     )
     gateway = ModelGateway(
-        adapter, [profile], prices, policy, SecretProvider(lambda ref: TEST_KEY),
-        catalog=catalog, now_fn=lambda: NOW,
+        adapter,
+        [profile],
+        prices,
+        policy,
+        SecretProvider(lambda ref: TEST_KEY),
+        catalog=catalog,
+        now_fn=lambda: NOW,
         egress_guard=guard,
     )
     return gateway, budget, audit, profile
@@ -201,10 +231,15 @@ def _grant() -> EgressGrant:
     返回: EgressGrant: 外发授权。
     """
     return EgressGrant(
-        grant_id=uuid4(), tenant_id=TENANT, subject_id=PRINCIPAL,
-        object_version="profile:1", purpose="qa", destination="http://127.0.0.1:1/v1",
+        grant_id=uuid4(),
+        tenant_id=TENANT,
+        subject_id=PRINCIPAL,
+        object_version="profile:1",
+        purpose="qa",
+        destination="http://127.0.0.1:1/v1",
         max_data_level=DataLevel.D2_INTERNAL,
-        expires_at=datetime(2026, 12, 31, 23, 59, tzinfo=UTC), policy_revision=1,
+        expires_at=datetime(2026, 12, 31, 23, 59, tzinfo=UTC),
+        policy_revision=1,
     )
 
 
@@ -214,10 +249,13 @@ def _req(profile_id) -> ModelRequest:
     参数: profile_id: 画像 ID。
     """
     return ModelRequest(
-        tenant_id=TENANT, principal_id=PRINCIPAL, profile_id=profile_id,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
+        profile_id=profile_id,
         kind=ModelKind.CHAT,
         payload={"messages": [{"role": "user", "content": "集成诊断"}]},
-        data_level=DataLevel.D2_INTERNAL, purpose="qa",
+        data_level=DataLevel.D2_INTERNAL,
+        purpose="qa",
     )
 
 

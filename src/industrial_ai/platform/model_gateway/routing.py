@@ -11,6 +11,7 @@
 - Reranker：同能力画像按优先级回退（RRF 降级属 WP-017 范围）；
 - 任何回退不携带已产出内容跨模型拼接（有输出后禁止换模型，见网关层）。
 """
+
 from uuid import UUID
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
@@ -90,10 +91,7 @@ class RoutePolicy:
         #    在 Agent 白名单）。
         if request.profile_id is not None:
             if self._whitelist:
-                if (
-                    request.agent_ref is None
-                    or request.agent_ref not in self._whitelist
-                ):
+                if request.agent_ref is None or request.agent_ref not in self._whitelist:
                     raise DomainError(
                         ErrorCode.ACL_DENIED,
                         "显式路由仅限白名单登记 Agent",
@@ -143,9 +141,7 @@ class RoutePolicy:
         """
         profile = self._by_id.get(profile_id)
         if profile is None:
-            raise DomainError(
-                ErrorCode.PROVIDER_UNAVAILABLE, "默认画像不存在", retryable=False
-            )
+            raise DomainError(ErrorCode.PROVIDER_UNAVAILABLE, "默认画像不存在", retryable=False)
         return profile
 
     def _fallback_chain(self, primary: ModelProfile) -> list[ModelProfile]:

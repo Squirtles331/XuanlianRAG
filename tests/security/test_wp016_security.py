@@ -9,6 +9,7 @@
 - 治理端口半接入（仅外发或仅预算）→ fail-closed 拒绝；
 - 结构化输出违反 schema 的明细只含路径+规则（无值，无原文）。
 """
+
 import json
 import logging
 from datetime import UTC, datetime
@@ -64,9 +65,7 @@ def _test_guard() -> OutboundGuard:
     返回:
         OutboundGuard: 注入 stub resolver 的守卫。
     """
-    return OutboundGuard(
-        resolver=lambda host: ["93.184.216.34"] if host == "llm.test" else []
-    )
+    return OutboundGuard(resolver=lambda host: ["93.184.216.34"] if host == "llm.test" else [])
 
 
 def _rich_stack(
@@ -118,9 +117,7 @@ def _rich_stack(
         ),
     )
     registry.register(
-        ProviderEndpoint(
-            ref="ep:openai", base_url="https://llm.test/v1", region="cn-east"
-        )
+        ProviderEndpoint(ref="ep:openai", base_url="https://llm.test/v1", region="cn-east")
     )
     prices = PriceRegistry()
     prices.register(
@@ -142,9 +139,7 @@ def _rich_stack(
             approved_data_levels={DataLevel.D1_PUBLIC, DataLevel.D2_INTERNAL},
             policy_revision=1,
         ),
-        grants_loader=lambda t, s, p: [
-            g for g in grants if g.tenant_id == t and g.subject_id == s
-        ],
+        grants_loader=lambda t, s, p: [g for g in grants if g.tenant_id == t and g.subject_id == s],
         budget_service=budget,
         prices=prices,
         audit_writer=audit,
@@ -160,11 +155,14 @@ def _rich_stack(
         egress_guard=_test_guard(),
     )
     gateway = ModelGateway(
-        adapter, [profile], prices, policy, SecretProvider(lambda ref: TEST_KEY),
-        catalog=catalog, now_fn=lambda: NOW,
-        route_policy=RoutePolicy(
-            [profile], explicit_whitelist={AGENT: {profile.profile_id}}
-        ),
+        adapter,
+        [profile],
+        prices,
+        policy,
+        SecretProvider(lambda ref: TEST_KEY),
+        catalog=catalog,
+        now_fn=lambda: NOW,
+        route_policy=RoutePolicy([profile], explicit_whitelist={AGENT: {profile.profile_id}}),
     )
     return gateway, audit
 
@@ -193,10 +191,14 @@ def _chat_request(profile_id: UUID, **overrides) -> ModelRequest:
     参数: profile_id: 画像 ID。overrides: 覆盖字段。
     """
     base = dict(
-        tenant_id=TENANT, principal_id=PRINCIPAL, profile_id=profile_id,
-        agent_ref=AGENT, kind=ModelKind.CHAT,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
+        profile_id=profile_id,
+        agent_ref=AGENT,
+        kind=ModelKind.CHAT,
         payload={"messages": [{"role": "user", "content": "内部设备诊断数据"}]},
-        data_level=DataLevel.D2_INTERNAL, purpose="qa",
+        data_level=DataLevel.D2_INTERNAL,
+        purpose="qa",
     )
     base.update(overrides)
     return ModelRequest(**base)
@@ -221,14 +223,21 @@ def test_secret_absent_from_logs_on_403(caplog) -> None:
     """
     caplog.set_level(logging.DEBUG)
     profile = ModelProfile(
-        profile_id=uuid4(), kind=ModelKind.CHAT,
-        provider_ref="openai", provider="openai", model="gpt-x",
-        api_endpoint="https://llm.test/v1", secret_ref="sec:openai",
-        region="cn-east", price_revision=1,
+        profile_id=uuid4(),
+        kind=ModelKind.CHAT,
+        provider_ref="openai",
+        provider="openai",
+        model="gpt-x",
+        api_endpoint="https://llm.test/v1",
+        secret_ref="sec:openai",
+        region="cn-east",
+        price_revision=1,
     )
     gateway, _ = _rich_stack(
-        [_grant()], lambda request: httpx.Response(403, json={"error": "bad"}),
-        TEST_KEY=TEST_KEY, profile=profile,
+        [_grant()],
+        lambda request: httpx.Response(403, json={"error": "bad"}),
+        TEST_KEY=TEST_KEY,
+        profile=profile,
     )
     with pytest.raises(DomainError):
         gateway.invoke(_chat_request(profile.profile_id))
@@ -243,14 +252,21 @@ def test_secret_absent_from_logs_on_500(caplog) -> None:
     """
     caplog.set_level(logging.DEBUG)
     profile = ModelProfile(
-        profile_id=uuid4(), kind=ModelKind.CHAT,
-        provider_ref="openai", provider="openai", model="gpt-x",
-        api_endpoint="https://llm.test/v1", secret_ref="sec:openai",
-        region="cn-east", price_revision=1,
+        profile_id=uuid4(),
+        kind=ModelKind.CHAT,
+        provider_ref="openai",
+        provider="openai",
+        model="gpt-x",
+        api_endpoint="https://llm.test/v1",
+        secret_ref="sec:openai",
+        region="cn-east",
+        price_revision=1,
     )
     gateway, _ = _rich_stack(
-        [_grant()], lambda request: httpx.Response(500, json={"error": "boom"}),
-        TEST_KEY=TEST_KEY, profile=profile,
+        [_grant()],
+        lambda request: httpx.Response(500, json={"error": "boom"}),
+        TEST_KEY=TEST_KEY,
+        profile=profile,
     )
     with pytest.raises(DomainError):
         gateway.invoke(_chat_request(profile.profile_id))
@@ -264,10 +280,15 @@ def test_secret_absent_from_audit_and_only_in_auth_header() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     profile = ModelProfile(
-        profile_id=uuid4(), kind=ModelKind.CHAT,
-        provider_ref="openai", provider="openai", model="gpt-x",
-        api_endpoint="https://llm.test/v1", secret_ref="sec:openai",
-        region="cn-east", price_revision=1,
+        profile_id=uuid4(),
+        kind=ModelKind.CHAT,
+        provider_ref="openai",
+        provider="openai",
+        model="gpt-x",
+        api_endpoint="https://llm.test/v1",
+        secret_ref="sec:openai",
+        region="cn-east",
+        price_revision=1,
     )
     captured = {"headers": None}
 
@@ -275,8 +296,7 @@ def test_secret_absent_from_audit_and_only_in_auth_header() -> None:
         captured["headers"] = dict(request.headers)
         return httpx.Response(200, json=_ok_response())
 
-    gateway, audit = _rich_stack([_grant()], handler, TEST_KEY=TEST_KEY,
-                                 profile=profile)
+    gateway, audit = _rich_stack([_grant()], handler, TEST_KEY=TEST_KEY, profile=profile)
     gateway.invoke(_chat_request(profile.profile_id))
     events_json = json.dumps(
         [e.model_dump() for e in audit.events()], ensure_ascii=False, default=str
@@ -291,10 +311,15 @@ def test_secret_not_in_url_or_payload() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     profile = ModelProfile(
-        profile_id=uuid4(), kind=ModelKind.CHAT,
-        provider_ref="openai", provider="openai", model="gpt-x",
-        api_endpoint="https://llm.test/v1", secret_ref="sec:openai",
-        region="cn-east", price_revision=1,
+        profile_id=uuid4(),
+        kind=ModelKind.CHAT,
+        provider_ref="openai",
+        provider="openai",
+        model="gpt-x",
+        api_endpoint="https://llm.test/v1",
+        secret_ref="sec:openai",
+        region="cn-east",
+        price_revision=1,
     )
     captured = {"url": None, "body": None}
 
@@ -315,10 +340,15 @@ def test_payload_content_absent_from_error_details() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     profile = ModelProfile(
-        profile_id=uuid4(), kind=ModelKind.CHAT,
-        provider_ref="openai", provider="openai", model="gpt-x",
-        api_endpoint="https://llm.test/v1", secret_ref="sec:openai",
-        region="cn-east", price_revision=1,
+        profile_id=uuid4(),
+        kind=ModelKind.CHAT,
+        provider_ref="openai",
+        provider="openai",
+        model="gpt-x",
+        api_endpoint="https://llm.test/v1",
+        secret_ref="sec:openai",
+        region="cn-east",
+        price_revision=1,
     )
     schema = {
         "type": "object",
@@ -331,12 +361,14 @@ def test_payload_content_absent_from_error_details() -> None:
             200,
             json={
                 "model": "gpt-x",
-                "choices": [{
-                    "message": {
-                        "role": "assistant",
-                        "content": '{"diagnosis": 42, "secret_note": "机密内容"}',
-                    },
-                }],
+                "choices": [
+                    {
+                        "message": {
+                            "role": "assistant",
+                            "content": '{"diagnosis": 42, "secret_note": "机密内容"}',
+                        },
+                    }
+                ],
                 "usage": {},
             },
         )
@@ -350,11 +382,7 @@ def test_payload_content_absent_from_error_details() -> None:
     # 值/原文泄露检查只针对非关联 ID 的明细，安全字段名仍在全文（含
     # correlation_id 的 problem_text）检查，安全属性不弱化。
     details_text = json.dumps(
-        [
-            d.model_dump()
-            for d in exc.value.details
-            if d.type != "correlation_id"
-        ],
+        [d.model_dump() for d in exc.value.details if d.type != "correlation_id"],
         ensure_ascii=False,
     )
     assert "42" not in details_text and "机密内容" not in details_text
@@ -368,15 +396,17 @@ def test_request_payload_self_claimed_tenant_rejected() -> None:
     """
     with pytest.raises(ValueError):
         ModelRequest(
-            tenant_id=TENANT, profile_id=uuid4(), kind=ModelKind.CHAT,
-            payload={"messages": [{"role": "user", "content": "x"}],
-                     "tenant_id": "t-evil"},
+            tenant_id=TENANT,
+            profile_id=uuid4(),
+            kind=ModelKind.CHAT,
+            payload={"messages": [{"role": "user", "content": "x"}], "tenant_id": "t-evil"},
         )
     with pytest.raises(ValueError):
         ModelRequest(
-            tenant_id=TENANT, profile_id=uuid4(), kind=ModelKind.CHAT,
-            payload={"messages": [{"role": "user", "content": "x"}],
-                     "roles": ["admin"]},
+            tenant_id=TENANT,
+            profile_id=uuid4(),
+            kind=ModelKind.CHAT,
+            payload={"messages": [{"role": "user", "content": "x"}], "roles": ["admin"]},
         )
 
 
@@ -386,15 +416,21 @@ def test_redirect_refused_security_boundary() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     profile = ModelProfile(
-        profile_id=uuid4(), kind=ModelKind.CHAT,
-        provider_ref="openai", provider="openai", model="gpt-x",
-        api_endpoint="https://llm.test/v1", secret_ref="sec:openai",
-        region="cn-east", price_revision=1,
+        profile_id=uuid4(),
+        kind=ModelKind.CHAT,
+        provider_ref="openai",
+        provider="openai",
+        model="gpt-x",
+        api_endpoint="https://llm.test/v1",
+        secret_ref="sec:openai",
+        region="cn-east",
+        price_revision=1,
     )
     gateway, _ = _rich_stack(
         [_grant()],
         lambda request: httpx.Response(302, headers={"Location": "https://evil.test/x"}),
-        TEST_KEY=TEST_KEY, profile=profile,
+        TEST_KEY=TEST_KEY,
+        profile=profile,
     )
     with pytest.raises(DomainError) as exc:
         gateway.invoke(_chat_request(profile.profile_id))
@@ -408,8 +444,11 @@ def test_half_wired_governance_fail_closed() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     profile = ModelProfile(
-        profile_id=uuid4(), kind=ModelKind.CHAT,
-        provider="openai", model="gpt-x", api_endpoint="https://llm.test/v1",
+        profile_id=uuid4(),
+        kind=ModelKind.CHAT,
+        provider="openai",
+        model="gpt-x",
+        api_endpoint="https://llm.test/v1",
         price_revision=1,
     )
     adapter = HttpxProviderAdapter(
@@ -420,36 +459,51 @@ def test_half_wired_governance_fail_closed() -> None:
     prices = PriceRegistry()
     prices.register(
         PriceRevision(
-            revision=1, model_profile_id=profile.profile_id, currency="CNY",
-            input_per_1k=Decimal("0.002"), output_per_1k=Decimal("0.004"),
+            revision=1,
+            model_profile_id=profile.profile_id,
+            currency="CNY",
+            input_per_1k=Decimal("0.002"),
+            output_per_1k=Decimal("0.004"),
             effective_at=NOW,
         )
     )
     # 仅预算、无外发判定 → 外发 fail-closed（无 profile_id 走单画像兜底路由）。
     only_budget = GatewayPolicyPort(budget_checker=lambda r, p: None)
     gateway = ModelGateway(
-        adapter, [profile], prices, only_budget,
+        adapter,
+        [profile],
+        prices,
+        only_budget,
         SecretProvider(lambda ref: TEST_KEY),
         egress_guard=_test_guard(),
     )
     with pytest.raises(DomainError) as exc:
-        gateway.invoke(ModelRequest(
-            tenant_id=TENANT, kind=ModelKind.CHAT,
-            payload={"messages": [{"role": "user", "content": "x"}]},
-        ))
+        gateway.invoke(
+            ModelRequest(
+                tenant_id=TENANT,
+                kind=ModelKind.CHAT,
+                payload={"messages": [{"role": "user", "content": "x"}]},
+            )
+        )
     assert exc.value.code == ErrorCode.EGRESS_DENIED
     # 仅外发、无预算 → 预算 fail-closed。
     only_egress = GatewayPolicyPort(egress_checker=lambda r, p: None)
     gateway2 = ModelGateway(
-        adapter, [profile], prices, only_egress,
+        adapter,
+        [profile],
+        prices,
+        only_egress,
         SecretProvider(lambda ref: TEST_KEY),
         egress_guard=_test_guard(),
     )
     with pytest.raises(DomainError) as exc:
-        gateway2.invoke(ModelRequest(
-            tenant_id=TENANT, kind=ModelKind.CHAT,
-            payload={"messages": [{"role": "user", "content": "x"}]},
-        ))
+        gateway2.invoke(
+            ModelRequest(
+                tenant_id=TENANT,
+                kind=ModelKind.CHAT,
+                payload={"messages": [{"role": "user", "content": "x"}]},
+            )
+        )
     assert exc.value.code == ErrorCode.PRICE_UNKNOWN
 
 
@@ -462,8 +516,11 @@ def test_lifecycle_hooks_missing_fail_closed_before_http() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     profile = ModelProfile(
-        profile_id=uuid4(), kind=ModelKind.CHAT,
-        provider="openai", model="gpt-x", api_endpoint="https://llm.test/v1",
+        profile_id=uuid4(),
+        kind=ModelKind.CHAT,
+        provider="openai",
+        model="gpt-x",
+        api_endpoint="https://llm.test/v1",
         price_revision=1,
     )
     calls = {"n": 0}
@@ -480,24 +537,31 @@ def test_lifecycle_hooks_missing_fail_closed_before_http() -> None:
     prices = PriceRegistry()
     prices.register(
         PriceRevision(
-            revision=1, model_profile_id=profile.profile_id, currency="CNY",
-            input_per_1k=Decimal("0.002"), output_per_1k=Decimal("0.004"),
+            revision=1,
+            model_profile_id=profile.profile_id,
+            currency="CNY",
+            input_per_1k=Decimal("0.002"),
+            output_per_1k=Decimal("0.004"),
             effective_at=NOW,
         )
     )
-    policy = GatewayPolicyPort(
-        egress_checker=lambda r, p: None, budget_checker=lambda r, p: None
-    )
+    policy = GatewayPolicyPort(egress_checker=lambda r, p: None, budget_checker=lambda r, p: None)
     gateway = ModelGateway(
-        adapter, [profile], prices, policy,
+        adapter,
+        [profile],
+        prices,
+        policy,
         SecretProvider(lambda ref: TEST_KEY),
         egress_guard=_test_guard(),
     )
     with pytest.raises(DomainError) as exc:
-        gateway.invoke(ModelRequest(
-            tenant_id=TENANT, kind=ModelKind.CHAT,
-            payload={"messages": [{"role": "user", "content": "x"}]},
-        ))
+        gateway.invoke(
+            ModelRequest(
+                tenant_id=TENANT,
+                kind=ModelKind.CHAT,
+                payload={"messages": [{"role": "user", "content": "x"}]},
+            )
+        )
     assert exc.value.code == ErrorCode.PRICE_UNKNOWN
     assert calls["n"] == 0
 
@@ -511,10 +575,15 @@ def test_payload_model_override_rejected_before_http() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     profile = ModelProfile(
-        profile_id=uuid4(), kind=ModelKind.CHAT,
-        provider_ref="openai", provider="openai", model="gpt-x",
-        api_endpoint="https://llm.test/v1", secret_ref="sec:openai",
-        region="cn-east", price_revision=1,
+        profile_id=uuid4(),
+        kind=ModelKind.CHAT,
+        provider_ref="openai",
+        provider="openai",
+        model="gpt-x",
+        api_endpoint="https://llm.test/v1",
+        secret_ref="sec:openai",
+        region="cn-east",
+        price_revision=1,
     )
     calls = {"n": 0}
 

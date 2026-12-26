@@ -13,6 +13,7 @@
 连接真实 PG 隔离库 s01_migration_test；测试数据使用独立 uuid4，事务内构造
 后统一回滚自清理，不污染库；全部断言真实执行，不 xfail/skip，不伪造绿色。
 """
+
 import os
 from uuid import uuid4
 

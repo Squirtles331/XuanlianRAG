@@ -7,6 +7,7 @@
 离线（MockTransport 边界，无外网、无真实 provider、无付费调用）；
 不代表 MODEL 轨，不代表真实 API 三类及流式已真实验证。
 """
+
 import json
 import logging
 import sys
@@ -77,9 +78,7 @@ def test_m03_edge_audit_error_and_logs_have_no_secret_or_raw_text(caplog) -> Non
 
     for kind in ("embedding", "reranker"):
         profile, payload, ok_body = _profiles_and_payload(kind)
-        stack = _build_offline_stack(
-            [profile], lambda request, b=ok_body: _json_reply(200, b)
-        )
+        stack = _build_offline_stack([profile], lambda request, b=ok_body: _json_reply(200, b))
         stack.gateway.invoke(stack.request(profile, payload))
         rendered_parts.extend(
             json.dumps(
@@ -97,9 +96,7 @@ def test_m03_edge_audit_error_and_logs_have_no_secret_or_raw_text(caplog) -> Non
                 [{"index": 0, "score": 0.5}, {"index": 0, "score": 0.4}],
                 usage={"total_tokens": 3},
             )
-        fail_stack = _build_offline_stack(
-            [profile], lambda request, b=bad: _json_reply(200, b)
-        )
+        fail_stack = _build_offline_stack([profile], lambda request, b=bad: _json_reply(200, b))
         request = fail_stack.request(profile, payload)
         with pytest.raises(DomainError) as excinfo:
             fail_stack.gateway.invoke(request)
@@ -221,9 +218,7 @@ def test_m03_edge_429_respects_retry_after_and_is_bounded(kind: str) -> None:
 
 @pytest.mark.parametrize("status", [401, 403])
 @pytest.mark.parametrize("kind", ["embedding", "reranker"])
-def test_m03_edge_auth_failures_not_retried_for_both_capabilities(
-    status: int, kind: str
-) -> None:
+def test_m03_edge_auth_failures_not_retried_for_both_capabilities(status: int, kind: str) -> None:
     """M03-EDGE：401/403 → PROVIDER_AUTH 不可重试（max_retries 不生效）、释放。
 
     断言恰 1 次 HTTP、无睡眠、无 attempt 登记、零结算。
@@ -264,9 +259,7 @@ def test_m03_edge_malformed_json_response_is_typed_failure_without_retry(kind: s
     with pytest.raises(DomainError) as excinfo:
         stack.gateway.invoke(request)
 
-    _expected_error(
-        excinfo.value, ErrorCode.MODEL_SCHEMA_INVALID, request, retryable=False
-    )
+    _expected_error(excinfo.value, ErrorCode.MODEL_SCHEMA_INVALID, request, retryable=False)
     assert len(stack.requests) == 1
     assert stack.rec.attempts == []
     assert len(stack.rec.releases) == 1 and stack.rec.settles == []
@@ -279,9 +272,7 @@ def test_m03_edge_cancel_maps_to_pending_not_fake_zero_for_both(kind: str) -> No
     两类能力取消时：零结算、零释放、预算转 PENDING 一次、不可重试。
     """
     profile, payload, ok_body = _profiles_and_payload(kind)
-    stack = _build_offline_stack(
-        [profile], lambda request: _json_reply(200, ok_body)
-    )
+    stack = _build_offline_stack([profile], lambda request: _json_reply(200, ok_body))
     request = stack.request(profile, payload)
     with pytest.raises(DomainError) as excinfo:
         stack.gateway.invoke(request, should_cancel=lambda: True)
@@ -302,9 +293,7 @@ def test_m03_edge_quota_accounting_symmetric_on_success_and_failure() -> None:
     profile = _make_embedding_profile()
     limiter = RateLimiter()
     body = _embed_ok([[0.1, 0.2, 0.3, 0.4]], indices=[0], usage={"prompt_tokens": 5})
-    stack = _build_offline_stack(
-        [profile], lambda request: _json_reply(200, body), limiter=limiter
-    )
+    stack = _build_offline_stack([profile], lambda request: _json_reply(200, body), limiter=limiter)
     stack.gateway.invoke(stack.request(profile, {"input": "ok"}))
     assert stack.rec.quota_acquires == 1
     assert stack.rec.quota_releases == 1
@@ -385,9 +374,7 @@ def test_m03_edge_primary_and_same_space_backup_both_unavailable_no_output() -> 
     with pytest.raises(DomainError) as excinfo:
         stack.gateway.invoke(request)
 
-    _expected_error(
-        excinfo.value, ErrorCode.PROVIDER_UNAVAILABLE, request, retryable=True
-    )
+    _expected_error(excinfo.value, ErrorCode.PROVIDER_UNAVAILABLE, request, retryable=True)
     assert [json.loads(r.content)["model"] for r in stack.requests] == [
         "embed-a",
         "embed-b",
