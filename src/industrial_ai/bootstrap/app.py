@@ -63,6 +63,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ready"}
 
     app.state.settings = settings
+    from industrial_ai.kb_slice.api import install
+
+    install(app, settings)
     return app
 
 
@@ -76,4 +79,6 @@ def main() -> None:
 
     settings = load_settings()
     # 主机/端口须由部署配置显式提供（候选值经批准后进入配置基线）。
-    uvicorn.run(create_app(settings), host="0.0.0.0", port=8000)
+    app = create_app(settings)
+    host = "127.0.0.1" if hasattr(app.state, "kb_service") else "0.0.0.0"
+    uvicorn.run(app, host=host, port=8000, access_log=not hasattr(app.state, "kb_service"))
