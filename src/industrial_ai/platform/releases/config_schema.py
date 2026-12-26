@@ -13,8 +13,10 @@
   的任一段）不得进入 ``fields`` 或 ``overridable_fields``；
 - 私有覆盖递归遍历所有嵌套 dict/list 键，任何一层命中受保护语义即拒；
   object/array 字段默认不允许嵌套覆盖（未递归声明的嵌套键一律拒绝）；
-- 字符串/数组/配置 JSON 有硬上限，危险回溯正则（嵌套量词/分支量词）
-  在 schema 注册阶段拒绝；
+- 字符串/数组/配置 JSON 有硬上限；pattern 只允许 R3 严格安全正则子集
+  （单字符原子 + 量词序列，无分组/交替/反向引用/环视/内联标志/? 量词；
+  相邻量词原子字符集必须不相交，量词间固定原子须与两侧量词字符集不交），
+  其余在 schema 注册与值校验阶段拒绝（结构确定、线性时间，无回溯爆炸）；
 - 校验失败信息只包含字段名与原因，不包含配置值原文。
 """
 import json
@@ -317,12 +319,17 @@ def check_value_issues(field: str, spec: ConfigFieldSpec, value: Any) -> list[Co
             issues.append(ConfigIssue(field, f"字符串长度超过上限 {limit}", "value"))
             return issues
         if spec.pattern is not None:
-            try:
-                matched = re.fullmatch(spec.pattern, value) is not None
-            except re.error:
-                matched = False
-            if not matched:
-                issues.append(ConfigIssue(field, "字符串不匹配 pattern", "value"))
+            if _pattern_has_dangerous_quantifier(spec.pattern):
+                issues.append(
+                    ConfigIssue(field, "pattern 不在安全正则子集内，拒绝执行", "value")
+                )
+            else:
+                try:
+                    matched = re.fullmatch(spec.pattern, value) is not None
+                except re.error:
+                    matched = False
+                if not matched:
+                    issues.append(ConfigIssue(field, "字符串不匹配 pattern", "value"))
     if spec.type == "object" and len(value) > DEFAULT_MAX_OBJECT_KEYS:
         issues.append(ConfigIssue(field, f"对象键数超过上限 {DEFAULT_MAX_OBJECT_KEYS}", "value"))
     if spec.type == "array":
@@ -440,150 +447,235 @@ def validate_config_issues(schema: ConfigSchema, config: Mapping[str, Any]) -> l
     return issues
 
 
-def _read_quantifier(pattern: str, index: int) -> tuple[str | None, int]:
-    """读取 index 处的量词文本（含 lazy ? 后缀）；非量词返回 (None, index)。"""
-    if index >= len(pattern):
-        return None, index
-    ch = pattern[index]
-    if ch in "*+":
-        end = index + 1
-        if end < len(pattern) and pattern[end] == "?":
-            end += 1
-        return pattern[index:end], end
-    if ch == "{":
-        match = _MAX_BRACE_RE.match(pattern, index)
-        if match is not None:
-            end = match.end()
-            if end < len(pattern) and pattern[end] == "?":
-                end += 1
-            return pattern[index:end], end
-    return None, index
+# R3 安全正则子集：仅允许「单字符原子 + 量词」的线性序列。
+_ASCII_CLASS_SETS: dict[str, frozenset[str]] = {
+    "d": frozenset("0123456789"),
+    "s": frozenset(" \t\n\r\f\v"),
+    "w": frozenset(
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
+    ),
+}
 
 
-def _collect_quantified_atoms(pattern: str) -> list[tuple[str, str]]:
-    """收集被量词的原子（字符/转义/字符类/分组）及其量词（含分组内部原子）。
+def _parse_safe_escape(
+    pattern: str, index: int
+) -> tuple[frozenset[str], str | None, int] | None:
+    r"""解析反斜杠开头的安全原子；返回 (字符集, 单字符字面或 None, 下一索引)。
 
-    用于 R2-02：同一原子（同一字符、字符类、转义或分组文本）在模式内被量词
-    修饰两次及以上（不论 * + ? {m,n}）即视为重复量词链，注册阶段拒绝。
+    仅支持 \d/\w/\s、\xHH（可打印 ASCII）及标点转义字面量；不支持
+    \D/\W/\S、反向引用、锚点转义/环视等一切其它转义（返回 None）。
     """
-    atoms: list[tuple[str, str]] = []
+    if index + 1 >= len(pattern):
+        return None
+    code = pattern[index + 1]
+    if code in ("d", "w", "s"):
+        return _ASCII_CLASS_SETS[code], None, index + 2
+    if code in ("D", "W", "S"):
+        return None
+    if code == "x":
+        digits = pattern[index + 2 : index + 4]
+        if len(digits) != 2 or any(
+            char not in "0123456789abcdefABCDEF" for char in digits
+        ):
+            return None
+        value = int(digits, 16)
+        if value < 0x20 or value > 0x7E:
+            return None
+        literal = chr(value)
+        return frozenset(literal), literal, index + 4
+    if code == "_" or (code.isascii() and not code.isalnum()):
+        return frozenset(code), code, index + 2
+    return None
+
+
+def _parse_class_atom(
+    pattern: str, index: int
+) -> tuple[frozenset[str], str | None, int] | None:
+    """解析字符类内的一个原子（转义类或可打印 ASCII 字面量）。"""
+    if index >= len(pattern):
+        return None
+    if pattern[index] == "\\":
+        return _parse_safe_escape(pattern, index)
+    char = pattern[index]
+    if char == "]" or not char.isascii() or ord(char) < 0x20 or ord(char) > 0x7E:
+        return None
+    return frozenset(char), char, index + 1
+
+
+def _parse_character_class(
+    pattern: str, index: int
+) -> tuple[frozenset[str], int] | None:
+    """解析正字符类 [...]（不支持 [] 空类、[^...] 取反、嵌套/交集）。
+
+    返回 (字符集, 结束 ] 之后的下一索引)；非法或不支持返回 None。
+    """
+    if index >= len(pattern) or pattern[index] != "[":
+        return None
+    cursor = index + 1
+    if cursor < len(pattern) and pattern[cursor] == "^":
+        return None
+    chars: set[str] = set()
+    if cursor < len(pattern) and pattern[cursor] == "]":
+        return None
+    while cursor < len(pattern) and pattern[cursor] != "]":
+        first = _parse_class_atom(pattern, cursor)
+        if first is None:
+            return None
+        chars.update(first[0])
+        cursor = first[2]
+        if (
+            cursor + 1 < len(pattern)
+            and pattern[cursor] == "-"
+            and pattern[cursor + 1] != "]"
+        ):
+            second = _parse_class_atom(pattern, cursor + 1)
+            if first[1] is None or second is None or second[1] is None:
+                return None
+            low, high = ord(first[1]), ord(second[1])
+            if low > high:
+                return None
+            chars.update(chr(code) for code in range(low, high + 1))
+            cursor = second[2]
+    if cursor >= len(pattern) or pattern[cursor] != "]":
+        return None
+    if not chars:
+        return None
+    return frozenset(chars), cursor + 1
+
+
+def _read_safe_quantifier(
+    pattern: str, index: int
+) -> tuple[int, int | None, int] | None:
+    """读取安全量词（* + {m} {m,n} {m,}）；无返回 (1,1,index)；非法返回 None。
+
+    ``?``（可选量词及其 lazy 后缀）一律不属于子集；{m,n} 的 m/n 不得超过
+    MAX_REGEX_REPETITION，且 n 必须 ≥ m。
+    """
+    if index >= len(pattern):
+        return 1, 1, index
+    char = pattern[index]
+    if char == "*":
+        return 0, None, index + 1
+    if char == "+":
+        return 1, None, index + 1
+    if char == "?":
+        return None
+    if char == "{":
+        match = _MAX_BRACE_RE.match(pattern, index)
+        if match is None:
+            return None
+        low = int(match.group(1))
+        upper_text = match.group(2)
+        if low > MAX_REGEX_REPETITION:
+            return None
+        if upper_text is None:
+            high: int | None = low
+        elif upper_text == "":
+            high = None
+        else:
+            high = int(upper_text)
+            if high > MAX_REGEX_REPETITION or high < low:
+                return None
+        end = match.end()
+        if end < len(pattern) and pattern[end] == "?":
+            return None  # lazy 量词不属于子集
+        return low, high, end
+    return 1, 1, index
+
+
+def _parse_safe_pattern(
+    pattern: str,
+) -> tuple[tuple[frozenset[str], int, int | None], ...] | None:
+    r"""解析 R3 安全正则子集为 (字符集, 最少次数, 最多次数) 原子序列。
+
+    规则（注册阶段强制，非法/不安全返回 None）：
+    - 仅允许单字符原子（ASCII 字面量、\d/\w/\s、正字符类 [...]）与
+      量词 * + {m} {m,n} {m,}；允许 ^ 仅开头、$ 仅结尾；
+    - 禁止分组、交替 |、未转义 .、反向引用、环视、内联标志 (?i)、? 量词
+      （含 lazy *? +?）、取反字符类 [^...]/\D\W\S、非 ASCII；
+    - 安全约束（保证确定性、无指数回溯）：相邻两个带量词原子的字符集必须
+      不相交；若两者之间隔着固定原子，则每个固定原子的字符集必须与两侧
+      带量词原子的字符集都不相交。固定原子恰好消费 1 字符，因此量词边界
+      由字符集唯一决定，等价于确定性单字符正则，线性时间。
+    """
+    if len(pattern) > MAX_PATTERN_LENGTH:
+        return None
+    items: list[tuple[frozenset[str], int, int | None]] = []
     index = 0
     length = len(pattern)
     while index < length:
-        ch = pattern[index]
-        if ch == "\\":
-            atom = pattern[index : index + 2]
-            index += 2
-        elif ch == "[":
-            j = index + 1
-            if j < length and pattern[j] == "^":
-                j += 1
-            if j < length and pattern[j] == "]":
-                j += 1
-            while j < length:
-                char = pattern[j]
-                if char == "\\":
-                    j += 2
-                    continue
-                if char == "]":
-                    j += 1
-                    break
-                j += 1
-            atom = pattern[index:j]
-            index = j
-        elif ch == "(":
-            depth = 1
-            in_class = False
-            j = index + 1
-            while j < length and depth:
-                char = pattern[j]
-                if char == "\\":
-                    j += 2
-                    continue
-                if in_class:
-                    if char == "]":
-                        in_class = False
-                elif char == "[":
-                    in_class = True
-                elif char == "(":
-                    depth += 1
-                elif char == ")":
-                    depth -= 1
-                j += 1
-            inner = pattern[index + 1 : j - 1]
-            atoms.extend(_collect_quantified_atoms(inner))
-            atom = pattern[index:j]
-            index = j
-        elif ch in "*+?{}" or ch == ")":
+        char = pattern[index]
+        if char == "^" and index == 0:
             index += 1
             continue
-        else:
-            atom = ch
+        if char == "$" and index == length - 1:
             index += 1
-        quantifier, end = _read_quantifier(pattern, index)
-        if quantifier is not None:
-            atoms.append((atom, quantifier))
-            index = end
-    return atoms
+            continue
+        if char == "[":
+            parsed_class = _parse_character_class(pattern, index)
+            if parsed_class is None:
+                return None
+            chars, index = parsed_class
+        elif char == "\\":
+            parsed_escape = _parse_safe_escape(pattern, index)
+            if parsed_escape is None:
+                return None
+            chars, _, index = parsed_escape
+        elif char in ".|?*+(){}]^$":
+            return None
+        else:
+            if not char.isascii() or ord(char) < 0x20 or ord(char) > 0x7E:
+                return None
+            chars = frozenset(char)
+            index += 1
+        quantifier = _read_safe_quantifier(pattern, index)
+        if quantifier is None:
+            return None
+        low, high, index = quantifier
+        items.append((chars, low, high))
+    quantified = [
+        (position, chars)
+        for position, (chars, low, high) in enumerate(items)
+        if not (low == 1 and high == 1)
+    ]
+    for pair in range(1, len(quantified)):
+        previous_position, previous_chars = quantified[pair - 1]
+        current_position, current_chars = quantified[pair]
+        if current_position == previous_position + 1:
+            if previous_chars & current_chars:
+                return None
+        else:
+            for fixed_position in range(previous_position + 1, current_position):
+                fixed_chars = items[fixed_position][0]
+                if fixed_chars & previous_chars or fixed_chars & current_chars:
+                    return None
+    return tuple(items)
 
 
 def _pattern_has_dangerous_quantifier(pattern: str) -> bool:
-    """识别灾难性回溯常见结构：嵌套/分支/相邻/重复量词、超大重复、量词过多。
+    """R3：pattern 不在安全正则子集（或语法非法/超限）即返回 True（拒绝）。
 
-    除 R1 的嵌套组/分支/相邻量词、超大重复检测外，R2 增加结构化的「量词
-    原子」收集：同一原子（如 a、.、[a-z]、转义或同一分组文本）在模式内被
-    量词修饰 ≥2 次即拒（覆盖 a*a*...b、.*.*...x、a{1,1000}a{1,1000}...、
-    [a-z]*[a-z]*... 等顺序重复量词链）；并限制总原子量词数/无界量词数。
-
-    参数:
-        pattern: 正则表达式文本。
-    返回:
-        bool: True 表示判定为危险结构（注册阶段拒绝，不执行回溯）。
+    保留 R1/R2 的函数名作为兼容入口：调用方在 schema 注册与直接值校验时
+    均先经 ``_parse_safe_pattern``；不在子集的结构一律拒绝，不执行回溯。
     """
-    if len(pattern) > MAX_PATTERN_LENGTH:
-        return True
-    # 相邻/重复量词（例如 ++、**、*+、{2,}+）。
-    if re.search(r"[+*?}]\s*[+*{]", pattern):
-        return True
-    # 扫描括号组：组内含量词/分支，且组后紧跟量词 → 回溯风险。
-    stack: list[int] = []
-    index = 0
-    while index < len(pattern):
-        ch = pattern[index]
-        if ch == "\\":
-            index += 2
+    return _parse_safe_pattern(pattern) is None
+
+
+def _collect_quantified_atoms(pattern: str) -> list[tuple[str, str]]:
+    """兼容 R2 旧探针的只读诊断：安全子集外 pattern 一律返回空列表。
+
+    仅用于旧探针打印；安全判定与执行完全由 ``_parse_safe_pattern`` 决定。
+    """
+    parsed = _parse_safe_pattern(pattern)
+    if parsed is None:
+        return []
+    result: list[tuple[str, str]] = []
+    for chars, low, high in parsed:
+        if low == 1 and high == 1:
             continue
-        if ch == "(":
-            stack.append(index)
-        elif ch == ")" and stack:
-            start = stack.pop()
-            content = pattern[start + 1 : index]
-            following = pattern[index + 1] if index + 1 < len(pattern) else ""
-            if following in ("*", "+", "{") and (
-                any(op in content for op in ("*", "+", "{", "|"))
-            ):
-                return True
-        index += 1
-    # 超大重复次数（即使输入有长度上限也避免大编译/展开）。
-    for match in _MAX_BRACE_RE.finditer(pattern):
-        values = [int(v) for v in match.groups() if v]
-        if values and max(values) > MAX_REGEX_REPETITION:
-            return True
-    # R2-02：同一原子重复量词链（结构化，不是样例黑名单）。
-    atoms = _collect_quantified_atoms(pattern)
-    seen_atoms: set[str] = set()
-    unbounded = 0
-    for atom, quantifier in atoms:
-        if atom in seen_atoms:
-            return True
-        seen_atoms.add(atom)
-        if quantifier.startswith(("*", "+")):
-            unbounded += 1
-        elif quantifier.startswith("{"):
-            brace = _MAX_BRACE_RE.fullmatch(quantifier.rstrip("?"))
-            if brace is not None and brace.group(2) == "":
-                unbounded += 1
-    return len(atoms) > 8 or unbounded > 4
+        preview = "".join(sorted(chars))[:24]
+        result.append((f"[{preview}]", f"{{{low},{high}}}"))
+    return result
 
 
 def validate_schema_issues(schema: ConfigSchema) -> list[ConfigIssue]:
@@ -628,16 +720,15 @@ def validate_schema_issues(schema: ConfigSchema) -> list[ConfigIssue]:
                 )
             )
     for name, spec in schema.fields.items():
-        if spec.pattern is not None:
-            try:
-                re.compile(spec.pattern)
-            except re.error:
-                issues.append(ConfigIssue(name, "pattern 不是合法正则", "schema"))
-            else:
-                if _pattern_has_dangerous_quantifier(spec.pattern):
-                    issues.append(
-                        ConfigIssue(name, "pattern 含危险回溯结构或超过复杂度上限", "schema")
-                    )
+        if spec.pattern is not None and _pattern_has_dangerous_quantifier(spec.pattern):
+            issues.append(
+                ConfigIssue(
+                    name,
+                    "pattern 不在 R3 安全正则子集内（不支持分组/交替/环视/内联标志/"
+                    "?量词等；相邻量词原子字符集不得重叠），拒绝注册",
+                    "schema",
+                )
+            )
         if (
             spec.minimum is not None
             and spec.maximum is not None
