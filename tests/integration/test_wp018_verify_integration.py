@@ -1,8 +1,8 @@
-"""DS-0053（R2 复验；源自 DS-0048/DS-0043）STEP-036 WP-018 独立验证（INTEGRATION 轨）。
+"""DS-0058（R3 终验；源自 DS-0053/DS-0048/DS-0043）STEP-036 WP-018 独立验证（INTEGRATION 轨）。
 
 独立编写，期望值取自冻结规格 M04-R01/R02、specs/contracts/05 与
-execution/TEST_CASES.json。在**真实 PostgreSQL**（独占隔离库 ds0053_wp018，
-alembic 0006 单 head）与**真实 Redis**（A16 自启独占实例 127.0.0.1:16410）上验证：两连接并发 CAS、
+execution/TEST_CASES.json。在**真实 PostgreSQL**（独占隔离库 ds0058_wp018，
+alembic 0006 单 head）与**真实 Redis**（A16 自启独占实例 127.0.0.1:16412）上验证：两连接并发 CAS、
 missing refs、撤销复用、在途固定版本、权限活检；以本轨真实执行结果为准，
 不以离线/合同轨代替。
 """
@@ -49,9 +49,9 @@ pytestmark = pytest.mark.integration
 # 独占隔离库/独立 Redis db；默认值与运行环境变量一致，避免误连他人数据。
 PG_URL = os.environ.get(
     "INDUSTRIAL_TEST_PG_URL",
-    "postgresql+psycopg://postgres@localhost:5432/ds0053_wp018",
+    "postgresql+psycopg://postgres@localhost:5432/ds0058_wp018",
 )
-REDIS_URL = os.environ.get("INDUSTRIAL_TEST_REDIS_URL", "redis://localhost:16410/0")
+REDIS_URL = os.environ.get("INDUSTRIAL_TEST_REDIS_URL", "redis://localhost:16412/0")
 
 
 def _engine() -> sa.Engine:
@@ -74,7 +74,7 @@ def _redis_client():
     """连接隔离 Redis db 并 PING；不可达显式失败（BLOCKED，不静默 skip）。
 
     返回:
-        redis.Redis: 指向 A16 独占 Redis 实例（16410/0）的真实客户端。
+        redis.Redis: 指向 A16 独占 Redis 实例（16412/0）的真实客户端。
     """
     import redis as redis_lib
 
@@ -125,7 +125,7 @@ def test_tc018_integration_1_real_pg_and_redis_environment_fingerprint() -> None
             version_text = conn.execute(sa.text("SELECT version()")).scalar_one()
             assert "PostgreSQL" in version_text
             database_name = conn.execute(sa.text("SELECT current_database()")).scalar_one()
-            assert database_name == "ds0053_wp018"
+            assert database_name == "ds0058_wp018"
             alembic_version = conn.execute(
                 sa.text("SELECT version_num FROM alembic_version")
             ).scalar_one()
