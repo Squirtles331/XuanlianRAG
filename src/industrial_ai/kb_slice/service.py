@@ -116,6 +116,18 @@ class KnowledgeService:
             for segment in message.segments
         )
 
+    @staticmethod
+    def _require_sources(grant: Grant, corpus: CorpusView, kb_id: str) -> None:
+        """区分无来源权限与授权范围内的真正零命中。
+
+        目的：防止撤权被登记为成功问答；约束：开始和提交前都核验；
+        边界：无授权403，登记引用无法解析503，不发布消息或回执。
+        """
+        if not grant.sourceIds:
+            raise SliceError("FORBIDDEN")
+        if any((kb_id, source_id) not in corpus.chunks for source_id in grant.sourceIds):
+            raise SliceError("UPSTREAM_UNAVAILABLE")
+
     def _page(
         self,
         items: list[dict[str, Any]],
@@ -149,7 +161,7 @@ class KnowledgeService:
         next_cursor = None
         if len(ordered) > limit:
             if len(self._cursors) >= 10000:
-                raise SliceError("CAPACITY_LIMIT")
+                raise SliceError("UPSTREAM_UNAVAILABLE")
             next_cursor = uuid4().hex
             self._cursors[next_cursor] = _Cursor(
                 domain, tuple(page[-1][k] for k in keys), now + 900
@@ -239,12 +251,12 @@ class KnowledgeService:
         """
         receipt = self._receipts.get(key)
         if receipt is not None:
-            if receipt.fingerprint != fingerprint:
-                raise SliceError("IDEMPOTENCY_CONFLICT")
             if isinstance(receipt.result, Message) and not self._visible(
                 receipt.result, grant, corpus
             ):
                 raise SliceError("NOT_FOUND")
+            if receipt.fingerprint != fingerprint:
+                raise SliceError("IDEMPOTENCY_CONFLICT")
             return receipt.result
         if key in self._pending:
             raise SliceError("REQUEST_IN_PROGRESS")
@@ -303,8 +315,11 @@ class KnowledgeService:
                 return replay
             if space.status != "AVAILABLE":
                 raise SliceError("SPACE_UNAVAILABLE")
-            if len(self._messages[session_id]) >= 100 or len(self._pending) >= 8:
+            self._require_sources(grant, corpus, kb_id)
+            if len(self._messages[session_id]) >= 100:
                 raise SliceError("CAPACITY_LIMIT")
+            if len(self._pending) >= 8:
+                raise SliceError("CAPACITY_LIMIT", retry_after=1)
             settings = self._settings.get((owner, kb_id), Settings(kbId=kb_id))
             self._pending.add(key)
         try:
@@ -329,6 +344,7 @@ class KnowledgeService:
                     raise SliceError("SPACE_UNAVAILABLE")
                 if not self._visible(message, grant, corpus):
                     raise SliceError("NOT_FOUND")
+                self._require_sources(grant, corpus, kb_id)
                 if len(self._messages[session_id]) >= 100:
                     raise SliceError("CAPACITY_LIMIT")
                 self._messages[session_id].append(message)

@@ -80,7 +80,9 @@ class Harness:
         )
         self.service: KnowledgeService = self.app.state.kb_service
         self.service.corpus_path = self.corpus_path
-        self.client = TestClient(self.app, base_url="http://127.0.0.1:8000")
+        self.client = TestClient(
+            self.app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 54321)
+        )
 
     def save(self) -> None:
         """原子替换本次临时登记。

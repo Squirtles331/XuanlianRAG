@@ -26,7 +26,12 @@ class SliceError(Exception):
     目的：隔离内部错误细节；约束：只允许冻结码；边界：不得附加凭据或正文。
     """
 
-    def __init__(self, code: str) -> None:
+    def __init__(self, code: str, *, retry_after: int | None = None) -> None:
+        if retry_after is not None and (code != "CAPACITY_LIMIT" or retry_after < 1):
+            raise ValueError("仅临时容量拥塞允许等待提示")
         self.code = code
+        self.retry_after = retry_after
         self.status, self.message = ERRORS[code]
+        if retry_after is not None:
+            self.message = "请求暂时拥塞，请稍后重试"
         super().__init__(code)

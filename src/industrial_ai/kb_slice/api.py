@@ -8,6 +8,7 @@ import logging
 import os
 import re
 import time
+from ipaddress import ip_address
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
@@ -37,6 +38,46 @@ ROUTES = (
     ("GET", "/knowledge-spaces/{kbId}/retrieval-settings", "getSettings"),
     ("PUT", "/knowledge-spaces/{kbId}/retrieval-settings", "saveSettings"),
 )
+
+
+def _require_loopback_connection(request: Request) -> None:
+    """要求可确认的环回连接，拒绝任何代理来源替换。
+
+    目的：工厂被误绑定外部地址时仍关闭切片；约束：不使用Host或转发头判断连接端；
+    边界：受支持入口关闭代理解释，未知连接端、代理元数据和非环回均拒绝。
+    """
+    if any(
+        name.lower() in {"forwarded", "x-real-ip"} or name.lower().startswith("x-forwarded-")
+        for name in request.headers
+    ):
+        raise SliceError("FORBIDDEN")
+    client = request.client
+    if client is None or not isinstance(client.port, int) or not 1 <= client.port <= 65535:
+        raise SliceError("FORBIDDEN")
+    try:
+        loopback = ip_address(client.host).is_loopback
+    except ValueError:
+        raise SliceError("FORBIDDEN") from None
+    if not loopback:
+        raise SliceError("FORBIDDEN")
+
+
+def _configure_business_log() -> None:
+    """为切片提供独立、可观测的业务INFO输出。
+
+    目的：正反请求都能按trace核对；约束：不打开原始访问日志或改根logger；
+    边界：只替换本切片拥有的handler，日志调用仍仅使用固定安全字段。
+    """
+    for existing in tuple(LOGGER.handlers):
+        if existing.name == "kb-slice-business":
+            LOGGER.removeHandler(existing)
+            existing.close()
+    handler = logging.StreamHandler()
+    handler.set_name("kb-slice-business")
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    handler.setLevel(logging.INFO)
+    LOGGER.setLevel(logging.INFO)
+    LOGGER.addHandler(handler)
 
 
 def _uuid(value: str) -> str:
@@ -101,13 +142,13 @@ def _problem(error: SliceError, trace: str) -> JSONResponse:
             "code": error.code,
             "message": error.message,
             "trace_id": trace,
-            "retryable": error.code
-            in {"REQUEST_IN_PROGRESS", "UPSTREAM_TIMEOUT", "CAPACITY_LIMIT"},
+            "retryable": error.code in {"REQUEST_IN_PROGRESS", "UPSTREAM_TIMEOUT"}
+            or error.retry_after is not None,
             "details": [],
         },
     )
-    if error.code == "CAPACITY_LIMIT":
-        response.headers["Retry-After"] = "1"
+    if error.retry_after is not None:
+        response.headers["Retry-After"] = str(error.retry_after)
     return response
 
 
@@ -131,6 +172,7 @@ def install(app: FastAPI, settings: AppSettings) -> None:
     except SliceError:
         raise RuntimeError("开发切片配置未就绪") from None
     app.state.kb_service = service
+    _configure_business_log()
 
     @app.middleware("http")
     async def boundary(request: Request, call_next: Any) -> Any:
@@ -142,6 +184,7 @@ def install(app: FastAPI, settings: AppSettings) -> None:
             traces[0] if len(traces) == 1 and UUID_PATTERN.fullmatch(traces[0]) else str(uuid4())
         )
         try:
+            _require_loopback_connection(request)
             authorization = tuple(request.headers.getlist("authorization"))
             expected = tuple(request.headers.getlist("x-kb-expected-subject"))
             await run_in_threadpool(authenticate, path, authorization, expected)

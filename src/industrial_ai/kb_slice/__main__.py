@@ -16,7 +16,7 @@ def main() -> None:
     app = create_app()
     if not hasattr(app.state, "kb_service"):
         raise RuntimeError("开发切片未显式开启")
-    uvicorn.run(app, host="127.0.0.1", port=8000, workers=1, access_log=False)
+    uvicorn.run(app, host="127.0.0.1", port=8000, workers=1, access_log=False, proxy_headers=False)
 
 
 if __name__ == "__main__":
