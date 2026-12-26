@@ -24,6 +24,8 @@ const sameRun = ref(false)
 const clock = ref(Date.now())
 let timer: ReturnType<typeof setInterval> | undefined
 const canAsk = computed(() => store.canAskQuestion)
+const accessWriteError = computed(() => store.accessBlocked && store.errors.write
+  && ['FORBIDDEN', 'NOT_FOUND'].includes(store.errors.write.code) ? store.errors.write : null)
 const questionLength = computed(() => codePoints(store.question.trim()))
 async function initialize() {
   store.context(String(route.params.kbId), String(route.params.sessionId ?? ''))
@@ -76,6 +78,7 @@ function closeHistory() { historyDialog.value?.close(); historyOpen.value = fals
   <template v-else-if="store.space">
     <div v-if="store.accessBlocked" class="warning-panel" role="alert">
       当前会话或资源访问已失效，已停止写入并清除旧内容。
+      <ErrorPanel v-if="accessWriteError" :error="accessWriteError" />
       <RouterLink to="/knowledge">返回授权列表</RouterLink>
     </div>
     <div class="page-heading"><div><h1>{{ store.space.name }}</h1><code class="resource-id">{{ store.kbId }}</code><div class="inline-status"><span class="badge" :class="store.space.status === 'AVAILABLE' ? 'success' : 'warning'">{{ store.space.status === 'AVAILABLE' ? '可用' : '不可用' }}</span><span class="muted small">{{ store.space.canAsk ? '问答可用' : '当前仅可查看已授权历史' }}</span></div></div><div class="heading-actions"><RouterLink class="button" :to="`/settings/${store.kbId}`">检索设置</RouterLink><button class="primary" :disabled="!store.canCreateSession" @click="newSession">＋ 新建会话</button></div></div>

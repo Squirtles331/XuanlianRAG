@@ -48,7 +48,7 @@ export const useWorkspace = defineStore('workspace', () => {
     busy[channel] = false
   }
   function blockAccess() {
-    client.cancel(); accessBlocked.value = true
+    client.cancel(); accessBlocked.value = true; traceId.value = ''
     for (const channel of ['spaces', 'detail', 'sessions', 'messages', 'write', 'settings'] as Channel[]) invalidate(channel)
     messages.value = emptyPage(); sessions.value = emptyPage(); settings.value = null
     sessionId.value = ''; question.value = ''; pending.value = null; notice.value = ''; settingsNeedsRead.value = true
