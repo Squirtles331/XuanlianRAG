@@ -1,4 +1,4 @@
-"""DS-0048 STEP-036 WP-018 R1 复验（源 DS-0043，断言未削弱）（CONTRACT 轨：M04-FUNC）。
+"""DS-0053 STEP-036 WP-018 R2 复验（源 DS-0048/DS-0043）· CONTRACT 轨：M04-FUNC。
 
 A16 独立编写，依据冻结规格 M04-R01 与 specs/contracts/05 的联合发布合同：
 草稿→验证→审批→发布→暂停/撤销；发布解析全部传递依赖、hash、匹配 schema 与

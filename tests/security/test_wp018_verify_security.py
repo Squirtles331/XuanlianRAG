@@ -1,4 +1,4 @@
-"""DS-0048 STEP-036 WP-018 R1 复验（源 DS-0043，断言未削弱）（SECURITY 轨：TC-018-SECURITY-2 / M04-EDGE）。
+"""DS-0053 STEP-036 WP-018 R2 复验（源 DS-0048/DS-0043）· SECURITY：TC-018-SECURITY-2 / M04-EDGE。
 
 A16 独立编写，期望值取自冻结规格 M04-R02、specs/contracts/05 与
 execution/TEST_CASES.json。逐项独立断言：缺失/循环/不兼容/撤销依赖拒发、
