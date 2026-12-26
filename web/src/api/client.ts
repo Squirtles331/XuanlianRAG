@@ -30,7 +30,7 @@ export const isAbort = (error: unknown) => error instanceof Error && error.name 
  * 约束：凭据仅存实例闭包；不记录原始错误/请求，不持久化、不自动重试。
  * 边界：401 仅在原身份仍有效时清理会话；取消及迟到结果绝不能影响新身份。
  */
-export function createClient(onUnauthorized: (error: ApiError) => void, transport: typeof fetch = (...args) => fetch(...args)) {
+export function createClient(onUnauthorized: (error: ApiError) => void, transport: typeof fetch = (...args) => fetch(...args), onInvalidated?: () => void, onDenied?: (error: ApiError, path: string, method: string, final: boolean) => void) {
   let credential = ''
   let generation = 0
   const requests = new Set<AbortController>()
@@ -53,6 +53,8 @@ export function createClient(onUnauthorized: (error: ApiError) => void, transpor
         signal: controller.signal, cache: 'no-store', credentials: 'omit', redirect: 'error', mode: 'same-origin' })
       assertCurrent()
       if (response.status === 401) {
+        if (onInvalidated) { clear(); onInvalidated() }
+        const deniedGeneration = generation
         let safeTrace = ''
         try {
           const denied: unknown = await response.json()
@@ -63,9 +65,24 @@ export function createClient(onUnauthorized: (error: ApiError) => void, transpor
           // 非 JSON 或读取超时的 401 仍须失效；只保留本地提示，不回显原始响应。
           safeTrace = ''
         }
-        assertCurrent()
+        if (deniedGeneration !== generation) throw new DOMException('已取消', 'AbortError')
         const error = new ApiError('UNAUTHENTICATED', safeTrace)
-        clear(); onUnauthorized(error); throw error
+        if (!onInvalidated) clear()
+        onUnauthorized(error); throw error
+      }
+      if (response.status === 403 || response.status === 404) {
+        const code = response.status === 403 ? 'FORBIDDEN' : 'NOT_FOUND'
+        onDenied?.(new ApiError(code), path, method, false)
+        const deniedGeneration = generation
+        let safeTrace = ''
+        try {
+          const denied: unknown = await response.json()
+          if (denied !== null && typeof denied === 'object' && 'traceId' in denied && isUuid(denied.traceId)) safeTrace = denied.traceId
+        } catch { safeTrace = '' }
+        if (deniedGeneration !== generation) throw new DOMException('已取消', 'AbortError')
+        const error = new ApiError(code, safeTrace)
+        onDenied?.(error, path, method, true)
+        throw error
       }
       const payload: unknown = await response.json()
       assertCurrent()
@@ -82,7 +99,7 @@ export function createClient(onUnauthorized: (error: ApiError) => void, transpor
         || payload.message !== 'success' || !guard(payload.data)) throw new ApiError('INVALID_RESPONSE', payload.traceId)
       return { data: payload.data, traceId: payload.traceId }
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'UNAUTHENTICATED') throw error
+      if (error instanceof ApiError && ['UNAUTHENTICATED', 'FORBIDDEN', 'NOT_FOUND'].includes(error.code)) throw error
       assertCurrent()
       if (timedOut) throw new ApiError('UPSTREAM_TIMEOUT')
       if (error instanceof ApiError || isAbort(error)) throw error

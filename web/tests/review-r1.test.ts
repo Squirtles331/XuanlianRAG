@@ -26,7 +26,7 @@ describe('KB-0130 同一轮 R1 · A17 复现场景', () => {
   it('B2：核查后再次刷新尚未完成，不接受同键重试且不消耗次数', async () => {
     const { store, transport } = await setup()
     transport.mockResolvedValueOnce(failure('UPSTREAM_TIMEOUT', 504)).mockResolvedValueOnce(response(page([])))
-    store.question = message.question; await store.ask(); await store.checkPendingHistory()
+    store.question = message.question; await store.ask(); await store.checkPendingHistory(); store.confirmPendingNotSubmitted(true)
     const waiting = deferred<Response>()
     transport.mockReturnValueOnce(waiting.promise).mockResolvedValueOnce(response(message, 201))
     const reading = store.loadMessages()
@@ -35,10 +35,10 @@ describe('KB-0130 同一轮 R1 · A17 复现场景', () => {
     waiting.resolve(response(page([]))); await reading
     expect(available).toBe(false); expect(accepted).toBe(false)
     expect(store.pending?.retries).toBe(0)
-    expect(await store.retryWrite(true)).toBe(true)
-    expect(store.messages.items).toEqual([message])
-    expect(transport.mock.calls[1]![1]!.headers).toEqual(transport.mock.calls[4]![1]!.headers)
-    expect(transport.mock.calls[1]![1]!.body).toEqual(transport.mock.calls[4]![1]!.body)
+    expect(await store.retryWrite(true)).toBe(false)
+    expect(store.messages.items).toEqual([])
+    expect(transport.mock.calls[4]).toBeUndefined()
+    expect(transport.mock.calls[1]![1]!.body).toBe(JSON.stringify({ question: message.question }))
     expect(await store.retryWrite(true)).toBe(false)
   })
   it('H1：401 经页面卸载仍保留安全提示和已校验 trace', async () => {
@@ -70,12 +70,13 @@ describe('KB-0130 同一轮 R1 · A17 复现场景', () => {
     expect(store.draftTopK).toBe('2'); expect(store.notice).not.toContain('后续该知识库检索将读取此设置')
     expect(store.notice).toContain('未确认')
   })
-  it('B2：同键写入进行中，历史刷新不能发出或覆盖写结果', async () => {
+  it('B2：新意图写入进行中，历史刷新不能发出或覆盖写结果', async () => {
     const { store, transport } = await setup()
     transport.mockResolvedValueOnce(failure('UPSTREAM_TIMEOUT', 504)).mockResolvedValueOnce(response(page([])))
-    store.question = message.question; await store.ask(); await store.checkPendingHistory()
+    store.question = message.question; await store.ask(); await store.checkPendingHistory(); store.confirmPendingNotSubmitted(true)
+    store.dismissPending(); store.question = '新的独立问题'
     const waiting = deferred<Response>(); transport.mockReturnValueOnce(waiting.promise)
-    const writing = store.retryWrite(true)
+    const writing = store.ask()
     const refreshed = await store.loadMessages()
     waiting.resolve(response(message, 201)); await writing
     expect(refreshed).toBe(false); expect(transport).toHaveBeenCalledTimes(4)
