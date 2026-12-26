@@ -13,7 +13,22 @@ mvn -q -DskipTests package
 
 ## 开启开发模式
 
-默认只提供环回健康探针。先在自己的私有运行目录创建两份登记文件，分别交给 Java 和 Python。按 A13 runbook 装配 Python，使用本轮生成的两名虚构用户，四枚不相同的随机不透明凭据。凭据只通过进程配置或受限文件传入。Java 每次请求重新读取登记，变更时用同目录原子替换。
+默认只提供环回健康探针。Windows 上为 Java 凭据指定专用本机运行目录及其直接子文件，两者都只给当前进程用户访问权限，目录选用本机固定盘绝对路径。按 A13 runbook 单独装配 Python 登记。使用本轮生成的两名虚构用户和四枚独立随机凭据。
+
+Java 在启动及每次读取时校验本机卷、各级路径及已打开文件的 ACL。映射盘、UNC、重解析点、硬链接和权限不明均会失败关闭。替换时在同一私有目录创建具有相同受限权限的新文件，再原子替换登记文件。校验助手使用 Windows 自带的 PowerShell 5.1；无法执行检查时业务不可用。
+
+可先用以下 PowerShell 在已授权的本机目录下新建私有子目录，再在其中写入登记文件。
+
+```powershell
+$private = New-Item -ItemType Directory -Path '<本机私有运行目录的绝对路径>'
+$sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
+$acl = [System.Security.AccessControl.DirectorySecurity]::new()
+$acl.SetOwner($sid)
+$acl.SetAccessRuleProtection($true, $false)
+$acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new(
+    $sid, 'FullControl', 'ContainerInherit, ObjectInherit', 'None', 'Allow'))
+Set-Acl -LiteralPath $private.FullName -AclObject $acl
+```
 
 Java 登记根字段为 `users`，数组恰含两条记录。每条包含 `subject`、`browser`、`delegation`。
 
@@ -29,6 +44,7 @@ Java 登记根字段为 `users`，数组恰含两条记录。每条包含 `subje
 ```powershell
 $env:SPRING_PROFILES_ACTIVE = 'dev'
 $env:KB_DEV_ENABLED = 'true'
+$env:KB_JAVA_RUNTIME_DIR = '<仅操作者可读的本机私有目录的绝对路径>'
 $env:KB_JAVA_REGISTRY_FILE = '<仅操作者可读的本机登记文件的绝对路径>'
 java -jar target/kb-bff-1.0.0.jar
 curl.exe --fail-with-body http://127.0.0.1:8080/actuator/health

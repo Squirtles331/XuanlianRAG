@@ -11,6 +11,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
@@ -64,6 +65,7 @@ class KbHttpTest {
     private static final HttpClient BROWSER = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
 
     private static HttpServer upstream;
+    private static Path credentialDirectory;
     private static Path registry;
 
     @LocalServerPort
@@ -71,7 +73,9 @@ class KbHttpTest {
 
     @DynamicPropertySource
     static void startFixture(DynamicPropertyRegistry properties) throws IOException {
-        registry = Files.createTempFile(Path.of("target").toAbsolutePath(), "kb-test-registry-", ".json");
+        credentialDirectory = PrivateRegistryTest.privateDirectory(Path.of("target").toAbsolutePath(),
+                "kb-test-private-" + UUID.randomUUID());
+        registry = credentialDirectory.resolve("registry.json");
         writeRegistry(true);
         upstream = HttpServer.create(new InetSocketAddress(InetAddress.getByAddress(new byte[]{127, 0, 0, 1}), 0), 0);
         upstream.createContext("/api/v1/dev-kb/knowledge-spaces", KbHttpTest::respond);
@@ -82,6 +86,7 @@ class KbHttpTest {
         upstream.setExecutor(FIXTURE_WORKERS);
         upstream.start();
         properties.add("KB_DEV_ENABLED", () -> "true");
+        properties.add("KB_JAVA_RUNTIME_DIR", () -> credentialDirectory.toString());
         properties.add("KB_JAVA_REGISTRY_FILE", () -> registry.toString());
         properties.add("KB_PYTHON_PORT", () -> upstream.getAddress().getPort());
     }
@@ -100,6 +105,9 @@ class KbHttpTest {
         FIXTURE_WORKERS.shutdownNow();
         if (registry != null) {
             Files.delete(registry);
+        }
+        if (credentialDirectory != null) {
+            Files.delete(credentialDirectory);
         }
     }
 
@@ -415,7 +423,13 @@ class KbHttpTest {
                         "delegation", credential(DELEGATION_A, "kb-python", true, now)),
                 Map.of("subject", SUBJECT_B, "browser", credential(BROWSER_B, "kb-bff", true, now),
                         "delegation", credential(DELEGATION_B, "kb-python", true, now)));
-        ProtocolJson.MAPPER.writeValue(registry.toFile(), Map.of("users", users));
+        Path pending = Files.createTempFile(credentialDirectory, "registry-", ".pending");
+        try {
+            ProtocolJson.MAPPER.writeValue(pending.toFile(), Map.of("users", users));
+            Files.move(pending, registry, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(pending);
+        }
     }
 
     private static Map<String, ?> credential(String token, String audience, boolean active, Instant now) {

@@ -3,15 +3,14 @@ package com.industrialai.kb;
 import static com.industrialai.kb.KbFailure.Code.UNAUTHENTICATED;
 import static com.industrialai.kb.KbFailure.Code.UPSTREAM_UNAVAILABLE;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -30,18 +29,12 @@ final class DevAccess {
 
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{32,256}");
     private static final String PURPOSE = "kb-local-development";
-    private final Path registry;
+    private final PrivateRegistry registry;
     private final Clock clock;
 
-    DevAccess(Path registry, Clock clock) {
-        if (!registry.isAbsolute()) {
-            throw new IllegalStateException("Java 凭据登记必须是本机绝对路径");
-        }
+    DevAccess(PrivateRegistry registry, Clock clock) {
         this.registry = registry;
         this.clock = clock;
-        if (!Files.isRegularFile(registry)) {
-            throw new IllegalStateException("Java 凭据登记不可用");
-        }
         readRegistry();
     }
 
@@ -67,8 +60,10 @@ final class DevAccess {
     }
 
     private List<Entry> readRegistry() {
-        try (InputStream input = Files.newInputStream(registry)) {
-            JsonNode data = ProtocolJson.read(input, 16_384);
+        byte[] payload = null;
+        try {
+            payload = registry.read();
+            JsonNode data = ProtocolJson.read(new ByteArrayInputStream(payload), PrivateRegistry.LIMIT);
             if (!data.isObject() || data.size() != 1 || !data.path("users").isArray()
                     || data.path("users").size() != 2) {
                 throw new IllegalArgumentException();
@@ -92,6 +87,10 @@ final class DevAccess {
             return entries;
         } catch (IOException | RuntimeException failedRegistry) {
             throw new KbFailure(UPSTREAM_UNAVAILABLE);
+        } finally {
+            if (payload != null) {
+                Arrays.fill(payload, (byte) 0);
+            }
         }
     }
 

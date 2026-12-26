@@ -22,14 +22,15 @@ class KbDevConfiguration {
 
     @Bean
     DevAccess devAccess(Environment environment) {
+        String directory = environment.getProperty("KB_JAVA_RUNTIME_DIR");
         String file = environment.getProperty("KB_JAVA_REGISTRY_FILE");
-        if (file == null || file.isBlank()) {
-            throw new IllegalStateException("缺少本地 Java 凭据登记路径");
+        if (directory == null || directory.isBlank() || file == null || file.isBlank()) {
+            throw new IllegalStateException("缺少 Java 私有运行目录或凭据登记路径");
         }
         try {
-            return new DevAccess(Path.of(file), Clock.systemUTC());
+            return new DevAccess(new PrivateRegistry(Path.of(directory), Path.of(file)), Clock.systemUTC());
         } catch (RuntimeException invalid) {
-            throw new IllegalStateException("本地 Java 凭据登记缺失或格式错误");
+            throw new IllegalStateException("本地 Java 凭据登记的位置、权限或格式无效");
         }
     }
 
