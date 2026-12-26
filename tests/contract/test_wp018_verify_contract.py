@@ -1,4 +1,4 @@
-"""DS-0043 STEP-036 WP-018 独立验证（CONTRACT 轨：M04-FUNC）。
+"""DS-0048 STEP-036 WP-018 R1 复验（源 DS-0043，断言未削弱）（CONTRACT 轨：M04-FUNC）。
 
 A16 独立编写，依据冻结规格 M04-R01 与 specs/contracts/05 的联合发布合同：
 草稿→验证→审批→发布→暂停/撤销；发布解析全部传递依赖、hash、匹配 schema 与
@@ -13,6 +13,7 @@ from uuid import uuid4
 
 import pytest
 
+from industrial_ai.contracts.clock import FrozenClock
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.platform.releases import (
     ActiveBinding,
@@ -39,6 +40,7 @@ from _wp018_verify_support import (  # noqa: E402
     make_config_revision,
     make_dependency,
     make_manifest,
+    make_open_schema,
     make_schema,
     make_tenant,
     publish_manifest,
@@ -86,7 +88,7 @@ def _publish_config(service: ReleaseService, tenant, revision: int = 1, key: str
     返回:
         ConfigRevision: 已发布 revision。
     """
-    schema = service.register_config_schema(make_schema())
+    schema = service.register_config_schema(tenant, make_schema())
     saved = service.save_config_revision(
         make_config_revision(tenant, revision=revision, config_key=key or "verify-config")
     )
@@ -107,9 +109,9 @@ def test_m04_func_manifest_lifecycle_atomic_binding_and_illegal_transitions() ->
     内容摘要、未发布前无绑定，以及非法转换的冻结错误码。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     key = "verify-contract-main"
-    schema = service.register_config_schema(make_schema(with_capabilities=True))
+    schema = service.register_config_schema(tenant, make_schema(with_capabilities=True))
     assert {state.value for state in ReleaseState} == {
         "draft",
         "validated",
@@ -223,8 +225,10 @@ def test_m04_func_closure_hash_schema_capability_and_digest_sensitivity() -> Non
     config/依赖/能力/schema_ref/pinned_closure 都改变 compute_digest。
     """
     tenant = make_tenant()
-    service = ReleaseService()
-    schema = service.register_config_schema(make_schema(with_capabilities=True))
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
+    schema = service.register_config_schema(tenant, make_schema(with_capabilities=True))
+    service.register_config_schema(tenant, make_open_schema("a16-model-api", "2"))
+    service.register_config_schema(tenant, make_open_schema("a16-prompt", "1"))
 
     model = _published(
         service,
@@ -274,7 +278,7 @@ def test_m04_func_closure_hash_schema_capability_and_digest_sensitivity() -> Non
             "max_steps": 2,
             "mode": "balanced",
             "labels": ["a", "b"],
-            "nested": {"generation": "kb-gen-7"},
+            "nested": {"kb_ref": "kb-gen-7"},
         },
     )
     saved = service.save(root_manifest)
@@ -348,8 +352,8 @@ def test_m04_func_config_schema_revision_contract_and_capability_matching() -> N
     合规配置正向通过、缺能力/类型错误拒绝、白名单覆盖返回新字典。
     """
     tenant = make_tenant()
-    service = ReleaseService()
-    schema = service.register_config_schema(make_schema(with_capabilities=True))
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
+    schema = service.register_config_schema(tenant, make_schema(with_capabilities=True))
     assert schema.schema_ref() == "a16-verify-agent-config@1"
     assert len(schema.compute_digest()) == 64
     assert (
@@ -403,11 +407,11 @@ def test_m04_func_config_schema_revision_contract_and_capability_matching() -> N
 
     base = dict(revision.config)
     overrides = service.validate_local_overrides(
-        schema.schema_id, schema.version, {"display_name": "Localized"}
+        tenant, schema.schema_id, schema.version, {"display_name": "Localized"}
     )
     assert overrides == {"display_name": "Localized"}
     merged = service.apply_local_overrides(
-        schema.schema_id, schema.version, base, {"display_name": "Localized"}
+        tenant, schema.schema_id, schema.version, base, {"display_name": "Localized"}
     )
     assert merged == {**base, "display_name": "Localized"}
     assert merged is not base
@@ -421,7 +425,7 @@ def test_m04_func_rollout_explicit_fields_and_independent_impact_report() -> Non
     agent 维度状态互不覆盖、以及未订阅 Agent 不继承共享升级。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     key = "verify-contract-rollout"
     assert {state.value for state in RolloutState} == {
         "observing",
@@ -559,7 +563,7 @@ def test_m04_func_rollback_only_switches_to_legal_published_versions() -> None:
     合法回滚只切绑定并返回与目标 digest 一致的结果。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     key = "verify-contract-rollback"
     v1 = _published(service, tenant, key=key, version="1.0.0")
     v2 = _published(service, tenant, key=key, version="2.0.0")
@@ -618,7 +622,7 @@ def test_m04_func_rollback_only_switches_to_legal_published_versions() -> None:
 
     r1 = _publish_config(service, tenant, revision=1, key="verify-contract-cfg")
     _publish_config(service, tenant, revision=2, key="verify-contract-cfg")
-    schema = service.register_config_schema(make_schema())
+    schema = service.register_config_schema(tenant, make_schema())
     r3 = service.save_config_revision(
         make_config_revision(tenant, revision=3, config_key="verify-contract-cfg")
     )
@@ -646,7 +650,7 @@ def test_m04_func_typed_problem_error_contract_fields_and_correlation() -> None:
     message/details 可诊断但不含堆栈。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     collected: list[tuple[ReleaseError, str, ErrorCode]] = []
 
     draft = service.save(make_manifest(tenant, key="verify-err-approval"))
@@ -669,7 +673,7 @@ def test_m04_func_typed_problem_error_contract_fields_and_correlation() -> None:
         )
     collected.append((exc_missing.value, "a16-err-missing", ErrorCode.VERSION_CONFLICT))
 
-    schema = service.register_config_schema(make_schema())
+    schema = service.register_config_schema(tenant, make_schema())
     bad_revision = service.save_config_revision(
         make_config_revision(
             tenant,
@@ -689,6 +693,7 @@ def test_m04_func_typed_problem_error_contract_fields_and_correlation() -> None:
 
     with pytest.raises(ReleaseError) as exc_acl:
         service.validate_local_overrides(
+            tenant,
             schema.schema_id,
             schema.version,
             {"budget": 999},
@@ -739,7 +744,7 @@ def test_m04_func_safety_stop_is_realtime_even_for_pinned_and_agent_resolution()
     resolve_for_agent / resolve_active 立即 REVOKED，且不可恢复、不可复用。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     v1 = _published(service, tenant, key="verify-contract-revoke")
     agent = "verify-contract-revoke-agent"
     service.opt_in_agent(

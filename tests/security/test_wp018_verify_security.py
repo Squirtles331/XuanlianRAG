@@ -1,4 +1,4 @@
-"""DS-0043 STEP-036 WP-018 独立验证（SECURITY 轨：TC-018-SECURITY-2 / M04-EDGE）。
+"""DS-0048 STEP-036 WP-018 R1 复验（源 DS-0043，断言未削弱）（SECURITY 轨：TC-018-SECURITY-2 / M04-EDGE）。
 
 A16 独立编写，期望值取自冻结规格 M04-R02、specs/contracts/05 与
 execution/TEST_CASES.json。逐项独立断言：缺失/循环/不兼容/撤销依赖拒发、
@@ -13,6 +13,7 @@ from uuid import uuid4
 
 import pytest
 
+from industrial_ai.contracts.clock import FrozenClock
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.platform.releases import (
     ConfigFieldSpec,
@@ -42,6 +43,7 @@ from _wp018_verify_support import (  # noqa: E402
     make_config_revision,
     make_dependency,
     make_manifest,
+    make_open_schema,
     make_schema,
     make_tenant,
     publish_manifest,
@@ -87,7 +89,7 @@ def test_m04_edge_missing_dependency_refused() -> None:
     独立断言 VERSION_CONFLICT、诊断信息含缺失资源键、清单仍为 DRAFT 且无绑定。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     saved = service.save(
         make_manifest(
             tenant,
@@ -112,7 +114,7 @@ def test_m04_edge_cycle_dependency_refused() -> None:
     独立断言 VERSION_CONFLICT 与“循环”诊断；环中节点均保持 DRAFT。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     first = service.save(
         make_manifest(
             tenant, kind="model", key="verify-sec-cycle-a",
@@ -148,7 +150,8 @@ def test_m04_edge_incompatible_dependency_refused() -> None:
     每个维度单独捕获异常并断言 VERSION_CONFLICT 与诊断关键字；发布绑定不变。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
+    service.register_config_schema(tenant, make_open_schema("a16-sec-llm", "3"))
     _published(
         service,
         tenant,
@@ -196,7 +199,7 @@ def test_m04_edge_revoked_dependency_refused_at_validate_publish_and_resolve() -
     三个时点各自独立断言 REVOKED；深层依赖撤销对已发布父清单同样生效。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
 
     # 时点 1：验证前依赖已撤销。
     revoked_before = _published(
@@ -289,7 +292,7 @@ def test_m04_edge_expired_approval_and_digest_drift_refused() -> None:
     同时确认未经验证不能审批/发布。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     draft = service.save(make_manifest(tenant, key="verify-sec-unvalidated"))
     with pytest.raises(ReleaseError) as exc_approve:
         service.approve(draft.manifest_id, VERIFY_APPROVER, None, VERIFY_NOW)
@@ -338,7 +341,7 @@ def test_m04_edge_inflight_old_version_does_not_drift() -> None:
     重复 pin 幂等返回首次版本；新 run 取当前 v2。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     key = "verify-sec-inflight"
     agent = "verify-sec-inflight-agent"
     v1 = _published(service, tenant, key=key, version="1.0.0")
@@ -403,7 +406,7 @@ def test_m04_edge_shared_upgrade_does_not_affect_unsubscribed_agents() -> None:
     agent-c 解析报 VERSION_CONFLICT；影响分析给出的逐 Agent 结论互不覆盖。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     key = "verify-sec-shared"
     v1 = _published(service, tenant, key=key, version="1.0.0")
     service.opt_in_agent(
@@ -455,7 +458,7 @@ def test_tc018_security_2_stale_cas_fence_never_overwrites_binding() -> None:
     且切换结果只指向唯一目标。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     key = "verify-sec-cas"
     v1 = _published(service, tenant, key=key, version="1.0.0")
     binding = service.get_active_binding(tenant, "workflow", key)
@@ -500,7 +503,7 @@ def test_tc018_security_2_revoked_version_cannot_be_reused_or_resurrected() -> N
     撤销状态不变；合法回滚到仍有效的旧版本不复活被撤销版本。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     key = "verify-sec-revoked"
     agent = "verify-sec-revoked-agent"
     v1 = _published(service, tenant, key=key, version="1.0.0")
@@ -578,7 +581,7 @@ def test_tc018_security_2_real_m01_acl_biopsy_overrides_pinned_release() -> None
         )
         return bool(decision.allowed)
 
-    service = ReleaseService(authorization_probe=probe)
+    service = ReleaseService(authorization_probe=probe, clock=FrozenClock(VERIFY_NOW))
     key = "verify-sec-acl"
     v1 = _published(service, tenant, key=key, version="1.0.0")
     agent = "verify-sec-acl-agent"
@@ -623,7 +626,7 @@ def test_tc018_security_2_permission_probe_false_and_exception_fail_closed() -> 
             raise TimeoutError("probe timeout")
         return bool(gate["allow"])
 
-    service = ReleaseService(authorization_probe=probe)
+    service = ReleaseService(authorization_probe=probe, clock=FrozenClock(VERIFY_NOW))
     key = "verify-sec-probe"
     v1 = _published(service, tenant, key=key)
     agent = "verify-sec-probe-agent"
@@ -658,9 +661,12 @@ def test_tc018_security_2_local_overrides_cannot_override_platform_rules() -> No
     """TC-018-SECURITY-2：局部配置不得覆盖权限/版本/分级/预算/审计/外部 API 规则。
 
     对每个受保护字段逐一断言 ACL_DENIED（不短路）；白名单外字段同样拒绝；
-    受保护字段进入 schema 白名单在注册时也被拒绝；普通白名单字段正向通过。
+    受保护字段进入 schema 字段/白名单在注册时也被拒绝；普通白名单字段正向通过。
+    R1 之下的 schema 字段名只允许小写 snake_case，受保护语义仍按 override 与
+    注册两条路径分别断言。
     """
-    service = ReleaseService()
+    tenant = make_tenant()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     protected_fields = (
         "permissions",
         "permission",
@@ -691,33 +697,38 @@ def test_tc018_security_2_local_overrides_cannot_override_platform_rules() -> No
         schema_id="a16-verify-sec-config",
         version="1",
         fields={
-            **{name: ConfigFieldSpec(type="string") for name in protected_fields},
             "safe_setting": ConfigFieldSpec(type="string"),
+            "display_name": ConfigFieldSpec(type="string"),
         },
         overridable_fields=("safe_setting",),
     )
-    service.register_config_schema(schema)
+    service.register_config_schema(tenant, schema)
     assert service.validate_local_overrides(
-        schema.schema_id, schema.version, {"safe_setting": "value"}
+        tenant, schema.schema_id, schema.version, {"safe_setting": "value"}
     ) == {"safe_setting": "value"}
     for name in protected_fields:
         with pytest.raises(ReleaseError) as exc:
             service.validate_local_overrides(
-                schema.schema_id, schema.version, {name: "override"}
+                tenant, schema.schema_id, schema.version, {name: "override"}
             )
         assert exc.value.code == ErrorCode.ACL_DENIED, name
         assert exc.value.retryable is False
     for name in ("system.any_flag", "platform.any_flag", "_private_flag"):
         with pytest.raises(ReleaseError) as exc_ns:
             service.validate_local_overrides(
-                schema.schema_id, schema.version, {name: "override"}
+                tenant, schema.schema_id, schema.version, {name: "override"}
             )
         assert exc_ns.value.code == ErrorCode.ACL_DENIED, name
     with pytest.raises(ReleaseError) as exc_undeclared:
         service.validate_local_overrides(
-            schema.schema_id, schema.version, {"undeclared_setting": "x"}
+            tenant, schema.schema_id, schema.version, {"undeclared_setting": "x"}
         )
     assert exc_undeclared.value.code == ErrorCode.ACL_DENIED
+    with pytest.raises(ReleaseError) as exc_declared_not_whitelisted:
+        service.validate_local_overrides(
+            tenant, schema.schema_id, schema.version, {"display_name": "x"}
+        )
+    assert exc_declared_not_whitelisted.value.code == ErrorCode.ACL_DENIED
 
     for name in ("budget", "permissions", "data_classification", "audit",
                  "external_api", "version", "acl", "quota"):
@@ -728,7 +739,7 @@ def test_tc018_security_2_local_overrides_cannot_override_platform_rules() -> No
             overridable_fields=(name,),
         )
         with pytest.raises(ReleaseError) as exc_reg:
-            service.register_config_schema(bad_schema)
+            service.register_config_schema(tenant, bad_schema)
         assert exc_reg.value.code == ErrorCode.ACL_DENIED, name
 
 
@@ -739,7 +750,7 @@ def test_tc018_security_2_errors_do_not_echo_config_values_or_secrets() -> None:
     错误包含字段名/错误码但不包含哨兵原文，并可经 correlation_id 关联。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     schema = ConfigSchema(
         schema_id="a16-verify-sec-redact",
         version="1",
@@ -751,7 +762,7 @@ def test_tc018_security_2_errors_do_not_echo_config_values_or_secrets() -> None:
         },
         overridable_fields=("name",),
     )
-    service.register_config_schema(schema)
+    service.register_config_schema(tenant, schema)
     sentinel = "VERIFY-RAW-SECRET-SENTINEL-9f6b1c"
     revision = ConfigRevision(
         tenant_id=tenant,
@@ -776,7 +787,7 @@ def test_tc018_security_2_errors_do_not_echo_config_values_or_secrets() -> None:
 
     with pytest.raises(ReleaseError) as exc_override:
         service.validate_local_overrides(
-            schema.schema_id, schema.version, {"name": sentinel}
+            tenant, schema.schema_id, schema.version, {"name": sentinel}
         )
     assert sentinel not in repr(exc_override.value.to_problem())
     assert exc_override.value.code == ErrorCode.MODEL_SCHEMA_INVALID
@@ -789,8 +800,8 @@ def test_tc018_security_2_revoked_config_revision_realtime_and_cas() -> None:
     resume/rollback/重复登记拒绝；陈旧 expected_row_version 不覆盖绑定。
     """
     tenant = make_tenant()
-    service = ReleaseService()
-    schema = service.register_config_schema(make_schema())
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
+    schema = service.register_config_schema(tenant, make_schema())
     saved = service.save_config_revision(make_config_revision(tenant))
     validated = service.validate_config_revision(
         saved.revision_id, schema.schema_id, schema.version
@@ -824,6 +835,7 @@ def test_tc018_security_2_revoked_config_revision_realtime_and_cas() -> None:
     assert exc_reuse.value.code == ErrorCode.VERSION_CONFLICT
 
     other = make_tenant()
+    service.register_config_schema(other, make_schema())
     r1 = service.save_config_revision(
         make_config_revision(other, config_key="verify-sec-cas-config", revision=1)
     )
