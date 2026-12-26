@@ -1,4 +1,4 @@
-"""DS-0048 STEP-036 WP-018 R1 复验（源 DS-0043，断言未削弱）（OFFLINE 轨：TC-018-POS / TC-018-NEG）。
+"""DS-0053 STEP-036 WP-018 R2 复验（源 DS-0048/DS-0043）· OFFLINE：TC-018-POS / TC-018-NEG。
 
 A16 独立编写：期望值取自冻结规格 M04-R01/R02、specs/contracts/05 与
 execution/TEST_CASES.json，不复制 A13 自测断言。全部离线执行（无网络、

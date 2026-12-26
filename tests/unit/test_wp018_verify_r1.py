@@ -147,13 +147,13 @@ def test_tc018_security_2_r1_nested_object_and_list_protected_keys_denied() -> N
         assert exc.value.code == ErrorCode.ACL_DENIED, overrides
 
 
-def test_tc018_security_2_r1_protected_semantics_still_reachable_through_synonyms() -> None:
-    """TC-018-SECURITY-2：R1-01 残余——权限/限流同义字段仍可进白名单并局部覆盖。
+def test_tc018_security_2_r2_protected_semantics_synonyms_denied_by_positive_catalog() -> None:
+    """TC-018-SECURITY-2：R2-01 复核——12 个同义/拆分名与 schema_ref 必须拒。
 
-    期望：`access_control`（权限）、`max_rpm`/`max_qps`/`max_concurrent`
-    （限流/配额）、`data_region`（外发/数据区域）等受保护语义不得局部覆盖。
-    实际：可注册为 schema 字段并成功 override。本测试故意保持严格断言，
-    在 6dbffa5 下应 FAIL（交 A01 裁定 R2），不应弱化。
+    `access_control`（权限）、`max_rpm`/`max_qps`/`max_concurrent`（限流/配额）、
+    `data_region`（外发/数据区域）、`bud_get`/`b_u_d_g_e_t`/`bud9get`（拆分拼写）
+    以及旧保护根 `schema_ref` 均不得进入 schema 白名单并被局部覆盖。6161b72 的
+    正向可覆盖目录 + 语义黑名单纵深须全部 ACL_DENIED（DS-0048 在 6dbffa5 曾 FAIL）。
     """
     candidates = (
         "access_control",
@@ -181,10 +181,15 @@ def test_tc018_security_2_r1_protected_semantics_still_reachable_through_synonym
         )
         try:
             service.register_config_schema(tenant, schema)
+        except ReleaseError as exc:
+            assert exc.code == ErrorCode.ACL_DENIED, name
+            continue
+        try:
             service.validate_local_overrides(
                 tenant, schema.schema_id, schema.version, {name: "override"}
             )
-        except ReleaseError:
+        except ReleaseError as exc:
+            assert exc.code == ErrorCode.ACL_DENIED, name
             continue
         accepted.append(name)
     assert accepted == [], f"受保护语义残余可被白名单/局部覆盖: {accepted}"
@@ -497,12 +502,12 @@ def test_tc018_security_2_r1_redos_and_oversized_values_rejected() -> None:
         assert service.get_config_revision(revision.revision_id).state == ReleaseState.DRAFT
 
 
-def test_tc018_security_2_r1_redos_linear_quantifier_chain_residual() -> None:
-    """TC-018-SECURITY-2：R1-07 残余——顺序重复量词链仍能通过 ReDoS 注册检查。
+def test_tc018_security_2_r2_redos_linear_quantifier_chain_rejected() -> None:
+    """TC-018-SECURITY-2：R2-02 复核——顺序重复量词链注册即拒。
 
     期望：`a*a*a*a*a*a*a*a*a*a*b` 这类经典灾难性回溯（线性多个量词重叠）
-    在 schema 注册时被拒。实际：6dbffa5 全部接受。保持严格断言，本测试应
-    FAIL，交 A01 裁定 R2；不要在实际校验中喂入超长输入以免挂起。
+    在 schema 注册时以 MODEL_SCHEMA_INVALID 被拒。6dbffa5 上这 4 个曾被接受
+    （DS-0048 FAIL），6161b72 应全部拒绝；不向实际校验喂入超长输入以免挂起。
     """
     accepted: list[str] = []
     patterns = (
@@ -521,17 +526,19 @@ def test_tc018_security_2_r1_redos_linear_quantifier_chain_residual() -> None:
         )
         try:
             service.register_config_schema(tenant, schema)
-        except ReleaseError:
+        except ReleaseError as exc:
+            assert exc.code == ErrorCode.MODEL_SCHEMA_INVALID, pattern
             continue
         accepted.append(pattern)
     assert accepted == [], f"危险 ReDoS pattern 仍被接受: {accepted}"
 
 
-def test_tc018_security_2_r1_deep_nested_override_is_typed_error() -> None:
-    """TC-018-SECURITY-2：R1-01 残余——超深嵌套 override 抛裸 RecursionError。
+def test_tc018_security_2_r2_deep_nested_override_is_typed_error() -> None:
+    """TC-018-SECURITY-2：R2-03 复核——1200 层嵌套 override 以 TypedError 拒绝。
 
-    期望：任意深度嵌套均以可诊断 ReleaseError(ACL_DENIED) 拒绝；实际 1200 层
-    触发 Python RecursionError（非 TypedError）。保持严格断言，本测试应 FAIL。
+    期望：任意深度嵌套以可诊断 ReleaseError(ACL_DENIED, retryable=False,
+    correlation_id 透传) 拒绝，而不是 RecursionError。6dbffa5 上为裸
+    RecursionError（DS-0048 FAIL），6161b72 显式栈 + 深度上限 16 应修复。
     """
     service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     tenant = make_tenant()
@@ -546,8 +553,12 @@ def test_tc018_security_2_r1_deep_nested_override_is_typed_error() -> None:
     for _ in range(1200):
         payload = {"settings": payload}
     with pytest.raises(ReleaseError) as exc:
-        service.validate_local_overrides(tenant, "a16-r1-deep", "1", payload)
+        service.validate_local_overrides(
+            tenant, "a16-r1-deep", "1", payload, correlation_id="a16-r2-deep"
+        )
     assert exc.value.code == ErrorCode.ACL_DENIED
+    assert exc.value.retryable is False
+    assert exc.value.correlation_id == "a16-r2-deep"
 
 
 # ----------------------------------------------------------------------
