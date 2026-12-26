@@ -17,9 +17,11 @@ export class ApiError extends Error {
   readonly code: string
   readonly traceId: string
   readonly retryAt: number
-  constructor(code: string, traceId = '', retryAt = 0) {
+  readonly status: number
+  readonly retryAfterState: 'absent' | 'valid' | 'invalid'
+  constructor(code: string, traceId = '', retryAt = 0, status = 0, retryAfterState: 'absent' | 'valid' | 'invalid' = 'absent') {
     super(messages[code] ?? '请求未完成，请使用追踪 ID 排查。')
-    this.name = 'ApiError'; this.code = code; this.traceId = traceId; this.retryAt = retryAt
+    this.name = 'ApiError'; this.code = code; this.traceId = traceId; this.retryAt = retryAt; this.status = status; this.retryAfterState = retryAfterState
   }
 }
 export const asApiError = (error: unknown) => error instanceof ApiError ? error : new ApiError('NETWORK_ERROR')
@@ -91,9 +93,13 @@ export function createClient(onUnauthorized: (error: ApiError) => void, transpor
         || !('code' in payload) || !('data' in payload)) throw new ApiError('INVALID_RESPONSE')
       if (!response.ok) {
         const seconds = response.headers.get('Retry-After')
-        const retryAt = seconds && /^\d+$/.test(seconds) ? Date.now() + Number(seconds) * 1000 : 0
-        if (payload.data !== null || typeof payload.code !== 'string') throw new ApiError('INVALID_RESPONSE', payload.traceId)
-        throw new ApiError(payload.code, payload.traceId, retryAt)
+        const delay = seconds && /^\d+$/.test(seconds) ? Number(seconds) * 1000 : NaN
+        const deadline = Date.now() + delay
+        const retryAt = Number.isSafeInteger(delay) && delay >= 0 && Number.isSafeInteger(deadline) ? deadline : 0
+        if (payload.data !== null || typeof payload.code !== 'string' || !('message' in payload) || typeof payload.message !== 'string') throw new ApiError('INVALID_RESPONSE', payload.traceId)
+        if ((response.status === 429 && payload.code !== 'CAPACITY_LIMIT') || (payload.code === 'CAPACITY_LIMIT' && response.status !== 429)
+          || (response.status === 422 && payload.code !== 'PARAM_INVALID')) throw new ApiError('INVALID_RESPONSE', payload.traceId)
+        throw new ApiError(payload.code, payload.traceId, retryAt, response.status, seconds === null ? 'absent' : retryAt > 0 ? 'valid' : 'invalid')
       }
       if (response.status !== (method === 'POST' ? 201 : 200) || payload.code !== 'OK' || !('message' in payload)
         || payload.message !== 'success' || !guard(payload.data)) throw new ApiError('INVALID_RESPONSE', payload.traceId)

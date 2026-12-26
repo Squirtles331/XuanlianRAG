@@ -1,9 +1,11 @@
-import { computed, reactive, ref } from 'vue'
+import { computed, onScopeDispose, reactive, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { createWriteFingerprint } from './writeFingerprint'
 import { ApiError, asApiError, createClient, isAbort } from '../api/client'
 import { codePoints, parseTopK } from '../api/contracts'
 import type { Message, Page, Session, Settings, Space } from '../api/contracts'
 
+type BlockedWriteState = 'unknown' | 'capacity' | 'in-progress' | 'invalid' | 'temporary-protected'
 type Channel = 'auth' | 'spaces' | 'detail' | 'sessions' | 'messages' | 'write' | 'settings'
 export type ReadChannel = Exclude<Channel, 'auth' | 'write'>
 export interface PendingWrite { kind: 'session' | 'question'; key: string; kbId: string; sessionId: string; question: string; retries: number; historyChecked: boolean; notSubmittedConfirmed: boolean }
@@ -20,10 +22,24 @@ export const useWorkspace = defineStore('workspace', () => {
   const spacesLoaded = ref(false)
   /**
    * 目的：以请求范围保留未知写入保护，不留问题原文或可重放正文。
-   * 约束：仅保存库/会话/操作与本次幂等键；同范围未知时保守禁止新写。
+   * 约束：仅保存库/会话/操作、本次幂等键及保护原因；同范围未知时保守禁止新写。
    * 边界：读拒绝和切页不能解锁；只有该笔写的明确拒绝/成功或身份清理可解除。
    */
-  const unresolved = reactive(new Map<string, string>())
+  const unresolved = reactive(new Map<string, { key: string; reason: BlockedWriteState }>())
+  const temporaryRefusals = reactive(new Map<string, { until: number; fingerprints: Set<string> }>())
+  const fingerprint = createWriteFingerprint()
+  const pendingWriteState = ref<BlockedWriteState | 'temporary' | 'rejected'>('unknown')
+  const validatingWrite = ref(false)
+  let validationSequence = 0
+  const cooldownClock = ref(Date.now())
+  let cooldownTimer: ReturnType<typeof setTimeout> | undefined
+  function clearCooldownTimer() { if (cooldownTimer !== undefined) clearTimeout(cooldownTimer); cooldownTimer = undefined }
+  function scheduleCooldown() {
+    clearCooldownTimer(); cooldownClock.value = Date.now()
+    const future = [...temporaryRefusals.values()].map(item => item.until).filter(time => time > Date.now())
+    if (future.length) cooldownTimer = setTimeout(scheduleCooldown, Math.min(Math.max(1, Math.min(...future) - Date.now()), 2147483647))
+  }
+  onScopeDispose(() => { clearCooldownTimer(); fingerprint.clear(); temporaryRefusals.clear() })
   const retryLedger = new Map<string, number>()
   const authError = ref<ApiError | null>(null)
   const accessBlocked = ref(false)
@@ -81,7 +97,7 @@ export const useWorkspace = defineStore('workspace', () => {
     if (!final) {
       // 只有当前被拒 POST 的幂等键能释放其自身范围；GET/PUT 不证明其他 POST 未提交。
       if (method === 'POST' && requestKey) {
-        for (const [scope, key] of unresolved) { if (key === requestKey) unresolved.delete(scope) }
+        for (const [scope, entry] of unresolved) { if (entry.key === requestKey) unresolved.delete(scope) }
       }
       if (method === 'PUT' && error.code === 'FORBIDDEN') {
         draftTopK.value = ''; settingsNeedsRead.value = true
@@ -91,7 +107,7 @@ export const useWorkspace = defineStore('workspace', () => {
     errors[channel] = error
   }
   function blockAccess() {
-    client.cancel(); accessBlocked.value = true; traceId.value = ''
+    client.cancel(); validationSequence++; validatingWrite.value = false; pendingWriteState.value = 'unknown'; accessBlocked.value = true; traceId.value = ''
     spaces.value = emptyPage(); spacesLoaded.value = false; failedMore.spaces = false
     for (const channel of ['spaces', 'detail', 'sessions', 'messages', 'write', 'settings'] as Channel[]) invalidate(channel)
     messages.value = emptyPage(); sessions.value = emptyPage(); settings.value = null; draftTopK.value = ''
@@ -101,7 +117,7 @@ export const useWorkspace = defineStore('workspace', () => {
   }
 
   function reset(identity = false) {
-    epoch.value++; client.cancel()
+    epoch.value++; client.cancel(); validationSequence++; validatingWrite.value = false; pendingWriteState.value = 'unknown'
     kbId.value = ''; sessionId.value = ''; space.value = null
     spaces.value = emptyPage(); spacesLoaded.value = false; sessions.value = emptyPage(); messages.value = emptyPage()
     settings.value = null; draftTopK.value = ''; question.value = ''; pending.value = null
@@ -111,7 +127,7 @@ export const useWorkspace = defineStore('workspace', () => {
     for (const key of Object.keys(busy) as Channel[]) delete busy[key]
     for (const key of Object.keys(errors) as Channel[]) delete errors[key]
     for (const key of Object.keys(readRetries) as Channel[]) delete readRetries[key]
-    if (identity) { unresolved.clear(); retryLedger.clear(); authenticated.value = false; authError.value = null; client.clear() }
+    if (identity) { temporaryRefusals.clear(); clearCooldownTimer(); fingerprint.clear(); unresolved.clear(); retryLedger.clear(); authenticated.value = false; authError.value = null; client.clear() }
   }
   function logout() { reset(true) }
   const retryScope = (channel: ReadChannel) => JSON.stringify([channel, channel === 'spaces' ? '' : kbId.value, channel === 'messages' ? sessionId.value : ''])
@@ -134,9 +150,21 @@ export const useWorkspace = defineStore('workspace', () => {
     } catch (error) {
       if (current() && !isAbort(error)) {
         errors[channel] = asApiError(error)
-        if (channel === 'write' && pending.value && ['FORBIDDEN', 'NOT_FOUND', 'BAD_REQUEST', 'PARAM_INVALID', 'SPACE_UNAVAILABLE'].includes(errors[channel].code)) {
-          const intent = pending.value
-          releaseIntent(intent)
+        const writeError = errors[channel]
+        const definiteRejection = (writeError.code === 'BAD_REQUEST' && [0, 400].includes(writeError.status))
+          || (writeError.code === 'PARAM_INVALID' && writeError.status === 422)
+          || (writeError.code === 'SPACE_UNAVAILABLE' && writeError.status === 409)
+        if (channel === 'write' && pending.value) {
+          if (definiteRejection) { releaseIntent(pending.value); pendingWriteState.value = 'rejected' }
+          else if (pendingWriteState.value !== 'temporary') {
+            const reason: BlockedWriteState = writeError.code === 'CAPACITY_LIMIT' && writeError.status === 429
+              ? writeError.retryAfterState === 'absent' ? 'capacity' : writeError.retryAfterState === 'valid' ? 'temporary-protected' : 'invalid'
+              : writeError.code === 'REQUEST_IN_PROGRESS' && writeError.status === 409 ? 'in-progress'
+                : ['INVALID_RESPONSE', 'CAPACITY_LIMIT', 'PARAM_INVALID', 'BAD_REQUEST', 'SPACE_UNAVAILABLE', 'REQUEST_IN_PROGRESS'].includes(writeError.code) ? 'invalid' : 'unknown'
+            const scope = intentId(pending.value.kind, pending.value.kbId, pending.value.sessionId)
+            if (unresolved.get(scope)?.key === pending.value.key) unresolved.set(scope, { key: pending.value.key, reason })
+            pendingWriteState.value = reason
+          }
         }
         if (['FORBIDDEN', 'NOT_FOUND'].includes(errors[channel].code)) {
           if (channel === 'settings' && settingsWrite && errors[channel].code === 'FORBIDDEN') {
@@ -269,20 +297,49 @@ export const useWorkspace = defineStore('workspace', () => {
     return !!matches
   }
   function canStartWrite(kind: PendingWrite['kind']) {
-    return authenticated.value && !accessBlocked.value && !!space.value?.canAsk && space.value.status === 'AVAILABLE' && !busy.write && !busy.messages
+    return authenticated.value && !accessBlocked.value && !!space.value?.canAsk && space.value.status === 'AVAILABLE' && !busy.write && !busy.messages && !validatingWrite.value
       && (kind === 'question' ? !!sessionId.value : !busy.sessions)
   }
   const intentId = (kind: PendingWrite['kind'], kb: string, session: string) => JSON.stringify([kind, kb, session])
   function releaseIntent(intent: PendingWrite) {
     const scope = intentId(intent.kind, intent.kbId, intent.sessionId)
-    if (unresolved.get(scope) === intent.key) unresolved.delete(scope)
+    if (unresolved.get(scope)?.key === intent.key) unresolved.delete(scope)
   }
-  const questionWriteUnresolved = computed(() => unresolved.has(intentId('question', kbId.value, sessionId.value)))
+  const questionWaiting = computed(() => {
+    void cooldownClock.value
+    return (temporaryRefusals.get(intentId('question', kbId.value, sessionId.value))?.until ?? 0) > Date.now()
+  })
+  const questionWriteUnresolved = computed(() => unresolved.has(intentId('question', kbId.value, sessionId.value)) || questionWaiting.value)
   const sessionWriteUnresolved = computed(() => unresolved.has(intentId('session', kbId.value, '')))
+  const blockedWriteMessage = (reason: BlockedWriteState) => ({
+    unknown: '先前写入结果尚未核实。', capacity: '本轮容量已满，未提供恢复等待期。',
+    'in-progress': '原请求仍在处理中。', invalid: '写入响应异常，不能确认安全恢复条件。',
+    'temporary-protected': '已返回临时拒绝，但暂不能安全区分新的独立提交。',
+  })[reason]
+  const writePauseMessage = computed(() => {
+    const entry = unresolved.get(intentId('question', kbId.value, sessionId.value)) ?? unresolved.get(intentId('session', kbId.value, ''))
+    return entry ? blockedWriteMessage(entry.reason) : questionWaiting.value ? '临时拥塞等待期尚未结束；到期后可输入不同的新问题。' : ''
+  })
   const canAskQuestion = computed(() => canStartWrite('question') && !pending.value
     && !questionWriteUnresolved.value)
   const canCreateSession = computed(() => canStartWrite('session') && !pending.value
     && !sessionWriteUnresolved.value)
+  /**
+   * 目的：仅将有效429临时拒绝转为有期限等待和原意图指纹保护。
+   * 约束：状态/错误包/等待值均须成立，且仍为该代次、范围和幂等键；未知与满额不释放。
+   * 边界：指纹失败或异步期间切页保持原范围锁；创建正文恒为{}，不存在可区分的新正文。
+   */
+  async function recordTemporaryRefusal(intent: PendingWrite, error: unknown, started: number) {
+    if (!(error instanceof ApiError) || error.status !== 429 || error.code !== 'CAPACITY_LIMIT' || !error.retryAt || intent.kind !== 'question') return
+    const scope = intentId(intent.kind, intent.kbId, intent.sessionId)
+    const signature = await fingerprint.sign(scope, intent.question)
+    if (!signature || started !== epoch.value || accessBlocked.value || pending.value?.key !== intent.key || unresolved.get(scope)?.key !== intent.key) return
+    const earlier = temporaryRefusals.get(scope)
+    const fingerprints = new Set(earlier?.fingerprints ?? [])
+    fingerprints.add(signature)
+    temporaryRefusals.set(scope, { until: Math.max(earlier?.until ?? 0, error.retryAt), fingerprints })
+    releaseIntent(intent); intent.question = ''; question.value = ''; pendingWriteState.value = 'temporary'; scheduleCooldown()
+  }
   async function sendPending() {
     const intent = pending.value
     if (!intent || !canStartWrite(intent.kind)) return false
@@ -290,7 +347,7 @@ export const useWorkspace = defineStore('workspace', () => {
     const needsHistory = intent.kind === 'question' && messages.value.items.length > 0
     const started = epoch.value
     messages.value = emptyPage()
-    unresolved.set(intentId(intent.kind, intent.kbId, intent.sessionId), intent.key)
+    unresolved.set(intentId(intent.kind, intent.kbId, intent.sessionId), { key: intent.key, reason: 'unknown' })
     if (intent.kind === 'session') {
       return run('write', () => client.createSession(intent.kbId, intent.key), result => {
         invalidate('sessions'); delete errors.sessions
@@ -300,7 +357,10 @@ export const useWorkspace = defineStore('workspace', () => {
         pending.value = null; question.value = ''; traceId.value = result.traceId
       })
     }
-    const posted = await run('write', () => client.ask(intent.kbId, intent.sessionId, intent.question, intent.key), result => {
+    const posted = await run('write', async () => {
+      try { return await client.ask(intent.kbId, intent.sessionId, intent.question, intent.key) }
+      catch (error) { await recordTemporaryRefusal(intent, error, started); throw error }
+    }, result => {
       invalidate('messages'); delete errors.messages
       messages.value = { items: [result.data], nextCursor: null }
       messageCursor.value = null; messageBack.value = []
@@ -316,12 +376,29 @@ export const useWorkspace = defineStore('workspace', () => {
   }
   async function createSession() {
     if (!canCreateSession.value) return false
+    pendingWriteState.value = 'unknown'
     pending.value = { kind: 'session', key: crypto.randomUUID(), kbId: kbId.value, sessionId: '', question: '', retries: 0, historyChecked: false, notSubmittedConfirmed: false }
     return sendPending()
   }
   async function ask() {
     const normalized = question.value.trim()
     if (!normalized || codePoints(normalized) > 2000 || !canAskQuestion.value) return false
+    const started = epoch.value
+    const scope = intentId('question', kbId.value, sessionId.value)
+    if (temporaryRefusals.has(scope)) {
+      const sequence = ++validationSequence
+      validatingWrite.value = true
+      const signature = await fingerprint.sign(scope, normalized)
+      if (sequence !== validationSequence || started !== epoch.value) return false
+      validatingWrite.value = false
+      if (!signature) { notice.value = '无法核验本次问题是否与原请求重复，本次未发送，请稍后核查。'; return false }
+      if (temporaryRefusals.get(scope)?.fingerprints.has(signature)) {
+        notice.value = '本问题与先前临时拒绝的原意图相同，禁止换键补发；请核查历史或输入确实不同的新问题。'
+        return false
+      }
+      if (question.value.trim() !== normalized || !canAskQuestion.value) return false
+    }
+    pendingWriteState.value = 'unknown'
     pending.value = { kind: 'question', key: crypto.randomUUID(), kbId: kbId.value, sessionId: sessionId.value, question: normalized, retries: 0, historyChecked: false, notSubmittedConfirmed: false }
     notice.value = ''
     return sendPending()
@@ -354,7 +431,15 @@ export const useWorkspace = defineStore('workspace', () => {
     pending.value.retries++; pending.value.historyChecked = false; pending.value.notSubmittedConfirmed = false
     return sendPending()
   }
-  function dismissPending() { pending.value = null; question.value = ''; delete errors.write; notice.value = '已结束本次恢复并清除问题原文。原请求仍待核实，本运行身份内该请求范围暂停新写入，请查看授权历史或使用追踪 ID 核查。' }
+  function dismissPending() {
+    const intent = pending.value
+    const scope = intent ? intentId(intent.kind, intent.kbId, intent.sessionId) : ''
+    pending.value = null; question.value = ''; delete errors.write
+    if (unresolved.has(scope)) notice.value = `已结束本次恢复并清除问题原文。${blockedWriteMessage(unresolved.get(scope)!.reason)}本运行身份内该请求范围暂停新写入，请查看授权历史或使用追踪 ID 核查。`
+    else if (temporaryRefusals.has(scope)) notice.value = '已清除问题原文。本次为临时拥塞拒绝，请遵守等待期；到期后可输入确实不同的新问题，原意图仍禁止换键补发。'
+    else if (intent) notice.value = '本次请求已明确拒绝，原问题已清除；可在当前授权范围修正输入后提交新的请求。'
+    else notice.value = '已清除本次输入，请按当前权限和恢复状态继续操作。'
+  }
   function canRetryRead(channel: ReadChannel, now = Date.now()) {
     const error = errors[channel]
     return authenticated.value && !accessBlocked.value && !busy[channel] && !!error
@@ -372,7 +457,7 @@ export const useWorkspace = defineStore('workspace', () => {
     return ({ spaces: () => loadSpaces(failedMore.spaces), detail: loadDetail, sessions: () => loadSessions(failedMore.sessions), messages: () => loadMessagePage(failedMessageCursor, failedMessageMove), settings: () => loadSettings(true) })[channel]()
   }
   return { authenticated, spacesLoaded, authError, accessBlocked, canAskQuestion, canCreateSession, epoch, kbId, sessionId, spaces, space, sessions, messages, settings, draftTopK, question,
-    pending, questionWriteUnresolved, sessionWriteUnresolved, settingsNeedsRead, settingsWriteFailed, messageBack, notice, traceId, busy, errors, readRetries, dirtySettings,
+    pending, pendingWriteState, writePauseMessage, questionWaiting, validatingWrite, questionWriteUnresolved, sessionWriteUnresolved, settingsNeedsRead, settingsWriteFailed, messageBack, notice, traceId, busy, errors, readRetries, dirtySettings,
     login, logout, context, loadSpaces, loadDetail, loadSessions, loadMessages, previousMessages, loadSettings, saveSettings,
     createSession, ask, checkPendingHistory, confirmPendingNotSubmitted, canRetryWrite, retryWrite, dismissPending, canRetryRead, retryRead }
 })

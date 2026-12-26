@@ -18,7 +18,7 @@ const sourceDialog = ref<InstanceType<typeof SourceDialog> | null>(null)
 const textarea = ref<HTMLTextAreaElement | null>(null)
 const fieldError = ref('')
 const canAsk = computed(() => store.canAskQuestion)
-const canEdit = computed(() => store.authenticated && !store.accessBlocked && store.space?.canAsk && store.sessionId && !store.busy.write && !store.busy.messages && !store.pending && !store.questionWriteUnresolved)
+const canEdit = computed(() => store.authenticated && !store.accessBlocked && store.space?.canAsk && store.sessionId && !store.busy.write && !store.busy.messages && !store.pending && !store.questionWriteUnresolved && !store.validatingWrite)
 const accessWriteError = computed(() => store.accessBlocked && store.errors.write
   && ['FORBIDDEN', 'NOT_FOUND'].includes(store.errors.write.code) ? store.errors.write : null)
 const pendingReadChannel = computed(() => store.pending?.kind === 'session' ? 'sessions' : 'messages')
@@ -32,7 +32,7 @@ async function initialize() {
 watch(() => store.space?.kbId, value => { if (value === store.kbId && store.sessionId) void store.loadMessages() })
 onMounted(() => { void initialize() })
 onBeforeUnmount(() => store.context())
-function confirmLeaving() { return !store.authenticated || (!store.question.trim() && !store.pending && !store.questionWriteUnresolved) || window.confirm('离开将清空未提交内容及本次恢复信息。已提交请求可能仍完成，之后请核查历史。继续离开？') }
+function confirmLeaving() { return !store.authenticated || (!store.question.trim() && !store.pending && !store.questionWriteUnresolved && !store.validatingWrite) || window.confirm('离开将清空未提交内容及本次恢复信息。已提交请求可能仍完成，之后请核查历史。继续离开？') }
 onBeforeRouteLeave(confirmLeaving)
 onBeforeRouteUpdate(confirmLeaving)
 watch([() => store.messages, () => store.epoch, () => store.accessBlocked], () => { selectedSegment.value = null }, { flush: 'sync' })
@@ -89,7 +89,7 @@ function dismissPending() { if (window.confirm('原请求可能已保存。结�
     </div>
     <div class="page-heading"><div><h1>{{ store.space?.name ?? '资源不可访问' }}</h1><code class="resource-id">{{ store.kbId }}</code><div class="inline-status"><span class="badge" :class="store.space?.status === 'AVAILABLE' ? 'success' : 'warning'">{{ store.space?.status === 'AVAILABLE' ? '可用' : '不可用' }}</span><span class="muted small">{{ store.space?.canAsk ? '问答可用' : '当前仅可查看已授权历史' }}</span></div></div><div class="heading-actions"><RouterLink class="button" :to="`/spaces/${store.kbId}/settings`">检索设置</RouterLink><button class="primary" :disabled="!store.canCreateSession" @click="newSession">＋ 新建会话</button></div></div>
     <div v-if="!store.space?.canAsk" class="warning-panel">此知识库当前不可问，或当前账号缺少提问权限。已授权历史仍可查看。</div>
-    <div v-if="!store.accessBlocked && (store.questionWriteUnresolved || store.sessionWriteUnresolved)" class="warning-panel" role="status">先前写入结果尚未核实。{{ store.questionWriteUnresolved ? '当前会话暂停提交新问题。' : '' }}{{ store.sessionWriteUnresolved ? '当前知识库暂停创建会话。' : '' }}可查看已授权历史；切页或重新获权不会解除待核实保护。</div>
+    <div v-if="!store.accessBlocked && (store.questionWriteUnresolved || store.sessionWriteUnresolved)" class="warning-panel" role="status">{{ store.writePauseMessage }}{{ store.questionWriteUnresolved && !store.questionWaiting ? '当前会话暂停提交新问题。' : '' }}{{ store.sessionWriteUnresolved ? '当前知识库暂停创建会话。' : '' }}可查看已授权历史；切页或重新获权不会解除待核实保护。</div>
     <div class="workbench-grid" :class="{ 'has-source': selectedSegment }">
       <section class="conversation panel" aria-label="问答工作区" :aria-busy="!!store.busy.messages || !!store.busy.write">
         <header class="conversation-heading"><div><h2>{{ store.sessionId ? '问答与历史' : '开始知识检索' }}</h2><span class="small muted">原文片段 · 逐段来源 · 本地授权资料</span></div><RouterLink :to="`/spaces/${store.kbId}/history`">会话历史 →</RouterLink><button v-if="store.sessionId" class="text-button" :disabled="store.busy.messages || store.busy.write || store.accessBlocked || !!store.errors.messages" @click="store.loadMessages()">刷新历史</button></header>
@@ -103,9 +103,15 @@ function dismissPending() { if (window.confirm('原请求可能已保存。结�
           <LoadingState v-if="store.busy.write" label="正在检索或保存，请稍候…" :rows="2" />
           <div v-if="store.pending && store.errors.write" class="write-recovery">
             <ErrorPanel :error="store.errors.write" />
-            <p>结果尚未确认，请先核查历史。空页不证明未提交；无法确认运行期或提交结果时不得重发。</p>
+            <p v-if="store.pendingWriteState === 'rejected'">本次请求已明确拒绝。结束本次恢复后，可修正输入并按当前权限提交新请求。</p>
+            <p v-else-if="store.pendingWriteState === 'temporary'">本次请求因临时拥塞被拒绝。结束本次恢复并等到指定等待期结束后，可输入确实不同的新问题；原问题禁止换键补发。</p>
+            <p v-else-if="store.pendingWriteState === 'capacity'">本轮容量已满，服务端没有提供等待期。请查看授权历史，禁止循环提交或换键补发。</p>
+            <p v-else-if="store.pendingWriteState === 'in-progress'">原请求仍在处理中。请核查历史，不能将等待完成或空页作为未提交证明。</p>
+            <p v-else-if="store.pendingWriteState === 'invalid'">写入响应异常，不能确认安全恢复条件。请使用追踪 ID 核查，当前范围保持保护。</p>
+            <p v-else-if="store.pendingWriteState === 'temporary-protected'">已返回临时拒绝，但暂不能安全区分新的独立提交。当前范围保持保护，原意图禁止换键补发。</p>
+            <p v-else>结果尚未确认，请先核查历史。空页不证明未提交；无法确认运行期或提交结果时不得重发。</p>
             <div class="button-row"><button :disabled="store.busy.messages || store.busy.sessions || !!store.errors[pendingReadChannel]" @click="store.checkPendingHistory()">先核查{{ store.pending.kind === 'question' ? '问答' : '会话' }}历史</button><button @click="dismissPending">结束本次恢复</button></div>
-            <p class="small muted">现有接口无法独立核实运行实例和原请求未提交，当前禁止重发。历史空页不是未提交证明。</p>
+            <p v-if="store.pendingWriteState !== 'rejected'" class="small muted">现有接口无法独立核实运行实例和原请求未提交，当前禁止重发。历史空页不是未提交证明。</p>
             <LoadingState v-if="store.pending.kind === 'session' && store.busy.sessions" label="正在核查会话历史…" />
             <ErrorPanel v-else-if="store.pending.kind === 'session' && store.errors.sessions" :error="store.errors.sessions"><ReadRetryButton channel="sessions" /></ErrorPanel>
             <section v-if="store.pending.kind === 'session' && store.pending.historyChecked && !store.busy.sessions && !store.errors.sessions" aria-label="已核查的会话">
