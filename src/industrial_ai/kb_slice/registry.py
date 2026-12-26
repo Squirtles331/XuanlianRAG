@@ -14,6 +14,7 @@ from pydantic import AwareDatetime, Field, SecretStr, StrictBool, StrictInt, Val
 
 from industrial_ai.kb_slice.errors import SliceError
 from industrial_ai.kb_slice.models import DataModel
+from industrial_ai.kb_slice.private_registry import read_private_registry
 
 UUID_PATTERN = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z")
 AUDIENCE = "kb-python"
@@ -95,8 +96,7 @@ def load_registry(path: Path) -> Registry:
     目的：支持及时撤权；约束：最多一兆字节且无重复登记；边界：任何读取失败关闭授权。
     """
     try:
-        with path.open("rb") as stream:
-            raw = stream.read(1_048_577)
+        raw = read_private_registry(path)
         if len(raw) > 1_048_576:
             raise ValueError("oversized registry")
         data = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_object)

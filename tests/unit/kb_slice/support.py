@@ -12,6 +12,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from tests.unit.kb_slice.private_support import protect_private
 
 from industrial_ai.bootstrap.app import create_app
 from industrial_ai.bootstrap.settings import Environment, Settings
@@ -32,6 +33,7 @@ class Harness:
     """
 
     def __init__(self, directory: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        protect_private(directory)
         now = datetime.now(UTC)
         self.registry_path = directory / "delegation.json"
         self.corpus_path = directory / "corpus.json"
