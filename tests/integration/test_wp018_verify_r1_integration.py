@@ -1,6 +1,6 @@
-"""DS-0053 STEP-036 WP-018 R2 复验（沿用 R1 断言）（INTEGRATION 补充断言）。
+"""DS-0058 STEP-036 WP-018 R3 终验（沿用 R1/R2 断言）（INTEGRATION 补充断言）。
 
-A16 独立编写，在真实 PostgreSQL（独占 ds0053_wp018，0006 head）上复验
+A16 独立编写，在真实 PostgreSQL（独占 ds0058_wp018，0006 head）上复验
 R1-03 PG I/O/DataError 类型化、R1-02 schema_digest 落库绑定、R1-04
 config_schema 租户隔离（含列/索引）、R1-05 ID-only 租户作用域、R1-06
 PG 默认时钟拒绝 now 覆盖、R1-09 PG 空 agent_key 类型化错误。
@@ -43,7 +43,7 @@ pytestmark = pytest.mark.integration
 
 PG_URL = os.environ.get(
     "INDUSTRIAL_TEST_PG_URL",
-    "postgresql+psycopg://postgres@localhost:5432/ds0053_wp018",
+    "postgresql+psycopg://postgres@localhost:5432/ds0058_wp018",
 )
 NOW = VERIFY_NOW
 
@@ -100,7 +100,7 @@ def test_tc018_integration_1_r1_pg_operational_error_maps_to_retryable_typed() -
     correlation_id 透传、__cause__ 保留原始 OperationalError。
     """
     tenant = make_tenant()
-    absent = f"a16_ds0053_absent_{uuid4().hex[:10]}"
+    absent = f"a16_ds0058_absent_{uuid4().hex[:10]}"
     bad_engine = sa.create_engine(
         f"postgresql+psycopg://postgres@localhost:5432/{absent}", pool_pre_ping=True
     )
