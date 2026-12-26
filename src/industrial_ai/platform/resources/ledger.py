@@ -665,14 +665,21 @@ class PgBudgetService:
         worst_output_tokens: int,
         call_count: int = 1,
         parent_reservation_id: UUID | None = None,
+        *,
+        price_revision: int | None = None,
     ) -> BudgetReservation:
         """原子预占并写入逐预留权威行；父预留存在时从父划拨（DEF-002 持久化）。
 
-        参数与 BudgetService.reserve 一致。 异常: DomainError(PRICE_UNKNOWN/
-        QUOTA_EXCEEDED)。
+        参数与 BudgetService.reserve 一致；price_revision 给定则按画像钉住的
+        版本计价并记录预留行（D-034-02，与响应/回执同口径），None 维持
+        current() 语义。 异常: DomainError(PRICE_UNKNOWN/QUOTA_EXCEEDED)。
         """
-        worst_cost = self._prices.cost_of(
-            model_profile_id, worst_input_tokens, worst_output_tokens
+        # D-034-02：预占必须与画像声明的 price_revision 同口径；治理端口传入
+        # 钉住版本时不得用 current() 最新版顶替（否则预留行版本/金额与回执不一致）。
+        if price_revision is None:
+            price_revision = self._prices.current(model_profile_id).revision
+        worst_cost = self._prices.cost_of_revision(
+            model_profile_id, price_revision, worst_input_tokens, worst_output_tokens
         )
         with self._lock:
             parent = (
@@ -712,7 +719,7 @@ class PgBudgetService:
                 reserved=worst_cost,
                 worst_case_tokens=worst_input_tokens + worst_output_tokens,
                 call_count=call_count,
-                price_revision=self._prices.current(model_profile_id).revision,
+                price_revision=price_revision,
                 created_at=self._clock.now(),
             )
             # 单事务：父划拨/根预占 + 逐预留 INSERT 同事务提交（BLK-M02-002）。

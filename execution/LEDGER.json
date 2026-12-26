@@ -262,16 +262,21 @@
       "notes": "WP-016 验证：合并树复验 + F6-DS0026-01 整改闭环（迁移 0005 budget_attempt），A04 验收 AC-20261225-DS027 PASS；TC-016-MODEL-1 BLOCKED(IN02)"
     },
     "STEP-033": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/step-033-wp-017-implementation.md",
+        "evidence/step-034-wp-017-verification-r1.md"
+      ],
+      "commit": "08a4bbf",
+      "notes": "WP-017 实施：第 1 轮整改 D-034-01/02 闭环 + A04 独立验收 AC-20261226-DS040 PASS（工程轨）；TC-017-MODEL-1 BLOCKED(IN02)"
     },
     "STEP-034": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/step-034-wp-017-verification-r1.md"
+      ],
+      "commit": "08a4bbf",
+      "notes": "WP-017 验证：首轮 2 条失败断言原样转绿（D-034-01/02），A04 独立验收 AC-20261226-DS040 PASS（工程轨）；TC-017-MODEL-1 BLOCKED(IN02)"
     },
     "STEP-035": {
       "state": "NOT_STARTED",
@@ -1401,30 +1406,38 @@
       "defect_refs": []
     },
     "TC-017-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-034-wp-017-verification-r1.md"
+      ],
+      "commit": "08a4bbf",
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-017-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-034-wp-017-verification-r1.md"
+      ],
+      "commit": "08a4bbf",
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-017-MODEL-1": {
-      "state": "NOT_RUN",
-      "evidence": [],
+      "state": "BLOCKED",
+      "evidence": [
+        "evidence/step-034-wp-017-verification-r1.md"
+      ],
       "commit": null,
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-017-INTEGRATION-2": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-034-wp-017-verification-r1.md"
+      ],
+      "commit": "08a4bbf",
       "manifest_digest": null,
       "defect_refs": []
     },
@@ -2956,16 +2969,20 @@
       "defect_refs": []
     },
     "M03-FUNC": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-034-wp-017-verification-r1.md"
+      ],
+      "commit": "08a4bbf",
       "manifest_digest": null,
       "defect_refs": []
     },
     "M03-EDGE": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/step-034-wp-017-verification-r1.md"
+      ],
+      "commit": "08a4bbf",
       "manifest_digest": null,
       "defect_refs": []
     },

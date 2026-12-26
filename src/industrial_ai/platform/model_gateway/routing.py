@@ -6,8 +6,8 @@
 回退链规则（M03-R01，逐条落实）：
 - LLM/Judge/VLM/OCR：同能力 + 同授权等级（data_level_ceiling 相同）的
   provider 之间显式回退（fallback_refs 优先，其次同等级同能力画像）；
-- Embedding：仅同已验证向量空间（embedding_space 与维度一致）可回退，
-  跨空间绝不隐式替换（不在 WP-016 生成新 generation）；
+- Embedding：仅同已验证向量空间（space + dimensions + metric 三者一致）可
+  回退，跨空间/跨维度/跨度量绝不隐式替换（新 generation 由上层处理）；
 - Reranker：同能力画像按优先级回退（RRF 降级属 WP-017 范围）；
 - 任何回退不携带已产出内容跨模型拼接（有输出后禁止换模型，见网关层）。
 """
@@ -193,12 +193,17 @@ class RoutePolicy:
         if candidate.kind != primary.kind:
             return False
         if primary.kind == ModelKind.EMBEDDING:
-            # Embedding 仅同已验证向量空间（空间 + 维度一致）可回退，
-            # 跨空间绝不隐式替换（防向量空间污染）。
+            # Embedding 仅同已验证向量空间（空间 + 维度 + 度量一致）可回退，
+            # 跨空间绝不隐式替换（防向量空间污染）；元数据不完整视为未验证，
+            # 不进入任何回退链（调用前还会再拒绝，发送前 fail-closed）。
+            primary_meta = primary.embedding_space_meta()
+            candidate_meta = candidate.embedding_space_meta()
+            if primary_meta is None or candidate_meta is None:
+                return False
             return (
-                primary.embedding_space is not None
-                and candidate.embedding_space == primary.embedding_space
-                and candidate.embedding_dimensions == primary.embedding_dimensions
+                candidate_meta.space == primary_meta.space
+                and candidate_meta.dimensions == primary_meta.dimensions
+                and candidate_meta.metric == primary_meta.metric
             )
         # 非 Embedding：同授权等级（数据分级上限相同）方可回退。
         return candidate.data_level_ceiling == primary.data_level_ceiling

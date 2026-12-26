@@ -23,9 +23,10 @@
 import json
 import math
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from datetime import UTC, datetime
-from typing import Any
+from decimal import Decimal
+from typing import Any, TypeVar
 from uuid import UUID
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode, ErrorDetail
@@ -35,15 +36,23 @@ from industrial_ai.platform.model_gateway.adapter import (
 )
 from industrial_ai.platform.model_gateway.contracts import (
     AttemptRecord,
+    CapabilityModelResponse,
     GatewayError,
     ModelKind,
     ModelProfile,
     ModelRequest,
     ModelResponse,
     ProviderAdapter,
+    RerankCandidate,
+    RerankOutcome,
     StreamEvent,
 )
 from industrial_ai.platform.model_gateway.egress_control import OutboundGuard
+from industrial_ai.platform.model_gateway.embedding_rerank import (
+    EmbeddingApiAdapter,
+    RerankerApiAdapter,
+    build_capability_payload,
+)
 from industrial_ai.platform.model_gateway.endpoints import (
     ProviderCatalog,
     ResolvedProvider,
@@ -59,6 +68,22 @@ from industrial_ai.platform.security.contracts import DataLevel
 # 回退链可继续尝试的错误分类：仅限明确的瞬时性失败（限流/服务端不可用）。
 # 权限/配额/预算/参数/schema 错误不回退（换画像不改变结果，徒耗预算）。
 FALLBACK_ELIGIBLE = frozenset({ErrorCode.RATE_LIMIT, ErrorCode.PROVIDER_UNAVAILABLE})
+
+# Reranker 失败可受控降级为既有 RRF 融合分的失败分类（WP-017）。
+# 治理拒绝（EGRESS_DENIED/PRICE_UNKNOWN/QUOTA_EXCEEDED/…）不在此列：不能被
+# 伪装成「重排降级」而掩盖安全/预算失败；关键业务 rerank_required=True 时
+# 任何失败都直接阻塞，不产生降级成功。
+RERANK_DEGRADATION_ELIGIBLE = frozenset(
+    {
+        ErrorCode.PROVIDER_AUTH,
+        ErrorCode.PROVIDER_UNAVAILABLE,
+        ErrorCode.RATE_LIMIT,
+        ErrorCode.MODEL_SCHEMA_INVALID,
+    }
+)
+
+# 响应子类透传（_record_cost 不改变调用方拿到的具体响应类型）。
+_ResponseT = TypeVar("_ResponseT", bound=ModelResponse)
 
 # 需要 messages 载荷的能力（chat 协议族）。
 _CHAT_KINDS = frozenset(
@@ -352,7 +377,7 @@ class ModelGateway:
         self,
         request: ModelRequest,
         should_cancel: Callable[[], bool] | None = None,
-    ) -> ModelResponse:
+    ) -> CapabilityModelResponse:
         """执行一次受治理的模型调用（路由→治理→调用→校验→结算）。
 
         参数:
@@ -379,15 +404,54 @@ class ModelGateway:
         last_error: DomainError | None = None
         for index, profile in enumerate(chain):
             if index > 0:
+                # WP-017 纵深防御：路由策略之外在网关再次核对 Embedding 回退
+                # 必须同已验证向量空间（space/dimensions/metric 三者一致），
+                # 防止自定义 RoutePolicy 或画像错配导致跨空间隐式替换。
+                if request.kind == ModelKind.EMBEDDING:
+                    primary_meta = chain[0].embedding_space_meta()
+                    current_meta = profile.embedding_space_meta()
+                    if (
+                        primary_meta is None
+                        or current_meta is None
+                        or (
+                            primary_meta.space,
+                            primary_meta.dimensions,
+                            primary_meta.metric,
+                        )
+                        != (
+                            current_meta.space,
+                            current_meta.dimensions,
+                            current_meta.metric,
+                        )
+                    ):
+                        raise GatewayError(
+                            ErrorCode.EMBED_SPACE_MISMATCH,
+                            "跨向量空间回退被拒绝（不得隐式替换）",
+                            request.request_id,
+                            details=[
+                                ErrorDetail(
+                                    type="cross_space_fallback",
+                                    message="space/dimensions/metric mismatch",
+                                )
+                            ],
+                            retryable=False,
+                        )
                 # 回退发生即审计（可追溯；非流式路径无已产出内容，允许回退）。
+                fallback_details: dict[str, Any] = {
+                    "from": str(chain[index - 1].profile_id),
+                    "error": last_error.code.value if last_error else "unknown",
+                }
+                if request.kind == ModelKind.EMBEDDING:
+                    space_meta = profile.embedding_space_meta()
+                    if space_meta is not None:
+                        fallback_details["vector_space"] = space_meta.model_dump(
+                            mode="json"
+                        )
                 self._policy.audit(
                     "model_gateway.fallback",
                     True,
                     f"回退到画像 {profile.profile_id}",
-                    details={
-                        "from": str(chain[index - 1].profile_id),
-                        "error": last_error.code.value if last_error else "unknown",
-                    },
+                    details=fallback_details,
                     request=request,
                 )
             try:
@@ -453,7 +517,7 @@ class ModelGateway:
         profile: ModelProfile,
         resolved: ResolvedProvider,
         should_cancel: Callable[[], bool] | None = None,
-    ) -> ModelResponse:
+    ) -> CapabilityModelResponse:
         """单画像执行：边界校验→治理前置→预占→调用→校验→结算/释放。
 
         参数:
@@ -474,12 +538,18 @@ class ModelGateway:
         # 治理前置失败同样审计（拒绝路径可追溯，不只覆盖调用失败）。
         started = self._clock()
         reservation = None
+        # D-034-01：仅当本画像 quota_acquire 成功占用槽位后才允许释放。
+        # quota_acquire 抛 QUOTA_EXCEEDED（并发已满/限流拒入）时未占用任何
+        # 槽位，若 finally 仍无条件 release 会误减外层在途调用的占用计数，
+        # 令后续并发调用绕过上限；因此用显式成功标记保证占用/释放严格对称。
+        quota_acquired = False
         try:
             self._validate_request(request, profile, resolved)
             self._policy.check_egress(request, profile)
             self._policy.check_budget(request, profile)
             reservation = self._policy.reserve(request, profile)
             self._policy.quota_acquire(request, profile)
+            quota_acquired = True
             payload = self._build_payload(request, profile)
 
             def on_attempt(attempt_no: int, outcome: str) -> None:
@@ -507,7 +577,11 @@ class ModelGateway:
             # 4. 实际用量结算（幂等回执），随后审计放行。
             self._policy.settle(request, profile, reservation, response)
             self._policy.audit(
-                "model_gateway.invoke", True, "调用成功并结算", request=request
+                "model_gateway.invoke",
+                True,
+                "调用成功并结算",
+                details=self._success_audit_details(profile, response),
+                request=request,
             )
             return response
         except DomainError as exc:
@@ -527,8 +601,224 @@ class ModelGateway:
             )
             raise
         finally:
-            # 配额释放与占用严格对称（未占用时释放无副作用）。
-            self._policy.quota_release(request, profile)
+            # 配额释放与占用严格对称：只有本画像 acquire 成功才 release；
+            # acquire 被拒（QUOTA_EXCEEDED/RATE_LIMIT）时不得触碰外层槽位。
+            if quota_acquired:
+                self._policy.quota_release(request, profile)
+
+    def rerank_with_degradation(
+        self,
+        request: ModelRequest,
+        *,
+        rrf_scores: Sequence[float] | None = None,
+        rerank_required: bool = True,
+        should_cancel: Callable[[], bool] | None = None,
+    ) -> RerankOutcome:
+        """执行外部重排并在允许时按既有 RRF 融合分受控降级（WP-017）。
+
+        冻结契约 05：Rerank 失败允许基于既有 RRF 降级并保留来源、降级记录；
+        关键业务需要 rerank 时阻塞。本方法不把 RRF 融合分当作重排分数：
+        降级结果 ``degraded=True``、``source="rrf"``、每个候选
+        ``score_source="rrf"``，并写 ``model_gateway.rerank_degraded`` 审计。
+        ``rerank_required=True``（缺省，保守）时任何失败都上抛（阻塞）并写
+        ``model_gateway.rerank_blocked`` 审计；治理拒绝永不被降级掩盖。
+
+        参数:
+            request: RERANKER 模型请求（query/documents/top_n）。
+            rrf_scores: 既有 RRF 融合分（按请求 documents 顺序一一对应）；
+                仅在允许降级且外部重排失败时使用；必须为与 documents 等长
+                的有限数值序列。
+            rerank_required: 业务是否关键依赖重排（True=失败阻塞）。
+            should_cancel: 取消探针。
+
+        返回:
+            RerankOutcome: 成功（source=reranker）或受控降级（source=rrf）。
+
+        异常:
+            GatewayError: 请求非法/RRF 降级分非法/关键重排失败（阻塞）/
+                治理拒绝/无既有 RRF 结果可降级。
+        """
+        if request.kind != ModelKind.RERANKER:
+            raise GatewayError(
+                ErrorCode.PROVIDER_UNAVAILABLE,
+                "仅 Reranker 请求可调用重排降级接口",
+                request.request_id,
+                details=[ErrorDetail(type="invalid_request", message="kind")],
+                retryable=False,
+            )
+        # 发送前请求形态预校验：防止「请求本身非法」被误判为外部重排失败
+        # 而落到 RRF 降级产生假成功（非法输入绝不降级成功）。
+        chain, _reason = self._route.route(request)
+        if request.kind == ModelKind.RERANKER and chain:
+            RerankerApiAdapter().validate_request(
+                request.payload, chain[0], request.request_id
+            )
+        try:
+            response = self.invoke(request, should_cancel=should_cancel)
+        except DomainError as exc:
+            if rerank_required:
+                self._policy.audit(
+                    "model_gateway.rerank_blocked",
+                    False,
+                    f"关键业务需要重排，重排失败阻塞: {exc.code.value}",
+                    details={
+                        "error": exc.code.value,
+                        "rerank_required": True,
+                        "source": "none",
+                    },
+                    request=request,
+                )
+                raise
+            if rrf_scores is None or exc.code not in RERANK_DEGRADATION_ELIGIBLE:
+                # 无既有 RRF 结果可降级，或失败属治理/预算拒绝：不得降级掩盖。
+                self._policy.audit(
+                    "model_gateway.rerank_blocked",
+                    False,
+                    f"重排失败且不可降级: {exc.code.value}",
+                    details={
+                        "error": exc.code.value,
+                        "rerank_required": False,
+                        "source": "none",
+                    },
+                    request=request,
+                )
+                raise
+            candidates = self._rrf_degradation_candidates(request, rrf_scores)
+            self._policy.audit(
+                "model_gateway.rerank_degraded",
+                True,
+                "重排失败，基于既有 RRF 融合分降级（source=rrf，非重排分数）",
+                details={
+                    "error": exc.code.value,
+                    "source": "rrf",
+                    "score_source": "rrf",
+                    "candidate_count": len(candidates),
+                    "rerank_required": False,
+                },
+                request=request,
+            )
+            return RerankOutcome(
+                candidates=tuple(candidates),
+                degraded=True,
+                rerank_required=False,
+                source="rrf",
+                degradation_reason=exc.code.value,
+                error_code=exc.code.value,
+            )
+        if (
+            response.rerank_indices is None
+            or response.scores is None
+            or len(response.rerank_indices) != len(response.scores)
+        ):
+            raise GatewayError(
+                ErrorCode.MODEL_SCHEMA_INVALID,
+                "重排响应缺少已验证索引/分数",
+                request.request_id,
+                details=[ErrorDetail(type="rerank_result", message="missing")],
+                retryable=False,
+            )
+        ranked_candidates = tuple(
+            RerankCandidate(index=idx, score=float(score), score_source="reranker")
+            for idx, score in zip(
+                response.rerank_indices, response.scores, strict=True
+            )
+        )
+        return RerankOutcome(
+            response=response,
+            candidates=ranked_candidates,
+            degraded=False,
+            rerank_required=rerank_required,
+            source="reranker",
+        )
+
+    def _rrf_degradation_candidates(
+        self, request: ModelRequest, rrf_scores: Sequence[float]
+    ) -> list[RerankCandidate]:
+        """校验既有 RRF 融合分并构造降级候选（来源显式标记 rrf）。
+
+        参数:
+            request: RERANKER 请求（documents 为计数依据）。
+            rrf_scores: 既有 RRF 融合分序列。
+
+        返回:
+            list[RerankCandidate]: index=文档位置、score=既有 RRF 分、
+                score_source="rrf" 的候选（保留既有顺序）。
+
+        异常:
+            GatewayError: MODEL_SCHEMA_INVALID——数量不符或非有限数值。
+        """
+        documents = request.payload.get("documents")
+        doc_count = len(documents) if isinstance(documents, list) else 0
+        try:
+            values = list(rrf_scores)
+        except TypeError as exc:
+            raise GatewayError(
+                ErrorCode.MODEL_SCHEMA_INVALID,
+                "RRF 降级分必须为数值序列",
+                request.request_id,
+                details=[ErrorDetail(type="rrf_scores", message="type")],
+                retryable=False,
+            ) from exc
+        if len(values) != doc_count or doc_count == 0:
+            raise GatewayError(
+                ErrorCode.MODEL_SCHEMA_INVALID,
+                "RRF 降级分数量与 documents 不一致",
+                request.request_id,
+                details=[
+                    ErrorDetail(
+                        type="rrf_scores",
+                        message=f"expected={doc_count} actual={len(values)}",
+                    )
+                ],
+                retryable=False,
+            )
+        candidates: list[RerankCandidate] = []
+        for index, score in enumerate(values):
+            if (
+                isinstance(score, bool)
+                or not isinstance(score, (int, float))
+                or not math.isfinite(float(score))
+            ):
+                raise GatewayError(
+                    ErrorCode.MODEL_SCHEMA_INVALID,
+                    "RRF 降级分非法（必须为有限数值）",
+                    request.request_id,
+                    details=[ErrorDetail(type="rrf_scores", message="not_finite_number")],
+                    retryable=False,
+                )
+            candidates.append(
+                RerankCandidate(
+                    index=index, score=float(score), score_source="rrf"
+                )
+            )
+        return candidates
+
+    def _success_audit_details(
+        self, profile: ModelProfile, response: ModelResponse
+    ) -> dict[str, Any]:
+        """构造成功调用的最小脱敏审计元数据（无原文/secret）。
+
+        参数:
+            profile: 成交画像。
+            response: 规范化响应。
+
+        返回:
+            dict: 计费口径/用量来源/向量空间 meta/重排结果计数等最小元数据。
+        """
+        details: dict[str, Any] = {
+            "price_revision": getattr(response, "price_revision", None)
+            or profile.price_revision,
+            "usage_source": getattr(response, "usage_source", "provider"),
+            "input_tokens": response.input_tokens,
+            "output_tokens": response.output_tokens,
+        }
+        embedding_space = getattr(response, "embedding_space", None)
+        if embedding_space is not None:
+            details["vector_space"] = embedding_space.model_dump(mode="json")
+        rerank_indices = getattr(response, "rerank_indices", None)
+        if rerank_indices is not None:
+            details["rerank_result_count"] = len(rerank_indices)
+        return details
 
     def _validate_request(
         self,
@@ -600,6 +890,10 @@ class ModelGateway:
                 request.request_id,
                 retryable=False,
             )
+        # WP-017：价格版本按画像声明的 price_revision 精确校验（发送前
+        # fail-closed：未知/过期/错配 → PRICE_UNKNOWN，零外发/零预留）。
+        # 不依赖治理端口是否已做预算校验，纵深防御价格未知不可假 0。
+        self._prices.revision(profile.profile_id, profile.price_revision)
         # chat 协议族：messages 必须存在；输入/输出边界发送前拒绝。
         if request.kind in _CHAT_KINDS:
             messages = payload.get("messages")
@@ -630,13 +924,47 @@ class ModelGateway:
                     request.request_id,
                     retryable=False,
                 )
-        # Embedding：批量发送前拒绝超限。
+        # WP-017 Embedding：向量空间 meta 必须完整（space/dimensions/metric），
+        # 请求输入形态/批量上限/dimensions 参数发送前校验；token 窗口保守上界。
         if request.kind == ModelKind.EMBEDDING:
-            inputs = payload.get("input")
-            if isinstance(inputs, list) and len(inputs) > profile.effective_batch_limit:
+            meta = profile.embedding_space_meta()
+            if meta is None:
+                raise GatewayError(
+                    ErrorCode.EMBED_SPACE_MISMATCH,
+                    "Embedding 画像缺少已验证向量空间元数据（space/dimensions/metric）",
+                    request.request_id,
+                    details=[
+                        ErrorDetail(
+                            type="embedding_meta_incomplete",
+                            message="space/dimensions/metric",
+                        )
+                    ],
+                    retryable=False,
+                )
+            EmbeddingApiAdapter().validate_request(
+                payload, profile, request.request_id
+            )
+            estimate = self._estimate_input_tokens({"input": payload.get("input")})
+            if estimate > profile.effective_max_input():
                 raise GatewayError(
                     ErrorCode.DOC_LIMIT,
-                    "Embedding 批量超上限",
+                    "Embedding 输入超模型窗口限制",
+                    request.request_id,
+                    retryable=False,
+                )
+        # WP-017 Reranker：query/documents/top_n 形态与批量上限发送前校验；
+        # 输入 token 保守上界（query + documents）不得超画像窗口。
+        elif request.kind == ModelKind.RERANKER:
+            RerankerApiAdapter().validate_request(
+                payload, profile, request.request_id
+            )
+            estimate = self._estimate_input_tokens(
+                {"query": payload.get("query"), "documents": payload.get("documents")}
+            )
+            if estimate > profile.effective_max_input():
+                raise GatewayError(
+                    ErrorCode.DOC_LIMIT,
+                    "Reranker 输入超模型窗口限制",
                     request.request_id,
                     retryable=False,
                 )
@@ -680,7 +1008,7 @@ class ModelGateway:
     def _build_payload(
         self, request: ModelRequest, profile: ModelProfile
     ) -> dict[str, Any]:
-        """构造 OpenAI 兼容载荷（注入 model 名；Embedding 强制批量上限）。
+        """按能力适配器构造外部请求载荷（注入画像 model，白名单参数）。
 
         参数:
             request: 模型请求。
@@ -688,33 +1016,19 @@ class ModelGateway:
 
         返回:
             dict: 发送载荷（不含端点/密钥）。
-
-        异常:
-            GatewayError: DOC_LIMIT——Embedding 批量超上限。
         """
-        payload = dict(request.payload)
-        # F1：model 字段强制由画像注入（禁止 setdefault 允许覆盖；载荷同名
-        # 字段已在 _validate_request/ModelRequest 构造期拒绝，此处直接覆盖
-        # 为画像值作为纵深防御——计费口径永远与画像 price_revision 一致）。
-        payload["model"] = profile.external_model_id or profile.model
-        if request.kind == ModelKind.EMBEDDING:
-            inputs = payload.get("input")
-            if isinstance(inputs, list) and len(inputs) > profile.effective_batch_limit:
-                raise GatewayError(
-                    ErrorCode.DOC_LIMIT,
-                    "Embedding 批量超上限",
-                    request.request_id,
-                    retryable=False,
-                )
-        return payload
+        # F1 保持：model 字段强制由画像注入（禁止 setdefault 允许覆盖）；WP-017
+        # 对 Embedding/Reranker 走能力适配器的参数白名单与载荷形状整形，
+        # chat 族保持原样并注入 model。发送前校验已在 _validate_request 完成。
+        return build_capability_payload(profile, dict(request.payload))
 
     def _normalize(
         self,
         request: ModelRequest,
         profile: ModelProfile,
         raw: dict[str, Any],
-    ) -> ModelResponse:
-        """规范化响应并执行能力级校验（结构化/向量维度/重排索引）。
+    ) -> CapabilityModelResponse:
+        """规范化响应并执行能力级校验（结构化/向量空间/维度/重排索引）。
 
         参数:
             request: 模型请求。
@@ -727,24 +1041,61 @@ class ModelGateway:
         异常:
             GatewayError: MODEL_SCHEMA_INVALID/EMBED_SPACE_MISMATCH（可诊断）。
         """
-        usage = raw.get("usage") or {}
+        if not isinstance(raw, dict):
+            raise GatewayError(
+                ErrorCode.MODEL_SCHEMA_INVALID,
+                "提供商响应必须为 JSON 对象",
+                request.request_id,
+                details=[ErrorDetail(type="malformed_response", message="not_object")],
+                retryable=False,
+            )
+        vectors: list[list[float]] | None = None
+        space_meta: Any = None
+        rerank_indices: list[int] | None = None
+        rerank_scores: list[float] | None = None
+        batch_size: int | None = None
+        if request.kind == ModelKind.EMBEDDING:
+            # WP-017：条数/维度/有限值/原顺序恢复由 Embedding 适配器逐项校验。
+            expected = EmbeddingApiAdapter().validate_request(
+                request.payload, profile, request.request_id
+            )
+            vectors, space_meta = EmbeddingApiAdapter().validate_response(
+                raw, profile, expected, request.request_id
+            )
+            batch_size = expected
+        elif request.kind == ModelKind.RERANKER:
+            # WP-017：重排索引唯一/范围/数量/有限分数逐项校验（拒绝假分数）。
+            document_count, top_n = RerankerApiAdapter().validate_request(
+                request.payload, profile, request.request_id
+            )
+            rerank_indices, rerank_scores = RerankerApiAdapter().validate_response(
+                raw, document_count, top_n, request.request_id
+            )
+            batch_size = document_count
+        input_tokens, output_tokens, usage_source = self._extract_usage(
+            request, profile, raw
+        )
+        raw_model = raw.get("model")
         fields: dict[str, Any] = {
             "request_id": request.request_id,
             "profile_id": profile.profile_id,
-            "model": str(raw.get("model", profile.model)),
-            "input_tokens": int(usage.get("prompt_tokens") or 0),
-            "output_tokens": int(usage.get("completion_tokens") or 0),
+            "model": str(raw_model) if raw_model is not None else profile.model,
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
             "finished_at": self._now(),
             "provider_request_id": (
                 str(raw["id"]) if raw.get("id") is not None else None
             ),
+            "usage_source": usage_source,
+            "price_revision": profile.price_revision,
         }
-        choices = raw.get("choices") or []
+        choices = raw.get("choices")
         content: str | None = None
         finish_reason: str | None = None
-        if choices:
-            message = choices[0].get("message") or {}
-            content = message.get("content")
+        if isinstance(choices, list) and choices and isinstance(choices[0], dict):
+            message = choices[0].get("message")
+            if isinstance(message, dict):
+                content = message.get("content")
             finish_reason = choices[0].get("finish_reason")
         if request.kind in _CHAT_KINDS and content is None and request.json_schema is None:
             # 空响应可诊断失败，不产生假成功。
@@ -763,82 +1114,72 @@ class ModelGateway:
         fields["content"] = content
         fields["finish_reason"] = finish_reason
         if request.kind == ModelKind.EMBEDDING:
-            # 向量条数/维度/有限值逐项校验（不隐式替换、不可跨空间）。
-            data = raw.get("data") or []
-            vectors = [d.get("embedding") for d in data]
-            inputs = request.payload.get("input")
-            expected = len(inputs) if isinstance(inputs, list) else 1
-            if len(vectors) != expected:
-                raise GatewayError(
-                    ErrorCode.EMBED_SPACE_MISMATCH,
-                    "向量条数与输入不一致",
-                    request.request_id,
-                    retryable=False,
-                )
-            for vector in vectors:
-                if not isinstance(vector, list) or (
-                    profile.embedding_dimensions is not None
-                    and len(vector) != profile.embedding_dimensions
-                ):
-                    raise GatewayError(
-                        ErrorCode.EMBED_SPACE_MISMATCH,
-                        "向量维度与画像不一致",
-                        request.request_id,
-                        retryable=False,
-                    )
-                if not all(
-                    isinstance(item, (int, float)) and math.isfinite(item)
-                    for item in vector
-                ):
-                    raise GatewayError(
-                        ErrorCode.EMBED_SPACE_MISMATCH,
-                        "向量含非有限值",
-                        request.request_id,
-                        retryable=False,
-                    )
             fields["vectors"] = vectors
+            fields["embedding_space"] = space_meta
+            fields["batch_size"] = batch_size
         if request.kind == ModelKind.RERANKER:
-            # 重排索引唯一且范围合法（越界/重复可诊断拒绝）。
-            results = raw.get("results") or []
-            if not results:
-                raise GatewayError(
-                    ErrorCode.MODEL_SCHEMA_INVALID,
-                    "重排结果缺失",
-                    request.request_id,
-                    retryable=False,
-                )
-            documents = request.payload.get("documents")
-            doc_count = len(documents) if isinstance(documents, list) else 0
-            indices: list[int] = []
-            for result in results:
-                index = result.get("index")
-                score = result.get("score")
-                if not isinstance(index, int) or index < 0 or (
-                    doc_count and index >= doc_count
-                ):
-                    raise GatewayError(
-                        ErrorCode.MODEL_SCHEMA_INVALID,
-                        "重排索引越界",
-                        request.request_id,
-                        retryable=False,
-                    )
-                if not isinstance(score, (int, float)) or not math.isfinite(score):
-                    raise GatewayError(
-                        ErrorCode.MODEL_SCHEMA_INVALID,
-                        "重排分数非法",
-                        request.request_id,
-                        retryable=False,
-                    )
-                indices.append(index)
-            if len(set(indices)) != len(indices):
-                raise GatewayError(
-                    ErrorCode.MODEL_SCHEMA_INVALID,
-                    "重排索引重复",
-                    request.request_id,
-                    retryable=False,
-                )
-            fields["scores"] = [float(result.get("score", 0.0)) for result in results]
-        return ModelResponse(**fields)
+            fields["scores"] = rerank_scores
+            fields["rerank_indices"] = rerank_indices
+            fields["batch_size"] = batch_size
+        # WP-017：用基类兼容的扩展响应承载向量空间元数据/重排索引/价格
+        # revision/usage_source（ModelResponse 基类冻结字段集不变）。
+        return CapabilityModelResponse(**fields)
+
+    @staticmethod
+    def _token_count(value: Any) -> int | None:
+        """读取正整数 token 计数值（bool/非整数/<=0 视为不可用）。
+
+        参数:
+            value: 提供商 usage 字段值。
+
+        返回:
+            int | None: 合法正整数；否则 None（调用方按缺失处理）。
+        """
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            return None
+        return value
+
+    def _extract_usage(
+        self,
+        request: ModelRequest,
+        profile: ModelProfile,
+        raw: dict[str, Any],
+    ) -> tuple[int, int, str]:
+        """提取 usage 并标注来源（provider/estimated），未知不得假 0。
+
+        Embedding/Reranker 的计费用 token 若提供商未返回（或返回 0/非法），
+        按请求载荷的保守上界估算 token（usage_source=estimated），成本按该
+        上界结算——绝不把未知计费记为 0。chat 族保持既有 prompt/completion
+        口径（0 为合法缺省）。
+
+        参数:
+            request: 模型请求。
+            profile: 当前画像（保留参数，供后续 token_count_method 扩展）。
+            raw: 提供商响应 JSON。
+
+        返回:
+            tuple[int, int, str]: (input_tokens, output_tokens, usage_source)。
+        """
+        usage = raw.get("usage")
+        usage_dict = usage if isinstance(usage, dict) else {}
+        if request.kind in (ModelKind.EMBEDDING, ModelKind.RERANKER):
+            for key in ("prompt_tokens", "input_tokens", "total_tokens"):
+                value = self._token_count(usage_dict.get(key))
+                if value is not None:
+                    return value, 0, "provider"
+            # 无可用提供商 usage：保守上界估算（Embedding 按 input；Rerank 按
+            # query+documents，计费口径与画像 token_count_method 对齐）。
+            if request.kind == ModelKind.EMBEDDING:
+                basis: dict[str, Any] = {"input": request.payload.get("input")}
+            else:
+                basis = {
+                    "query": request.payload.get("query"),
+                    "documents": request.payload.get("documents"),
+                }
+            return max(1, self._estimate_input_tokens(basis)), 0, "estimated"
+        prompt = self._token_count(usage_dict.get("prompt_tokens"))
+        completion = self._token_count(usage_dict.get("completion_tokens"))
+        return prompt or 0, completion or 0, "provider"
 
     def _parse_structured(
         self, request: ModelRequest, content: str | None
@@ -921,9 +1262,9 @@ class ModelGateway:
         self,
         request: ModelRequest,
         profile: ModelProfile,
-        response: ModelResponse,
-    ) -> ModelResponse:
-        """按价格版本记录成本（供 M02 结算与审计参考）。
+        response: _ResponseT,
+    ) -> _ResponseT:
+        """按画像声明的 price_revision 精确记录成本（Decimal + 币种）。
 
         参数:
             request: 模型请求。
@@ -931,13 +1272,23 @@ class ModelGateway:
             response: 规范化响应。
 
         返回:
-            ModelResponse: 含成本（金额字符串 + 币种）的响应副本。
+            ModelResponse: 含成本（金额字符串 + 币种 + price_revision）副本。
+
+        异常:
+            DomainError: PRICE_UNKNOWN——价格版本未知/已过期（不伪造成本）。
         """
-        cost = self._prices.cost_of(
-            profile.profile_id, response.input_tokens, response.output_tokens
+        # WP-017：按画像声明的价格 revision 精确计费（与 StandardGovernancePort
+        # 结算口径一致）；不用 registry 最新版本替换旧画像价格引用。
+        price = self._prices.revision(profile.profile_id, profile.price_revision)
+        amount = (
+            Decimal(response.input_tokens) / Decimal(1000) * price.input_per_1k
+            + Decimal(response.output_tokens) / Decimal(1000) * price.output_per_1k
         )
         return response.model_copy(
-            update={"cost": (str(cost.amount), cost.currency)}
+            update={
+                "cost": (str(amount), price.currency),
+                "price_revision": price.revision,
+            }
         )
 
     def attempt_records(self) -> tuple[AttemptRecord, ...]:
@@ -1118,6 +1469,9 @@ class ModelStream:
         first_output = False
         content_parts: list[str] = []
         reservation = None
+        # D-034-01：流式路径同样只在 quota_acquire 成功后释放配额。
+        # 并发/限流拒绝未占用槽位，finally 不得误释放外层在途占用。
+        quota_acquired = False
         attempt = 0
         try:
             # 治理前置（含失败审计）：边界 → M01 外发 → M02 预算 → 预占 → 配额。
@@ -1126,6 +1480,7 @@ class ModelStream:
             gateway._policy.check_budget(request, profile)
             reservation = gateway._policy.reserve(request, profile)
             gateway._policy.quota_acquire(request, profile)
+            quota_acquired = True
             payload = gateway._build_payload(request, profile)
             while True:
                 try:
@@ -1301,8 +1656,9 @@ class ModelStream:
             )
             raise
         finally:
-            # 配额释放与占用严格对称（异常路径亦释放）。
-            gateway._policy.quota_release(request, profile)
+            # 配额释放与占用严格对称（仅 acquire 成功后释放；被拒不触碰外层）。
+            if quota_acquired:
+                gateway._policy.quota_release(request, profile)
 
     def _extract_delta(self, data: dict[str, Any]) -> str:
         """从 SSE delta 载荷提取内容增量（并捕获 provider 请求 ID 与 usage）。

@@ -122,6 +122,36 @@ class PriceRegistry:
         返回: Money。异常与事务/幂等约束见模块级说明与冻结契约。
         """
         price = self.current(model_profile_id)
+        return self.cost_of_revision(
+            model_profile_id, price.revision, input_tokens, output_tokens
+        )
+
+    def cost_of_revision(
+        self,
+        model_profile_id: UUID,
+        revision: int,
+        input_tokens: int,
+        output_tokens: int,
+    ) -> Money:
+        """按指定价格版本计算费用（预占与画像钉住的 price_revision 同口径）。
+
+        D-034-02：预占必须使用画像声明的 price_revision 计价，不得用 current()
+        最新版顶替；指定版本未知/未生效/已过期时由 revision() 抛 PRICE_UNKNOWN，
+        保持 fail-closed 且不产生零成本预占。
+
+        参数:
+            model_profile_id: 模型画像 ID。
+            revision: 画像声明的价格版本号。
+            input_tokens: 输入 token 数。
+            output_tokens: 输出 token 数。
+
+        返回:
+            Money: 按该版本单价计算的金额与币种。
+
+        异常:
+            DomainError: PRICE_UNKNOWN——指定价格版本未知/未生效/已过期。
+        """
+        price = self.revision(model_profile_id, revision)
         cost = (
             Decimal(input_tokens) / Decimal(1000) * price.input_per_1k
             + Decimal(output_tokens) / Decimal(1000) * price.output_per_1k
@@ -315,6 +345,7 @@ class BudgetService:
         agent_id: UUID | None = None,
         node_id: str | None = None,
         trace_id: str | None = None,
+        price_revision: int | None = None,
     ) -> BudgetReservation:
         """原子预占最坏费用；父预留存在时从父划拨（合计不超根预算）。
 
@@ -323,12 +354,19 @@ class BudgetService:
         租户各层 min 解析（fail-closed）。root_run_id/model_profile_id 亦作为
         ROOT_TASK/MODEL 层 scope 参与精确解析。
 
+        参数 price_revision: 画像声明的价格版本；给定则预占金额与预留行按该
+            版本计价/记录（D-034-02，与响应/回执同口径）；None 维持 current()。
+
         异常:
             DomainError: PRICE_UNKNOWN（价格未知/过期）或 QUOTA_EXCEEDED（超额）。
         """
-        # 1. 价格 fail-closed（未知/过期禁止自动付费调用）。
-        worst_cost = self._prices.cost_of(
-            model_profile_id, worst_input_tokens, worst_output_tokens
+        # 1. 价格 fail-closed（未知/过期禁止自动付费调用）。D-034-02：治理端口
+        #    传入画像钉住的 price_revision 时按该版本预占并记录（与响应/回执
+        #    同口径），不得用 current() 最新版顶替；未传入时维持既有语义。
+        if price_revision is None:
+            price_revision = self._prices.current(model_profile_id).revision
+        worst_cost = self._prices.cost_of_revision(
+            model_profile_id, price_revision, worst_input_tokens, worst_output_tokens
         )
         # 2. 限流 + 并发检查（治理器缺失则跳过，向后兼容）。
         policy = None
@@ -351,6 +389,7 @@ class BudgetService:
                     project_id=project_id,
                     agent_id=agent_id,
                     node_id=node_id,
+                    price_revision=price_revision,
                 )
         except Exception:
             if self._quotas is not None:
@@ -373,6 +412,7 @@ class BudgetService:
         project_id: UUID | None = None,
         agent_id: UUID | None = None,
         node_id: str | None = None,
+        price_revision: int,
     ) -> BudgetReservation:
         """持锁执行预留核心：父划拨或根账本预占后创建预留。
 
@@ -461,7 +501,7 @@ class BudgetService:
             reserved=worst_cost,
             worst_case_tokens=worst_input_tokens + worst_output_tokens,
             call_count=call_count,
-            price_revision=self._prices.current(model_profile_id).revision,
+            price_revision=price_revision,
             created_at=self._clock.now(),
             level=level,
             trace_id=trace_id,
