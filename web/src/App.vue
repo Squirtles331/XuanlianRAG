@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useWorkspace } from './stores/workspace'
 import ErrorPanel from './components/ErrorPanel.vue'
@@ -10,6 +10,7 @@ const credential = ref('')
 const navigation = ref<HTMLDialogElement | null>(null)
 let navigationOpener: HTMLElement | null = null
 const submitting = ref(false)
+const loginError = computed(() => store.authError ?? store.errors.auth)
 async function login() {
   if (submitting.value) return
   submitting.value = true
@@ -34,7 +35,7 @@ watch(() => route.fullPath, closeNavigation)
         <label for="credential">本次运行的开发凭据</label>
         <input id="credential" v-model="credential" type="password" autocomplete="off" spellcheck="false" :disabled="submitting" required aria-describedby="credential-help" />
         <p id="credential-help" class="small muted">由开发操作者提供。仅在内存中使用，刷新或退出后需重新输入。</p>
-        <ErrorPanel v-if="store.errors.auth" :error="store.errors.auth" />
+        <ErrorPanel v-if="loginError" :error="loginError" />
         <button class="primary login-submit" :disabled="submitting">{{ submitting ? '正在验证…' : '验证并进入 →' }}</button>
       </form>
       <div class="login-boundary"><strong>抽取式检索 · 非模型生成</strong><p>仅使用本地授权样例。服务重启将清除本轮会话和设置。</p></div>

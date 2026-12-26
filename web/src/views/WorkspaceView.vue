@@ -8,6 +8,7 @@ import AnswerRecord from '../components/AnswerRecord.vue'
 import ErrorPanel from '../components/ErrorPanel.vue'
 import LoadingState from '../components/LoadingState.vue'
 import SourceDialog from '../components/SourceDialog.vue'
+import ReadRetryButton from '../components/ReadRetryButton.vue'
 const store = useWorkspace()
 const route = useRoute()
 const router = useRouter()
@@ -22,7 +23,7 @@ const fieldError = ref('')
 const sameRun = ref(false)
 const clock = ref(Date.now())
 let timer: ReturnType<typeof setInterval> | undefined
-const canAsk = computed(() => !!store.space?.canAsk && !!store.sessionId && !store.pending && !store.busy.write && !store.busy.messages)
+const canAsk = computed(() => store.canAskQuestion)
 const questionLength = computed(() => codePoints(store.question.trim()))
 async function initialize() {
   store.context(String(route.params.kbId), String(route.params.sessionId ?? ''))
@@ -31,9 +32,9 @@ async function initialize() {
     await Promise.all([store.loadSessions(), ...(store.sessionId ? [store.loadMessages()] : [])])
   }
 }
-async function retryDetail() {
+async function retryDetail(success: boolean) {
   const started = store.epoch
-  if (await store.retryRead('detail') && started === store.epoch) {
+  if (success && started === store.epoch) {
     await Promise.all([store.loadSessions(), ...(store.sessionId ? [store.loadMessages()] : [])])
   }
 }
@@ -71,30 +72,34 @@ function closeHistory() { historyDialog.value?.close(); historyOpen.value = fals
 <template>
   <div class="breadcrumb"><RouterLink to="/knowledge">知识库</RouterLink><span>/</span><span>{{ store.space?.name ?? '详情' }}</span></div>
   <LoadingState v-if="store.busy.detail" label="正在核查知识库及权限…" />
-  <ErrorPanel v-else-if="store.errors.detail" :error="store.errors.detail"><RouterLink to="/knowledge">返回知识库列表</RouterLink><button :disabled="(store.readRetries.detail ?? 0) >= 1" @click="retryDetail">重试一次</button></ErrorPanel>
+  <ErrorPanel v-else-if="store.errors.detail" :error="store.errors.detail"><RouterLink to="/knowledge">返回知识库列表</RouterLink><ReadRetryButton channel="detail" @retried="retryDetail" /></ErrorPanel>
   <template v-else-if="store.space">
-    <div class="page-heading"><div><h1>{{ store.space.name }}</h1><code class="resource-id">{{ store.kbId }}</code><div class="inline-status"><span class="badge" :class="store.space.status === 'AVAILABLE' ? 'success' : 'warning'">{{ store.space.status === 'AVAILABLE' ? '可用' : '不可用' }}</span><span class="muted small">{{ store.space.canAsk ? '问答可用' : '当前仅可查看已授权历史' }}</span></div></div><div class="heading-actions"><RouterLink class="button" :to="`/settings/${store.kbId}`">检索设置</RouterLink><button class="primary" :disabled="!store.space.canAsk || store.busy.write || !!store.pending" @click="newSession">＋ 新建会话</button></div></div>
+    <div v-if="store.accessBlocked" class="warning-panel" role="alert">
+      当前会话或资源访问已失效，已停止写入并清除旧内容。
+      <RouterLink to="/knowledge">返回授权列表</RouterLink>
+    </div>
+    <div class="page-heading"><div><h1>{{ store.space.name }}</h1><code class="resource-id">{{ store.kbId }}</code><div class="inline-status"><span class="badge" :class="store.space.status === 'AVAILABLE' ? 'success' : 'warning'">{{ store.space.status === 'AVAILABLE' ? '可用' : '不可用' }}</span><span class="muted small">{{ store.space.canAsk ? '问答可用' : '当前仅可查看已授权历史' }}</span></div></div><div class="heading-actions"><RouterLink class="button" :to="`/settings/${store.kbId}`">检索设置</RouterLink><button class="primary" :disabled="!store.canCreateSession" @click="newSession">＋ 新建会话</button></div></div>
     <div v-if="!store.space.canAsk" class="warning-panel">此知识库当前不可问，或当前账号缺少提问权限。已授权历史仍可查看。</div>
     <div class="workbench-grid" :class="{ 'has-source': selectedSegment }">
       <aside class="history-column panel">
         <Teleport to="#history-content" :disabled="!historyOpen" defer>
         <div class="history-list">
-          <header class="section-heading"><h2>会话</h2><button class="text-button" :disabled="store.busy.sessions" @click="store.loadSessions()">刷新</button></header>
+          <header class="section-heading"><h2>会话</h2><button class="text-button" :disabled="store.busy.sessions || store.busy.write || store.accessBlocked" @click="store.loadSessions()">刷新</button></header>
           <LoadingState v-if="store.busy.sessions" label="正在读取会话…" />
-          <ErrorPanel v-else-if="store.errors.sessions" :error="store.errors.sessions"><button :disabled="(store.readRetries.sessions ?? 0) >= 1" @click="store.retryRead('sessions')">重试一次</button></ErrorPanel>
+          <ErrorPanel v-else-if="store.errors.sessions" :error="store.errors.sessions"><ReadRetryButton channel="sessions" /></ErrorPanel>
           <p v-else-if="!store.sessions.items.length" class="history-empty">还没有会话。创建新会话后开始提问。</p>
           <nav v-else aria-label="会话历史"><RouterLink v-for="item in store.sessions.items" :key="item.sessionId" :to="`/knowledge/${store.kbId}/sessions/${item.sessionId}`" class="session-link" :aria-current="item.sessionId === store.sessionId ? 'page' : undefined" @click="closeHistory"><strong>会话 {{ item.sessionId.slice(0, 8) }}</strong><time :datetime="item.createdAt">{{ new Date(item.createdAt).toLocaleString('zh-CN') }}</time></RouterLink></nav>
-          <button v-if="store.sessions.nextCursor" :disabled="store.busy.sessions" @click="store.loadSessions(true)">加载更多会话</button>
+          <button v-if="store.sessions.nextCursor" :disabled="store.busy.sessions || store.busy.write || store.accessBlocked" @click="store.loadSessions(true)">加载更多会话</button>
           <p class="small muted history-foot">仅当前身份与本库的会话。服务重启后清空。</p>
         </div>
         </Teleport>
       </aside>
       <section class="conversation panel" aria-label="问答工作区" :aria-busy="!!store.busy.messages || !!store.busy.write">
-        <header class="conversation-heading"><div><h2>{{ store.sessionId ? '问答与历史' : '开始知识检索' }}</h2><span class="small muted">原文片段 · 逐段来源 · 本地授权资料</span></div><button ref="historyButton" class="mobile-history" @click="openHistory">会话历史</button><button v-if="store.sessionId" class="text-button" :disabled="store.busy.messages || store.busy.write" @click="store.loadMessages()">刷新历史</button></header>
+        <header class="conversation-heading"><div><h2>{{ store.sessionId ? '问答与历史' : '开始知识检索' }}</h2><span class="small muted">原文片段 · 逐段来源 · 本地授权资料</span></div><button ref="historyButton" class="mobile-history" @click="openHistory">会话历史</button><button v-if="store.sessionId" class="text-button" :disabled="store.busy.messages || store.busy.write || store.accessBlocked" @click="store.loadMessages()">刷新历史</button></header>
         <div class="message-list">
           <div v-if="store.notice" class="info-panel" role="status">{{ store.notice }}</div>
           <LoadingState v-if="store.busy.messages" label="正在重新核查历史与来源权限…" :rows="3" />
-          <ErrorPanel v-else-if="store.errors.messages" :error="store.errors.messages"><button :disabled="(store.readRetries.messages ?? 0) >= 1" @click="store.retryRead('messages')">重试一次</button></ErrorPanel>
+          <ErrorPanel v-else-if="store.errors.messages" :error="store.errors.messages"><ReadRetryButton channel="messages" /></ErrorPanel>
           <div v-else-if="!store.messages.items.length && !store.busy.write && !store.pending" class="empty-state conversation-empty"><span class="empty-symbol">⌕</span><h2>{{ store.sessionId ? '本会话还没有可见问答' : '让资料成为回答的依据' }}</h2><p>{{ store.sessionId ? '输入问题，检索当前知识库中的相关原文。' : '先创建会话，再从授权资料中查找答案。' }}</p><p class="small muted">抽取式检索，不调用模型生成内容。</p></div>
           <template v-else-if="!store.busy.messages && !store.errors.messages"><AnswerRecord v-for="message in store.messages.items" :key="message.messageId" :message="message" @source="source" /></template>
           <button v-if="store.messages.nextCursor && !store.busy.write" :disabled="store.busy.messages" @click="store.loadMessages(true)">加载更早记录</button>
