@@ -123,6 +123,19 @@ describe('R2 G6-03 未知保护与敏感内容清理解耦', () => {
 })
 
 describe('R2 G6-02 列表分页拒绝即时清理', () => {
+  it.each([403, 404])('拒绝 %i 后重新认证仅用新列表，旧分页迟到不可回填', async status => {
+    const { store, transport } = await setup(); store.spaces = page([space], 'old-next')
+    const waiting = deferred<Response>(); transport.mockReturnValueOnce(waiting.promise)
+    const oldPage = store.loadSpaces(true)
+    transport.mockResolvedValueOnce(new Response('', { status })); await store.loadDetail()
+    expect(store.spaces).toEqual(page([])); expect(store.spacesLoaded).toBe(false)
+    const authorized = { ...space, kbId: other, name: '重新授权的夹具库' }
+    transport.mockResolvedValueOnce(response(page([authorized])))
+    expect(await store.login('new-security-r2-fixture-only')).toBe(true)
+    waiting.resolve(response(page([space], 'old-next-again'))); expect(await oldPage).toBe(false)
+    expect(store.spaces).toEqual(page([authorized])); expect(store.spacesLoaded).toBe(true)
+    expect(store.errors.spaces).toBeUndefined(); expect(store.accessBlocked).toBe(false)
+  })
   it.each([403, 404])('列表分页 %i 慢体到达前清旧行/游标/加载标记/筛选计数', async status => {
     const { store, transport, pinia } = await setup()
     store.spaces = page([space], 'sensitive-next'); store.spacesLoaded = true
