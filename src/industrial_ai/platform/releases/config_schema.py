@@ -15,8 +15,9 @@
   object/array 字段默认不允许嵌套覆盖（未递归声明的嵌套键一律拒绝）；
 - 字符串/数组/配置 JSON 有硬上限；pattern 只允许 R3 严格安全正则子集
   （单字符原子 + 量词序列，无分组/交替/反向引用/环视/内联标志/? 量词；
-  相邻量词原子字符集必须不相交，量词间固定原子须与两侧量词字符集不交），
-  其余在 schema 注册与值校验阶段拒绝（结构确定、线性时间，无回溯爆炸）；
+  拒绝显式零次/可选量词，跨可空链量词字符集不相交，固定分隔与两侧不交），
+  其余在 schema 注册与值校验阶段拒绝；Python re 非形式化线性引擎，仍需
+  长度/重复上限及独立安全复核，不能据此豁免残余风险；
 - 校验失败信息只包含字段名与原因，不包含配置值原文。
 """
 import json
@@ -548,8 +549,9 @@ def _read_safe_quantifier(
 ) -> tuple[int, int | None, int] | None:
     """读取安全量词（* + {m} {m,n} {m,}）；无返回 (1,1,index)；非法返回 None。
 
-    ``?``（可选量词及其 lazy 后缀）一律不属于子集；{m,n} 的 m/n 不得超过
-    MAX_REGEX_REPETITION，且 n 必须 ≥ m。
+    目的：统一注册与直接校验的量词边界。约束：``?`` 及 lazy 后缀不属于
+    子集；{m,n} 的 m/n 不得超过 MAX_REGEX_REPETITION，且 n 必须 ≥ m。
+    边界：按数值拒绝显式 {0}/{0,1} 及等价写法；* 和 {0,n>1} 交结构检查。
     """
     if index >= len(pattern):
         return 1, 1, index
@@ -576,6 +578,8 @@ def _read_safe_quantifier(
             high = int(upper_text)
             if high > MAX_REGEX_REPETITION or high < low:
                 return None
+        if low == 0 and high in (0, 1):
+            return None
         end = match.end()
         if end < len(pattern) and pattern[end] == "?":
             return None  # lazy 量词不属于子集
@@ -593,10 +597,11 @@ def _parse_safe_pattern(
       量词 * + {m} {m,n} {m,}；允许 ^ 仅开头、$ 仅结尾；
     - 禁止分组、交替 |、未转义 .、反向引用、环视、内联标志 (?i)、? 量词
       （含 lazy *? +?）、取反字符类 [^...]/\D\W\S、非 ASCII；
-    - 安全约束（保证确定性、无指数回溯）：相邻两个带量词原子的字符集必须
-      不相交；若两者之间隔着固定原子，则每个固定原子的字符集必须与两侧
-      带量词原子的字符集都不相交。固定原子恰好消费 1 字符，因此量词边界
-      由字符集唯一决定，等价于确定性单字符正则，线性时间。
+    - 目的：拒绝可空分隔隐藏的重叠量词；约束：仅隔着可空原子的任意两个
+      量词字符集必须不交，必须消费字符的原子才截断可空链；显式零次/可选
+      花括号量词由量词解析拒绝。原有固定分隔与两侧量词不交限制仍保留。
+    - 边界：只做结构准入，不执行匹配；Python re 的最坏耗时不由此形式化
+      保证，长度/重复上限与独立安全复核仍不可省略。
     """
     if len(pattern) > MAX_PATTERN_LENGTH:
         return None
@@ -633,6 +638,16 @@ def _parse_safe_pattern(
             return None
         low, high, index = quantifier
         items.append((chars, low, high))
+    reachable_chars: set[str] = set()
+    for chars, low, high in items:
+        quantified_atom = not (low == 1 and high == 1)
+        if quantified_atom and reachable_chars & chars:
+            return None
+        # 先检查当前量词，再由必消费原子截断链；可空原子不能清空可达集合。
+        if low > 0:
+            reachable_chars.clear()
+        if quantified_atom:
+            reachable_chars.update(chars)
     quantified = [
         (position, chars)
         for position, (chars, low, high) in enumerate(items)
