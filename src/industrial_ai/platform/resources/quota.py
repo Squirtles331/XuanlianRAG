@@ -8,6 +8,7 @@
   额度层级（租户/项目/Agent/根任务/节点/模型）以策略 scope 表达。
 - 时钟可注入：测试固定时钟，确定性推进窗口，不依赖运行时刻。
 """
+
 from collections import deque
 from threading import Lock
 from uuid import UUID
@@ -41,9 +42,7 @@ class SlidingWindowRateLimiter:
         self._windows: dict[UUID, deque[float]] = {}
         self._lock = Lock()
 
-    def acquire(
-        self, policy: QuotaPolicy, trace_id: str | None = None
-    ) -> None:
+    def acquire(self, policy: QuotaPolicy, trace_id: str | None = None) -> None:
         """尝试占用一个速率槽位；超限抛出 RATE_LIMIT（不静默等待）。
 
         参数: policy: 配额策略（窗口=60s，上限=max_calls_per_minute）。
@@ -153,6 +152,7 @@ class QuotaGovernor:
               model_profile_id: 可选各层 scope 维度（缺省 None=不按维度过滤）。
         返回: Money | None（无适用策略时为 None=不限）。
         """
+
         def _applicable(policy: QuotaPolicy) -> bool:
             """判定策略是否适用于当前 scope（租户层恒适用，其余层按维度匹配）。"""
             if policy.level == QuotaLevel.TENANT:
@@ -177,9 +177,7 @@ class QuotaGovernor:
         if not applicable:
             return None
         # 最严上限：取各适用层级 max_root_budget 的最小金额（fail-closed）。
-        return min(
-            (policy.max_root_budget for policy in applicable), key=lambda m: m.amount
-        )
+        return min((policy.max_root_budget for policy in applicable), key=lambda m: m.amount)
 
     def policy_for(
         self,
@@ -192,15 +190,12 @@ class QuotaGovernor:
         参数: tenant_id: 租户, level: 配额层级, model_profile_id: 可选模型画像。
         返回: QuotaPolicy | None。 异常与事务/幂等约束见模块级说明与冻结契约。
         """
-        candidates = [
-            p for p in self._policies.values() if p.tenant_id == tenant_id
-        ]
+        candidates = [p for p in self._policies.values() if p.tenant_id == tenant_id]
         if model_profile_id is not None:
             model_match = [
                 p
                 for p in candidates
-                if p.level == QuotaLevel.MODEL
-                and p.model_profile_id == model_profile_id
+                if p.level == QuotaLevel.MODEL and p.model_profile_id == model_profile_id
             ]
             if model_match:
                 return model_match[0]

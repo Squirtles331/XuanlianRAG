@@ -9,6 +9,7 @@ price_revision 精确计费与未知/过期 fail-closed、429/401/5xx/取消/中
 仅验证本地控制分支（MockTransport 作传输边界，无外网、无真实 provider、
 无付费调用）；不代表 TC-017-MODEL-1（IN02 NOT_PROVIDED → BLOCKED）。
 """
+
 import json
 from datetime import timedelta
 from decimal import Decimal
@@ -175,9 +176,7 @@ def test_tc017_pos_embedding_batch_permutation_restores_input_order() -> None:
     inputs = ["t0", "t1", "t2", "t3", "t4"]
     vectors = [[float(i)] * 4 for i in range(5)]
     indices = [3, 0, 4, 1, 2]
-    body = _embed_ok(
-        [vectors[i] for i in indices], indices=indices, usage={"prompt_tokens": 50}
-    )
+    body = _embed_ok([vectors[i] for i in indices], indices=indices, usage={"prompt_tokens": 50})
     stack = _build_offline_stack([profile], lambda request: _json_reply(200, body))
     response = stack.gateway.invoke(stack.request(profile, {"input": inputs}))
 
@@ -240,9 +239,7 @@ def test_tc017_neg_embedding_batch_over_limit_rejected_pre_send(kwargs: dict) ->
     stack = _build_offline_stack(
         [profile], lambda request: _json_reply(200, _embed_ok([[0.0] * 4]))
     )
-    request = stack.request(
-        profile, {"input": [f"x{i}" for i in range(limit + 1)]}
-    )
+    request = stack.request(profile, {"input": [f"x{i}" for i in range(limit + 1)]})
     with pytest.raises(DomainError) as excinfo:
         stack.gateway.invoke(request)
 
@@ -251,9 +248,9 @@ def test_tc017_neg_embedding_batch_over_limit_rejected_pre_send(kwargs: dict) ->
     assert stack.rec.reservations == []
     assert stack.rec.egress_calls == 0
     assert stack.rec.settles == []
-    assert any(
-        d.type == "batch_limit" for d in excinfo.value.details
-    ), "DOC_LIMIT 应携带 batch_limit 结构明细"
+    assert any(d.type == "batch_limit" for d in excinfo.value.details), (
+        "DOC_LIMIT 应携带 batch_limit 结构明细"
+    )
 
 
 @pytest.mark.parametrize(
@@ -285,9 +282,7 @@ def test_tc017_neg_embedding_bad_request_shape_rejected_pre_send(
     with pytest.raises(DomainError) as excinfo:
         stack.gateway.invoke(request)
 
-    _expected_error(
-        excinfo.value, ErrorCode.PROVIDER_UNAVAILABLE, request, retryable=False
-    )
+    _expected_error(excinfo.value, ErrorCode.PROVIDER_UNAVAILABLE, request, retryable=False)
     assert any(d.type == "input" for d in excinfo.value.details)
     assert stack.requests == []
     assert stack.rec.reservations == []
@@ -347,12 +342,8 @@ def test_tc017_neg_embedding_request_dimensions_or_encoding_rejected(
     with pytest.raises(DomainError) as excinfo:
         stack.gateway.invoke(request)
 
-    _expected_error(
-        excinfo.value, ErrorCode.PROVIDER_UNAVAILABLE, request, retryable=False
-    )
-    assert any(
-        d.type in ("dimensions", "encoding_format") for d in excinfo.value.details
-    )
+    _expected_error(excinfo.value, ErrorCode.PROVIDER_UNAVAILABLE, request, retryable=False)
+    assert any(d.type in ("dimensions", "encoding_format") for d in excinfo.value.details)
     assert stack.requests == []
     assert stack.rec.reservations == []
 
@@ -386,26 +377,49 @@ def test_tc017_neg_request_payload_credential_or_override_fields_rejected(
 @pytest.mark.parametrize(
     ("embedding", "expected_code", "detail_type"),
     [
-        pytest.param([0.1, 0.2, 0.3], ErrorCode.EMBED_SPACE_MISMATCH,
-                     "embedding_dimensions", id="dim3_too_short"),
-        pytest.param([0.1, 0.2, 0.3, 0.4, 0.5], ErrorCode.EMBED_SPACE_MISMATCH,
-                     "embedding_dimensions", id="dim5_too_long"),
-        pytest.param([], ErrorCode.EMBED_SPACE_MISMATCH,
-                     "embedding_dimensions", id="empty_vector"),
-        pytest.param([0.1, float("nan"), 0.3, 0.4], ErrorCode.EMBED_SPACE_MISMATCH,
-                     "embedding_value", id="nan"),
-        pytest.param([0.1, float("inf"), 0.3, 0.4], ErrorCode.EMBED_SPACE_MISMATCH,
-                     "embedding_value", id="inf"),
-        pytest.param([0.1, float("-inf"), 0.3, 0.4], ErrorCode.EMBED_SPACE_MISMATCH,
-                     "embedding_value", id="neg_inf"),
-        pytest.param([0.1, True, 0.3, 0.4], ErrorCode.EMBED_SPACE_MISMATCH,
-                     "embedding_value", id="bool"),
-        pytest.param([0.1, "0.2", 0.3, 0.4], ErrorCode.EMBED_SPACE_MISMATCH,
-                     "embedding_value", id="str"),
-        pytest.param([0.1, None, 0.3, 0.4], ErrorCode.EMBED_SPACE_MISMATCH,
-                     "embedding_value", id="none"),
-        pytest.param("not-a-list", ErrorCode.MODEL_SCHEMA_INVALID,
-                     "embedding_value", id="not_list"),
+        pytest.param(
+            [0.1, 0.2, 0.3],
+            ErrorCode.EMBED_SPACE_MISMATCH,
+            "embedding_dimensions",
+            id="dim3_too_short",
+        ),
+        pytest.param(
+            [0.1, 0.2, 0.3, 0.4, 0.5],
+            ErrorCode.EMBED_SPACE_MISMATCH,
+            "embedding_dimensions",
+            id="dim5_too_long",
+        ),
+        pytest.param([], ErrorCode.EMBED_SPACE_MISMATCH, "embedding_dimensions", id="empty_vector"),
+        pytest.param(
+            [0.1, float("nan"), 0.3, 0.4],
+            ErrorCode.EMBED_SPACE_MISMATCH,
+            "embedding_value",
+            id="nan",
+        ),
+        pytest.param(
+            [0.1, float("inf"), 0.3, 0.4],
+            ErrorCode.EMBED_SPACE_MISMATCH,
+            "embedding_value",
+            id="inf",
+        ),
+        pytest.param(
+            [0.1, float("-inf"), 0.3, 0.4],
+            ErrorCode.EMBED_SPACE_MISMATCH,
+            "embedding_value",
+            id="neg_inf",
+        ),
+        pytest.param(
+            [0.1, True, 0.3, 0.4], ErrorCode.EMBED_SPACE_MISMATCH, "embedding_value", id="bool"
+        ),
+        pytest.param(
+            [0.1, "0.2", 0.3, 0.4], ErrorCode.EMBED_SPACE_MISMATCH, "embedding_value", id="str"
+        ),
+        pytest.param(
+            [0.1, None, 0.3, 0.4], ErrorCode.EMBED_SPACE_MISMATCH, "embedding_value", id="none"
+        ),
+        pytest.param(
+            "not-a-list", ErrorCode.MODEL_SCHEMA_INVALID, "embedding_value", id="not_list"
+        ),
     ],
 )
 def test_tc017_neg_embedding_response_dimension_and_finite_matrix(
@@ -451,9 +465,7 @@ def test_tc017_neg_embedding_response_bad_item_structure_rejected(item: object) 
     with pytest.raises(DomainError) as excinfo:
         stack.gateway.invoke(request)
 
-    _expected_error(
-        excinfo.value, ErrorCode.MODEL_SCHEMA_INVALID, request, retryable=False
-    )
+    _expected_error(excinfo.value, ErrorCode.MODEL_SCHEMA_INVALID, request, retryable=False)
     assert stack.rec.settles == []
     assert len(stack.rec.releases) == 1
 
@@ -479,9 +491,7 @@ def test_tc017_neg_embedding_response_missing_or_empty_data_rejected(
     with pytest.raises(DomainError) as excinfo:
         stack.gateway.invoke(request)
 
-    _expected_error(
-        excinfo.value, ErrorCode.MODEL_SCHEMA_INVALID, request, retryable=False
-    )
+    _expected_error(excinfo.value, ErrorCode.MODEL_SCHEMA_INVALID, request, retryable=False)
     assert stack.rec.settles == []
     assert len(stack.rec.releases) == 1
 
@@ -655,9 +665,7 @@ def test_tc017_pos_reranker_without_top_n_returns_all_documents() -> None:
     ]
     body = _rerank_ok(results, usage={"total_tokens": 9})
     stack = _build_offline_stack([profile], lambda request: _json_reply(200, body))
-    request = stack.request(
-        profile, {"query": "q", "documents": ["d0", "d1", "d2"]}
-    )
+    request = stack.request(profile, {"query": "q", "documents": ["d0", "d1", "d2"]})
     response = stack.gateway.invoke(request)
 
     assert response.rerank_indices == [2, 0, 1]
@@ -691,16 +699,12 @@ def test_tc017_neg_reranker_request_shape_rejected_pre_send(payload: dict) -> No
     验证零 HTTP、零外发判定、零预留，错误为 PROVIDER_UNAVAILABLE 不可重试。
     """
     profile = _make_reranker_profile()
-    stack = _build_offline_stack(
-        [profile], lambda request: _json_reply(200, _rerank_ok([]))
-    )
+    stack = _build_offline_stack([profile], lambda request: _json_reply(200, _rerank_ok([])))
     request = stack.request(profile, payload)
     with pytest.raises(DomainError) as excinfo:
         stack.gateway.invoke(request)
 
-    _expected_error(
-        excinfo.value, ErrorCode.PROVIDER_UNAVAILABLE, request, retryable=False
-    )
+    _expected_error(excinfo.value, ErrorCode.PROVIDER_UNAVAILABLE, request, retryable=False)
     assert stack.requests == []
     assert stack.rec.reservations == []
     assert stack.rec.egress_calls == 0
@@ -731,9 +735,7 @@ def _rerank_invalid_case(body: dict, *, docs: int = 3, top_n: int | None = 3):
         pytest.param({"model": "rerank-a"}, id="results_missing"),
         pytest.param({"model": "rerank-a", "results": []}, id="results_empty"),
         pytest.param({"model": "rerank-a", "results": "abc"}, id="results_not_list"),
-        pytest.param(
-            {"results": [1, 2, 3]}, id="items_not_objects"
-        ),
+        pytest.param({"results": [1, 2, 3]}, id="items_not_objects"),
         pytest.param(
             {"results": [{"index": 0}, {"index": 1}, {"index": 2}]},
             id="missing_score",
@@ -810,33 +812,35 @@ def test_tc017_neg_reranker_response_score_matrix_rejected(body: dict) -> None:
             id="index_missing",
         ),
         pytest.param(
-            [{"index": True, "score": 0.1}, {"index": 1, "score": 0.2},
-             {"index": 2, "score": 0.3}],
+            [{"index": True, "score": 0.1}, {"index": 1, "score": 0.2}, {"index": 2, "score": 0.3}],
             id="index_bool",
         ),
         pytest.param(
-            [{"index": 0.0, "score": 0.1}, {"index": 1.0, "score": 0.2},
-             {"index": 2.0, "score": 0.3}],
+            [
+                {"index": 0.0, "score": 0.1},
+                {"index": 1.0, "score": 0.2},
+                {"index": 2.0, "score": 0.3},
+            ],
             id="index_float",
         ),
         pytest.param(
-            [{"index": "0", "score": 0.1}, {"index": "1", "score": 0.2},
-             {"index": "2", "score": 0.3}],
+            [
+                {"index": "0", "score": 0.1},
+                {"index": "1", "score": 0.2},
+                {"index": "2", "score": 0.3},
+            ],
             id="index_str",
         ),
         pytest.param(
-            [{"index": -1, "score": 0.1}, {"index": 1, "score": 0.2},
-             {"index": 2, "score": 0.3}],
+            [{"index": -1, "score": 0.1}, {"index": 1, "score": 0.2}, {"index": 2, "score": 0.3}],
             id="index_negative",
         ),
         pytest.param(
-            [{"index": 0, "score": 0.1}, {"index": 1, "score": 0.2},
-             {"index": 3, "score": 0.3}],
+            [{"index": 0, "score": 0.1}, {"index": 1, "score": 0.2}, {"index": 3, "score": 0.3}],
             id="index_out_of_range",
         ),
         pytest.param(
-            [{"index": 0, "score": 0.1}, {"index": 0, "score": 0.2},
-             {"index": 2, "score": 0.3}],
+            [{"index": 0, "score": 0.1}, {"index": 0, "score": 0.2}, {"index": 2, "score": 0.3}],
             id="index_duplicate",
         ),
         pytest.param(
@@ -844,8 +848,12 @@ def test_tc017_neg_reranker_response_score_matrix_rejected(body: dict) -> None:
             id="count_too_few",
         ),
         pytest.param(
-            [{"index": 0, "score": 0.1}, {"index": 1, "score": 0.2},
-             {"index": 2, "score": 0.3}, {"index": 3, "score": 0.4}],
+            [
+                {"index": 0, "score": 0.1},
+                {"index": 1, "score": 0.2},
+                {"index": 2, "score": 0.3},
+                {"index": 3, "score": 0.4},
+            ],
             id="count_too_many",
         ),
     ],
@@ -868,23 +876,17 @@ def test_tc017_neg_reranker_count_must_equal_min_top_n_and_docs() -> None:
     3 文档 top_n=2：返回 3 条（多于 top_n）拒绝；返回 1 条（少于 top_n）拒绝。
     """
     results3 = [{"index": i, "score": 0.1 * (i + 1)} for i in range(3)]
-    request, stack, exc = _rerank_invalid_case(
-        {"results": results3}, docs=3, top_n=2
-    )
+    request, stack, exc = _rerank_invalid_case({"results": results3}, docs=3, top_n=2)
     _expected_error(exc, ErrorCode.MODEL_SCHEMA_INVALID, request, retryable=False)
     assert stack.rec.settles == []
 
     results1 = [{"index": 0, "score": 0.1}]
-    request2, stack2, exc2 = _rerank_invalid_case(
-        {"results": results1}, docs=3, top_n=2
-    )
+    request2, stack2, exc2 = _rerank_invalid_case({"results": results1}, docs=3, top_n=2)
     _expected_error(exc2, ErrorCode.MODEL_SCHEMA_INVALID, request2, retryable=False)
     assert stack2.rec.settles == []
 
     # top_n 缺省时结果数不足 doc_count 同样拒绝。
-    request3, stack3, exc3 = _rerank_invalid_case(
-        {"results": results1}, docs=3, top_n=None
-    )
+    request3, stack3, exc3 = _rerank_invalid_case({"results": results1}, docs=3, top_n=None)
     _expected_error(exc3, ErrorCode.MODEL_SCHEMA_INVALID, request3, retryable=False)
     assert stack3.rec.settles == []
 
@@ -919,9 +921,7 @@ def test_tc017_pos_route_policy_embedding_space_triple_key() -> None:
         incomplete,
         other_kind,
     ]
-    stack = _build_offline_stack(
-        profiles, lambda request: _json_reply(200, _embed_ok([[0.0] * 4]))
-    )
+    stack = _build_offline_stack(profiles, lambda request: _json_reply(200, _embed_ok([[0.0] * 4])))
     request = stack.request(primary, {"input": "x"})
     chain, reason = RoutePolicy(profiles).route(request)
 
@@ -1010,12 +1010,10 @@ def test_tc017_neg_gateway_blocks_forced_cross_space_fallback_chain(
     with pytest.raises(DomainError) as excinfo:
         stack.gateway.invoke(request)
 
-    _expected_error(
-        excinfo.value, ErrorCode.EMBED_SPACE_MISMATCH, request, retryable=False
+    _expected_error(excinfo.value, ErrorCode.EMBED_SPACE_MISMATCH, request, retryable=False)
+    assert any(d.type == "cross_space_fallback" for d in excinfo.value.details), (
+        "跨空间拒绝必须携带 cross_space_fallback 明细"
     )
-    assert any(
-        d.type == "cross_space_fallback" for d in excinfo.value.details
-    ), "跨空间拒绝必须携带 cross_space_fallback 明细"
     assert len(stack.requests) == 1, "非法候选不得被调用"
     assert json.loads(stack.requests[0].content)["model"] == "embed-a"
     assert stack.rec.settles == []
@@ -1039,9 +1037,7 @@ def test_tc017_neg_primary_failure_without_same_space_peer_does_not_substitute()
     with pytest.raises(DomainError) as excinfo:
         stack.gateway.invoke(request)
 
-    _expected_error(
-        excinfo.value, ErrorCode.PROVIDER_UNAVAILABLE, request, retryable=True
-    )
+    _expected_error(excinfo.value, ErrorCode.PROVIDER_UNAVAILABLE, request, retryable=True)
     assert len(stack.requests) == 1
     assert json.loads(stack.requests[0].content)["model"] == "embed-a"
     assert len(stack.rec.reservations) == 1
@@ -1058,15 +1054,11 @@ def test_tc017_neg_request_kind_mismatch_with_profile_rejected() -> None:
     stack = _build_offline_stack(
         [profile], lambda request: _json_reply(200, _embed_ok([[0.0] * 4]))
     )
-    request = stack.request(
-        profile, {"query": "q", "documents": ["a"]}, kind=ModelKind.RERANKER
-    )
+    request = stack.request(profile, {"query": "q", "documents": ["a"]}, kind=ModelKind.RERANKER)
     with pytest.raises(DomainError) as excinfo:
         stack.gateway.invoke(request)
 
-    _expected_error(
-        excinfo.value, ErrorCode.PROVIDER_UNAVAILABLE, request, retryable=False
-    )
+    _expected_error(excinfo.value, ErrorCode.PROVIDER_UNAVAILABLE, request, retryable=False)
     assert stack.requests == [] and stack.rec.reservations == []
 
 
@@ -1136,12 +1128,10 @@ def test_tc017_pos_embedding_cjk_estimate_upper_bound_differs_from_ascii() -> No
 @pytest.mark.parametrize(
     ("usage", "expected_tokens"),
     [
-        pytest.param({"prompt_tokens": 30, "completion_tokens": 99}, 30,
-                     id="prompt_tokens_first"),
+        pytest.param({"prompt_tokens": 30, "completion_tokens": 99}, 30, id="prompt_tokens_first"),
         pytest.param({"input_tokens": 12}, 12, id="input_tokens"),
         pytest.param({"total_tokens": 7}, 7, id="total_tokens"),
-        pytest.param({"prompt_tokens": 5, "input_tokens": 9}, 5,
-                     id="prompt_tokens_precedence"),
+        pytest.param({"prompt_tokens": 5, "input_tokens": 9}, 5, id="prompt_tokens_precedence"),
     ],
 )
 def test_tc017_pos_embedding_provider_usage_keys_and_output_zero(
@@ -1190,9 +1180,7 @@ def test_tc017_pos_price_revision_pinned_uses_profile_revision_not_latest() -> N
         )
     )
     body = _embed_ok([[0.1, 0.2, 0.3, 0.4]], indices=[0], usage={"prompt_tokens": 30})
-    stack = _build_offline_stack(
-        [profile], lambda request: _json_reply(200, body), prices=registry
-    )
+    stack = _build_offline_stack([profile], lambda request: _json_reply(200, body), prices=registry)
     response = stack.gateway.invoke(stack.request(profile, {"input": "x"}))
 
     assert response.price_revision == 1
@@ -1263,11 +1251,7 @@ def test_tc017_neg_price_unknown_or_expired_fail_closed_zero_outbound(
         lambda request: _json_reply(200, _embed_ok([[0.0] * 4])),
         prices=registry,
     )
-    payload = (
-        {"input": "x"}
-        if kind == "embedding"
-        else {"query": "q", "documents": ["d0"]}
-    )
+    payload = {"input": "x"} if kind == "embedding" else {"query": "q", "documents": ["d0"]}
     request = stack.request(profile, payload)
     with pytest.raises(DomainError) as excinfo:
         stack.gateway.invoke(request)
@@ -1373,15 +1357,15 @@ def test_tc017_neg_retry_after_beyond_cap_is_clamped() -> None:
         """首次 429 带超大 Retry-After，之后返回合法响应。"""
         calls.append(1)
         if len(calls) == 1:
-            return _json_reply(
-                429, {"error": "slow"}, headers={"Retry-After": "99999"}
-            )
+            return _json_reply(429, {"error": "slow"}, headers={"Retry-After": "99999"})
         return _json_reply(
             200, _embed_ok([[0.1, 0.2, 0.3, 0.4]], indices=[0], usage={"prompt_tokens": 5})
         )
 
     stack = _build_offline_stack(
-        [profile], handler, max_retries=1,
+        [profile],
+        handler,
+        max_retries=1,
         adapter_options={"max_retry_after_seconds": 3.0},
     )
     stack.gateway.invoke(stack.request(profile, {"input": "x"}))
@@ -1395,21 +1379,13 @@ def test_tc017_neg_401_403_never_retried_and_released(status: int, kind: str) ->
 
     即使 max_retries=2 也只发送 1 次；PROVIDER_AUTH 不可重试；零 attempt 登记。
     """
-    profile = (
-        _make_embedding_profile()
-        if kind == "embedding"
-        else _make_reranker_profile()
-    )
+    profile = _make_embedding_profile() if kind == "embedding" else _make_reranker_profile()
     stack = _build_offline_stack(
         [profile],
         lambda request: _json_reply(status, {"error": "auth"}),
         max_retries=2,
     )
-    payload = (
-        {"input": "x"}
-        if kind == "embedding"
-        else {"query": "q", "documents": ["d0", "d1"]}
-    )
+    payload = {"input": "x"} if kind == "embedding" else {"query": "q", "documents": ["d0", "d1"]}
     request = stack.request(profile, payload)
     with pytest.raises(DomainError) as excinfo:
         stack.gateway.invoke(request)
@@ -1519,17 +1495,18 @@ def test_tc017_neg_rerank_required_blocks_any_failure_with_audit(
         )
 
     stack = _build_offline_stack([profile], handler, max_retries=0)
-    request = stack.request(
-        profile, {"query": "q", "documents": ["d0", "d1", "d2"], "top_n": 2}
-    )
+    request = stack.request(profile, {"query": "q", "documents": ["d0", "d1", "d2"], "top_n": 2})
     with pytest.raises(DomainError) as excinfo:
         stack.gateway.rerank_with_degradation(
             request, rrf_scores=[0.3, 0.2, 0.1], rerank_required=True
         )
 
-    _expected_error(excinfo.value, expected_code, request, retryable=(
-        expected_code in (ErrorCode.PROVIDER_UNAVAILABLE, ErrorCode.RATE_LIMIT)
-    ))
+    _expected_error(
+        excinfo.value,
+        expected_code,
+        request,
+        retryable=(expected_code in (ErrorCode.PROVIDER_UNAVAILABLE, ErrorCode.RATE_LIMIT)),
+    )
     actions = [a[0] for a in stack.rec.audits]
     assert "model_gateway.rerank_blocked" in actions
     assert "model_gateway.rerank_degraded" not in actions
@@ -1554,9 +1531,7 @@ def test_tc017_pos_rerank_optional_degrades_to_existing_rrf_marked() -> None:
     stack = _build_offline_stack(
         [profile], lambda request: _json_reply(500, {"error": "down"}), max_retries=0
     )
-    request = stack.request(
-        profile, {"query": "q", "documents": ["d0", "d1", "d2"], "top_n": 2}
-    )
+    request = stack.request(profile, {"query": "q", "documents": ["d0", "d1", "d2"], "top_n": 2})
     outcome = stack.gateway.rerank_with_degradation(
         request, rrf_scores=[0.7, 0.2, 0.1], rerank_required=False
     )
@@ -1599,9 +1574,7 @@ def test_tc017_pos_rerank_optional_success_sourced_from_reranker() -> None:
         usage={"total_tokens": 12},
     )
     stack = _build_offline_stack([profile], lambda request: _json_reply(200, body))
-    request = stack.request(
-        profile, {"query": "q", "documents": ["d0", "d1", "d2"], "top_n": 2}
-    )
+    request = stack.request(profile, {"query": "q", "documents": ["d0", "d1", "d2"], "top_n": 2})
     outcome = stack.gateway.rerank_with_degradation(
         request, rrf_scores=[0.7, 0.2, 0.1], rerank_required=False
     )
@@ -1622,10 +1595,8 @@ def test_tc017_pos_rerank_optional_success_sourced_from_reranker() -> None:
     [
         pytest.param(None, ErrorCode.PROVIDER_UNAVAILABLE, id="no_rrf_scores"),
         pytest.param([0.5], ErrorCode.MODEL_SCHEMA_INVALID, id="rrf_length_mismatch"),
-        pytest.param([0.5, float("nan"), 0.1], ErrorCode.MODEL_SCHEMA_INVALID,
-                     id="rrf_nan"),
-        pytest.param([0.5, float("inf"), 0.1], ErrorCode.MODEL_SCHEMA_INVALID,
-                     id="rrf_inf"),
+        pytest.param([0.5, float("nan"), 0.1], ErrorCode.MODEL_SCHEMA_INVALID, id="rrf_nan"),
+        pytest.param([0.5, float("inf"), 0.1], ErrorCode.MODEL_SCHEMA_INVALID, id="rrf_inf"),
         pytest.param([0.5, True, 0.1], ErrorCode.MODEL_SCHEMA_INVALID, id="rrf_bool"),
         pytest.param([0.5, "0.2", 0.1], ErrorCode.MODEL_SCHEMA_INVALID, id="rrf_str"),
         pytest.param([0.5, None, 0.1], ErrorCode.MODEL_SCHEMA_INVALID, id="rrf_none"),
@@ -1643,19 +1614,13 @@ def test_tc017_neg_rrf_degradation_rejects_missing_or_invalid_scores(
     stack = _build_offline_stack(
         [profile], lambda request: _json_reply(500, {"error": "down"}), max_retries=0
     )
-    request = stack.request(
-        profile, {"query": "q", "documents": ["d0", "d1", "d2"], "top_n": 2}
-    )
+    request = stack.request(profile, {"query": "q", "documents": ["d0", "d1", "d2"], "top_n": 2})
     with pytest.raises(DomainError) as excinfo:
-        stack.gateway.rerank_with_degradation(
-            request, rrf_scores=rrf_scores, rerank_required=False
-        )
+        stack.gateway.rerank_with_degradation(request, rrf_scores=rrf_scores, rerank_required=False)
 
     assert excinfo.value.code == expected_code, excinfo.value.message
     # 无 RRF 分时原样上抛外部失败（可重试）；RRF 分非法时为不可重试 schema 错误。
-    assert excinfo.value.retryable is (
-        expected_code == ErrorCode.PROVIDER_UNAVAILABLE
-    )
+    assert excinfo.value.retryable is (expected_code == ErrorCode.PROVIDER_UNAVAILABLE)
     assert all(a[0] != "model_gateway.rerank_degraded" for a in stack.rec.audits)
     assert stack.rec.settles == []
     assert len(stack.rec.releases) == 1
@@ -1682,6 +1647,7 @@ def test_tc017_neg_governance_denial_never_masked_as_rrf_degradation(
 
     def deny_with(code: ErrorCode):
         """构造抛出指定领域错误的治理判定函数。"""
+
         def checker(request: ModelRequest, current: ModelProfile) -> None:
             """按指定错误码拒绝。"""
             raise DomainError(code, "denied-by-verify", retryable=False)
@@ -1689,9 +1655,7 @@ def test_tc017_neg_governance_denial_never_masked_as_rrf_degradation(
         return checker
 
     egress_checker = deny_with(ErrorCode.EGRESS_DENIED) if deny == "egress" else None
-    budget_checker = (
-        deny_with(expected_code) if deny in ("budget", "budget_quota") else None
-    )
+    budget_checker = deny_with(expected_code) if deny in ("budget", "budget_quota") else None
     stack = _build_offline_stack(
         [profile],
         lambda request: _json_reply(500, {"error": "down"}),
@@ -1723,20 +1687,14 @@ def test_tc017_neg_invalid_rerank_request_never_degrades_to_success() -> None:
     零 HTTP、零预留、无降级审计。
     """
     profile = _make_reranker_profile()
-    stack = _build_offline_stack(
-        [profile], lambda request: _json_reply(500, {"error": "down"})
-    )
-    request = stack.request(
-        profile, {"query": "q", "documents": ["d0", "d1", "d2"], "top_n": 99}
-    )
+    stack = _build_offline_stack([profile], lambda request: _json_reply(500, {"error": "down"}))
+    request = stack.request(profile, {"query": "q", "documents": ["d0", "d1", "d2"], "top_n": 99})
     with pytest.raises(DomainError) as excinfo:
         stack.gateway.rerank_with_degradation(
             request, rrf_scores=[0.3, 0.2, 0.1], rerank_required=False
         )
 
-    _expected_error(
-        excinfo.value, ErrorCode.PROVIDER_UNAVAILABLE, request, retryable=False
-    )
+    _expected_error(excinfo.value, ErrorCode.PROVIDER_UNAVAILABLE, request, retryable=False)
     assert stack.requests == []
     assert stack.rec.reservations == []
     assert all(a[0] != "model_gateway.rerank_degraded" for a in stack.rec.audits)

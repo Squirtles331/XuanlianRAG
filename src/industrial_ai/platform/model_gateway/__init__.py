@@ -4,6 +4,7 @@
 公开：契约对象、端点/提供商目录、限流器、schema 校验、治理装配、
 HTTPX 适配器与统一网关。
 """
+
 from industrial_ai.platform.model_gateway.adapter import (
     HttpxProviderAdapter,
     SecretProvider,

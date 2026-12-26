@@ -10,6 +10,7 @@
 - active binding：原子 CAS 切换；回滚仅切换合法历史版本。
 - 安全停用实时生效：revoked 依赖即使被固定版本引用也立即拒绝。
 """
+
 import hashlib
 import json
 from datetime import UTC, datetime
@@ -81,9 +82,7 @@ class ReleaseManifest(BaseModel):
                 "resource_key": self.resource_key,
                 "version": self.version,
                 "config": self.config,
-                "dependencies": [
-                    d.model_dump(mode="json") for d in self.dependencies
-                ],
+                "dependencies": [d.model_dump(mode="json") for d in self.dependencies],
             },
             sort_keys=True,
             ensure_ascii=False,
@@ -127,15 +126,12 @@ class ReleaseService:
         key = (manifest.tenant_id, manifest.resource_kind, manifest.resource_key)
         for existing in self._manifests.values():
             if (
-                (existing.tenant_id, existing.resource_kind, existing.resource_key)
-                == key
+                (existing.tenant_id, existing.resource_kind, existing.resource_key) == key
                 and existing.version == manifest.version
                 and existing.state != ReleaseState.REVOKED
             ):
                 raise DomainError(ErrorCode.VERSION_CONFLICT, "资源版本已存在")
-        stamped = manifest.model_copy(
-            update={"content_digest": manifest.compute_digest()}
-        )
+        stamped = manifest.model_copy(update={"content_digest": manifest.compute_digest()})
         self._manifests[stamped.manifest_id] = stamped
         return stamped
 
@@ -165,9 +161,7 @@ class ReleaseService:
         """
         manifest = self.get(manifest_id)
         if manifest.state not in (ReleaseState.DRAFT, ReleaseState.VALIDATED):
-            raise DomainError(
-                ErrorCode.VERSION_CONFLICT, f"状态 {manifest.state.value} 不可验证"
-            )
+            raise DomainError(ErrorCode.VERSION_CONFLICT, f"状态 {manifest.state.value} 不可验证")
         # 1. 配置 schema 字段校验（必需字段存在）。
         if schema_fields:
             missing = [f for f in schema_fields if f not in manifest.config]
@@ -181,14 +175,15 @@ class ReleaseService:
         # 3. 版本兼容性：依赖声明的主版本约束与实际一致。
         for dep in manifest.dependencies:
             dep_manifest = self._find_by_key(
-                manifest.tenant_id, dep.resource_kind, dep.resource_key,
+                manifest.tenant_id,
+                dep.resource_kind,
+                dep.resource_key,
                 dep.required_version,
             )
             if dep_manifest is None:
                 raise DomainError(
                     ErrorCode.VERSION_CONFLICT,
-                    f"依赖缺失: {dep.resource_kind}/{dep.resource_key}"
-                    f"@{dep.required_version}",
+                    f"依赖缺失: {dep.resource_kind}/{dep.resource_key}@{dep.required_version}",
                 )
             if dep.compatible_major is not None:
                 actual = dep_manifest.version.split(".")[0]
@@ -215,9 +210,7 @@ class ReleaseService:
         now = now or datetime.now(UTC)
         manifest = self.get(manifest_id)
         if manifest.state != ReleaseState.VALIDATED:
-            raise DomainError(
-                ErrorCode.VERSION_CONFLICT, "未经验证的清单不可审批"
-            )
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "未经验证的清单不可审批")
         approved = manifest.model_copy(
             update={
                 "state": ReleaseState.APPROVED,
@@ -245,18 +238,11 @@ class ReleaseService:
         now = now or datetime.now(UTC)
         manifest = self.get(manifest_id)
         if manifest.state != ReleaseState.APPROVED:
-            raise DomainError(
-                ErrorCode.APPROVAL_REQUIRED, "未审批清单不能发布"
-            )
+            raise DomainError(ErrorCode.APPROVAL_REQUIRED, "未审批清单不能发布")
         # digest 以当前内容实时重算（config/dependencies 漂移即失效）。
         if manifest.approved_digest != manifest.compute_digest():
-            raise DomainError(
-                ErrorCode.APPROVAL_REQUIRED, "审批 digest 与内容不一致（内容已变更）"
-            )
-        if (
-            manifest.approval_expires_at is not None
-            and manifest.approval_expires_at <= now
-        ):
+            raise DomainError(ErrorCode.APPROVAL_REQUIRED, "审批 digest 与内容不一致（内容已变更）")
+        if manifest.approval_expires_at is not None and manifest.approval_expires_at <= now:
             raise DomainError(ErrorCode.APPROVAL_REQUIRED, "审批已过期")
         # 发布前重跑依赖解析（依赖可能在审批后被撤销）。
         self._resolve_dependencies(manifest, visiting=set())
@@ -269,9 +255,7 @@ class ReleaseService:
             and current is not None
             and current.row_version != expected_row_version
         ):
-            raise DomainError(
-                ErrorCode.STALE_FENCE, "绑定并发冲突（CAS fence 失效）"
-            )
+            raise DomainError(ErrorCode.STALE_FENCE, "绑定并发冲突（CAS fence 失效）")
         binding = ActiveBinding(
             tenant_id=manifest.tenant_id,
             resource_kind=manifest.resource_kind,
@@ -281,9 +265,7 @@ class ReleaseService:
             row_version=(current.row_version + 1) if current else 1,
         )
         self._bindings[key] = binding
-        self._manifests[manifest_id] = manifest.model_copy(
-            update={"state": ReleaseState.PUBLISHED}
-        )
+        self._manifests[manifest_id] = manifest.model_copy(update={"state": ReleaseState.PUBLISHED})
         return binding
 
     def resolve_active(
@@ -296,9 +278,7 @@ class ReleaseService:
         """
         binding = self._bindings.get((tenant_id, resource_kind, resource_key))
         if binding is None:
-            raise DomainError(
-                ErrorCode.VERSION_CONFLICT, "无活跃绑定"
-            )
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "无活跃绑定")
         manifest = self._manifests[binding.manifest_id]
         if manifest.state == ReleaseState.REVOKED:
             # 安全停用实时生效：撤销后活跃引用立即失败。
@@ -345,19 +325,17 @@ class ReleaseService:
         target = None
         for manifest in self._manifests.values():
             if (
-                (manifest.tenant_id, manifest.resource_kind, manifest.resource_key)
-                == key
-                and manifest.version == target_version
-            ):
+                manifest.tenant_id,
+                manifest.resource_kind,
+                manifest.resource_key,
+            ) == key and manifest.version == target_version:
                 target = manifest
                 break
         if target is None or target.state not in (
             ReleaseState.PUBLISHED,
             ReleaseState.SUSPENDED,
         ):
-            raise DomainError(
-                ErrorCode.VERSION_CONFLICT, "回滚目标不是合法已发布版本"
-            )
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "回滚目标不是合法已发布版本")
         self._resolve_dependencies(target, visiting=set())
         current = self._bindings.get(key)
         binding = ActiveBinding(
@@ -391,21 +369,20 @@ class ReleaseService:
         """深度解析依赖：缺失/撤销/循环依赖拒绝（发布前强制）。"""
         node = f"{manifest.resource_kind}/{manifest.resource_key}"
         if node in visiting:
-            raise DomainError(
-                ErrorCode.VERSION_CONFLICT, f"检测到依赖循环: {node}"
-            )
+            raise DomainError(ErrorCode.VERSION_CONFLICT, f"检测到依赖循环: {node}")
         visiting = visiting | {node}
         resolved: list[ReleaseManifest] = []
         for dep in manifest.dependencies:
             dep_manifest = self._find_by_key(
-                manifest.tenant_id, dep.resource_kind, dep.resource_key,
+                manifest.tenant_id,
+                dep.resource_kind,
+                dep.resource_key,
                 dep.required_version,
             )
             if dep_manifest is None:
                 raise DomainError(
                     ErrorCode.VERSION_CONFLICT,
-                    f"依赖缺失: {dep.resource_kind}/{dep.resource_key}"
-                    f"@{dep.required_version}",
+                    f"依赖缺失: {dep.resource_kind}/{dep.resource_key}@{dep.required_version}",
                 )
             if dep_manifest.state == ReleaseState.REVOKED:
                 raise DomainError(
@@ -413,7 +390,5 @@ class ReleaseService:
                     f"依赖已撤销: {dep.resource_kind}/{dep.resource_key}",
                 )
             resolved.append(dep_manifest)
-            resolved.extend(
-                self._resolve_dependencies(dep_manifest, visiting=visiting)
-            )
+            resolved.extend(self._resolve_dependencies(dep_manifest, visiting=visiting))
         return resolved

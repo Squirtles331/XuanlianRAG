@@ -7,6 +7,7 @@
 验收口径：任何未授权读取/动作拒绝且审计；拒绝必须为可诊断的 fail-closed 错误，
 不得出现未处理异常冒充「拒绝」。本文件不证明真实容器/模型/客户/审批（IN01 缺失）。
 """
+
 import hmac
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
@@ -55,9 +56,7 @@ def _claims(**overrides):
 
 def _sign(claims, key=KEY):
     """按验证器算法签名（伪造/篡改测试用错误密钥或错误载荷）。"""
-    return hmac.new(
-        key.encode(), repr(sorted(claims.items())).encode(), "sha256"
-    ).hexdigest()
+    return hmac.new(key.encode(), repr(sorted(claims.items())).encode(), "sha256").hexdigest()
 
 
 def _signed(**overrides):
@@ -68,9 +67,7 @@ def _signed(**overrides):
 
 def _verifier(revoked=None):
     """构建验证器（可注入已撤销 jti 集合）。"""
-    return IdentityVerifier(
-        ISSUER, AUD, {"k1": KEY}, revocation_registry=revoked or set()
-    )
+    return IdentityVerifier(ISSUER, AUD, {"k1": KEY}, revocation_registry=revoked or set())
 
 
 def _principal(**overrides):
@@ -96,8 +93,10 @@ def _acl(**overrides):
     """构造资源 ACL（operator 对资源持 read）。"""
     entries = overrides.pop("entries", None) or [
         AclEntry(
-            tenant_id=TENANT, resource_id=uuid4(),
-            role="operator", actions=frozenset({Action.READ}),
+            tenant_id=TENANT,
+            resource_id=uuid4(),
+            role="operator",
+            actions=frozenset({Action.READ}),
         )
     ]
     return ResourceAcl(
@@ -125,9 +124,7 @@ def test_pos_acl_intersection_allowed_with_revision() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    decision = AclEvaluator().evaluate(
-        _principal(), _scope(), Action.READ, _acl(), now=NOW
-    )
+    decision = AclEvaluator().evaluate(_principal(), _scope(), Action.READ, _acl(), now=NOW)
     assert decision.allowed
     assert decision.policy_revision == 3
 
@@ -140,9 +137,13 @@ def test_pos_delegation_valid_subset_resolves_grantee() -> None:
     verifier = _verifier()
     grantor = _principal(roles=("engineer",))
     delegation = Delegation(
-        delegation_id=uuid4(), grantor_id=USER, grantee_id=uuid4(),
-        tenant_id=TENANT, actions=frozenset({Action.READ, Action.WRITE}),
-        expires_at=NOW + timedelta(hours=1), policy_revision=3,
+        delegation_id=uuid4(),
+        grantor_id=USER,
+        grantee_id=uuid4(),
+        tenant_id=TENANT,
+        actions=frozenset({Action.READ, Action.WRITE}),
+        expires_at=NOW + timedelta(hours=1),
+        policy_revision=3,
     )
     grantee = verifier.resolve_delegation(delegation, grantor, TENANT, 3, NOW)
     assert grantee.principal_id == delegation.grantee_id
@@ -155,15 +156,17 @@ def test_pos_egress_requires_and_satisfies_egress_permission() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     admin = _principal(roles=("admin",))
-    acl = _acl(entries=[
-        AclEntry(
-            tenant_id=TENANT, resource_id=uuid4(), role="admin",
-            actions=frozenset({Action.READ, Action.EGRESS}),
-        )
-    ])
-    decision = AclEvaluator().evaluate(
-        admin, _scope(), Action.READ, acl, egress=True, now=NOW
+    acl = _acl(
+        entries=[
+            AclEntry(
+                tenant_id=TENANT,
+                resource_id=uuid4(),
+                role="admin",
+                actions=frozenset({Action.READ, Action.EGRESS}),
+            )
+        ]
     )
+    decision = AclEvaluator().evaluate(admin, _scope(), Action.READ, acl, egress=True, now=NOW)
     assert decision.allowed
 
 
@@ -249,12 +252,15 @@ def test_neg_missing_required_claim_rejected(field) -> None:
     assert field in exc.value.message
 
 
-@pytest.mark.parametrize("field,bad", [
-    ("sub", "not-a-uuid"),
-    ("tenant", "not-a-uuid"),
-    ("policy_revision", "not-an-int"),
-    ("exp", "not-a-number"),
-])
+@pytest.mark.parametrize(
+    "field,bad",
+    [
+        ("sub", "not-a-uuid"),
+        ("tenant", "not-a-uuid"),
+        ("policy_revision", "not-an-int"),
+        ("exp", "not-a-number"),
+    ],
+)
 def test_neg_malformed_claim_fail_closed(field, bad) -> None:
     """TC-013-NEG：畸形类型/标识必须 fail-closed（可诊断 DomainError，非裸异常）。
 
@@ -283,12 +289,16 @@ def test_neg_cross_tenant_acl_entry_denied() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    acl = _acl(entries=[
-        AclEntry(
-            tenant_id=TENANT_B, resource_id=uuid4(), role="operator",
-            actions=frozenset({Action.READ}),
-        )
-    ])
+    acl = _acl(
+        entries=[
+            AclEntry(
+                tenant_id=TENANT_B,
+                resource_id=uuid4(),
+                role="operator",
+                actions=frozenset({Action.READ}),
+            )
+        ]
+    )
     with pytest.raises(DomainError) as exc:
         AclEvaluator().evaluate(_principal(), _scope(), Action.READ, acl, now=NOW)
     assert exc.value.code == ErrorCode.ACL_DENIED
@@ -301,9 +311,13 @@ def test_neg_cross_tenant_delegation_rejected() -> None:
     """
     verifier = _verifier()
     delegation = Delegation(
-        delegation_id=uuid4(), grantor_id=USER, grantee_id=uuid4(),
-        tenant_id=TENANT_B, actions=frozenset({Action.READ}),
-        expires_at=NOW + timedelta(hours=1), policy_revision=3,
+        delegation_id=uuid4(),
+        grantor_id=USER,
+        grantee_id=uuid4(),
+        tenant_id=TENANT_B,
+        actions=frozenset({Action.READ}),
+        expires_at=NOW + timedelta(hours=1),
+        policy_revision=3,
     )
     with pytest.raises(DomainError) as exc:
         verifier.resolve_delegation(delegation, _principal(roles=("admin",)), TENANT, 3, NOW)
@@ -317,9 +331,7 @@ def test_neg_supervisor_cross_tenant_denied() -> None:
     """
     supervisor = _principal(roles=("admin",))
     with pytest.raises(DomainError) as exc:
-        AclEvaluator().evaluate(
-            supervisor, _scope(TENANT_B), Action.READ, _acl(), now=NOW
-        )
+        AclEvaluator().evaluate(supervisor, _scope(TENANT_B), Action.READ, _acl(), now=NOW)
     assert exc.value.code == ErrorCode.ACL_DENIED
 
 
@@ -332,9 +344,12 @@ def test_neg_delegation_grantor_mismatch_rejected() -> None:
     verifier = _verifier()
     admin = _principal(roles=("admin",))
     delegation = Delegation(
-        delegation_id=uuid4(), grantor_id=uuid4(),  # 与 admin.principal_id 不一致
-        grantee_id=uuid4(), tenant_id=TENANT,
-        actions=frozenset({Action.READ}), expires_at=NOW + timedelta(hours=1),
+        delegation_id=uuid4(),
+        grantor_id=uuid4(),  # 与 admin.principal_id 不一致
+        grantee_id=uuid4(),
+        tenant_id=TENANT,
+        actions=frozenset({Action.READ}),
+        expires_at=NOW + timedelta(hours=1),
         policy_revision=3,
     )
     with pytest.raises(DomainError) as exc:
@@ -360,9 +375,7 @@ def test_neg_role_downgrade_denies_previous_action() -> None:
     """
     downgraded = _principal(roles=("viewer",))
     with pytest.raises(DomainError) as exc:
-        AclEvaluator().evaluate(
-            downgraded, _scope(), Action.EXECUTE, _acl(), now=NOW
-        )
+        AclEvaluator().evaluate(downgraded, _scope(), Action.EXECUTE, _acl(), now=NOW)
     assert exc.value.code == ErrorCode.ACL_DENIED
 
 
@@ -398,9 +411,13 @@ def test_neg_expired_delegation_rejected() -> None:
     """
     verifier = _verifier()
     delegation = Delegation(
-        delegation_id=uuid4(), grantor_id=USER, grantee_id=uuid4(),
-        tenant_id=TENANT, actions=frozenset({Action.READ}),
-        expires_at=NOW - timedelta(minutes=1), policy_revision=3,
+        delegation_id=uuid4(),
+        grantor_id=USER,
+        grantee_id=uuid4(),
+        tenant_id=TENANT,
+        actions=frozenset({Action.READ}),
+        expires_at=NOW - timedelta(minutes=1),
+        policy_revision=3,
     )
     with pytest.raises(DomainError):
         verifier.resolve_delegation(delegation, _principal(roles=("admin",)), TENANT, 3, NOW)
@@ -414,9 +431,13 @@ def test_neg_delegation_cannot_escalate() -> None:
     verifier = _verifier()
     grantor = _principal(roles=("viewer",))
     delegation = Delegation(
-        delegation_id=uuid4(), grantor_id=USER, grantee_id=uuid4(),
-        tenant_id=TENANT, actions=frozenset({Action.ADMIN}),
-        expires_at=NOW + timedelta(hours=1), policy_revision=3,
+        delegation_id=uuid4(),
+        grantor_id=USER,
+        grantee_id=uuid4(),
+        tenant_id=TENANT,
+        actions=frozenset({Action.ADMIN}),
+        expires_at=NOW + timedelta(hours=1),
+        policy_revision=3,
     )
     with pytest.raises(DomainError) as exc:
         verifier.resolve_delegation(delegation, grantor, TENANT, 3, NOW)
@@ -428,12 +449,17 @@ def test_neg_old_object_version_replay_rejected() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    acl = _acl(entries=[
-        AclEntry(
-            tenant_id=TENANT, resource_id=uuid4(), role="operator",
-            actions=frozenset({Action.READ}), required_object_version="v7",
-        )
-    ])
+    acl = _acl(
+        entries=[
+            AclEntry(
+                tenant_id=TENANT,
+                resource_id=uuid4(),
+                role="operator",
+                actions=frozenset({Action.READ}),
+                required_object_version="v7",
+            )
+        ]
+    )
     with pytest.raises(DomainError) as exc:
         AclEvaluator().evaluate(
             _principal(), _scope(), Action.READ, acl, object_version="v6", now=NOW
@@ -447,7 +473,5 @@ def test_neg_egress_separated_from_read() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     with pytest.raises(DomainError) as exc:
-        AclEvaluator().evaluate(
-            _principal(), _scope(), Action.READ, _acl(), egress=True, now=NOW
-        )
+        AclEvaluator().evaluate(_principal(), _scope(), Action.READ, _acl(), egress=True, now=NOW)
     assert exc.value.code == ErrorCode.ACL_DENIED

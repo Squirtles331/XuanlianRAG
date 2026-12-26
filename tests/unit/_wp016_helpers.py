@@ -5,6 +5,7 @@ PriceRegistry）与 M03（ProviderCatalog/RateLimiter/StandardGovernancePort）
 装配为富治理网关，供 WP-016 治理/流式测试复用。全部时钟固定推进，
 不依赖真实墙钟；传输边界由调用方注入 httpx.MockTransport。
 """
+
 from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -50,9 +51,7 @@ def make_test_guard() -> OutboundGuard:
     返回:
         OutboundGuard: 注入 stub resolver 的守卫（未知主机解析失败拒绝）。
     """
-    return OutboundGuard(
-        resolver=lambda host: [RESOLVED_PUBLIC_IP] if host == HOST else []
-    )
+    return OutboundGuard(resolver=lambda host: [RESOLVED_PUBLIC_IP] if host == HOST else [])
 
 
 class FakeClock:
@@ -247,9 +246,7 @@ def build_rich_stack(
     )
     builder = StandardGovernancePort(
         egress_policy=policy_obj,
-        grants_loader=lambda t, s, p: [
-            g for g in grants if g.tenant_id == t and g.subject_id == s
-        ],
+        grants_loader=lambda t, s, p: [g for g in grants if g.tenant_id == t and g.subject_id == s],
         budget_service=budget,
         prices=prices,
         audit_writer=audit,
@@ -319,6 +316,5 @@ def chat_delta_lines(*chunks: str) -> list[str]:
     import json as _json
 
     return [
-        f'data: {{"choices":[{{"delta":{{"content":{_json.dumps(chunk)}}}}}]}}'
-        for chunk in chunks
+        f'data: {{"choices":[{{"delta":{{"content":{_json.dumps(chunk)}}}}}]}}' for chunk in chunks
     ]

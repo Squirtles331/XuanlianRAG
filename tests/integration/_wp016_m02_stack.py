@@ -10,6 +10,7 @@
 
 每个用例用独立 uuid4（tenant/root_run）隔离，不共享、不清理他人数据。
 """
+
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -87,9 +88,7 @@ def make_engine() -> Engine:
         with engine.connect() as conn:
             conn.execute(sa.text("SELECT 1"))
     except Exception as exc:
-        pytest.fail(
-            f"BLOCKED：真实 PostgreSQL 不可达（{type(exc).__name__}: {exc}）"
-        )
+        pytest.fail(f"BLOCKED：真实 PostgreSQL 不可达（{type(exc).__name__}: {exc}）")
     return engine
 
 
@@ -126,9 +125,7 @@ def make_guard() -> OutboundGuard:
     返回:
         OutboundGuard: 注入 stub resolver 的守卫（未知主机解析失败拒绝）。
     """
-    return OutboundGuard(
-        resolver=lambda host: [RESOLVED_PUBLIC_IP] if host == HOST else []
-    )
+    return OutboundGuard(resolver=lambda host: [RESOLVED_PUBLIC_IP] if host == HOST else [])
 
 
 def make_profile(
@@ -201,9 +198,7 @@ def ok_response(request_id: str = "cmpl-ds0026-ok") -> dict[str, Any]:
     return {
         "id": request_id,
         "model": "model-a",
-        "choices": [
-            {"message": {"role": "assistant", "content": "M02 合并树复验答复"}}
-        ],
+        "choices": [{"message": {"role": "assistant", "content": "M02 合并树复验答复"}}],
         "usage": {"prompt_tokens": 10, "completion_tokens": 5},
     }
 
@@ -254,9 +249,7 @@ def build_pg_stack(
     engine = make_engine()
     repo = BudgetLedgerRepository(engine)
     tenant, principal, root = uuid4(), uuid4(), uuid4()
-    assert repo.create_root(
-        tenant, root, Money(amount=Decimal(budget), currency="CNY")
-    )
+    assert repo.create_root(tenant, root, Money(amount=Decimal(budget), currency="CNY"))
     profile = make_profile(
         rate_limit_per_minute=rate_limit_per_minute,
         concurrency_limit=concurrency_limit,
@@ -278,9 +271,7 @@ def build_pg_stack(
         ),
     )
     registry.register(
-        ProviderEndpoint(
-            ref="ep:provider-a", base_url=f"https://{HOST}/v1", region="cn-east"
-        )
+        ProviderEndpoint(ref="ep:provider-a", base_url=f"https://{HOST}/v1", region="cn-east")
     )
     prices = PriceRegistry(UtcFrozenClock(NOW))
     if price_mode == "ok":
@@ -321,9 +312,7 @@ def build_pg_stack(
     builder = StandardGovernancePort(
         egress_policy=egress,
         grants_loader=lambda t, s, p: [
-            g
-            for g in (make_grant(tenant, principal),)
-            if g.tenant_id == t and g.subject_id == s
+            g for g in (make_grant(tenant, principal),) if g.tenant_id == t and g.subject_id == s
         ],
         budget_service=budget_service,
         prices=prices,
@@ -349,9 +338,7 @@ def build_pg_stack(
         return handler(request)
 
     adapter = HttpxProviderAdapter(
-        SecretProvider(
-            lambda ref: "sk-ds0026-test" if str(ref).startswith("sec:") else None
-        ),
+        SecretProvider(lambda ref: "sk-ds0026-test" if str(ref).startswith("sec:") else None),
         transport=httpx.MockTransport(counting_handler),
         max_retries=max_retries,
         retry_time_budget_seconds=120.0,
@@ -367,9 +354,7 @@ def build_pg_stack(
         policy,
         SecretProvider(lambda ref: "sk-ds0026-test"),
         catalog=catalog,
-        route_policy=RoutePolicy(
-            [profile], explicit_whitelist={AGENT: {profile.profile_id}}
-        ),
+        route_policy=RoutePolicy([profile], explicit_whitelist={AGENT: {profile.profile_id}}),
         clock=clock,
         now_fn=lambda: NOW,
         sleep_fn=lambda _s: None,
@@ -432,16 +417,20 @@ def reservation_rows(
     t = tenant_id or stack.tenant_id
     r = root_run_id or stack.root_run_id
     with stack.engine.connect() as conn:
-        rows = conn.execute(
-            sa.text(
-                "SELECT id, tenant_id, root_run_id, parent_reservation_id,"
-                " model_profile_id, reserved_minor, currency, worst_case_tokens,"
-                " status, price_revision, row_version"
-                " FROM budget_reservation WHERE tenant_id = :t AND root_run_id = :r"
-                " ORDER BY created_at, id"
-            ),
-            {"t": t, "r": r},
-        ).mappings().all()
+        rows = (
+            conn.execute(
+                sa.text(
+                    "SELECT id, tenant_id, root_run_id, parent_reservation_id,"
+                    " model_profile_id, reserved_minor, currency, worst_case_tokens,"
+                    " status, price_revision, row_version"
+                    " FROM budget_reservation WHERE tenant_id = :t AND root_run_id = :r"
+                    " ORDER BY created_at, id"
+                ),
+                {"t": t, "r": r},
+            )
+            .mappings()
+            .all()
+        )
     return [dict(row) for row in rows]
 
 
@@ -456,15 +445,19 @@ def reconciliation_rows(stack: PgStack, reservation_id: UUID) -> list[dict[str, 
         list[dict]: status/repair_key/source_cursor 等对账行。
     """
     with stack.engine.connect() as conn:
-        rows = conn.execute(
-            sa.text(
-                "SELECT id, tenant_id, reservation_id, status, repair_key,"
-                " source_cursor, row_version"
-                " FROM usage_reconciliation WHERE reservation_id = :r"
-                " ORDER BY created_at, id"
-            ),
-            {"r": reservation_id},
-        ).mappings().all()
+        rows = (
+            conn.execute(
+                sa.text(
+                    "SELECT id, tenant_id, reservation_id, status, repair_key,"
+                    " source_cursor, row_version"
+                    " FROM usage_reconciliation WHERE reservation_id = :r"
+                    " ORDER BY created_at, id"
+                ),
+                {"r": reservation_id},
+            )
+            .mappings()
+            .all()
+        )
     return [dict(row) for row in rows]
 
 

@@ -8,6 +8,7 @@
 - 非 Embedding 同能力同授权等级回退（等级不同不回退）；
 - fallback_refs 显式回退优先；未知 fallback_ref 忽略。
 """
+
 from uuid import uuid4
 
 import pytest
@@ -32,17 +33,32 @@ EMBED_B = uuid4()
 EMBED_C = uuid4()
 
 
-def _profile(profile_id, kind, *, priority=100, embedding_space=None,
-             dims=None, ceiling=DataLevel.D2_INTERNAL, fallback_refs=()):
+def _profile(
+    profile_id,
+    kind,
+    *,
+    priority=100,
+    embedding_space=None,
+    dims=None,
+    ceiling=DataLevel.D2_INTERNAL,
+    fallback_refs=(),
+):
     """构造路由测试画像（能力/空间/等级可配置）。
 
     参数: profile_id/kind/priority/embedding_space/dims/ceiling/fallback_refs: 画像属性。
     """
     return ModelProfile(
-        profile_id=profile_id, kind=kind, provider="openai", model=f"m-{profile_id}",
-        api_endpoint="https://llm.test/v1", price_revision=1, priority=priority,
-        embedding_space=embedding_space, embedding_dimensions=dims,
-        data_level_ceiling=ceiling, fallback_refs=fallback_refs,
+        profile_id=profile_id,
+        kind=kind,
+        provider="openai",
+        model=f"m-{profile_id}",
+        api_endpoint="https://llm.test/v1",
+        price_revision=1,
+        priority=priority,
+        embedding_space=embedding_space,
+        embedding_dimensions=dims,
+        data_level_ceiling=ceiling,
+        fallback_refs=fallback_refs,
     )
 
 
@@ -61,7 +77,8 @@ def _request(profile_id=None, kind=ModelKind.CHAT, agent_ref=None, **overrides):
     参数: profile_id/kind/agent_ref/overrides: 请求字段。
     """
     base = dict(
-        tenant_id=TENANT, kind=kind,
+        tenant_id=TENANT,
+        kind=kind,
         payload={"messages": [{"role": "user", "content": "x"}]},
     )
     if profile_id is not None:
@@ -77,9 +94,7 @@ def test_explicit_profile_not_in_whitelist_denied() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    policy = RoutePolicy(
-        _chat_profiles(), explicit_whitelist={"agent-1": {CHAT_A}}
-    )
+    policy = RoutePolicy(_chat_profiles(), explicit_whitelist={"agent-1": {CHAT_A}})
     with pytest.raises(DomainError) as exc:
         policy.route(_request(profile_id=CHAT_B, agent_ref="agent-1"))
     assert exc.value.code == ErrorCode.ACL_DENIED
@@ -90,9 +105,7 @@ def test_explicit_route_unknown_agent_fail_closed() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    policy = RoutePolicy(
-        _chat_profiles(), explicit_whitelist={"agent-1": {CHAT_A}}
-    )
+    policy = RoutePolicy(_chat_profiles(), explicit_whitelist={"agent-1": {CHAT_A}})
     with pytest.raises(DomainError) as exc:
         policy.route(_request(profile_id=CHAT_A, agent_ref="unknown-agent"))
     assert exc.value.code == ErrorCode.ACL_DENIED
@@ -103,9 +116,7 @@ def test_explicit_route_missing_agent_fail_closed() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    policy = RoutePolicy(
-        _chat_profiles(), explicit_whitelist={"agent-1": {CHAT_A}}
-    )
+    policy = RoutePolicy(_chat_profiles(), explicit_whitelist={"agent-1": {CHAT_A}})
     with pytest.raises(DomainError) as exc:
         policy.route(_request(profile_id=CHAT_A))
     assert exc.value.code == ErrorCode.ACL_DENIED
@@ -129,9 +140,7 @@ def test_explicit_profile_in_whitelist_ok() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    policy = RoutePolicy(
-        _chat_profiles(), explicit_whitelist={"agent-1": {CHAT_B}}
-    )
+    policy = RoutePolicy(_chat_profiles(), explicit_whitelist={"agent-1": {CHAT_B}})
     chain, _reason = policy.route(_request(profile_id=CHAT_B, agent_ref="agent-1"))
     assert chain[0].profile_id == CHAT_B
 
@@ -142,7 +151,8 @@ def test_agent_default_then_enterprise_default() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     policy = RoutePolicy(
-        _chat_profiles(), agent_defaults={"agent-1": CHAT_B},
+        _chat_profiles(),
+        agent_defaults={"agent-1": CHAT_B},
         enterprise_default=CHAT_A,
     )
     chain, _ = policy.route(_request(agent_ref="agent-1"))
@@ -168,8 +178,7 @@ def test_single_candidate_fallback_default() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     policy = RoutePolicy([_profile(EMBED_A, ModelKind.EMBEDDING)])
-    chain, _ = policy.route(_request(kind=ModelKind.EMBEDDING,
-                                     payload={"input": ["x"]}))
+    chain, _ = policy.route(_request(kind=ModelKind.EMBEDDING, payload={"input": ["x"]}))
     assert chain[0].profile_id == EMBED_A
 
 
@@ -179,20 +188,21 @@ def test_embedding_fallback_same_space_only() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     profiles = [
-        _profile(EMBED_A, ModelKind.EMBEDDING, priority=50,
-                 embedding_space="space-v3", dims=4),
-        _profile(EMBED_B, ModelKind.EMBEDDING, priority=90,
-                 embedding_space="space-v3", dims=4),
-        _profile(EMBED_C, ModelKind.EMBEDDING, priority=10,
-                 embedding_space="space-v9", dims=8),
+        _profile(EMBED_A, ModelKind.EMBEDDING, priority=50, embedding_space="space-v3", dims=4),
+        _profile(EMBED_B, ModelKind.EMBEDDING, priority=90, embedding_space="space-v3", dims=4),
+        _profile(EMBED_C, ModelKind.EMBEDDING, priority=10, embedding_space="space-v9", dims=8),
     ]
     policy = RoutePolicy(
         profiles,
         explicit_whitelist={"agent-1": {EMBED_A, EMBED_B, EMBED_C}},
     )
     chain, _ = policy.route(
-        _request(profile_id=EMBED_A, kind=ModelKind.EMBEDDING,
-                 agent_ref="agent-1", payload={"input": ["x"]})
+        _request(
+            profile_id=EMBED_A,
+            kind=ModelKind.EMBEDDING,
+            agent_ref="agent-1",
+            payload={"input": ["x"]},
+        )
     )
     assert [p.profile_id for p in chain] == [EMBED_A, EMBED_B]
     # 跨空间画像绝不进入回退链（不同空间不可隐式替换）。
@@ -218,13 +228,10 @@ def test_explicit_fallback_refs_prioritized() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    primary = _profile(CHAT_A, ModelKind.CHAT, priority=50,
-                       fallback_refs=(CHAT_C,))
+    primary = _profile(CHAT_A, ModelKind.CHAT, priority=50, fallback_refs=(CHAT_C,))
     profiles = [primary, _profile(CHAT_B, ModelKind.CHAT, priority=90)]
     # 显式回退引用 C（等级不同）但 C 不在画像集 → 忽略，落到 B。
-    policy = RoutePolicy(
-        profiles, explicit_whitelist={"agent-1": {CHAT_A, CHAT_B}}
-    )
+    policy = RoutePolicy(profiles, explicit_whitelist={"agent-1": {CHAT_A, CHAT_B}})
     chain, _ = policy.route(_request(profile_id=CHAT_A, agent_ref="agent-1"))
     assert [p.profile_id for p in chain] == [CHAT_A, CHAT_B]
     # 显式回退引用存在且兼容时优先。
@@ -233,9 +240,7 @@ def test_explicit_fallback_refs_prioritized() -> None:
         _profile(CHAT_B, ModelKind.CHAT, priority=90),
         _profile(CHAT_C, ModelKind.CHAT, priority=10, ceiling=DataLevel.D2_INTERNAL),
     ]
-    policy2 = RoutePolicy(
-        profiles2, explicit_whitelist={"agent-1": {CHAT_A, CHAT_B, CHAT_C}}
-    )
+    policy2 = RoutePolicy(profiles2, explicit_whitelist={"agent-1": {CHAT_A, CHAT_B, CHAT_C}})
     chain2, _ = policy2.route(_request(profile_id=CHAT_A, agent_ref="agent-1"))
     assert chain2[1].profile_id == CHAT_C
 
@@ -246,8 +251,12 @@ def test_hard_limits_cap_profile_declaration() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     profile = _profile(CHAT_A, ModelKind.CHAT).model_copy(
-        update={"max_input_tokens": 8192, "max_output_tokens": 4096,
-                "hard_max_input_tokens": 1024, "hard_max_output_tokens": 512},
+        update={
+            "max_input_tokens": 8192,
+            "max_output_tokens": 4096,
+            "hard_max_input_tokens": 1024,
+            "hard_max_output_tokens": 512,
+        },
     )
     assert profile.effective_max_input() == 1024
     assert profile.effective_max_output() == 512

@@ -9,6 +9,7 @@
 - 用户可见（can_view）与模型可外发（can_egress）独立判定。
 - 拒绝/放行决策经可注入审计端口（AuditWriter）自动记录（M01-R02）。
 """
+
 from contextlib import suppress
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
@@ -129,10 +130,7 @@ class AclEvaluator:
                 else entry.role in principal.roles and entry.subject_id is None
             )
             tenant_match = entry.tenant_id == principal.tenant_id
-            project_match = (
-                entry.project_id is None
-                or entry.project_id == scope.project_id
-            )
+            project_match = entry.project_id is None or entry.project_id == scope.project_id
             if subject_match and tenant_match and project_match:
                 allowed_actions |= entry.actions
         effective = held & allowed_actions
@@ -140,17 +138,13 @@ class AclEvaluator:
         if egress and Action.EGRESS not in effective:
             raise self._deny(principal, scope, action, "模型可外发权限不足")
         if action not in effective:
-            raise self._deny(
-                principal, scope, action, f"动作 {action.value} 未授权（默认拒绝）"
-            )
+            raise self._deny(principal, scope, action, f"动作 {action.value} 未授权（默认拒绝）")
         # 6. 对象版本绑定：授权限定版本时必须一致（旧版本重放拒绝）。
         for entry in acl.entries:
             if action in entry.actions and entry.required_object_version:
                 target = object_version or acl.object_version
                 if entry.required_object_version != target:
-                    raise self._deny(
-                        principal, scope, action, "授权绑定对象版本不匹配"
-                    )
+                    raise self._deny(principal, scope, action, "授权绑定对象版本不匹配")
         # 放行决策同样记录审计（best-effort），reason 与返回判定一致。
         self._audit_record(
             tenant_id=principal.tenant_id,

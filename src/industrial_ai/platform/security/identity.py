@@ -13,6 +13,7 @@
 - 拒绝决策经可注入审计端口（AuditWriter）记录；审计为 best-effort，审计
   失败不得吞掉或替换原始 fail-closed 拒绝。
 """
+
 import hmac
 from contextlib import suppress
 from datetime import UTC, datetime
@@ -102,9 +103,7 @@ class IdentityVerifier:
         required = ("iss", "aud", "exp", "sub", "tenant", "policy_revision")
         missing = [f for f in required if f not in claims]
         if missing:
-            self._reject_verify(
-                tenant_id, claims, f"声明缺失: {','.join(missing)}"
-            )
+            self._reject_verify(tenant_id, claims, f"声明缺失: {','.join(missing)}")
         if claims["iss"] != self._issuer or claims["aud"] != self._audience:
             self._reject_verify(tenant_id, claims, "issuer/audience 不匹配")
 
@@ -142,9 +141,7 @@ class IdentityVerifier:
         try:
             policy_revision = int(claims["policy_revision"])
         except (ValueError, TypeError):
-            self._reject_verify(
-                tenant_id, claims, "声明字段格式非法: policy_revision"
-            )
+            self._reject_verify(tenant_id, claims, "声明字段格式非法: policy_revision")
         return Principal(
             principal_id=principal_id,
             tenant_id=claim_tenant,
@@ -170,17 +167,13 @@ class IdentityVerifier:
         """
         now = now or datetime.now(UTC)
         if delegation.grantor_id != grantor.principal_id:
-            self._reject_delegation(
-                delegation, grantor, tenant_id, "委托签发主体与提供主体不一致"
-            )
+            self._reject_delegation(delegation, grantor, tenant_id, "委托签发主体与提供主体不一致")
         if delegation.expires_at <= now:
             self._reject_delegation(delegation, grantor, tenant_id, "委托已过期")
         if delegation.tenant_id != tenant_id:
             self._reject_delegation(delegation, grantor, tenant_id, "委托跨租户")
         if delegation.policy_revision != policy_revision:
-            self._reject_delegation(
-                delegation, grantor, tenant_id, "委托绑定策略版本与当前不一致"
-            )
+            self._reject_delegation(delegation, grantor, tenant_id, "委托绑定策略版本与当前不一致")
         grantee = Principal(
             principal_id=delegation.grantee_id,
             tenant_id=tenant_id,

@@ -11,6 +11,7 @@
 - 禁止请求中直接携带 api key/base URL；模型请求不得自证 tenant/roles。
 本模块统一错误以 DomainError/GatewayError（可重试性 + 关联 ID）返回。
 """
+
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -188,9 +189,7 @@ class ModelProfile(BaseModel):
                     self.embedding_metric,
                 )
             ):
-                raise ValueError(
-                    "非 Embedding 画像不得携带 embedding_space/dimensions/metric"
-                )
+                raise ValueError("非 Embedding 画像不得携带 embedding_space/dimensions/metric")
             return self
         space = self.embedding_space
         metric = self.embedding_metric

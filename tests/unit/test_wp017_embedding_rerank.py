@@ -9,6 +9,7 @@
 - 重排失败在允许时按既有 RRF 融合分受控降级（来源/分数来源显式标记），
   关键业务需要 rerank 时阻塞；不真实外发、不依赖真实网络。
 """
+
 import json
 import math
 from datetime import UTC, datetime
@@ -263,10 +264,7 @@ class _Case:
             adapter,
             self.profiles,
             self.prices,
-            policy
-            or self.rec.policy(
-                egress_checker=egress_checker, budget_checker=budget_checker
-            ),
+            policy or self.rec.policy(egress_checker=egress_checker, budget_checker=budget_checker),
             SecretProvider(lambda ref: _KEY),
             **gateway_options,
         )
@@ -304,9 +302,7 @@ def _embed_ok(vectors, *, indices=None, usage=None, model="embed-a"):
 def _json_response(body: dict) -> httpx.Response:
     """构造允许 NaN/Inf 的原始 JSON 响应（验证非有限值拒绝路径）。"""
     content = json.dumps(body, allow_nan=True, ensure_ascii=False).encode("utf-8")
-    return httpx.Response(
-        200, content=content, headers={"content-type": "application/json"}
-    )
+    return httpx.Response(200, content=content, headers={"content-type": "application/json"})
 
 
 def _rerank_result(results, *, model="rerank-a"):
@@ -373,9 +369,7 @@ def test_embedding_batch_out_of_order_restores_original_order() -> None:
         usage={"prompt_tokens": 30, "total_tokens": 30},
     )
     case = _Case([profile], lambda request: httpx.Response(200, json=body))
-    response = case.gateway.invoke(
-        case.request(profile, {"input": ["文本一", "文本二", "文本三"]})
-    )
+    response = case.gateway.invoke(case.request(profile, {"input": ["文本一", "文本二", "文本三"]}))
     assert response.vectors == [
         [1.0, 1.0, 1.0, 1.0],
         [2.0, 2.0, 2.0, 2.0],
@@ -444,9 +438,7 @@ def test_embedding_empty_or_malformed_response_rejected() -> None:
             case.gateway.invoke(case.request(profile, {"input": "单条"}))
         assert exc.value.code == ErrorCode.MODEL_SCHEMA_INVALID
     # JSON 数组（非对象）响应：结构非法拒绝。
-    array_case = _Case(
-        [profile], lambda request: httpx.Response(200, json=[[0.1, 0.2]])
-    )
+    array_case = _Case([profile], lambda request: httpx.Response(200, json=[[0.1, 0.2]]))
     with pytest.raises(DomainError) as exc:
         array_case.gateway.invoke(array_case.request(profile, {"input": "单条"}))
     assert exc.value.code == ErrorCode.MODEL_SCHEMA_INVALID
@@ -477,9 +469,7 @@ def test_embedding_count_dimension_and_value_validation() -> None:
     # 结构缺失（无 embedding 字段）属响应 schema 非法。
     missing = _Case(
         [profile],
-        lambda request: httpx.Response(
-            200, json={"model": "embed-a", "data": [{"index": 0}]}
-        ),
+        lambda request: httpx.Response(200, json={"model": "embed-a", "data": [{"index": 0}]}),
     )
     with pytest.raises(DomainError) as exc_missing:
         missing.gateway.invoke(missing.request(profile, {"input": "单条"}))
@@ -523,9 +513,7 @@ def test_embedding_request_shape_and_batch_limit_rejected_pre_send() -> None:
         usage={"prompt_tokens": 6},
     )
     case_ok = _Case([profile], lambda request: httpx.Response(200, json=ok))
-    response = case_ok.gateway.invoke(
-        case_ok.request(profile, {"input": ["a", "b", "c"]})
-    )
+    response = case_ok.gateway.invoke(case_ok.request(profile, {"input": ["a", "b", "c"]}))
     assert response.batch_size == 3 and len(case_ok.requests) == 1
 
 
@@ -585,9 +573,7 @@ def test_embedding_cross_space_dim_and_metric_candidates_not_in_fallback_chain()
     same = _profile_embedding(priority=20, model="embed-b", space="space-a")
     cross_space = _profile_embedding(priority=1, model="embed-c", space="space-b")
     cross_dim = _profile_embedding(priority=2, model="embed-d", space="space-a", dims=8)
-    cross_metric = _profile_embedding(
-        priority=3, model="embed-e", space="space-a", metric="dot"
-    )
+    cross_metric = _profile_embedding(priority=3, model="embed-e", space="space-a", metric="dot")
     profiles = [primary, same, cross_space, cross_dim, cross_metric]
     chain, _ = RoutePolicy(profiles).route(
         ModelRequest(
@@ -612,9 +598,7 @@ def test_embedding_cross_space_dim_and_metric_candidates_not_in_fallback_chain()
             },
         )
 
-    case = _Case(
-        profiles, handler, adapter_kwargs={"max_retries": 0, "backoff_seconds": 0}
-    )
+    case = _Case(profiles, handler, adapter_kwargs={"max_retries": 0, "backoff_seconds": 0})
     response = case.gateway.invoke(case.request(primary, {"input": ["x"]}))
     sent_models = [json.loads(r.content)["model"] for r in case.requests]
     assert sent_models == ["embed-a", "embed-b"]
@@ -663,8 +647,14 @@ def test_embedding_usage_missing_or_invalid_estimated_not_zero() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     profile = _profile_embedding()
-    for usage in (None, {}, {"prompt_tokens": 0}, {"prompt_tokens": "bad"},
-                  {"prompt_tokens": True}, {"total_tokens": -5}):
+    for usage in (
+        None,
+        {},
+        {"prompt_tokens": 0},
+        {"prompt_tokens": "bad"},
+        {"prompt_tokens": True},
+        {"total_tokens": -5},
+    ):
         body = _embed_ok([[0.1, 0.2, 0.3, 0.4]])
         if usage is not None:
             body["usage"] = usage
@@ -696,9 +686,7 @@ def test_embedding_price_unknown_or_expired_zero_transport_zero_reserve() -> Non
         prices=PriceRegistry(FrozenClock(NOW)),
     )
     with pytest.raises(DomainError) as exc:
-        case_unknown.gateway.invoke(
-            case_unknown.request(profile, {"input": ["x"]})
-        )
+        case_unknown.gateway.invoke(case_unknown.request(profile, {"input": ["x"]}))
     assert exc.value.code == ErrorCode.PRICE_UNKNOWN
     assert case_unknown.requests == [] and case_unknown.rec.reservations == []
     # 过期价格（expires_at == NOW，不满足 now < expires_at）。
@@ -720,9 +708,7 @@ def test_embedding_price_unknown_or_expired_zero_transport_zero_reserve() -> Non
         prices=expired,
     )
     with pytest.raises(DomainError) as exc2:
-        case_expired.gateway.invoke(
-            case_expired.request(profile, {"input": ["x"]})
-        )
+        case_expired.gateway.invoke(case_expired.request(profile, {"input": ["x"]}))
     assert exc2.value.code == ErrorCode.PRICE_UNKNOWN
     assert case_expired.requests == [] and case_expired.rec.reservations == []
     # 画像声明 revision=2 而 registry 只有 revision=1 → 版本错配拒绝（不按最新替换）。
@@ -736,9 +722,7 @@ def test_embedding_price_unknown_or_expired_zero_transport_zero_reserve() -> Non
     )
     assert registry.current(wrong_rev.profile_id).revision == 1
     with pytest.raises(DomainError) as exc3:
-        case_mismatch.gateway.invoke(
-            case_mismatch.request(profile2, {"input": ["x"]})
-        )
+        case_mismatch.gateway.invoke(case_mismatch.request(profile2, {"input": ["x"]}))
     assert exc3.value.code == ErrorCode.PRICE_UNKNOWN
     assert case_mismatch.requests == []
 
@@ -800,9 +784,7 @@ def test_embedding_401_no_retry_and_429_retry_bounded() -> None:
     def handler_429(request: httpx.Request) -> httpx.Response:
         calls["n"] += 1
         if calls["n"] == 1:
-            return httpx.Response(
-                429, headers={"Retry-After": "0"}, json={"error": "rate"}
-            )
+            return httpx.Response(429, headers={"Retry-After": "0"}, json={"error": "rate"})
         return httpx.Response(
             200, json=_embed_ok([[0.1, 0.2, 0.3, 0.4]], usage={"prompt_tokens": 3})
         )
@@ -812,9 +794,7 @@ def test_embedding_401_no_retry_and_429_retry_bounded() -> None:
         handler_429,
         adapter_kwargs={"max_retries": 1, "backoff_seconds": 0.0},
     )
-    response = retry_case.gateway.invoke(
-        retry_case.request(profile, {"input": ["x"]})
-    )
+    response = retry_case.gateway.invoke(retry_case.request(profile, {"input": ["x"]}))
     assert calls["n"] == 2 and response.vectors is not None
     assert retry_case.rec.attempts == [(1, "rate_limit")]
     assert len(retry_case.rec.settles) == 1
@@ -822,9 +802,7 @@ def test_embedding_401_no_retry_and_429_retry_bounded() -> None:
     # 429 重试耗尽 → RATE_LIMIT，预留释放，不结算。
     exhausted = _Case(
         [profile],
-        lambda request: httpx.Response(
-            429, headers={"Retry-After": "0"}, json={"error": "rate"}
-        ),
+        lambda request: httpx.Response(429, headers={"Retry-After": "0"}, json={"error": "rate"}),
         adapter_kwargs={"max_retries": 1, "backoff_seconds": 0.0},
     )
     with pytest.raises(DomainError) as exc2:
@@ -922,9 +900,7 @@ def test_rerank_relevance_score_alias_and_provider_usage() -> None:
         "usage": {"total_tokens": 20},
     }
     case = _Case([profile], lambda request: httpx.Response(200, json=body))
-    response = case.gateway.invoke(
-        case.request(profile, {"query": "q", "documents": ["doc"]})
-    )
+    response = case.gateway.invoke(case.request(profile, {"query": "q", "documents": ["doc"]}))
     assert response.scores == [0.75] and response.rerank_indices == [0]
     assert response.input_tokens == 20 and response.usage_source == "provider"
     assert response.cost is not None
@@ -953,9 +929,7 @@ def test_rerank_request_shape_top_n_and_batch_rejected_pre_send() -> None:
     for payload in bad_payloads:
         case = _Case(
             [profile],
-            lambda request: httpx.Response(
-                200, json=_rerank_result([{"index": 0, "score": 0.5}])
-            ),
+            lambda request: httpx.Response(200, json=_rerank_result([{"index": 0, "score": 0.5}])),
         )
         with pytest.raises(DomainError) as exc:
             case.gateway.invoke(case.request(profile, payload))
@@ -965,9 +939,7 @@ def test_rerank_request_shape_top_n_and_batch_rejected_pre_send() -> None:
     window_profile = _profile_rerank(max_input=100)
     window_case = _Case(
         [window_profile],
-        lambda request: httpx.Response(
-            200, json=_rerank_result([{"index": 0, "score": 0.5}])
-        ),
+        lambda request: httpx.Response(200, json=_rerank_result([{"index": 0, "score": 0.5}])),
     )
     with pytest.raises(DomainError) as exc_window:
         window_case.gateway.invoke(
@@ -991,35 +963,50 @@ def test_rerank_response_index_score_and_count_validation_matrix() -> None:
         _rerank_result([{"index": 0, "score": 0.5}]),  # 缺 2 条
         _rerank_result([{"index": 0, "score": 0.5}] * 4),  # 多 1 条
         _rerank_result(["x"]),
-        _rerank_result([{"index": 0, "score": 0.5}, {"index": 0, "score": 0.2},
-                        {"index": 1, "score": 0.1}]),  # 重复
-        _rerank_result([{"index": 0, "score": 0.5}, {"index": 3, "score": 0.2},
-                        {"index": 1, "score": 0.1}]),  # 越界
-        _rerank_result([{"index": -1, "score": 0.5}, {"index": 1, "score": 0.2},
-                        {"index": 2, "score": 0.1}]),
-        _rerank_result([{"index": True, "score": 0.5}, {"index": 1, "score": 0.2},
-                        {"index": 2, "score": 0.1}]),
-        _rerank_result([{"index": "0", "score": 0.5}, {"index": 1, "score": 0.2},
-                        {"index": 2, "score": 0.1}]),
-        _rerank_result([{"index": 0}, {"index": 1, "score": 0.2},
-                        {"index": 2, "score": 0.1}]),
-        _rerank_result([{"index": 0, "score": None}, {"index": 1, "score": 0.2},
-                        {"index": 2, "score": 0.1}]),
-        _rerank_result([{"index": 0, "score": "0.5"}, {"index": 1, "score": 0.2},
-                        {"index": 2, "score": 0.1}]),
-        _rerank_result([{"index": 0, "score": True}, {"index": 1, "score": 0.2},
-                        {"index": 2, "score": 0.1}]),
-        _rerank_result([{"index": 0, "score": math.nan}, {"index": 1, "score": 0.2},
-                        {"index": 2, "score": 0.1}]),
-        _rerank_result([{"index": 0, "score": math.inf}, {"index": 1, "score": 0.2},
-                        {"index": 2, "score": 0.1}]),
+        _rerank_result(
+            [{"index": 0, "score": 0.5}, {"index": 0, "score": 0.2}, {"index": 1, "score": 0.1}]
+        ),  # 重复
+        _rerank_result(
+            [{"index": 0, "score": 0.5}, {"index": 3, "score": 0.2}, {"index": 1, "score": 0.1}]
+        ),  # 越界
+        _rerank_result(
+            [{"index": -1, "score": 0.5}, {"index": 1, "score": 0.2}, {"index": 2, "score": 0.1}]
+        ),
+        _rerank_result(
+            [{"index": True, "score": 0.5}, {"index": 1, "score": 0.2}, {"index": 2, "score": 0.1}]
+        ),
+        _rerank_result(
+            [{"index": "0", "score": 0.5}, {"index": 1, "score": 0.2}, {"index": 2, "score": 0.1}]
+        ),
+        _rerank_result([{"index": 0}, {"index": 1, "score": 0.2}, {"index": 2, "score": 0.1}]),
+        _rerank_result(
+            [{"index": 0, "score": None}, {"index": 1, "score": 0.2}, {"index": 2, "score": 0.1}]
+        ),
+        _rerank_result(
+            [{"index": 0, "score": "0.5"}, {"index": 1, "score": 0.2}, {"index": 2, "score": 0.1}]
+        ),
+        _rerank_result(
+            [{"index": 0, "score": True}, {"index": 1, "score": 0.2}, {"index": 2, "score": 0.1}]
+        ),
+        _rerank_result(
+            [
+                {"index": 0, "score": math.nan},
+                {"index": 1, "score": 0.2},
+                {"index": 2, "score": 0.1},
+            ]
+        ),
+        _rerank_result(
+            [
+                {"index": 0, "score": math.inf},
+                {"index": 1, "score": 0.2},
+                {"index": 2, "score": 0.1},
+            ]
+        ),
     ]
     for body in bad_bodies:
         case = _Case([profile], lambda request, body=body: _json_response(body))
         with pytest.raises(DomainError) as exc:
-            case.gateway.invoke(
-                case.request(profile, {"query": "q", "documents": docs})
-            )
+            case.gateway.invoke(case.request(profile, {"query": "q", "documents": docs}))
         assert exc.value.code == ErrorCode.MODEL_SCHEMA_INVALID
         assert case.rec.settles == [] and len(case.rec.releases) == 1
     # top_n=2 时返回 3 条（超 top_n）必须拒绝。
@@ -1028,15 +1015,12 @@ def test_rerank_response_index_score_and_count_validation_matrix() -> None:
         lambda request: httpx.Response(
             200,
             json=_rerank_result(
-                [{"index": 0, "score": 0.5}, {"index": 1, "score": 0.2},
-                 {"index": 2, "score": 0.1}]
+                [{"index": 0, "score": 0.5}, {"index": 1, "score": 0.2}, {"index": 2, "score": 0.1}]
             ),
         ),
     )
     with pytest.raises(DomainError) as exc_over:
-        over.gateway.invoke(
-            over.request(profile, {"query": "q", "documents": docs, "top_n": 2})
-        )
+        over.gateway.invoke(over.request(profile, {"query": "q", "documents": docs, "top_n": 2}))
     assert exc_over.value.code == ErrorCode.MODEL_SCHEMA_INVALID
 
 
@@ -1053,9 +1037,7 @@ def test_reranker_failure_required_blocks_without_fake_scores() -> None:
     )
     request = case.request(profile, {"query": "q", "documents": ["a", "b"]})
     with pytest.raises(DomainError) as exc:
-        case.gateway.rerank_with_degradation(
-            request, rrf_scores=[0.4, 0.3], rerank_required=True
-        )
+        case.gateway.rerank_with_degradation(request, rrf_scores=[0.4, 0.3], rerank_required=True)
     assert exc.value.code == ErrorCode.PROVIDER_UNAVAILABLE
     assert len(case.rec.releases) == 1 and case.rec.settles == []
     actions = [a[0] for a in case.rec.audits]
@@ -1114,9 +1096,7 @@ def test_reranker_degradation_requires_valid_rrf_and_does_not_mask_governance() 
     request = base.request(profile, {"query": "q", "documents": ["a", "b"]})
     # 无既有 RRF 结果 → 上抛原始失败（不伪造分数）。
     with pytest.raises(DomainError) as exc:
-        base.gateway.rerank_with_degradation(
-            request, rrf_scores=None, rerank_required=False
-        )
+        base.gateway.rerank_with_degradation(request, rrf_scores=None, rerank_required=False)
     assert exc.value.code == ErrorCode.PROVIDER_UNAVAILABLE
     # RRF 数量不符 / 非有限值 → MODEL_SCHEMA_INVALID，不产生降级结果。
     for bad_scores in ([0.1], [0.1, 0.2, 0.3], [0.1, math.nan], [0.1, True]):
@@ -1140,8 +1120,7 @@ def test_reranker_degradation_requires_valid_rrf_and_does_not_mask_governance() 
     gov_case = _Case(
         [profile],
         lambda request: httpx.Response(
-            200, json=_rerank_result([{"index": 0, "score": 0.5},
-                                      {"index": 1, "score": 0.4}])
+            200, json=_rerank_result([{"index": 0, "score": 0.5}, {"index": 1, "score": 0.4}])
         ),
         egress_checker=denied,
     )
@@ -1159,8 +1138,7 @@ def test_reranker_degradation_requires_valid_rrf_and_does_not_mask_governance() 
         [profile],
         lambda request: httpx.Response(
             200,
-            json=_rerank_result([{"index": 1, "score": 0.8},
-                                 {"index": 0, "score": 0.1}]),
+            json=_rerank_result([{"index": 1, "score": 0.8}, {"index": 0, "score": 0.1}]),
         ),
     )
     outcome = ok_case.gateway.rerank_with_degradation(

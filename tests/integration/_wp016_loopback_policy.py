@@ -7,6 +7,7 @@ https 域名、端口 443，拒绝 IP 字面量；而 WP-016 集成轨需要用
 等同于测试适配器既有 OutboundGuard(allow_insecure_loopback=True) 的
 本地明文基线；不触碰生产实现，不放宽其余任何判定或断言。
 """
+
 from urllib.parse import urlsplit
 
 from industrial_ai.platform.security import EgressPolicy

@@ -8,6 +8,7 @@
 - 配额按 (tenant_id, profile_id) 键控：速率（窗口内调用数）与并发
   （在途调用数）双维，超限分别抛 RATE_LIMIT / QUOTA_EXCEEDED。
 """
+
 import threading
 import time
 from collections import defaultdict, deque
@@ -82,13 +83,9 @@ class RateLimiter:
             while window and now - window[0] >= self._window_seconds:
                 window.popleft()
             if len(window) >= rate:
-                raise DomainError(
-                    ErrorCode.RATE_LIMIT, "模型调用速率超限", retryable=True
-                )
+                raise DomainError(ErrorCode.RATE_LIMIT, "模型调用速率超限", retryable=True)
             if self._inflight[key] >= concurrency:
-                raise DomainError(
-                    ErrorCode.QUOTA_EXCEEDED, "模型并发配额超限", retryable=True
-                )
+                raise DomainError(ErrorCode.QUOTA_EXCEEDED, "模型并发配额超限", retryable=True)
             # 记录占用：窗口时间戳与在途计数同时递增（扣减一致）。
             window.append(now)
             self._inflight[key] += 1

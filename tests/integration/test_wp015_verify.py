@@ -9,6 +9,7 @@
 连接串：INDUSTRIAL_TEST_PG_URL（缺省指向 localhost:5432 隔离库，与真实漂移后
 环境一致）；测试数据使用独立 uuid4，避免跨轮污染，不执行破坏性 DB 操作。
 """
+
 import os
 import threading
 from datetime import UTC, datetime
@@ -63,10 +64,16 @@ def _repo() -> BudgetLedgerRepository:
 def _registry(profile: str) -> PriceRegistry:
     """注册 CNY 价格版本（0.002/千输入，0.004/千输出，revision=1）。"""
     registry = PriceRegistry(FrozenClock(_NOW))
-    registry.register(PriceRevision(
-        revision=1, model_profile_id=profile, currency="CNY",
-        input_per_1k=Decimal("0.002"), output_per_1k=Decimal("0.004"), effective_at=_NOW,
-    ))
+    registry.register(
+        PriceRevision(
+            revision=1,
+            model_profile_id=profile,
+            currency="CNY",
+            input_per_1k=Decimal("0.002"),
+            output_per_1k=Decimal("0.004"),
+            effective_at=_NOW,
+        )
+    )
     return registry
 
 
@@ -145,13 +152,18 @@ def test_child_carve_settle_release_balance() -> None:
     repo.create_root(tenant, root, Money(amount=Decimal("0.020"), currency="CNY"))
     service = PgBudgetService(repo, _registry(profile), FrozenClock(_NOW))
     parent = service.reserve(tenant, root, profile, 10_000, 0)  # 0.020
-    child = service.reserve(tenant, root, profile, 4_000, 0,
-                            parent_reservation_id=parent.reservation_id)  # 0.008
+    child = service.reserve(
+        tenant, root, profile, 4_000, 0, parent_reservation_id=parent.reservation_id
+    )  # 0.008
     assert child.reserved.amount == Decimal("0.008")
-    service.settle(UsageReceipt(
-        reservation_id=child.reservation_id, tenant_id=tenant, actual_tokens=2_000,
-        actual_cost=Money(amount=Decimal("0.004"), currency="CNY"),
-    ))
+    service.settle(
+        UsageReceipt(
+            reservation_id=child.reservation_id,
+            tenant_id=tenant,
+            actual_tokens=2_000,
+            actual_cost=Money(amount=Decimal("0.004"), currency="CNY"),
+        )
+    )
     bal = repo.balance(tenant, root)
     assert bal.reserved_minor == 12_000
     assert bal.available_minor == 4_000
@@ -220,11 +232,15 @@ def test_defect_authoritative_tables_exist() -> None:
     """
     engine = _engine()
     with engine.connect() as conn:
-        rows = conn.execute(
-            sa.text(
-                "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'"
+        rows = (
+            conn.execute(
+                sa.text(
+                    "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'"
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
     existing = set(rows)
     missing = [
         t
@@ -250,7 +266,9 @@ def test_defect_reservation_survives_restart() -> None:
     # 模拟重启/跨实例：同一 PG 上新建服务实例，应能恢复并结算该预留。
     svc_b = PgBudgetService(repo, _registry(profile), FrozenClock(_NOW))
     receipt = UsageReceipt(
-        reservation_id=reservation.reservation_id, tenant_id=tenant, actual_tokens=5_000,
+        reservation_id=reservation.reservation_id,
+        tenant_id=tenant,
+        actual_tokens=5_000,
         actual_cost=Money(amount=Decimal("0.010"), currency="CNY"),
     )
     try:
@@ -277,7 +295,9 @@ def test_defect_unknown_pending_is_per_reservation() -> None:
     r2 = service.reserve(tenant, root, profile, 10_000, 0)  # 0.020
     service.settle_unknown(r1.reservation_id)  # 仅 r1 未知
     receipt2 = UsageReceipt(
-        reservation_id=r2.reservation_id, tenant_id=tenant, actual_tokens=5_000,
+        reservation_id=r2.reservation_id,
+        tenant_id=tenant,
+        actual_tokens=5_000,
         actual_cost=Money(amount=Decimal("0.010"), currency="CNY"),
     )
     try:
