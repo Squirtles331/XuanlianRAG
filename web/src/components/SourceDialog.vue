@@ -14,15 +14,24 @@ async function open() {
   if (dialog.value instanceof HTMLDialogElement) dialog.value.showModal()
   else dialog.value?.querySelector('button')?.focus()
 }
-function close() { if (dialog.value instanceof HTMLDialogElement) dialog.value.close(); emit('close'); opener?.focus() }
+function restoreFocus() { if (opener?.isConnected) opener.focus(); else document.getElementById('main')?.focus() }
+function close() { if (dialog.value instanceof HTMLDialogElement) dialog.value.close(); emit('close'); restoreFocus() }
 async function resize() {
   desktop.value = media?.matches ?? false
   await nextTick()
-  if (props.segment && dialog.value instanceof HTMLDialogElement && !dialog.value.open) dialog.value.showModal()
+  if (props.segment) {
+    if (dialog.value instanceof HTMLDialogElement && !dialog.value.open) dialog.value.showModal()
+    dialog.value?.querySelector('button')?.focus()
+  }
 }
 onMounted(() => { media = window.matchMedia('(min-width: 1200px)'); void resize(); media.addEventListener('change', resize) })
 onBeforeUnmount(() => media?.removeEventListener('change', resize))
-watch(() => props.segment, value => { if (!value && dialog.value instanceof HTMLDialogElement && dialog.value.open) dialog.value.close() })
+watch(() => props.segment, (value, previous) => {
+  if (!value && previous) {
+    if (dialog.value instanceof HTMLDialogElement && dialog.value.open) dialog.value.close()
+    restoreFocus()
+  }
+})
 async function copy(value: string) {
   try { await navigator.clipboard.writeText(value); copied.value = '来源标识已复制' }
   catch { copied.value = '复制不可用，请手动选择来源标识' }
@@ -30,8 +39,8 @@ async function copy(value: string) {
 defineExpose({ open })
 </script>
 <template>
-  <component :is="desktop ? 'aside' : 'dialog'" v-if="!desktop || segment" id="source-dialog" ref="dialog" :class="desktop ? 'source-panel panel' : 'source-dialog'" aria-labelledby="source-title" @cancel.prevent="close">
-    <header class="section-heading"><h2 id="source-title">片段 {{ index + 1 }} 的来源</h2><button @click="close">关闭</button></header>
+  <component :is="desktop ? 'aside' : 'dialog'" v-if="!desktop || segment" id="source-dialog" ref="dialog" :class="desktop ? 'source-panel panel' : 'source-dialog'" aria-labelledby="source-title" @cancel.prevent="close" @keydown.esc.prevent="close">
+    <header class="section-heading"><h2 id="source-title">片段 {{ index + 1 }} 的来源</h2><button @click="close">返回问答</button></header>
     <template v-if="segment">
       <p class="badge info">抽取式 · 非模型生成</p>
       <dl class="source-fields">

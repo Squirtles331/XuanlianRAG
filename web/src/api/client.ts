@@ -17,9 +17,11 @@ export class ApiError extends Error {
   readonly code: string
   readonly traceId: string
   readonly retryAt: number
-  constructor(code: string, traceId = '', retryAt = 0) {
+  readonly status: number
+  readonly retryAfterState: 'absent' | 'valid' | 'invalid'
+  constructor(code: string, traceId = '', retryAt = 0, status = 0, retryAfterState: 'absent' | 'valid' | 'invalid' = 'absent') {
     super(messages[code] ?? '请求未完成，请使用追踪 ID 排查。')
-    this.name = 'ApiError'; this.code = code; this.traceId = traceId; this.retryAt = retryAt
+    this.name = 'ApiError'; this.code = code; this.traceId = traceId; this.retryAt = retryAt; this.status = status; this.retryAfterState = retryAfterState
   }
 }
 export const asApiError = (error: unknown) => error instanceof ApiError ? error : new ApiError('NETWORK_ERROR')
@@ -30,7 +32,7 @@ export const isAbort = (error: unknown) => error instanceof Error && error.name 
  * 约束：凭据仅存实例闭包；不记录原始错误/请求，不持久化、不自动重试。
  * 边界：401 仅在原身份仍有效时清理会话；取消及迟到结果绝不能影响新身份。
  */
-export function createClient(onUnauthorized: (error: ApiError) => void, transport: typeof fetch = (...args) => fetch(...args)) {
+export function createClient(onUnauthorized: (error: ApiError) => void, transport: typeof fetch = (...args) => fetch(...args), onInvalidated?: () => void, onDenied?: (error: ApiError, path: string, method: string, final: boolean, requestKey?: string) => void) {
   let credential = ''
   let generation = 0
   const requests = new Set<AbortController>()
@@ -53,6 +55,8 @@ export function createClient(onUnauthorized: (error: ApiError) => void, transpor
         signal: controller.signal, cache: 'no-store', credentials: 'omit', redirect: 'error', mode: 'same-origin' })
       assertCurrent()
       if (response.status === 401) {
+        if (onInvalidated) { clear(); onInvalidated() }
+        const deniedGeneration = generation
         let safeTrace = ''
         try {
           const denied: unknown = await response.json()
@@ -63,9 +67,24 @@ export function createClient(onUnauthorized: (error: ApiError) => void, transpor
           // 非 JSON 或读取超时的 401 仍须失效；只保留本地提示，不回显原始响应。
           safeTrace = ''
         }
-        assertCurrent()
+        if (deniedGeneration !== generation) throw new DOMException('已取消', 'AbortError')
         const error = new ApiError('UNAUTHENTICATED', safeTrace)
-        clear(); onUnauthorized(error); throw error
+        if (!onInvalidated) clear()
+        onUnauthorized(error); throw error
+      }
+      if (response.status === 403 || response.status === 404) {
+        const code = response.status === 403 ? 'FORBIDDEN' : 'NOT_FOUND'
+        onDenied?.(new ApiError(code), path, method, false, key)
+        const deniedGeneration = generation
+        let safeTrace = ''
+        try {
+          const denied: unknown = await response.json()
+          if (denied !== null && typeof denied === 'object' && 'traceId' in denied && isUuid(denied.traceId)) safeTrace = denied.traceId
+        } catch { safeTrace = '' }
+        if (deniedGeneration !== generation) throw new DOMException('已取消', 'AbortError')
+        const error = new ApiError(code, safeTrace)
+        onDenied?.(error, path, method, true, key)
+        throw error
       }
       const payload: unknown = await response.json()
       assertCurrent()
@@ -74,15 +93,19 @@ export function createClient(onUnauthorized: (error: ApiError) => void, transpor
         || !('code' in payload) || !('data' in payload)) throw new ApiError('INVALID_RESPONSE')
       if (!response.ok) {
         const seconds = response.headers.get('Retry-After')
-        const retryAt = seconds && /^\d+$/.test(seconds) ? Date.now() + Number(seconds) * 1000 : 0
-        if (payload.data !== null || typeof payload.code !== 'string') throw new ApiError('INVALID_RESPONSE', payload.traceId)
-        throw new ApiError(payload.code, payload.traceId, retryAt)
+        const delay = seconds && /^\d+$/.test(seconds) ? Number(seconds) * 1000 : NaN
+        const deadline = Date.now() + delay
+        const retryAt = Number.isSafeInteger(delay) && delay >= 0 && Number.isSafeInteger(deadline) ? deadline : 0
+        if (payload.data !== null || typeof payload.code !== 'string' || !('message' in payload) || typeof payload.message !== 'string') throw new ApiError('INVALID_RESPONSE', payload.traceId)
+        if ((response.status === 429 && payload.code !== 'CAPACITY_LIMIT') || (payload.code === 'CAPACITY_LIMIT' && response.status !== 429)
+          || (response.status === 422 && payload.code !== 'PARAM_INVALID')) throw new ApiError('INVALID_RESPONSE', payload.traceId)
+        throw new ApiError(payload.code, payload.traceId, retryAt, response.status, seconds === null ? 'absent' : retryAt > 0 ? 'valid' : 'invalid')
       }
       if (response.status !== (method === 'POST' ? 201 : 200) || payload.code !== 'OK' || !('message' in payload)
         || payload.message !== 'success' || !guard(payload.data)) throw new ApiError('INVALID_RESPONSE', payload.traceId)
       return { data: payload.data, traceId: payload.traceId }
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'UNAUTHENTICATED') throw error
+      if (error instanceof ApiError && ['UNAUTHENTICATED', 'FORBIDDEN', 'NOT_FOUND'].includes(error.code)) throw error
       assertCurrent()
       if (timedOut) throw new ApiError('UPSTREAM_TIMEOUT')
       if (error instanceof ApiError || isAbort(error)) throw error

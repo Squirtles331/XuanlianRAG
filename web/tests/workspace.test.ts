@@ -52,17 +52,17 @@ describe('真实接口状态编排（隔离夹具）', () => {
     waiting.resolve(response(message, 201)); await task
     expect(transport).toHaveBeenCalledTimes(2)
   })
-  it('超时无伪历史；先查历史，同键同参数只允许人工重试一次', async () => {
+  it('超时无伪历史；核查后没有独立证明仍禁止重发', async () => {
     const { store, transport } = await setup()
     transport.mockResolvedValueOnce(failure('UPSTREAM_TIMEOUT', 504)); store.question = '冷却检查'
     expect(await store.ask()).toBe(false); expect(store.messages.items).toEqual([])
     expect(await store.retryWrite(true)).toBe(false)
-    transport.mockResolvedValueOnce(response(page([]))); await store.checkPendingHistory()
+    transport.mockResolvedValueOnce(response(page([]))); await store.checkPendingHistory(); store.confirmPendingNotSubmitted(true)
     expect(await store.retryWrite(false)).toBe(false)
     transport.mockResolvedValueOnce(failure('UPSTREAM_TIMEOUT', 504)); await store.retryWrite(true)
-    expect(transport.mock.calls[1]![1]!.headers).toEqual(transport.mock.calls[3]![1]!.headers)
-    expect(transport.mock.calls[1]![1]!.body).toEqual(transport.mock.calls[3]![1]!.body)
-    expect(store.pending?.retries).toBe(1); expect(await store.retryWrite(true)).toBe(false)
+    expect(transport.mock.calls[3]).toBeUndefined()
+    expect(transport.mock.calls[1]![1]!.body).toBe('{"question":"冷却检查"}')
+    expect(store.pending?.retries).toBe(0); expect(await store.retryWrite(true)).toBe(false)
   })
   it('创建会话使用空 body 和新幂等键，失败不伪造会话', async () => {
     const { store, transport } = await setup()
@@ -109,9 +109,9 @@ describe('真实接口状态编排（隔离夹具）', () => {
   it('429 必须等待 Retry-After，且容量满而无等待值不能重放', async () => {
     const { store, transport } = await setup()
     transport.mockResolvedValueOnce(failure('CAPACITY_LIMIT', 429, { 'Retry-After': '60' })); store.question = '冷却检查'
-    await store.ask(); transport.mockResolvedValueOnce(response(page([]))); await store.checkPendingHistory()
+    await store.ask(); transport.mockResolvedValueOnce(response(page([]))); await store.checkPendingHistory(); store.confirmPendingNotSubmitted(true)
     expect(store.canRetryWrite(Date.now())).toBe(false)
-    expect(store.canRetryWrite(Date.now() + 61000)).toBe(true)
+    expect(store.canRetryWrite(Date.now() + 61000)).toBe(false)
     store.errors.write = new ApiError('CAPACITY_LIMIT')
     expect(store.canRetryWrite(Date.now() + 61000)).toBe(false)
   })
