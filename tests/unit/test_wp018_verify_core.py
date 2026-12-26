@@ -1,4 +1,4 @@
-"""DS-0043 STEP-036 WP-018 独立验证（OFFLINE 轨：TC-018-POS / TC-018-NEG）。
+"""DS-0048 STEP-036 WP-018 R1 复验（源 DS-0043，断言未削弱）（OFFLINE 轨：TC-018-POS / TC-018-NEG）。
 
 A16 独立编写：期望值取自冻结规格 M04-R01/R02、specs/contracts/05 与
 execution/TEST_CASES.json，不复制 A13 自测断言。全部离线执行（无网络、
@@ -13,6 +13,7 @@ from uuid import uuid4
 
 import pytest
 
+from industrial_ai.contracts.clock import FrozenClock
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.platform.releases import (
     ManifestDependency,
@@ -33,6 +34,7 @@ from _wp018_verify_support import (  # noqa: E402
     make_config_revision,
     make_dependency,
     make_manifest,
+    make_open_schema,
     make_schema,
     make_tenant,
     publish_manifest,
@@ -79,8 +81,8 @@ def test_tc018_pos_config_revision_schema_validate_approve_publish_resolve() -> 
     只作用于副本；任一环节失败都不得产生假成功。
     """
     tenant = make_tenant()
-    service = ReleaseService()
-    schema = service.register_config_schema(make_schema())
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
+    schema = service.register_config_schema(tenant, make_schema())
     assert schema.schema_ref() == "a16-verify-agent-config@1"
 
     saved = service.save_config_revision(make_config_revision(tenant))
@@ -128,12 +130,14 @@ def test_tc018_pos_config_revision_schema_validate_approve_publish_resolve() -> 
     # 白名单私有覆盖只返回副本，不修改基线配置对象。
     base = dict(saved.config)
     accepted = service.validate_local_overrides(
+        tenant,
         schema.schema_id,
         schema.version,
         {"display_name": "Localized", "mode": "balanced"},
     )
     assert accepted == {"display_name": "Localized", "mode": "balanced"}
     merged = service.apply_local_overrides(
+        tenant,
         schema.schema_id, schema.version, base, {"max_steps": 9}
     )
     assert merged == {**base, "max_steps": 9}
@@ -148,7 +152,8 @@ def test_tc018_pos_transitive_closure_pins_all_release_categories() -> None:
     摘要一致，并由 resolve_active 重解析通过（hash/schema/能力匹配）。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
+    service.register_config_schema(tenant, make_open_schema("a16-prompt", "1"))
 
     agent = _published(service, tenant, kind="agent_revision", key="verify-agent")
     evaluation = _published(service, tenant, kind="evaluation_profile", key="verify-eval")
@@ -261,7 +266,7 @@ def test_tc018_pos_pause_resume_rollback_and_inflight_pin_chain() -> None:
     撤销后固定引用立即 REVOKED。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     v1 = _published(service, tenant, version="1.0.0")
     v2 = _published(service, tenant, version="2.0.0")
     assert service.resolve_active(tenant, "workflow", "verify-main").manifest_id == (
@@ -332,7 +337,7 @@ def test_tc018_neg_missing_references_refused_without_partial_write() -> None:
     清单 ID 同样返回可诊断 TypedError。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     missing = make_manifest(
         tenant,
         key="verify-missing-parent",
@@ -399,7 +404,7 @@ def test_tc018_neg_dependency_cycles_self_two_and_three_node_refused() -> None:
     任何绑定或闭包写入。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     self_loop = service.save(
         make_manifest(
             tenant, kind="model", key="verify-self", deps=(make_dependency("verify-self"),)
@@ -452,7 +457,8 @@ def test_tc018_neg_incompatible_major_schema_capability_refused() -> None:
     证明不是无条件拒绝。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
+    service.register_config_schema(tenant, make_open_schema("a16-llm-api", "2"))
     dependency_manifest = _published(
         service,
         tenant,
@@ -539,7 +545,7 @@ def test_tc018_neg_unvalidated_expired_and_digest_drifted_approval_refused() -> 
     漂移均以 APPROVAL_REQUIRED 拒绝，且失败后不写活跃绑定。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     draft = service.save(make_manifest(tenant, key="verify-approval-draft"))
     with pytest.raises(ReleaseError) as exc_approve:
         service.approve(draft.manifest_id, VERIFY_APPROVER, None, VERIFY_NOW)
@@ -590,7 +596,7 @@ def test_tc018_neg_unvalidated_expired_and_digest_drifted_approval_refused() -> 
 
     # 依赖内容/摘要变化导致固定闭包漂移：发布前重解析必须拒绝已审批清单。
     other = make_tenant()
-    service2 = ReleaseService()
+    service2 = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     leaf = _published(service2, other, kind="model", key="verify-drift-dep")
     parent = service2.save(
         make_manifest(
@@ -621,7 +627,7 @@ def test_tc018_neg_stale_cas_fence_never_overwrites_any_binding() -> None:
     失败不得改写绑定、清单状态或行版本；正确 fence 才允许切换。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     v1 = _published(service, tenant, version="1.0.0")
     first = service.get_active_binding(tenant, "workflow", "verify-main")
     assert first is not None
@@ -706,7 +712,7 @@ def test_tc018_neg_rollout_cas_and_observation_gate_refuse_premature_switch() ->
     才发生唯一一次 CAS 切换。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     v1 = _published(service, tenant, version="1.0.0")
     agent = "verify-rollout-agent"
     service.opt_in_agent(
@@ -770,7 +776,7 @@ def test_tc018_neg_revoked_manifest_cannot_be_resurrected() -> None:
     start_rollout/resolve_active 的拒绝语义，并确认 v1 的合法回滚不复活 v2。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     v1 = _published(service, tenant, version="1.0.0")
     v2 = _published(service, tenant, version="2.0.0")
     agent = "verify-revoke-agent"
@@ -834,8 +840,8 @@ def test_tc018_neg_revoked_config_revision_cannot_be_resurrected() -> None:
     重登记的拒绝码，撤回后状态保持 REVOKED。
     """
     tenant = make_tenant()
-    service = ReleaseService()
-    schema = service.register_config_schema(make_schema())
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
+    schema = service.register_config_schema(tenant, make_schema())
     saved = service.save_config_revision(make_config_revision(tenant))
     validated = service.validate_config_revision(
         saved.revision_id, schema.schema_id, schema.version
@@ -868,8 +874,8 @@ def test_tc018_neg_config_revision_unvalidated_expired_and_stale_fence() -> None
     与未注册 schema 的可诊断错误；正确 fence 才切换 config_binding。
     """
     tenant = make_tenant()
-    service = ReleaseService()
-    schema = service.register_config_schema(make_schema())
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
+    schema = service.register_config_schema(tenant, make_schema())
     draft = service.save_config_revision(
         make_config_revision(tenant, config_key="verify-config-draft")
     )
@@ -936,7 +942,7 @@ def test_tc018_neg_inflight_pin_never_drifts_but_revocation_wins() -> None:
     REVOKED 而 v2 运行不受影响。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     agent = "verify-pin-agent"
     v1 = _published(service, tenant, version="1.0.0")
     service.opt_in_agent(
@@ -1040,7 +1046,7 @@ def test_tc018_neg_permission_probe_is_live_fail_closed_and_propagates_domain() 
             raise DomainError(ErrorCode.REVOKED, "policy revoked")
         return bool(gate["allow"])
 
-    service = ReleaseService(authorization_probe=probe)
+    service = ReleaseService(authorization_probe=probe, clock=FrozenClock(VERIFY_NOW))
     agent = "verify-probe-agent"
     v1 = _published(service, tenant, version="1.0.0")
     service.opt_in_agent(
@@ -1102,7 +1108,7 @@ def test_tc018_neg_rollout_requires_subscription_explicit_fields_and_observation
     改绑/回滚拒绝、基准失败自动停止后不再分流且保持旧绑定。
     """
     tenant = make_tenant()
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     agent = "verify-rollout-agent"
     v1 = _published(service, tenant, version="1.0.0")
     service.opt_in_agent(

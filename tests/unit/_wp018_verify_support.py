@@ -60,6 +60,18 @@ def make_schema(*, with_capabilities: bool = False) -> ConfigSchema:
     )
 
 
+def make_open_schema(schema_id: str, version: str) -> ConfigSchema:
+    """构造仅用于 schema_ref 绑定的最小宽松 schema（无必填字段、允许额外字段）。
+
+    参数:
+        schema_id: schema 标识（不含 @version）。
+        version: schema 版本。
+    返回:
+        ConfigSchema: 可注册的宽松 schema；配置仍会经过递归受保护语义键检查。
+    """
+    return ConfigSchema(schema_id=schema_id, version=version, fields={}, allow_extra_fields=True)
+
+
 def make_config_revision(
     tenant: UUID,
     *,
