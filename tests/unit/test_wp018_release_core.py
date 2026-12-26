@@ -13,6 +13,7 @@ from uuid import uuid4
 
 import pytest
 
+from industrial_ai.contracts.clock import FrozenClock
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.platform.releases import (
     ConfigFieldSpec,
@@ -121,8 +122,8 @@ def test_config_revision_full_lifecycle_and_resolve() -> None:
     验证 schema 绑定（id/version/digest）在验证时写入，审批 digest 与发布
     绑定一致，resolve 返回同一 revision。
     """
-    service = ReleaseService()
-    schema = service.register_config_schema(_schema())
+    service = ReleaseService(clock=FrozenClock(NOW))
+    schema = service.register_config_schema(TENANT, _schema())
     assert schema.schema_ref() == "agent-config@1"
     rev = service.save_config_revision(
         ConfigRevision(
@@ -151,8 +152,8 @@ def test_config_schema_rejects_missing_wrong_type_extra_and_range() -> None:
 
     逐项独立断言且错误为带 retryable=false 与 correlation_id 的 ReleaseError。
     """
-    service = ReleaseService()
-    service.register_config_schema(_schema())
+    service = ReleaseService(clock=FrozenClock(NOW))
+    service.register_config_schema(TENANT, _schema())
     bad_configs = [
         {"name": "alpha", "steps": 1, "mode": "safe", "unknown": 1},
         {"steps": 2},
@@ -186,8 +187,8 @@ def test_config_revision_cannot_approve_or_publish_unvalidated() -> None:
 
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
-    service = ReleaseService()
-    service.register_config_schema(_schema())
+    service = ReleaseService(clock=FrozenClock(NOW))
+    service.register_config_schema(TENANT, _schema())
     rev = service.save_config_revision(
         ConfigRevision(
             tenant_id=TENANT, config_key="k", revision=1, config={"name": "a", "steps": 1}
@@ -207,9 +208,9 @@ def test_config_revision_expiry_digest_drift_and_reject_draft_upgrade() -> None:
 
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
     schema = _schema()
-    service.register_config_schema(schema)
+    service.register_config_schema(TENANT, schema)
     rev = service.save_config_revision(
         ConfigRevision(
             tenant_id=TENANT, config_key="k", revision=1, config={"name": "a", "steps": 1}
@@ -245,8 +246,8 @@ def test_config_revision_revoked_not_reused_and_realtime_block() -> None:
 
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
-    service = ReleaseService()
-    service.register_config_schema(_schema())
+    service = ReleaseService(clock=FrozenClock(NOW))
+    service.register_config_schema(TENANT, _schema())
     rev = service.save_config_revision(
         ConfigRevision(
             tenant_id=TENANT, config_key="k", revision=1, config={"name": "a", "steps": 1}
@@ -276,13 +277,13 @@ def test_config_schema_immutable_and_protected_whitelist_denied() -> None:
 
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
     schema = _schema()
-    first = service.register_config_schema(schema)
-    assert service.register_config_schema(schema).compute_digest() == first.compute_digest()
+    first = service.register_config_schema(TENANT, schema)
+    assert service.register_config_schema(TENANT, schema).compute_digest() == first.compute_digest()
     altered = schema.model_copy(update={"allow_extra_fields": True})
     with pytest.raises(ReleaseError) as exc:
-        service.register_config_schema(altered)
+        service.register_config_schema(TENANT, altered)
     assert exc.value.code == ErrorCode.VERSION_CONFLICT
 
     protected_fields = (
@@ -296,7 +297,7 @@ def test_config_schema_immutable_and_protected_whitelist_denied() -> None:
             overridable_fields=(protected,),
         )
         with pytest.raises(ReleaseError) as exc2:
-            service.register_config_schema(bad_schema)
+            service.register_config_schema(TENANT, bad_schema)
         assert exc2.value.code == ErrorCode.ACL_DENIED
         assert exc2.value.retryable is False
 
@@ -306,9 +307,9 @@ def test_local_override_whitelist_and_protected_fields_denied() -> None:
 
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
-    service = ReleaseService()
-    service.register_config_schema(_schema())
-    assert service.validate_local_overrides(
+    service = ReleaseService(clock=FrozenClock(NOW))
+    service.register_config_schema(TENANT, _schema())
+    assert service.validate_local_overrides(TENANT,
         "agent-config", "1", {"name": "beta", "steps": 3}
     ) == {"name": "beta", "steps": 3}
     for overrides in (
@@ -321,10 +322,10 @@ def test_local_override_whitelist_and_protected_fields_denied() -> None:
         {"tags": ["not-whitelisted"]},
     ):
         with pytest.raises(ReleaseError) as exc:
-            service.validate_local_overrides("agent-config", "1", overrides)
+            service.validate_local_overrides(TENANT, "agent-config", "1", overrides)
         assert exc.value.code == ErrorCode.ACL_DENIED
     with pytest.raises(ReleaseError) as exc2:
-        service.validate_local_overrides("agent-config", "1", {"steps": "three"})
+        service.validate_local_overrides(TENANT, "agent-config", "1", {"steps": "three"})
     assert exc2.value.code == ErrorCode.MODEL_SCHEMA_INVALID
 
 
@@ -336,8 +337,24 @@ def _build_chain(service: ReleaseService):
 
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
+    service.register_config_schema(
+        TENANT,
+        ConfigSchema(
+            schema_id="provider-api",
+            version="1",
+            fields={"service": ConfigFieldSpec(type="string", required=True)},
+        ),
+    )
+    service.register_config_schema(
+        TENANT,
+        ConfigSchema(
+            schema_id="embed-api",
+            version="2",
+            fields={"model": ConfigFieldSpec(type="string", required=True)},
+        ),
+    )
     provider = _manifest(
-        kind="model", key="provider", version="1.0.0", config={"api": "p"},
+        kind="model", key="provider", version="1.0.0", config={"service": "p"},
         schema_ref="provider-api@1", capabilities=("raw-vectors",),
     )
     provider, _ = _publish(service, provider)
@@ -373,7 +390,7 @@ def test_transitive_dependencies_fully_pinned_with_hashes() -> None:
 
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
     provider, embed, workflow = _build_chain(service)
     pinned = {(p.resource_kind, p.resource_key, p.version): p for p in workflow.pinned_closure}
     assert set(pinned) == {("model", "provider", "1.0.0"), ("model", "embed", "1.0.0")}
@@ -391,7 +408,7 @@ def test_missing_transitive_dependency_refused() -> None:
 
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
     leaf, _ = _publish(service, _manifest(kind="model", key="leaf", version="1.0.0"))
     mid = _manifest(
         kind="model", key="mid", version="1.0.0", dependencies=(_dep("leaf"),),
@@ -413,7 +430,7 @@ def test_unpublished_draft_dependency_refused() -> None:
 
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
     dep = service.save(_manifest(kind="model", key="llm", version="1.0.0"))
     parent = service.save(_manifest(deps=(_dep("llm"),)))
     with pytest.raises(ReleaseError) as exc:
@@ -428,7 +445,10 @@ def test_incompatible_major_schema_and_capability_refused() -> None:
 
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
+    service.register_config_schema(
+        TENANT, ConfigSchema(schema_id="llm-api", version="2", allow_extra_fields=True)
+    )
     dep = _manifest(
         kind="model", key="llm", version="2.1.0", schema_ref="llm-api@2",
         capabilities=("chat",),
@@ -463,7 +483,7 @@ def test_revoked_dependency_refused_at_validation_publish_and_resolve() -> None:
 
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
     dep, _ = _publish(service, _manifest(kind="model", key="llm", version="1.0.0"))
     # 1) 验证前已撤销。
     parent1 = service.save(
@@ -494,7 +514,7 @@ def test_revoked_dependency_refused_at_validation_publish_and_resolve() -> None:
     assert exc2.value.code == ErrorCode.REVOKED
 
     # 3) 活跃解析时深层依赖被撤销 → 实时 REVOKED（不等下次发布）。
-    service2 = ReleaseService()
+    service2 = ReleaseService(clock=FrozenClock(NOW))
     provider, _embed, _workflow = _build_chain(service2)
     service2.revoke(provider.manifest_id)
     with pytest.raises(ReleaseError) as exc3:
@@ -508,7 +528,7 @@ def test_revoked_version_never_reused() -> None:
 
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
     manifest, _ = _publish(service, _manifest())
     service.revoke(manifest.manifest_id)
     with pytest.raises(ReleaseError) as exc:
@@ -526,7 +546,7 @@ def test_expected_major_and_approval_drift_expiry_and_suspend() -> None:
 
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
     saved = service.save(_manifest(version="2.0.0"))
     with pytest.raises(ReleaseError) as exc:
         service.validate(saved.manifest_id, expected_major=1)
@@ -558,7 +578,7 @@ def test_typed_error_carries_retryable_and_correlation_id() -> None:
 
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
     saved = service.save(_manifest())
     service.validate(saved.manifest_id)
     with pytest.raises(ReleaseError) as exc:
@@ -583,7 +603,7 @@ def test_rollback_cas_and_only_published_target() -> None:
 
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
     v1, binding1 = _publish(service, _manifest(version="1.0.0"))
     draft = service.save(_manifest(version="2.0.0"))
     with pytest.raises(ReleaseError) as exc:
@@ -607,9 +627,9 @@ def test_manifest_validate_with_config_schema_and_required_capabilities() -> Non
 
     未注册 schema、缺失必填字段、缺少 schema 所需能力分别以冻结错误码拒绝。
     """
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
     schema = _schema().model_copy(update={"required_capabilities": ("chat",)})
-    service.register_config_schema(schema)
+    service.register_config_schema(TENANT, schema)
     good = service.save(
         _manifest(config={"name": "alpha", "steps": 2}, capabilities=("chat",))
     )
@@ -637,20 +657,20 @@ def test_apply_local_overrides_merges_whitelist_and_rejects_protected() -> None:
 
     合并结果重新通过 schema 校验；基线配置对象保持不被修改。
     """
-    service = ReleaseService()
-    service.register_config_schema(_schema())
+    service = ReleaseService(clock=FrozenClock(NOW))
+    service.register_config_schema(TENANT, _schema())
     base = {"name": "alpha", "steps": 2, "mode": "safe"}
-    merged = service.apply_local_overrides(
+    merged = service.apply_local_overrides(TENANT,
         "agent-config", "1", base, {"name": "beta", "steps": 3}
     )
     assert merged == {"name": "beta", "steps": 3, "mode": "safe"}
     assert base == {"name": "alpha", "steps": 2, "mode": "safe"}
     with pytest.raises(ReleaseError) as exc:
-        service.apply_local_overrides("agent-config", "1", base, {"budget": 100000})
+        service.apply_local_overrides(TENANT, "agent-config", "1", base, {"budget": 100000})
     assert exc.value.code == ErrorCode.ACL_DENIED
     with pytest.raises(ReleaseError) as exc2:
-        service.apply_local_overrides("agent-config", "1", base, {"tags": ["x"]})
+        service.apply_local_overrides(TENANT, "agent-config", "1", base, {"tags": ["x"]})
     assert exc2.value.code == ErrorCode.ACL_DENIED
     with pytest.raises(ReleaseError) as exc3:
-        service.apply_local_overrides("agent-config", "1", {"name": "alpha"}, {})
+        service.apply_local_overrides(TENANT, "agent-config", "1", {"name": "alpha"}, {})
     assert exc3.value.code == ErrorCode.MODEL_SCHEMA_INVALID

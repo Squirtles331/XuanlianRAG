@@ -4,16 +4,19 @@ Revision ID: 0006
 Revises: 0005
 
 范围（M04 拥有对象）：
-- release_manifest 增补可空列（审批人/时间/有效期、schema 引用、能力集合、
-  固定闭包及摘要），兼容 0003 既有列与原始插入路径；
-- 新增 config_schema（不可变 schema 定义）、config_revision（配置 revision
-  生命周期 + 审批/schema 绑定）、config_binding（租户级配置活跃 CAS 绑定）、
-  agent_binding（逐 Agent 显式 opt-in CAS 绑定）、release_rollout（逐 Agent
-  灰度：流量/观察期/基准/回滚条件/状态）、run_release_pin（在途运行固定
-  manifest 快照，不可漂移）。
+- release_manifest 增补可空列（审批人/时间/有效期、schema 引用与已校验
+  schema 摘要、能力集合、固定闭包及摘要），兼容 0003 既有列与原始插入路径；
+- 新增 config_schema（按租户隔离的不可变 schema 定义，tenant+schema_id+version
+  唯一）、config_revision（配置 revision 生命周期 + 审批/schema 绑定）、
+  config_binding（租户级配置活跃 CAS 绑定）、agent_binding（逐 Agent 显式
+  opt-in CAS 绑定）、release_rollout（逐 Agent 灰度：流量/观察期/基准/回滚
+  条件/状态）、run_release_pin（在途运行固定 manifest 快照，不可漂移）。
 
 约束：UUID 主键、tenant_id 非空、row_version CAS、UTC timestamptz；
-downgrade 逆序删除 0006 新增对象并移除新增列（可逆回到 0005）。
+downgrade 逆序删除 0006 新增对象并移除新增列（可逆回到 0005；新表数据随
+回退丢弃属预期）。0003 时代旧 release_manifest 行的 content_digest 是旧
+算法值，新校验会按摘要不一致 fail-closed 拒绝其解析（无生产写入方，未回填；
+需新版本重新验证审批）。
 """
 from collections.abc import Sequence
 
@@ -61,6 +64,7 @@ def upgrade() -> None:
         sa.Column("approval_expires_at", sa.DateTime(timezone=True), nullable=True),
     )
     op.add_column("release_manifest", sa.Column("schema_ref", sa.String(128), nullable=True))
+    op.add_column("release_manifest", sa.Column("schema_digest", sa.String(64), nullable=True))
     op.add_column("release_manifest", sa.Column("capabilities", sa.JSON(), nullable=True))
     op.add_column(
         "release_manifest", sa.Column("required_capabilities", sa.JSON(), nullable=True)
@@ -70,10 +74,11 @@ def upgrade() -> None:
         "release_manifest", sa.Column("closure_digest", sa.String(64), nullable=True)
     )
 
-    # 2. config_schema：不可变 schema 定义（全局注册，按 id+version 唯一）。
+    # 2. config_schema：按租户隔离的不可变 schema 定义（tenant+schema_id+version 唯一）。
     op.create_table(
         "config_schema",
         sa.Column("id", UUID_TYPE, primary_key=True),
+        sa.Column("tenant_id", UUID_TYPE, nullable=False),
         sa.Column("schema_id", sa.String(128), nullable=False),
         sa.Column("version", sa.String(64), nullable=False),
         sa.Column("digest", sa.String(64), nullable=False),
@@ -81,7 +86,10 @@ def upgrade() -> None:
         _created_at(),
     )
     op.create_index(
-        "ux_config_schema_id_version", "config_schema", ["schema_id", "version"], unique=True
+        "ux_config_schema_tenant_version",
+        "config_schema",
+        ["tenant_id", "schema_id", "version"],
+        unique=True,
     )
 
     # 3. config_revision：配置 revision 生命周期与 schema/审批绑定。
@@ -220,12 +228,13 @@ def downgrade() -> None:
     op.drop_table("agent_binding")
     op.drop_table("config_binding")
     op.drop_table("config_revision")
-    op.drop_index("ux_config_schema_id_version", table_name="config_schema")
+    op.drop_index("ux_config_schema_tenant_version", table_name="config_schema")
     op.drop_table("config_schema")
     op.drop_column("release_manifest", "closure_digest")
     op.drop_column("release_manifest", "pinned_closure")
     op.drop_column("release_manifest", "required_capabilities")
     op.drop_column("release_manifest", "capabilities")
+    op.drop_column("release_manifest", "schema_digest")
     op.drop_column("release_manifest", "schema_ref")
     op.drop_column("release_manifest", "approval_expires_at")
     op.drop_column("release_manifest", "approved_at")

@@ -12,6 +12,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from industrial_ai.contracts.clock import FrozenClock
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.platform.releases import (
     ManifestDependency,
@@ -82,7 +83,7 @@ def _bound_service():
 
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
     v1 = _publish(service, "1.0.0")
     service.opt_in_agent(TENANT, "agent-a", KIND, KEY, v1.manifest_id, now=NOW)
     service.opt_in_agent(TENANT, "agent-b", KIND, KEY, v1.manifest_id, now=NOW)
@@ -400,7 +401,7 @@ def test_authorization_probe_biopsy_is_live_even_for_pinned_run() -> None:
         gate["calls"] += 1
         return bool(gate["allowed"])
 
-    service = ReleaseService(authorization_probe=probe)
+    service = ReleaseService(clock=FrozenClock(NOW), authorization_probe=probe)
     v1 = _publish(service, "1.0.0")
     service.opt_in_agent(TENANT, "agent-a", KIND, KEY, v1.manifest_id, now=NOW)
     run_id = uuid4()
@@ -430,7 +431,7 @@ def test_authorization_probe_biopsy_is_live_even_for_pinned_run() -> None:
             raise RuntimeError("probe backend unavailable")
         return True
 
-    service2 = ReleaseService(authorization_probe=raising_probe)
+    service2 = ReleaseService(clock=FrozenClock(NOW), authorization_probe=raising_probe)
     v2 = _publish(service2, "1.0.0")
     service2.opt_in_agent(TENANT, "agent-a", KIND, KEY, v2.manifest_id, now=NOW)
     mode["value"] = "raise"

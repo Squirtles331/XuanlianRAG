@@ -72,7 +72,7 @@ class ManifestDependency(BaseModel):
         required_schema: 被依赖清单必须声明的 schema 引用（``schema@version``）。
     """
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     resource_kind: str
     resource_key: str
@@ -89,7 +89,7 @@ class PinnedDependency(BaseModel):
     覆盖该闭包，依赖摘要漂移会使已审批清单无法发布。
     """
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     resource_kind: str
     resource_key: str
@@ -119,7 +119,7 @@ class ReleaseManifest(BaseModel):
         pinned_closure/closure_digest: 校验通过后固定的全部传递依赖及其摘要。
     """
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     manifest_id: UUID = Field(default_factory=uuid4)
     tenant_id: UUID
@@ -136,6 +136,7 @@ class ReleaseManifest(BaseModel):
     approval_expires_at: datetime | None = None
     row_version: int = Field(default=1, ge=1)
     schema_ref: str | None = None
+    schema_digest: str | None = None
     capabilities: tuple[str, ...] = ()
     required_capabilities: tuple[str, ...] = ()
     pinned_closure: tuple[PinnedDependency, ...] = ()
@@ -155,6 +156,7 @@ class ReleaseManifest(BaseModel):
             "config": self.config,
             "dependencies": [d.model_dump(mode="json") for d in self.dependencies],
             "schema_ref": self.schema_ref,
+            "schema_digest": self.schema_digest,
             "capabilities": list(self.capabilities),
             "required_capabilities": list(self.required_capabilities),
             "pinned_closure": [p.model_dump(mode="json") for p in self.pinned_closure],
@@ -169,7 +171,7 @@ class ActiveBinding(BaseModel):
     并发控制；冲突以 ``STALE_FENCE`` 拒绝而不是覆盖。
     """
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     tenant_id: UUID
     resource_kind: str
@@ -186,7 +188,7 @@ class ConfigFieldSpec(BaseModel):
     通过 schema 注入代码/表达式；未知字段由 ``allow_extra_fields`` 控制。
     """
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     type: ConfigValueType
     required: bool = False
@@ -195,6 +197,8 @@ class ConfigFieldSpec(BaseModel):
     maximum: float | None = None
     pattern: str | None = None
     items_type: Literal["string", "integer", "number", "boolean"] | None = None
+    max_length: int | None = Field(default=None, ge=0, le=65536, description="string 最大字符数")
+    max_items: int | None = Field(default=None, ge=0, le=4096, description="array 最大元素数")
 
 
 class ConfigSchema(BaseModel):
@@ -205,7 +209,7 @@ class ConfigSchema(BaseModel):
     （注册与覆盖校验双重拒绝）。
     """
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     schema_id: str
     version: str
@@ -239,7 +243,7 @@ class ConfigRevision(BaseModel):
     与审批 digest 在验证/审批后固定。
     """
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     revision_id: UUID = Field(default_factory=uuid4)
     tenant_id: UUID
@@ -268,6 +272,10 @@ class ConfigRevision(BaseModel):
             "config_key": self.config_key,
             "revision": self.revision,
             "config": self.config,
+            # schema 绑定（验证时写入）纳入内容摘要与审批绑定，防止换 schema。
+            "schema_id": self.schema_id,
+            "schema_version": self.schema_version,
+            "schema_digest": self.schema_digest,
         }
         return _sha256(_canonical_json(payload))
 
@@ -278,7 +286,7 @@ class ConfigBinding(BaseModel):
     职责与不变式约束见模块级说明；不承载跨模块私有实现。
     """
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     tenant_id: UUID
     config_key: str
@@ -294,7 +302,7 @@ class AgentBinding(BaseModel):
     Agent 不受共享升级影响。
     """
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     tenant_id: UUID
     agent_key: str = Field(min_length=1, max_length=128)
@@ -326,7 +334,7 @@ class ReleaseRollout(BaseModel):
     停止向候选版本分流；回滚只可能回到仍合法（未撤销/未暂停）的旧版本。
     """
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     rollout_id: UUID = Field(default_factory=uuid4)
     tenant_id: UUID
@@ -354,7 +362,7 @@ class RunReleasePin(BaseModel):
     停用（revoked）仍通过实时读取清单状态生效。
     """
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     tenant_id: UUID
     run_id: UUID
@@ -380,7 +388,7 @@ class AgentImpact(BaseModel):
     职责与不变式约束见模块级说明；不承载跨模块私有实现。
     """
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     agent_key: str
     current_manifest_id: UUID | None = None
@@ -395,7 +403,7 @@ class ImpactReport(BaseModel):
     职责与不变式约束见模块级说明；不承载跨模块私有实现。
     """
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     tenant_id: UUID
     manifest_id: UUID
