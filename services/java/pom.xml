@@ -21,7 +21,7 @@
         <tomcat.version>10.1.63</tomcat.version>
         <httpclient5.version>5.6.5</httpclient5.version>
         <httpcore5.version>5.4.4</httpcore5.version>
-        <jackson-bom.version>2.21.9</jackson-bom.version>
+        <jackson-bom.version>2.21.10</jackson-bom.version>
         <logback.version>1.5.38</logback.version>
         <log4j2.version>2.25.6</log4j2.version>
     </properties>
