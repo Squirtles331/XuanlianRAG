@@ -5,6 +5,7 @@
 运行固定；digest 绑定（内容不可变、状态不改变摘要）；审批/发布输出结构；
 影响分析结论枚举；TypedError problem 字段。离线运行，不访问任何外部服务。
 """
+
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -71,23 +72,46 @@ def test_release_state_enum_and_manifest_contract_fields() -> None:
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
     assert [state.value for state in ReleaseState] == [
-        "draft", "validated", "approved", "published", "suspended", "revoked",
+        "draft",
+        "validated",
+        "approved",
+        "published",
+        "suspended",
+        "revoked",
     ]
     manifest = _manifest()
     fields = set(ReleaseManifest.model_fields)
     assert {
-        "manifest_id", "tenant_id", "resource_kind", "resource_key", "version",
-        "config", "dependencies", "state", "content_digest", "approved_by",
-        "approved_digest", "approved_at", "approval_expires_at", "row_version",
-        "schema_ref", "capabilities", "required_capabilities", "pinned_closure",
+        "manifest_id",
+        "tenant_id",
+        "resource_kind",
+        "resource_key",
+        "version",
+        "config",
+        "dependencies",
+        "state",
+        "content_digest",
+        "approved_by",
+        "approved_digest",
+        "approved_at",
+        "approval_expires_at",
+        "row_version",
+        "schema_ref",
+        "capabilities",
+        "required_capabilities",
+        "pinned_closure",
         "closure_digest",
     } <= fields
     assert manifest.state == ReleaseState.DRAFT
     with pytest.raises(ValidationError):
         manifest.version = "2.0.0"  # type: ignore[misc]
     dependency = ManifestDependency(
-        resource_kind="model", resource_key="llm", required_version="1.0.0",
-        compatible_major=1, required_capabilities=("chat",), required_schema="api@1",
+        resource_kind="model",
+        resource_key="llm",
+        required_version="1.0.0",
+        compatible_major=1,
+        required_capabilities=("chat",),
+        required_schema="api@1",
     )
     assert dependency.model_dump(mode="json")["required_version"] == "1.0.0"
     with pytest.raises(ValidationError):
@@ -106,29 +130,46 @@ def test_manifest_digest_binds_content_not_lifecycle_state() -> None:
         base.model_copy(update={"capabilities": ("chat",)}),
         base.model_copy(update={"required_capabilities": ("embed",)}),
         base.model_copy(update={"schema_ref": "workflow-ir@2"}),
-        base.model_copy(update={"dependencies": (
-            ManifestDependency(
-                resource_kind="model", resource_key="llm", required_version="1.0.0"
-            ),
-        )}),
-        base.model_copy(update={"pinned_closure": (
-            PinnedDependency(
-                resource_kind="model", resource_key="llm", version="1.0.0",
-                manifest_id=uuid4(), content_digest="a" * 64,
-            ),
-        )}),
+        base.model_copy(
+            update={
+                "dependencies": (
+                    ManifestDependency(
+                        resource_kind="model", resource_key="llm", required_version="1.0.0"
+                    ),
+                )
+            }
+        ),
+        base.model_copy(
+            update={
+                "pinned_closure": (
+                    PinnedDependency(
+                        resource_kind="model",
+                        resource_key="llm",
+                        version="1.0.0",
+                        manifest_id=uuid4(),
+                        content_digest="a" * 64,
+                    ),
+                )
+            }
+        ),
     ]
     digests = {base.compute_digest()} | {variant.compute_digest() for variant in variant_cases}
     assert len(digests) == len(variant_cases) + 1
     state_only = base.model_copy(
-        update={"state": ReleaseState.APPROVED, "approved_by": APPROVER,
-                "approved_digest": base.compute_digest()}
+        update={
+            "state": ReleaseState.APPROVED,
+            "approved_by": APPROVER,
+            "approved_digest": base.compute_digest(),
+        }
     )
     assert state_only.compute_digest() == base.compute_digest()
     pins = tuple(
         PinnedDependency(
-            resource_kind="model", resource_key="llm", version=v,
-            manifest_id=uuid4(), content_digest=v * 64,
+            resource_kind="model",
+            resource_key="llm",
+            version=v,
+            manifest_id=uuid4(),
+            content_digest=v * 64,
         )
         for v in ("1.0.0", "1.0.1")
     )
@@ -158,7 +199,9 @@ def test_manifest_lifecycle_digest_binding_contract() -> None:
     binding = service.publish(approved.manifest_id, now=NOW)
     assert isinstance(binding, ActiveBinding)
     assert (binding.tenant_id, binding.resource_kind, binding.resource_key) == (
-        TENANT, "workflow", "main"
+        TENANT,
+        "workflow",
+        "main",
     )
     assert binding.manifest_id == approved.manifest_id
     assert binding.manifest_digest == approved.content_digest
@@ -221,7 +264,9 @@ def test_config_schema_and_revision_contract() -> None:
     registered = service.register_config_schema(TENANT, schema)
     assert registered.compute_digest() == schema.compute_digest()
     revision = ConfigRevision(
-        tenant_id=TENANT, config_key="agent-default", revision=1,
+        tenant_id=TENANT,
+        config_key="agent-default",
+        revision=1,
         config={"name": "alpha", "steps": 2},
     )
     saved = service.save_config_revision(revision)
@@ -241,18 +286,19 @@ def test_config_schema_and_revision_contract() -> None:
     assert active.revision_id == revision.revision_id
     assert active.state == ReleaseState.PUBLISHED
     # revision 摘要对内容/键/租户/revision 敏感。
-    assert revision.compute_digest() != revision.model_copy(
-        update={"config": {"name": "beta", "steps": 2}}
-    ).compute_digest()
-    assert revision.compute_digest() != revision.model_copy(
-        update={"revision": 2}
-    ).compute_digest()
-    assert revision.compute_digest() != revision.model_copy(
-        update={"tenant_id": uuid4()}
-    ).compute_digest()
-    assert revision.compute_digest() != revision.model_copy(
-        update={"config_key": "other"}
-    ).compute_digest()
+    assert (
+        revision.compute_digest()
+        != revision.model_copy(update={"config": {"name": "beta", "steps": 2}}).compute_digest()
+    )
+    assert revision.compute_digest() != revision.model_copy(update={"revision": 2}).compute_digest()
+    assert (
+        revision.compute_digest()
+        != revision.model_copy(update={"tenant_id": uuid4()}).compute_digest()
+    )
+    assert (
+        revision.compute_digest()
+        != revision.model_copy(update={"config_key": "other"}).compute_digest()
+    )
 
 
 def test_rollout_contract_requires_explicit_tenant_agent_traffic_baseline() -> None:
@@ -265,13 +311,14 @@ def test_rollout_contract_requires_explicit_tenant_agent_traffic_baseline() -> N
     v2, _ = _published(service, _manifest("2.0.0"))
     first = service.opt_in_agent(TENANT, "agent-a", "workflow", "main", v1.manifest_id, now=NOW)
     assert isinstance(first, AgentBinding)
-    assert (first.agent_key, first.manifest_id, first.row_version) == (
-        "agent-a", v1.manifest_id, 1
-    )
+    assert (first.agent_key, first.manifest_id, first.row_version) == ("agent-a", v1.manifest_id, 1)
     rollout = service.start_rollout(
-        v2.manifest_id, "agent-a",
-        traffic_percent=25, observation_seconds=120,
-        baseline_ref="eval:baseline-v1", rollback_condition="f1_drop>0.02",
+        v2.manifest_id,
+        "agent-a",
+        traffic_percent=25,
+        observation_seconds=120,
+        baseline_ref="eval:baseline-v1",
+        rollback_condition="f1_drop>0.02",
         now=NOW,
     )
     assert isinstance(rollout, ReleaseRollout)
@@ -284,7 +331,11 @@ def test_rollout_contract_requires_explicit_tenant_agent_traffic_baseline() -> N
     assert rollout.previous_manifest_id == v1.manifest_id
     assert rollout.state == RolloutState.OBSERVING
     assert [s.value for s in RolloutState] == [
-        "observing", "completed", "paused", "rolled_back", "auto_stopped",
+        "observing",
+        "completed",
+        "paused",
+        "rolled_back",
+        "auto_stopped",
     ]
     with pytest.raises(ValidationError):
         ReleaseRollout(**{**rollout.model_dump(), "traffic_percent": 0})
@@ -307,7 +358,9 @@ def test_impact_report_and_pin_contract() -> None:
     assert report.candidate_version == "2.0.0" and report.opt_in_required is True
     assert [agent.agent_key for agent in report.agents] == ["agent-a"]
     assert report.agents[0].status in {
-        "already_active", "unchanged_requires_opt_in", "rollout_in_progress",
+        "already_active",
+        "unchanged_requires_opt_in",
+        "rollout_in_progress",
         "unsubscribed_no_effect",
     }
     run_id = uuid4()
@@ -326,7 +379,8 @@ def test_typed_error_problem_contract_fields() -> None:
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
     error = ReleaseError(
-        ErrorCode.VERSION_CONFLICT, "依赖缺失: model/llm@1.0.0",
+        ErrorCode.VERSION_CONFLICT,
+        "依赖缺失: model/llm@1.0.0",
         details=[{"type": "dependency", "message": "missing"}],
         correlation_id="cid-contract",
     )
@@ -337,7 +391,8 @@ def test_typed_error_problem_contract_fields() -> None:
     assert problem["retryable"] is False
     assert problem["correlation_id"] == "cid-contract"
     assert problem["details"][-1] == {
-        "type": "correlation_id", "message": "cid-contract",
+        "type": "correlation_id",
+        "message": "cid-contract",
     }
     retryable_error = ReleaseError(ErrorCode.DEPENDENCY_UNAVAILABLE, "临时不可用")
     assert retryable_error.retryable is True

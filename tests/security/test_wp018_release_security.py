@@ -9,6 +9,7 @@
 - 权限/版本/数据分级/预算/审计/外部 API 规则不可通过局部配置覆盖；
 - 错误 message/details 不回显配置原文或 secret 哨兵。
 """
+
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
@@ -179,9 +180,7 @@ def test_expired_approval_and_digest_drift_refused() -> None:
     service = ReleaseService(clock=FrozenClock(NOW))
     saved = service.save(_manifest())
     validated = service.validate(saved.manifest_id)
-    expired = service.approve(
-        validated.manifest_id, APPROVER, NOW - timedelta(seconds=1), NOW
-    )
+    expired = service.approve(validated.manifest_id, APPROVER, NOW - timedelta(seconds=1), NOW)
     with pytest.raises(ReleaseError) as exc:
         service.publish(expired.manifest_id, now=NOW)
     assert exc.value.code == ErrorCode.APPROVAL_REQUIRED
@@ -189,9 +188,7 @@ def test_expired_approval_and_digest_drift_refused() -> None:
 
     v2 = _publish(service, _manifest("2.0.0"))
     approved = service.approve(
-        service.validate(
-            service.save(_manifest("3.0.0")).manifest_id
-        ).manifest_id,
+        service.validate(service.save(_manifest("3.0.0")).manifest_id).manifest_id,
         APPROVER,
         None,
         NOW,
@@ -219,13 +216,20 @@ def test_inflight_pinned_old_version_does_not_drift() -> None:
     pinned = service.pin_for_run(TENANT, run_old, "agent-a", KIND, KEY, now=NOW)
     assert pinned.manifest_id == v1.manifest_id
     rollout = service.start_rollout(
-        v2.manifest_id, "agent-a",
-        traffic_percent=100, observation_seconds=30,
-        baseline_ref="eval:v1", rollback_condition="regress>0", now=NOW,
+        v2.manifest_id,
+        "agent-a",
+        traffic_percent=100,
+        observation_seconds=30,
+        baseline_ref="eval:v1",
+        rollback_condition="regress>0",
+        now=NOW,
     )
-    assert service.resolve_for_agent(
-        TENANT, "agent-a", KIND, KEY, traffic_key="any", now=NOW
-    ).manifest_id == v2.manifest_id
+    assert (
+        service.resolve_for_agent(
+            TENANT, "agent-a", KIND, KEY, traffic_key="any", now=NOW
+        ).manifest_id
+        == v2.manifest_id
+    )
     binding = service.complete_rollout(rollout.rollout_id, now=NOW + timedelta(seconds=31))
     assert binding.manifest_id == v2.manifest_id
     resolved = service.resolve_for_run(TENANT, run_old, KIND, KEY)
@@ -282,7 +286,9 @@ def test_revoke_suspend_realtime_blocks_active_agent_pinned_and_dependency() -> 
     embed = _publish(
         service2,
         _manifest(
-            kind="model", key="embed", version="1.0.0",
+            kind="model",
+            key="embed",
+            version="1.0.0",
             deps=(_dep("provider"),),
         ),
     )
@@ -372,9 +378,10 @@ def test_real_m01_acl_biopsy_overrides_fixed_release() -> None:
     v1 = _publish(service, _manifest("1.0.0"))
     service.opt_in_agent(TENANT, "agent-a", KIND, KEY, v1.manifest_id, now=NOW)
     run_id = uuid4()
-    assert service.pin_for_run(
-        TENANT, run_id, "agent-a", KIND, KEY, now=NOW
-    ).manifest_id == v1.manifest_id
+    assert (
+        service.pin_for_run(TENANT, run_id, "agent-a", KIND, KEY, now=NOW).manifest_id
+        == v1.manifest_id
+    )
     assert service.resolve_for_run(TENANT, run_id, KIND, KEY).manifest_id == v1.manifest_id
     # 撤权：策略版本变更，旧 Principal 的权限立即失效。
     state["policy_revision"] = 2
@@ -404,15 +411,30 @@ def test_local_overrides_cannot_override_platform_rules() -> None:
         overridable_fields=("name", "steps"),
     )
     service.register_config_schema(TENANT, schema)
-    assert service.validate_local_overrides(
-        TENANT, "agent-config", "1", {"name": "alpha"}
-    ) == {"name": "alpha"}
+    assert service.validate_local_overrides(TENANT, "agent-config", "1", {"name": "alpha"}) == {
+        "name": "alpha"
+    }
     for field_name in (
-        "budget", "security", "permissions", "data_classification", "audit",
-        "external_api", "version", "budget_limit", "model_version",
-        "permission_mode", "security_profile", "rate_limit", "approval_policy",
-        "dataClassification", "dataLevel", "externalApi", "approvalPolicy",
-        "systemConfig", "ｂｕｄｇｅｔ", "budget\u200b",
+        "budget",
+        "security",
+        "permissions",
+        "data_classification",
+        "audit",
+        "external_api",
+        "version",
+        "budget_limit",
+        "model_version",
+        "permission_mode",
+        "security_profile",
+        "rate_limit",
+        "approval_policy",
+        "dataClassification",
+        "dataLevel",
+        "externalApi",
+        "approvalPolicy",
+        "systemConfig",
+        "ｂｕｄｇｅｔ",
+        "budget\u200b",
     ):
         overrides = {field_name: "anything"}
         with pytest.raises(ReleaseError) as exc:
@@ -425,12 +447,20 @@ def test_local_overrides_cannot_override_platform_rules() -> None:
 
     # 即使 schema 作者试图把受保护语义字段写进 fields/白名单，注册时也被拒绝。
     for protected in (
-        "budget", "security", "data_classification", "audit", "external_api",
-        "budget_limit", "dataClassification", "ｂｕｄｇｅｔ", "budget\u200b",
+        "budget",
+        "security",
+        "data_classification",
+        "audit",
+        "external_api",
+        "budget_limit",
+        "dataClassification",
+        "ｂｕｄｇｅｔ",
+        "budget\u200b",
         "custom.budget",
     ):
         bad = ConfigSchema(
-            schema_id="bad", version="1",
+            schema_id="bad",
+            version="1",
             fields={protected: ConfigFieldSpec(type="string")},
             overridable_fields=(protected,),
         )
@@ -441,7 +471,8 @@ def test_local_overrides_cannot_override_platform_rules() -> None:
 
     # 白名单 object 字段的嵌套键：受保护语义递归拒绝，未声明嵌套键也拒绝。
     nested_schema = ConfigSchema(
-        schema_id="nested", version="1",
+        schema_id="nested",
+        version="1",
         fields={"settings": ConfigFieldSpec(type="object")},
         overridable_fields=("settings",),
     )
@@ -458,20 +489,14 @@ def test_local_overrides_cannot_override_platform_rules() -> None:
         {"budget_limit": 999},
     ):
         with pytest.raises(ReleaseError) as exc4:
-            service.validate_local_overrides(
-                TENANT, "nested", "1", {"settings": nested}
-            )
+            service.validate_local_overrides(TENANT, "nested", "1", {"settings": nested})
         assert exc4.value.code == ErrorCode.ACL_DENIED, nested
     with pytest.raises(ReleaseError) as exc5:
-        service.validate_local_overrides(
-            TENANT, "nested", "1", {"settings": {"benign": "value"}}
-        )
+        service.validate_local_overrides(TENANT, "nested", "1", {"settings": {"benign": "value"}})
     assert exc5.value.code == ErrorCode.ACL_DENIED
     base = {"settings": {"benign": "value"}}
     with pytest.raises(ReleaseError) as exc6:
-        service.apply_local_overrides(
-            TENANT, "nested", "1", base, {"settings": {"budget": 999999}}
-        )
+        service.apply_local_overrides(TENANT, "nested", "1", base, {"settings": {"budget": 999999}})
     assert exc6.value.code == ErrorCode.ACL_DENIED
     # 基线配置本身也不得夹带受保护语义键。
     with pytest.raises(ReleaseError) as exc7:
@@ -499,7 +524,9 @@ def test_errors_do_not_echo_config_values_or_secrets() -> None:
     service.register_config_schema(TENANT, schema)
     revision = service.save_config_revision(
         ConfigRevision(
-            tenant_id=TENANT, config_key="k", revision=1,
+            tenant_id=TENANT,
+            config_key="k",
+            revision=1,
             config={"name": RAW_SENTINEL, "steps": "not-a-number"},
         )
     )
@@ -540,21 +567,43 @@ def test_wp018_r1_protected_semantic_names_exhaustive_and_nested_lists() -> None
         TENANT, "r1-protected", "1", {"name": "alpha", "steps": 3}
     ) == {"name": "alpha", "steps": 3}
     names = (
-        "permission_mode", "egress_allowlist", "audit_log", "audit_level",
-        "approval_required", "approval_ttl", "data_classification_level",
-        "data_sensitivity", "model_version", "budget_limit", "monthly_budget",
-        "security_profile", "security_policy", "policy", "policy_revision_id",
-        "tool_policy", "allowed_tools", "max_cost", "cost_limit", "rate_limit",
-        "quota_limit", "release_version", "prompt_version", "ｂｕｄｇｅｔ",
-        "budget\u200b", "budget limit", "budget-limit", "budget.limit",
-        "dataClassification", "dataLevel", "externalApi", "approvalPolicy",
+        "permission_mode",
+        "egress_allowlist",
+        "audit_log",
+        "audit_level",
+        "approval_required",
+        "approval_ttl",
+        "data_classification_level",
+        "data_sensitivity",
+        "model_version",
+        "budget_limit",
+        "monthly_budget",
+        "security_profile",
+        "security_policy",
+        "policy",
+        "policy_revision_id",
+        "tool_policy",
+        "allowed_tools",
+        "max_cost",
+        "cost_limit",
+        "rate_limit",
+        "quota_limit",
+        "release_version",
+        "prompt_version",
+        "ｂｕｄｇｅｔ",
+        "budget\u200b",
+        "budget limit",
+        "budget-limit",
+        "budget.limit",
+        "dataClassification",
+        "dataLevel",
+        "externalApi",
+        "approvalPolicy",
         "systemConfig",
     )
     for name in names:
         with pytest.raises(ReleaseError) as exc:
-            service.validate_local_overrides(
-                TENANT, "r1-protected", "1", {name: "x"}
-            )
+            service.validate_local_overrides(TENANT, "r1-protected", "1", {name: "x"})
         assert exc.value.code == ErrorCode.ACL_DENIED, name
     for nested in (
         {"settings": {"budget": 1}},
@@ -570,10 +619,18 @@ def test_wp018_r1_protected_semantic_names_exhaustive_and_nested_lists() -> None
             )
         assert exc2.value.code == ErrorCode.ACL_DENIED, nested
     # schema 注册：受保护语义名（含后缀/camelCase/全角/零宽）进 fields 即拒绝。
-    for name in ("budget", "budget_limit", "dataClassification", "ｂｕｄｇｅｔ",
-                 "budget\u200b", "permission_mode", "external_api"):
+    for name in (
+        "budget",
+        "budget_limit",
+        "dataClassification",
+        "ｂｕｄｇｅｔ",
+        "budget\u200b",
+        "permission_mode",
+        "external_api",
+    ):
         bad = ConfigSchema(
-            schema_id="bad-r1", version="1",
+            schema_id="bad-r1",
+            version="1",
             fields={name: ConfigFieldSpec(type="string")},
             overridable_fields=(name,),
         )
@@ -590,8 +647,11 @@ def test_wp018_r1_now_cannot_bypass_expiry_on_default_clock() -> None:
     service = ReleaseService()
     saved = service.save(
         ReleaseManifest(
-            tenant_id=TENANT, resource_kind="workflow", resource_key=KEY,
-            version="1.0.0", config={"nodes": ["n01"]},
+            tenant_id=TENANT,
+            resource_kind="workflow",
+            resource_key=KEY,
+            version="1.0.0",
+            config={"nodes": ["n01"]},
         )
     )
     validated = service.validate(saved.manifest_id)
@@ -615,7 +675,8 @@ def test_wp018_r1_redos_pattern_and_oversized_values_rejected() -> None:
     service = ReleaseService(clock=FrozenClock(NOW))
     for pattern in ("(a+)+$", "([a-z]+)*$", "(a|aa)+$", "a" * 5000):
         schema = ConfigSchema(
-            schema_id="redos", version="1",
+            schema_id="redos",
+            version="1",
             fields={"name": ConfigFieldSpec(type="string", pattern=pattern)},
         )
         with pytest.raises(ReleaseError) as exc:
@@ -624,7 +685,8 @@ def test_wp018_r1_redos_pattern_and_oversized_values_rejected() -> None:
     service.register_config_schema(
         TENANT,
         ConfigSchema(
-            schema_id="limits", version="1",
+            schema_id="limits",
+            version="1",
             fields={
                 "name": ConfigFieldSpec(type="string", max_length=8),
                 "items": ConfigFieldSpec(type="array", items_type="string", max_items=2),
@@ -640,9 +702,7 @@ def test_wp018_r1_redos_pattern_and_oversized_values_rejected() -> None:
         start=1,
     ):
         rev = service.save_config_revision(
-            ConfigRevision(
-                tenant_id=TENANT, config_key="limits", revision=index, config=config
-            )
+            ConfigRevision(tenant_id=TENANT, config_key="limits", revision=index, config=config)
         )
         with pytest.raises(ReleaseError) as exc2:
             service.validate_config_revision(rev.revision_id, "limits", "1")
@@ -672,9 +732,13 @@ def test_wp018_r1_probe_domain_error_still_autostops_rollout() -> None:
     approved2 = service.approve(validated2.manifest_id, APPROVER, None, NOW)
     service.publish(approved2.manifest_id, now=NOW)
     rollout = service.start_rollout(
-        approved2.manifest_id, "agent-a", traffic_percent=100,
-        observation_seconds=60, baseline_ref="eval:v1",
-        rollback_condition="regress>0", now=NOW,
+        approved2.manifest_id,
+        "agent-a",
+        traffic_percent=100,
+        observation_seconds=60,
+        baseline_ref="eval:v1",
+        rollback_condition="regress>0",
+        now=NOW,
     )
     state["mode"] = "acl"
     stopped = service.report_baseline_result(rollout.rollout_id, False, now=NOW)

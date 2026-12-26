@@ -5,6 +5,7 @@
 - 平台目录内安全字段可覆盖，普通字段可作为不可覆盖 fields 正常注册（不误杀）；
 - 重复量词链注册即拒（不执行回溯）；1200 层嵌套 override → ReleaseError 非裸异常。
 """
+
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -31,19 +32,53 @@ NOW = datetime(2026, 12, 26, 12, 0, tzinfo=UTC)
 
 # A16 D-R1-A16-01 的 12 个 + A18 R1-M-01 的 15 个 + A17 HUNT1 的 12 个（去重）。
 ALL_SYNONYMS = (
-    "access_control", "access_rules", "data_access", "model_access",
-    "network_access", "access_control_list", "data_region", "max_rpm",
-    "max_qps", "max_concurrent", "max_concurrency", "concurrency",
-    "retention_days", "bud_get", "b_u_d_g_e_t", "bud9get", "budg_et",
-    "bu_dget", "bud_ge_t", "data_class", "entitlements", "scopes",
-    "pii_masking", "data_masking", "redaction_rules", "login_required",
+    "access_control",
+    "access_rules",
+    "data_access",
+    "model_access",
+    "network_access",
+    "access_control_list",
+    "data_region",
+    "max_rpm",
+    "max_qps",
+    "max_concurrent",
+    "max_concurrency",
+    "concurrency",
+    "retention_days",
+    "bud_get",
+    "b_u_d_g_e_t",
+    "bud9get",
+    "budg_et",
+    "bu_dget",
+    "bud_ge_t",
+    "data_class",
+    "entitlements",
+    "scopes",
+    "pii_masking",
+    "data_masking",
+    "redaction_rules",
+    "login_required",
     "schema_ref",
 )
 LEGAL_FIELDS = (
-    "system_prompt", "max_tokens", "log_level", "author", "tokenizer",
-    "generate", "separate", "upgrade_notes", "driver", "server", "resolver",
-    "whatever", "system_message", "feature_gate", "index_generation",
-    "prompt_template", "temperature", "top_k",
+    "system_prompt",
+    "max_tokens",
+    "log_level",
+    "author",
+    "tokenizer",
+    "generate",
+    "separate",
+    "upgrade_notes",
+    "driver",
+    "server",
+    "resolver",
+    "whatever",
+    "system_message",
+    "feature_gate",
+    "index_generation",
+    "prompt_template",
+    "temperature",
+    "top_k",
 )
 
 
@@ -57,7 +92,8 @@ def test_r2_synonyms_denied_via_catalog_and_semantic_denylist() -> None:
         assert not is_platform_overridable_field(name), name
         service = ReleaseService(clock=FrozenClock(NOW))
         schema = ConfigSchema(
-            schema_id=f"r2-sec-syn-{index}", version="1",
+            schema_id=f"r2-sec-syn-{index}",
+            version="1",
             fields={name: ConfigFieldSpec(type="string")},
             overridable_fields=(name,),
         )
@@ -68,7 +104,8 @@ def test_r2_synonyms_denied_via_catalog_and_semantic_denylist() -> None:
     # 目录外普通名字也不能进白名单/被 override（正向目录为主控）。
     service = ReleaseService(clock=FrozenClock(NOW))
     declared = ConfigSchema(
-        schema_id="r2-sec-declared", version="1",
+        schema_id="r2-sec-declared",
+        version="1",
         fields={"whatever": ConfigFieldSpec(type="string")},
     )
     service.register_config_schema(TENANT, declared)
@@ -85,7 +122,8 @@ def test_r2_legal_fields_not_overblocked_and_only_declared_non_overridable() -> 
     for index, name in enumerate(LEGAL_FIELDS):
         service = ReleaseService(clock=FrozenClock(NOW))
         schema = ConfigSchema(
-            schema_id=f"r2-sec-legal-{index}", version="1",
+            schema_id=f"r2-sec-legal-{index}",
+            version="1",
             fields={name: ConfigFieldSpec(type="string")},
         )
         service.register_config_schema(TENANT, schema)
@@ -94,7 +132,8 @@ def test_r2_legal_fields_not_overblocked_and_only_declared_non_overridable() -> 
 
         assert validate_config_issues(schema, {name: "value"}) == [], name
         bad = ConfigSchema(
-            schema_id=f"r2-sec-legal-ov-{index}", version="1",
+            schema_id=f"r2-sec-legal-ov-{index}",
+            version="1",
             fields={name: ConfigFieldSpec(type="string")},
             overridable_fields=(name,),
         )
@@ -122,7 +161,8 @@ def test_r2_redos_and_deep_nesting_are_typed_denied() -> None:
         assert _pattern_has_dangerous_quantifier(pattern), pattern
         service = ReleaseService(clock=FrozenClock(NOW))
         schema = ConfigSchema(
-            schema_id=f"r2-sec-redos-{index}", version="1",
+            schema_id=f"r2-sec-redos-{index}",
+            version="1",
             fields={"text": ConfigFieldSpec(type="string", pattern=pattern)},
         )
         with pytest.raises(ReleaseError) as exc:
@@ -131,7 +171,8 @@ def test_r2_redos_and_deep_nesting_are_typed_denied() -> None:
         assert exc.value.retryable is False
     service = ReleaseService(clock=FrozenClock(NOW))
     schema = ConfigSchema(
-        schema_id="r2-sec-deep", version="1",
+        schema_id="r2-sec-deep",
+        version="1",
         fields={"settings": ConfigFieldSpec(type="object")},
         overridable_fields=("settings",),
     )

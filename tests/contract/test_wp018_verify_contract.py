@@ -6,6 +6,7 @@ A16 独立编写，依据冻结规格 M04-R01 与 specs/contracts/05 的联合�
 评测口径/模型可用版本一并固定；安全停用实时生效；回滚仅合法版本；
 逐 Agent 灰度与独立影响分析。期望值来自冻结规格而非 A13 自测。
 """
+
 import sys
 from datetime import timedelta
 from pathlib import Path
@@ -70,9 +71,7 @@ def _published(
     返回:
         ReleaseManifest: 发布后的清单。
     """
-    manifest = make_manifest(
-        tenant, kind=kind, key=key, version=version, deps=tuple(deps), **extra
-    )
+    manifest = make_manifest(tenant, kind=kind, key=key, version=version, deps=tuple(deps), **extra)
     published, _binding = publish_manifest(service, manifest)
     return published
 
@@ -157,9 +156,7 @@ def test_m04_func_manifest_lifecycle_atomic_binding_and_illegal_transitions() ->
         service.resume(saved.manifest_id)
     assert exc_resume.value.code == ErrorCode.VERSION_CONFLICT
 
-    validated = service.validate(
-        saved.manifest_id, expected_major=1, schema=schema
-    )
+    validated = service.validate(saved.manifest_id, expected_major=1, schema=schema)
     assert validated.state == ReleaseState.VALIDATED
     assert validated.row_version == 2
     assert validated.content_digest == validated.compute_digest()
@@ -167,9 +164,7 @@ def test_m04_func_manifest_lifecycle_atomic_binding_and_illegal_transitions() ->
     assert validated.closure_digest == closure_digest(())
 
     expires_at = VERIFY_NOW + timedelta(minutes=30)
-    approved = service.approve(
-        validated.manifest_id, VERIFY_APPROVER, expires_at, VERIFY_NOW
-    )
+    approved = service.approve(validated.manifest_id, VERIFY_APPROVER, expires_at, VERIFY_NOW)
     assert approved.state == ReleaseState.APPROVED
     assert approved.row_version == 3
     assert approved.approved_by == VERIFY_APPROVER
@@ -177,9 +172,7 @@ def test_m04_func_manifest_lifecycle_atomic_binding_and_illegal_transitions() ->
     assert approved.approved_at == VERIFY_NOW
     assert approved.approval_expires_at == expires_at
 
-    binding = service.publish(
-        approved.manifest_id, expected_row_version=0, now=VERIFY_NOW
-    )
+    binding = service.publish(approved.manifest_id, expected_row_version=0, now=VERIFY_NOW)
     assert isinstance(binding, ActiveBinding)
     assert binding.tenant_id == tenant
     assert binding.resource_kind == "workflow"
@@ -302,28 +295,17 @@ def test_m04_func_closure_hash_schema_capability_and_digest_sensitivity() -> Non
 
     base_digest = published.compute_digest()
     assert (
-        published.model_copy(update={"config": {**published.config, "max_steps": 9}})
-        .compute_digest()
-        != base_digest
-    )
-    assert (
         published.model_copy(
-            update={"dependencies": ()}
+            update={"config": {**published.config, "max_steps": 9}}
         ).compute_digest()
         != base_digest
     )
+    assert published.model_copy(update={"dependencies": ()}).compute_digest() != base_digest
+    assert published.model_copy(update={"capabilities": ("other",)}).compute_digest() != base_digest
     assert (
-        published.model_copy(update={"capabilities": ("other",)}).compute_digest()
-        != base_digest
+        published.model_copy(update={"schema_ref": "a16-other@9"}).compute_digest() != base_digest
     )
-    assert (
-        published.model_copy(update={"schema_ref": "a16-other@9"}).compute_digest()
-        != base_digest
-    )
-    assert (
-        published.model_copy(update={"pinned_closure": ()}).compute_digest()
-        != base_digest
-    )
+    assert published.model_copy(update={"pinned_closure": ()}).compute_digest() != base_digest
 
     # 依赖的 schema/能力不匹配必须拒发（不产生假成功）。
     bad = service.save(
@@ -465,13 +447,9 @@ def test_m04_func_rollout_explicit_fields_and_independent_impact_report() -> Non
         else:
             assert agent.current_version == "1.0.0"
     report_by_agent = {agent.agent_key: agent for agent in report.agents}
-    single = service.analyze_impact_for_agent(
-        tenant, "agent-a", "workflow", key, v2.manifest_id
-    )
+    single = service.analyze_impact_for_agent(tenant, "agent-a", "workflow", key, v2.manifest_id)
     assert single == report_by_agent["agent-a"]
-    never = service.analyze_impact_for_agent(
-        tenant, "agent-never", "workflow", key, v2.manifest_id
-    )
+    never = service.analyze_impact_for_agent(tenant, "agent-never", "workflow", key, v2.manifest_id)
     assert never.status == "unsubscribed_no_effect"
     assert never.current_manifest_id is None
     assert never.current_version is None
@@ -512,21 +490,15 @@ def test_m04_func_rollout_explicit_fields_and_independent_impact_report() -> Non
     assert by_key["agent-d"].status == "unchanged_requires_opt_in"
 
     # 暂停期间同样标记为 rollout_in_progress（未结束）。
-    paused = service.pause_rollout(
-        rollout.rollout_id, expected_row_version=rollout.row_version
-    )
+    paused = service.pause_rollout(rollout.rollout_id, expected_row_version=rollout.row_version)
     assert paused.state == RolloutState.PAUSED
     assert (
-        service.analyze_impact_for_agent(
-            tenant, "agent-a", "workflow", key, v2.manifest_id
-        ).status
+        service.analyze_impact_for_agent(tenant, "agent-a", "workflow", key, v2.manifest_id).status
         == "rollout_in_progress"
     )
     resumed = service.resume_rollout(paused.rollout_id, now=VERIFY_NOW + timedelta(seconds=1))
     assert resumed.state == RolloutState.OBSERVING
-    done = service.complete_rollout(
-        resumed.rollout_id, now=VERIFY_NOW + timedelta(seconds=91)
-    )
+    done = service.complete_rollout(resumed.rollout_id, now=VERIFY_NOW + timedelta(seconds=91))
     assert isinstance(done, AgentBinding)
     assert done.manifest_id == v2.manifest_id
     assert done.row_version == 2
@@ -543,8 +515,7 @@ def test_m04_func_rollout_explicit_fields_and_independent_impact_report() -> Non
     assert by_key4["agent-b"].status == "already_active"
     assert by_key4["agent-d"].status == "unchanged_requires_opt_in"
     assert (
-        service.resolve_for_agent(tenant, "agent-d", "workflow", key).manifest_id
-        == v1.manifest_id
+        service.resolve_for_agent(tenant, "agent-d", "workflow", key).manifest_id == v1.manifest_id
     )
     with pytest.raises(ReleaseError) as exc_unsub:
         service.resolve_for_agent(tenant, "agent-never", "workflow", key)
@@ -615,10 +586,7 @@ def test_m04_func_rollback_only_switches_to_legal_published_versions() -> None:
     assert agent_rolled.manifest_id == v1.manifest_id
     assert agent_rolled.manifest_digest == v1.content_digest
     assert agent_rolled.row_version == 2
-    assert (
-        service.resolve_for_agent(tenant, agent, "workflow", key).manifest_id
-        == v1.manifest_id
-    )
+    assert service.resolve_for_agent(tenant, agent, "workflow", key).manifest_id == v1.manifest_id
 
     r1 = _publish_config(service, tenant, revision=1, key="verify-contract-cfg")
     _publish_config(service, tenant, revision=2, key="verify-contract-cfg")
@@ -655,9 +623,7 @@ def test_m04_func_typed_problem_error_contract_fields_and_correlation() -> None:
 
     draft = service.save(make_manifest(tenant, key="verify-err-approval"))
     with pytest.raises(ReleaseError) as exc_approval:
-        service.publish(
-            draft.manifest_id, now=VERIFY_NOW, correlation_id="a16-err-approval"
-        )
+        service.publish(draft.manifest_id, now=VERIFY_NOW, correlation_id="a16-err-approval")
     collected.append((exc_approval.value, "a16-err-approval", ErrorCode.APPROVAL_REQUIRED))
 
     missing = service.save(
@@ -668,9 +634,7 @@ def test_m04_func_typed_problem_error_contract_fields_and_correlation() -> None:
         )
     )
     with pytest.raises(ReleaseError) as exc_missing:
-        service.validate(
-            missing.manifest_id, correlation_id="a16-err-missing"
-        )
+        service.validate(missing.manifest_id, correlation_id="a16-err-missing")
     collected.append((exc_missing.value, "a16-err-missing", ErrorCode.VERSION_CONFLICT))
 
     schema = service.register_config_schema(tenant, make_schema())
@@ -748,21 +712,27 @@ def test_m04_func_safety_stop_is_realtime_even_for_pinned_and_agent_resolution()
     v1 = _published(service, tenant, key="verify-contract-revoke")
     agent = "verify-contract-revoke-agent"
     service.opt_in_agent(
-        tenant, agent, "workflow", "verify-contract-revoke", v1.manifest_id,
+        tenant,
+        agent,
+        "workflow",
+        "verify-contract-revoke",
+        v1.manifest_id,
         now=VERIFY_NOW,
     )
     run_id = uuid4()
     assert (
         service.pin_for_run(
-            tenant, run_id, agent, "workflow", "verify-contract-revoke",
+            tenant,
+            run_id,
+            agent,
+            "workflow",
+            "verify-contract-revoke",
             now=VERIFY_NOW,
         ).manifest_id
         == v1.manifest_id
     )
     assert (
-        service.resolve_for_run(
-            tenant, run_id, "workflow", "verify-contract-revoke"
-        ).manifest_id
+        service.resolve_for_run(tenant, run_id, "workflow", "verify-contract-revoke").manifest_id
         == v1.manifest_id
     )
 
@@ -770,21 +740,22 @@ def test_m04_func_safety_stop_is_realtime_even_for_pinned_and_agent_resolution()
     assert revoked.state == ReleaseState.REVOKED
     assert service.get(v1.manifest_id).state == ReleaseState.REVOKED
     for call in (
-        lambda: service.resolve_for_run(
-            tenant, run_id, "workflow", "verify-contract-revoke"
-        ),
-        lambda: service.resolve_for_agent(
-            tenant, agent, "workflow", "verify-contract-revoke"
-        ),
-        lambda: service.resolve_active(
-            tenant, "workflow", "verify-contract-revoke"
-        ),
+        lambda: service.resolve_for_run(tenant, run_id, "workflow", "verify-contract-revoke"),
+        lambda: service.resolve_for_agent(tenant, agent, "workflow", "verify-contract-revoke"),
+        lambda: service.resolve_active(tenant, "workflow", "verify-contract-revoke"),
         lambda: service.opt_in_agent(
-            tenant, agent, "workflow", "verify-contract-revoke", v1.manifest_id,
+            tenant,
+            agent,
+            "workflow",
+            "verify-contract-revoke",
+            v1.manifest_id,
             now=VERIFY_NOW,
         ),
         lambda: service.rollback(
-            tenant, "workflow", "verify-contract-revoke", "1.0.0",
+            tenant,
+            "workflow",
+            "verify-contract-revoke",
+            "1.0.0",
             now=VERIFY_NOW,
         ),
     ):

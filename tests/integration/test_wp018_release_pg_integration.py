@@ -13,6 +13,7 @@
 alembic upgrade head）；INDUSTRIAL_TEST_REDIS_URL 指向隔离 db（默认 db11）。
 不清理/不触碰其他库或他人数据；每个用例使用全新 uuid4 租户。
 """
+
 import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -68,9 +69,7 @@ def _svc(engine: sa.Engine, tenant: UUID, **kwargs):
 
     参数: engine/tenant 与可选 kwargs（如 redis_url）；返回租户作用域门面。
     """
-    return PgReleaseService(
-        engine, clock=FrozenClock(NOW), tenant_id=tenant, **kwargs
-    )
+    return PgReleaseService(engine, clock=FrozenClock(NOW), tenant_id=tenant, **kwargs)
 
 
 def _redis_client():
@@ -155,15 +154,11 @@ def test_wp018_schema_is_single_head_0006_with_new_tables() -> None:
     head = ScriptDirectory.from_config(cfg).get_current_head()
     assert head == "0006"
     with engine.connect() as conn:
-        version = conn.execute(
-            sa.text("SELECT version_num FROM alembic_version")
-        ).scalar_one()
+        version = conn.execute(sa.text("SELECT version_num FROM alembic_version")).scalar_one()
         tables = {
             row[0]
             for row in conn.execute(
-                sa.text(
-                    "SELECT tablename FROM pg_tables WHERE schemaname='public'"
-                )
+                sa.text("SELECT tablename FROM pg_tables WHERE schemaname='public'")
             )
         }
         columns = {
@@ -177,12 +172,24 @@ def test_wp018_schema_is_single_head_0006_with_new_tables() -> None:
         }
     assert version == head
     assert {
-        "release_manifest", "active_binding", "config_schema", "config_revision",
-        "config_binding", "agent_binding", "release_rollout", "run_release_pin",
+        "release_manifest",
+        "active_binding",
+        "config_schema",
+        "config_revision",
+        "config_binding",
+        "agent_binding",
+        "release_rollout",
+        "run_release_pin",
     } <= tables
     assert {
-        "approved_by", "approved_at", "approval_expires_at", "schema_ref",
-        "capabilities", "required_capabilities", "pinned_closure", "closure_digest",
+        "approved_by",
+        "approved_at",
+        "approval_expires_at",
+        "schema_ref",
+        "capabilities",
+        "required_capabilities",
+        "pinned_closure",
+        "closure_digest",
     } <= columns
     engine.dispose()
 
@@ -209,11 +216,13 @@ def test_pg_release_lifecycle_closure_and_revoke_persist_across_instances() -> N
                 "mode": ConfigFieldSpec(type="string", enum=("safe", "fast")),
             },
             overridable_fields=("name", "steps"),
-        )
+        ),
     )
     rev = service.save_config_revision(
         ConfigRevision(
-            tenant_id=tenant, config_key="agent-default", revision=1,
+            tenant_id=tenant,
+            config_key="agent-default",
+            revision=1,
             config={"name": "alpha", "steps": 2, "mode": "safe"},
         )
     )
@@ -246,8 +255,12 @@ def test_pg_release_lifecycle_closure_and_revoke_persist_across_instances() -> N
     provider = _publish(
         service,
         _manifest(
-            tenant, version="1.0.0", key="provider", kind="model",
-            config={"service": "provider"}, schema_ref="provider-api@1",
+            tenant,
+            version="1.0.0",
+            key="provider",
+            kind="model",
+            config={"service": "provider"},
+            schema_ref="provider-api@1",
             capabilities=("raw",),
         ),
         approver,
@@ -255,21 +268,28 @@ def test_pg_release_lifecycle_closure_and_revoke_persist_across_instances() -> N
     _publish(
         service,
         _manifest(
-            tenant, version="1.0.0", key="embed", kind="model",
-            config={"model": "embed"}, schema_ref="embed-api@2",
+            tenant,
+            version="1.0.0",
+            key="embed",
+            kind="model",
+            config={"model": "embed"},
+            schema_ref="embed-api@2",
             capabilities=("embed",),
-            deps=(_dep("provider", required_capabilities=("raw",),
-                       required_schema="provider-api@1"),),
+            deps=(
+                _dep("provider", required_capabilities=("raw",), required_schema="provider-api@1"),
+            ),
         ),
         approver,
     )
     workflow = _publish(
         service,
         _manifest(
-            tenant, version="1.0.0", key=KEY,
-            config={"nodes": ["n01"]}, required_capabilities=("embed",),
-            deps=(_dep("embed", required_capabilities=("embed",),
-                       required_schema="embed-api@2"),),
+            tenant,
+            version="1.0.0",
+            key=KEY,
+            config={"nodes": ["n01"]},
+            required_capabilities=("embed",),
+            deps=(_dep("embed", required_capabilities=("embed",), required_schema="embed-api@2"),),
         ),
         approver,
     )
@@ -277,27 +297,36 @@ def test_pg_release_lifecycle_closure_and_revoke_persist_across_instances() -> N
     active = fresh.resolve_active(tenant, KIND, KEY)
     assert active.manifest_id == workflow.manifest_id
     assert {(p.resource_kind, p.resource_key, p.version) for p in active.pinned_closure} == {
-        ("model", "provider", "1.0.0"), ("model", "embed", "1.0.0"),
+        ("model", "provider", "1.0.0"),
+        ("model", "embed", "1.0.0"),
     }
     assert active.content_digest == active.compute_digest()
     assert active.closure_digest == workflow.closure_digest
 
     # 原始行回查：固定闭包/摘要/审批 digest 真落库。
     with engine.connect() as conn:
-        row = conn.execute(
-            sa.text(
-                "SELECT state, content_digest, approved_digest, pinned_closure,"
-                " closure_digest FROM release_manifest WHERE id = :id"
-            ),
-            {"id": workflow.manifest_id},
-        ).mappings().one()
-        binding_row = conn.execute(
-            sa.text(
-                "SELECT manifest_id, manifest_digest, row_version FROM active_binding"
-                " WHERE tenant_id = :t AND resource_kind = :k AND resource_key = :rk"
-            ),
-            {"t": tenant, "k": KIND, "rk": KEY},
-        ).mappings().one()
+        row = (
+            conn.execute(
+                sa.text(
+                    "SELECT state, content_digest, approved_digest, pinned_closure,"
+                    " closure_digest FROM release_manifest WHERE id = :id"
+                ),
+                {"id": workflow.manifest_id},
+            )
+            .mappings()
+            .one()
+        )
+        binding_row = (
+            conn.execute(
+                sa.text(
+                    "SELECT manifest_id, manifest_digest, row_version FROM active_binding"
+                    " WHERE tenant_id = :t AND resource_kind = :k AND resource_key = :rk"
+                ),
+                {"t": tenant, "k": KIND, "rk": KEY},
+            )
+            .mappings()
+            .one()
+        )
         rev_row = conn.execute(
             sa.text("SELECT state FROM config_revision WHERE id = :id"),
             {"id": rev.revision_id},
@@ -375,19 +404,21 @@ def test_pg_concurrent_publish_cas_only_one_wins() -> None:
     fresh = _svc(engine, tenant)
     final = fresh.get_active_binding(tenant, KIND, KEY)
     assert final is not None
-    winner_ids = {
-        outcome[1] for outcome in outcomes if outcome[0] == "ok"
-    }
+    winner_ids = {outcome[1] for outcome in outcomes if outcome[0] == "ok"}
     assert str(final.manifest_id) in winner_ids
     assert final.row_version == 2
     with engine.connect() as conn:
-        row = conn.execute(
-            sa.text(
-                "SELECT manifest_id, row_version FROM active_binding"
-                " WHERE tenant_id = :t AND resource_kind = :k AND resource_key = :rk"
-            ),
-            {"t": tenant, "k": KIND, "rk": KEY},
-        ).mappings().one()
+        row = (
+            conn.execute(
+                sa.text(
+                    "SELECT manifest_id, row_version FROM active_binding"
+                    " WHERE tenant_id = :t AND resource_kind = :k AND resource_key = :rk"
+                ),
+                {"t": tenant, "k": KIND, "rk": KEY},
+            )
+            .mappings()
+            .one()
+        )
     assert row["row_version"] == 2 and str(row["manifest_id"]) in winner_ids
     # 胜者 PUBLISHED；败者仍停留在 APPROVED（未因失败污染状态）。
     states = {fresh.get(v2.manifest_id).state.value, fresh.get(v3.manifest_id).state.value}
@@ -419,9 +450,13 @@ def test_pg_agent_binding_cas_conflict_and_rollout_completion_fence() -> None:
     assert current.row_version == 1
 
     rollout = service.start_rollout(
-        v2.manifest_id, "agent-a",
-        traffic_percent=100, observation_seconds=60,
-        baseline_ref="eval:v1", rollback_condition="regress>0", now=NOW,
+        v2.manifest_id,
+        "agent-a",
+        traffic_percent=100,
+        observation_seconds=60,
+        baseline_ref="eval:v1",
+        rollback_condition="regress>0",
+        now=NOW,
     )
     with pytest.raises(ReleaseError) as exc2:
         service.complete_rollout(
@@ -457,9 +492,13 @@ def test_pg_rollout_pin_autostop_and_redis_revocation_signal() -> None:
     service.opt_in_agent(tenant, "agent-b", KIND, KEY, v1.manifest_id, now=NOW)
     v2 = _publish(service, _manifest(tenant, "2.0.0"), approver)
     rollout = service.start_rollout(
-        v2.manifest_id, "agent-a",
-        traffic_percent=50, observation_seconds=60,
-        baseline_ref="eval:golden-v1", rollback_condition="regression>0.01", now=NOW,
+        v2.manifest_id,
+        "agent-a",
+        traffic_percent=50,
+        observation_seconds=60,
+        baseline_ref="eval:golden-v1",
+        rollback_condition="regression>0.01",
+        now=NOW,
     )
     assert rollout.state == RolloutState.OBSERVING
     # 新实例读取持久化灰度并按确定性流量分桶：两版本都能出现。
@@ -471,9 +510,10 @@ def test_pg_rollout_pin_autostop_and_redis_revocation_signal() -> None:
             tenant, "agent-a", KIND, KEY, traffic_key=traffic_key, now=NOW
         ).version
     assert set(versions.values()) == {"1.0.0", "2.0.0"}
-    assert fresh.resolve_for_agent(
-        tenant, "agent-a", KIND, KEY, traffic_key="req-0", now=NOW
-    ).version == versions["req-0"]
+    assert (
+        fresh.resolve_for_agent(tenant, "agent-a", KIND, KEY, traffic_key="req-0", now=NOW).version
+        == versions["req-0"]
+    )
     # 共享升级不影响未进入灰度的 agent-b。
     assert fresh.resolve_for_agent(tenant, "agent-b", KIND, KEY).version == "1.0.0"
     report = fresh.analyze_impact(tenant, v2.manifest_id)
@@ -495,13 +535,17 @@ def test_pg_rollout_pin_autostop_and_redis_revocation_signal() -> None:
     assert pinned_old.manifest_id == v1.manifest_id
     assert pinned_new.manifest_id == v2.manifest_id
     with engine.connect() as conn:
-        pin_rows = conn.execute(
-            sa.text(
-                "SELECT run_id, manifest_id, manifest_digest FROM run_release_pin"
-                " WHERE tenant_id = :t"
-            ),
-            {"t": tenant},
-        ).mappings().all()
+        pin_rows = (
+            conn.execute(
+                sa.text(
+                    "SELECT run_id, manifest_id, manifest_digest FROM run_release_pin"
+                    " WHERE tenant_id = :t"
+                ),
+                {"t": tenant},
+            )
+            .mappings()
+            .all()
+        )
     assert {str(row["run_id"]) for row in pin_rows} == {str(run_old), str(run_new)}
 
     # 观察期未满拒绝；期满完成扩量（CAS）后新实例读到 v2。
@@ -515,29 +559,41 @@ def test_pg_rollout_pin_autostop_and_redis_revocation_signal() -> None:
     )
     assert binding.manifest_id == v2.manifest_id
     assert _svc(engine, tenant).get_rollout(rollout.rollout_id).state == RolloutState.COMPLETED
-    assert _svc(engine, tenant).resolve_for_agent(
-        tenant, "agent-a", KIND, KEY, traffic_key="any"
-    ).manifest_id == v2.manifest_id
+    assert (
+        _svc(engine, tenant)
+        .resolve_for_agent(tenant, "agent-a", KIND, KEY, traffic_key="any")
+        .manifest_id
+        == v2.manifest_id
+    )
     # 在途固定旧版本不随扩量漂移。
-    assert _svc(engine, tenant).resolve_for_run(
-        tenant, run_old, KIND, KEY
-    ).manifest_id == v1.manifest_id
-    assert _svc(engine, tenant).resolve_for_run(
-        tenant, run_new, KIND, KEY
-    ).manifest_id == v2.manifest_id
+    assert (
+        _svc(engine, tenant).resolve_for_run(tenant, run_old, KIND, KEY).manifest_id
+        == v1.manifest_id
+    )
+    assert (
+        _svc(engine, tenant).resolve_for_run(tenant, run_new, KIND, KEY).manifest_id
+        == v2.manifest_id
+    )
 
     # 基准回归失败 → AUTO_STOPPED（另一个 Agent 的独立灰度，不影响 agent-a）。
     rollout_b = _svc(engine, tenant).start_rollout(
-        v2.manifest_id, "agent-b",
-        traffic_percent=100, observation_seconds=60,
-        baseline_ref="eval:golden-v1", rollback_condition="regression>0.01", now=NOW,
+        v2.manifest_id,
+        "agent-b",
+        traffic_percent=100,
+        observation_seconds=60,
+        baseline_ref="eval:golden-v1",
+        rollback_condition="regression>0.01",
+        now=NOW,
     )
     stopped = _svc(engine, tenant).report_baseline_result(rollout_b.rollout_id, False)
     assert stopped.state == RolloutState.AUTO_STOPPED
     assert stopped.rollback_blocked_reason is None
-    assert _svc(engine, tenant).resolve_for_agent(
-        tenant, "agent-b", KIND, KEY, traffic_key="any"
-    ).manifest_id == v1.manifest_id
+    assert (
+        _svc(engine, tenant)
+        .resolve_for_agent(tenant, "agent-b", KIND, KEY, traffic_key="any")
+        .manifest_id
+        == v1.manifest_id
+    )
 
     # Redis 撤销信号：revoke 已提交 PG 后按隔离 db 真实写入集合并发布。
     service.revoke(v1.manifest_id)
@@ -549,9 +605,10 @@ def test_pg_rollout_pin_autostop_and_redis_revocation_signal() -> None:
         with pytest.raises(ReleaseError) as exc2:
             instance.resolve_for_run(tenant, run_old, KIND, KEY)
         assert exc2.value.code == ErrorCode.REVOKED
-    assert _svc(engine, tenant).resolve_for_run(
-        tenant, run_new, KIND, KEY
-    ).manifest_id == v2.manifest_id
+    assert (
+        _svc(engine, tenant).resolve_for_run(tenant, run_new, KIND, KEY).manifest_id
+        == v2.manifest_id
+    )
     redis_client.close()
     engine.dispose()
 

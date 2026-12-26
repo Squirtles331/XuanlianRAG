@@ -11,6 +11,7 @@
   （在途运行不随灰度扩量/切换漂移）。
 - 所有 digest 均为结构化内容的规范 JSON 的 SHA-256，用作审批与绑定指纹。
 """
+
 import hashlib
 import json
 from collections.abc import Callable
@@ -33,9 +34,7 @@ def _canonical_json(value: Any) -> str:
     返回:
         str: 规范文本，作为 SHA-256 输入保证同内容同摘要。
     """
-    return json.dumps(
-        value, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str
-    )
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str)
 
 
 def _sha256(text: str) -> str:

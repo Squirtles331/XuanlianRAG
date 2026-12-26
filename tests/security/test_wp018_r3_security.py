@@ -4,6 +4,7 @@
 A18 R2-L-01（同义字符类、未量词歧义交替组）：危险 pattern 注册即
 MODEL_SCHEMA_INVALID 且直接值校验不执行回溯；安全正例可注册并正确匹配。
 """
+
 import time
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -58,7 +59,8 @@ def test_r3_dangerous_patterns_typed_rejected_fast_and_never_execute() -> None:
     for index, pattern in enumerate(DANGEROUS):
         service = ReleaseService(clock=FrozenClock(NOW))
         schema = ConfigSchema(
-            schema_id=f"r3-sec-unsafe-{index}", version="1",
+            schema_id=f"r3-sec-unsafe-{index}",
+            version="1",
             fields={"text": ConfigFieldSpec(type="string", pattern=pattern)},
         )
         with pytest.raises(ReleaseError) as exc:
@@ -90,7 +92,8 @@ def test_r3_safe_patterns_positive_security_regression() -> None:
         service.register_config_schema(
             TENANT,
             ConfigSchema(
-                schema_id=f"r3-sec-safe-{index}", version="1",
+                schema_id=f"r3-sec-safe-{index}",
+                version="1",
                 fields={"text": ConfigFieldSpec(type="string", pattern=pattern)},
             ),
         )

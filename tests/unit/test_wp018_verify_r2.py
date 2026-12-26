@@ -5,6 +5,7 @@ A16 独立编写，针对 A01 DS-0052 R2 清单：R2-01 正向可覆盖白名单
 ReDoS 注册即拒并计时；R2-03 超深嵌套 TypedError（override + config）；
 R2-04 R1 已闭环项不回退由携带的 66 例回归测试覆盖。
 """
+
 import sys
 import time
 from pathlib import Path
@@ -133,9 +134,7 @@ def test_tc018_security_2_r2_positive_catalog_allows_normal_overrides_only() -> 
         "safe_setting": "local",
     }
     assert (
-        service.validate_local_overrides(
-            tenant, schema.schema_id, schema.version, overrides
-        )
+        service.validate_local_overrides(tenant, schema.schema_id, schema.version, overrides)
         == overrides
     )
     base = {

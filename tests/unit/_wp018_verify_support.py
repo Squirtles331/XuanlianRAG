@@ -4,6 +4,7 @@
 租户/清单键/版本取值由 A16 独立选定，期望值来自冻结规格 M04 与
 specs/contracts/05 的联合发布语义。离线轨不触网、不依赖外部服务。
 """
+
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
@@ -89,15 +90,19 @@ def make_config_revision(
     返回:
         ConfigRevision: 未登记的草稿对象。
     """
-    payload = config if config is not None else {
-        "display_name": "Verify Agent",
-        "max_steps": 4,
-        "mode": "strict",
-        "threshold": 0.75,
-        "labels": ["alpha", "beta"],
-        "nested": {"key": "value"},
-        "trace": True,
-    }
+    payload = (
+        config
+        if config is not None
+        else {
+            "display_name": "Verify Agent",
+            "max_steps": 4,
+            "mode": "strict",
+            "threshold": 0.75,
+            "labels": ["alpha", "beta"],
+            "nested": {"key": "value"},
+            "trace": True,
+        }
+    )
     return ConfigRevision(
         tenant_id=tenant, config_key=config_key, revision=revision, config=payload
     )

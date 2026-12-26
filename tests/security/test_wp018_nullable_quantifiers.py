@@ -65,7 +65,8 @@ def test_nullable_patterns_rejected_at_registration(pattern: str) -> None:
     """
     service = ReleaseService(clock=FrozenClock(NOW))
     schema = ConfigSchema(
-        schema_id="kb-0313-rejected", version="1",
+        schema_id="kb-0313-rejected",
+        version="1",
         fields={"text": ConfigFieldSpec(type="string", pattern=pattern)},
     )
     with patch(
