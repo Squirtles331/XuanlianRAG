@@ -9,6 +9,7 @@
   `* + {m} {m,n} {m,}`；禁止分组/交替/环视/内联标志/? 量词等；相邻量词
   原子字符集必须不相交，量词间固定原子须与两侧量词字符集不相交。
 """
+
 import time
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -67,7 +68,8 @@ def test_r3_safe_subset_accepts_required_positive_patterns_and_matches() -> None
         service.register_config_schema(
             TENANT,
             ConfigSchema(
-                schema_id=f"r3-safe-{index}", version="1",
+                schema_id=f"r3-safe-{index}",
+                version="1",
                 fields={"name": ConfigFieldSpec(type="string", pattern=pattern)},
             ),
         )
@@ -120,7 +122,8 @@ def test_r3_unsafe_patterns_rejected_at_registration_and_value_check_fast() -> N
         assert _pattern_has_dangerous_quantifier(pattern) is True, pattern
         service = _svc()
         schema = ConfigSchema(
-            schema_id=f"r3-unsafe-{index}", version="1",
+            schema_id=f"r3-unsafe-{index}",
+            version="1",
             fields={"text": ConfigFieldSpec(type="string", pattern=pattern)},
         )
         with pytest.raises(ReleaseError) as exc:

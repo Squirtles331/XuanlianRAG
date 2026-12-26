@@ -7,6 +7,7 @@
   不可用不会导致撤权失效；Redis 信号只是跨实例的加速通知（派生数据）；
 - 信号载荷只含 tenant/manifest 标识与时间，不含任何配置原文或 secret。
 """
+
 import json
 from datetime import UTC, datetime
 from uuid import UUID

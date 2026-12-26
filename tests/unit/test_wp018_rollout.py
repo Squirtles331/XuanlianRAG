@@ -6,6 +6,7 @@
 - 在途运行固定旧版本不漂移，但撤销/暂停/依赖撤销/实时权限活检立即生效；
 - 影响分析逐 Agent 独立结论；CAS 与回滚只允许合法已发布版本。
 """
+
 import hashlib
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
@@ -39,9 +40,7 @@ def _dep(key: str, version: str = "1.0.0") -> ManifestDependency:
 
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
-    return ManifestDependency(
-        resource_kind="model", resource_key=key, required_version=version
-    )
+    return ManifestDependency(resource_kind="model", resource_key=key, required_version=version)
 
 
 def _manifest(version: str = "1.0.0", key: str = KEY, config: dict | None = None):
@@ -117,9 +116,7 @@ def test_shared_upgrade_does_not_affect_unsubscribed_agents() -> None:
         "agent-b": "already_active",
     }
     assert report.opt_in_required is True
-    unsub = service.analyze_impact_for_agent(
-        TENANT, "agent-c", KIND, KEY, v2.manifest_id
-    )
+    unsub = service.analyze_impact_for_agent(TENANT, "agent-c", KIND, KEY, v2.manifest_id)
     assert unsub.status == "unsubscribed_no_effect"
     assert unsub.current_manifest_id is None
 
@@ -131,15 +128,11 @@ def test_opt_in_cas_and_isolation_between_tenants() -> None:
     """
     service, v1 = _bound_service()
     with pytest.raises(ReleaseError) as exc:
-        service.opt_in_agent(
-            TENANT, "agent-a", KIND, KEY, v1.manifest_id, expected_row_version=99
-        )
+        service.opt_in_agent(TENANT, "agent-a", KIND, KEY, v1.manifest_id, expected_row_version=99)
     assert exc.value.code == ErrorCode.STALE_FENCE
     assert service.get_agent_binding(TENANT, "agent-a", KIND, KEY).row_version == 1
     with pytest.raises(ReleaseError) as exc2:
-        service.opt_in_agent(
-            OTHER_TENANT, "agent-x", KIND, KEY, v1.manifest_id
-        )
+        service.opt_in_agent(OTHER_TENANT, "agent-x", KIND, KEY, v1.manifest_id)
     assert exc2.value.code == ErrorCode.VERSION_CONFLICT
     assert service.get_agent_binding(OTHER_TENANT, "agent-x", KIND, KEY) is None
     with pytest.raises(ReleaseError) as exc3:
@@ -211,7 +204,8 @@ def test_rollout_traffic_bucketing_and_completion() -> None:
     assert binding.row_version == 2
     assert service.get_rollout(rollout.rollout_id).state == RolloutState.COMPLETED
     assert (
-        service.resolve_for_agent(TENANT, "agent-a", KIND, KEY, traffic_key="any", now=NOW
+        service.resolve_for_agent(
+            TENANT, "agent-a", KIND, KEY, traffic_key="any", now=NOW
         ).manifest_id
         == v2.manifest_id
     )
@@ -244,30 +238,49 @@ def test_rollout_parameter_validation_and_requires_subscription() -> None:
         assert exc.value.code == ErrorCode.MODEL_SCHEMA_INVALID, index
     with pytest.raises(ReleaseError) as exc2:
         service.start_rollout(
-            v2.manifest_id, "agent-unsubscribed",
-            traffic_percent=20, observation_seconds=30,
-            baseline_ref="eval:v1", rollback_condition="regress>0", now=NOW,
+            v2.manifest_id,
+            "agent-unsubscribed",
+            traffic_percent=20,
+            observation_seconds=30,
+            baseline_ref="eval:v1",
+            rollback_condition="regress>0",
+            now=NOW,
         )
     assert exc2.value.code == ErrorCode.VERSION_CONFLICT
     # 当前绑定就是候选 → 拒绝（无条件灰度）。
     with pytest.raises(ReleaseError) as exc3:
         service.start_rollout(
-            _v1.manifest_id, "agent-a",
-            traffic_percent=20, observation_seconds=30,
-            baseline_ref="eval:v1", rollback_condition="regress>0", now=NOW,
+            _v1.manifest_id,
+            "agent-a",
+            traffic_percent=20,
+            observation_seconds=30,
+            baseline_ref="eval:v1",
+            rollback_condition="regress>0",
+            now=NOW,
         )
     assert exc3.value.code == ErrorCode.VERSION_CONFLICT
-    assert isinstance(service.start_rollout(
-        v2.manifest_id, "agent-a",
-        traffic_percent=20, observation_seconds=30,
-        baseline_ref="eval:v1", rollback_condition="regress>0", now=NOW,
-    ), ReleaseRollout)
+    assert isinstance(
+        service.start_rollout(
+            v2.manifest_id,
+            "agent-a",
+            traffic_percent=20,
+            observation_seconds=30,
+            baseline_ref="eval:v1",
+            rollback_condition="regress>0",
+            now=NOW,
+        ),
+        ReleaseRollout,
+    )
     # 同一 Agent 未结束灰度期间不得重复启动或直接改绑。
     with pytest.raises(ReleaseError) as exc4:
         service.start_rollout(
-            v2.manifest_id, "agent-a",
-            traffic_percent=20, observation_seconds=30,
-            baseline_ref="eval:v1", rollback_condition="regress>0", now=NOW,
+            v2.manifest_id,
+            "agent-a",
+            traffic_percent=20,
+            observation_seconds=30,
+            baseline_ref="eval:v1",
+            rollback_condition="regress>0",
+            now=NOW,
         )
     assert exc4.value.code == ErrorCode.VERSION_CONFLICT
     with pytest.raises(ReleaseError) as exc5:
@@ -283,9 +296,13 @@ def test_pause_resume_cancel_and_baseline_auto_stop() -> None:
     service, v1 = _bound_service()
     v2 = _publish(service, "2.0.0")
     rollout = service.start_rollout(
-        v2.manifest_id, "agent-a",
-        traffic_percent=100, observation_seconds=60,
-        baseline_ref="eval:v1", rollback_condition="regress>0", now=NOW,
+        v2.manifest_id,
+        "agent-a",
+        traffic_percent=100,
+        observation_seconds=60,
+        baseline_ref="eval:v1",
+        rollback_condition="regress>0",
+        now=NOW,
     )
     assert _agent_version(service) == "2.0.0"
     paused = service.pause_rollout(rollout.rollout_id, expected_row_version=rollout.row_version)
@@ -302,9 +319,13 @@ def test_pause_resume_cancel_and_baseline_auto_stop() -> None:
     assert exc.value.code == ErrorCode.VERSION_CONFLICT
 
     rollout2 = service.start_rollout(
-        v2.manifest_id, "agent-a",
-        traffic_percent=100, observation_seconds=60,
-        baseline_ref="eval:v1", rollback_condition="regress>0", now=NOW,
+        v2.manifest_id,
+        "agent-a",
+        traffic_percent=100,
+        observation_seconds=60,
+        baseline_ref="eval:v1",
+        rollback_condition="regress>0",
+        now=NOW,
     )
     assert service.report_baseline_result(rollout2.rollout_id, True).state == RolloutState.OBSERVING
     stopped = service.report_baseline_result(rollout2.rollout_id, False)
@@ -324,9 +345,13 @@ def test_auto_stop_never_restores_revoked_previous_version() -> None:
     service, v1 = _bound_service()
     v2 = _publish(service, "2.0.0")
     rollout = service.start_rollout(
-        v2.manifest_id, "agent-a",
-        traffic_percent=100, observation_seconds=60,
-        baseline_ref="eval:v1", rollback_condition="regress>0", now=NOW,
+        v2.manifest_id,
+        "agent-a",
+        traffic_percent=100,
+        observation_seconds=60,
+        baseline_ref="eval:v1",
+        rollback_condition="regress>0",
+        now=NOW,
     )
     service.revoke(v1.manifest_id)
     stopped = service.report_baseline_result(rollout.rollout_id, False)
@@ -349,21 +374,26 @@ def test_inflight_run_pin_does_not_drift_but_revocation_wins() -> None:
     """
     service, v1 = _bound_service()
     run_old = uuid4()
-    pinned = service.pin_for_run(
-        TENANT, run_old, "agent-a", KIND, KEY, traffic_key="k", now=NOW
-    )
+    pinned = service.pin_for_run(TENANT, run_old, "agent-a", KIND, KEY, traffic_key="k", now=NOW)
     assert pinned.manifest_id == v1.manifest_id
     v2 = _publish(service, "2.0.0")
     rollout = service.start_rollout(
-        v2.manifest_id, "agent-a",
-        traffic_percent=100, observation_seconds=60,
-        baseline_ref="eval:v1", rollback_condition="regress>0", now=NOW,
+        v2.manifest_id,
+        "agent-a",
+        traffic_percent=100,
+        observation_seconds=60,
+        baseline_ref="eval:v1",
+        rollback_condition="regress>0",
+        now=NOW,
     )
     # 灰度 100% 时新运行固定 v2；旧运行仍 v1。
     run_new = uuid4()
-    assert service.pin_for_run(
-        TENANT, run_new, "agent-a", KIND, KEY, traffic_key="k", now=NOW
-    ).manifest_id == v2.manifest_id
+    assert (
+        service.pin_for_run(
+            TENANT, run_new, "agent-a", KIND, KEY, traffic_key="k", now=NOW
+        ).manifest_id
+        == v2.manifest_id
+    )
     assert service.resolve_for_run(TENANT, run_old, KIND, KEY).manifest_id == v1.manifest_id
     # 完成扩量（Agent 绑定切 v2）后旧运行仍固定 v1。
     service.complete_rollout(rollout.rollout_id, now=NOW + timedelta(seconds=61))
@@ -376,9 +406,12 @@ def test_inflight_run_pin_does_not_drift_but_revocation_wins() -> None:
     assert again.manifest_id == v1.manifest_id
     # 新运行固定当前 v2。
     run_latest = uuid4()
-    assert service.pin_for_run(
-        TENANT, run_latest, "agent-a", KIND, KEY, now=NOW + timedelta(hours=1)
-    ).manifest_id == v2.manifest_id
+    assert (
+        service.pin_for_run(
+            TENANT, run_latest, "agent-a", KIND, KEY, now=NOW + timedelta(hours=1)
+        ).manifest_id
+        == v2.manifest_id
+    )
     # 撤销 v1 → 固定 v1 的旧运行立即 REVOKED；固定 v2 的运行仍可用。
     service.revoke(v1.manifest_id)
     with pytest.raises(ReleaseError) as exc:
@@ -461,9 +494,13 @@ def test_rollback_agent_only_to_legal_published_version() -> None:
     assert exc.value.code == ErrorCode.VERSION_CONFLICT
     # 灰度观察中不允许直接回滚。
     rollout = service.start_rollout(
-        v1.manifest_id, "agent-a",
-        traffic_percent=50, observation_seconds=30,
-        baseline_ref="eval:v2", rollback_condition="regress>0", now=NOW,
+        v1.manifest_id,
+        "agent-a",
+        traffic_percent=50,
+        observation_seconds=30,
+        baseline_ref="eval:v2",
+        rollback_condition="regress>0",
+        now=NOW,
     )
     with pytest.raises(ReleaseError) as exc2:
         service.rollback_agent(TENANT, "agent-a", KIND, KEY, "2.0.0")

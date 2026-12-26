@@ -8,6 +8,7 @@
 - 审批 digest 漂移、过期审批、撤销版本不可复用、回滚仅合法已发布版本；
 - ReleaseError 的统一结构：冻结错误码 + retryable + correlation_id。
 """
+
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -167,9 +168,7 @@ def test_config_schema_rejects_missing_wrong_type_extra_and_range() -> None:
     ]
     for index, config in enumerate(bad_configs):
         rev = service.save_config_revision(
-            ConfigRevision(
-                tenant_id=TENANT, config_key="bad", revision=index + 1, config=config
-            )
+            ConfigRevision(tenant_id=TENANT, config_key="bad", revision=index + 1, config=config)
         )
         with pytest.raises(ReleaseError) as exc:
             service.validate_config_revision(
@@ -287,7 +286,12 @@ def test_config_schema_immutable_and_protected_whitelist_denied() -> None:
     assert exc.value.code == ErrorCode.VERSION_CONFLICT
 
     protected_fields = (
-        "budget", "permissions", "data_classification", "audit", "external_api", "version",
+        "budget",
+        "permissions",
+        "data_classification",
+        "audit",
+        "external_api",
+        "version",
     )
     for protected in protected_fields:
         bad_schema = ConfigSchema(
@@ -309,8 +313,8 @@ def test_local_override_whitelist_and_protected_fields_denied() -> None:
     """
     service = ReleaseService(clock=FrozenClock(NOW))
     service.register_config_schema(TENANT, _schema())
-    assert service.validate_local_overrides(TENANT,
-        "agent-config", "1", {"name": "beta", "steps": 3}
+    assert service.validate_local_overrides(
+        TENANT, "agent-config", "1", {"name": "beta", "steps": 3}
     ) == {"name": "beta", "steps": 3}
     for overrides in (
         {"budget": 999},
@@ -354,30 +358,47 @@ def _build_chain(service: ReleaseService):
         ),
     )
     provider = _manifest(
-        kind="model", key="provider", version="1.0.0", config={"service": "p"},
-        schema_ref="provider-api@1", capabilities=("raw-vectors",),
+        kind="model",
+        key="provider",
+        version="1.0.0",
+        config={"service": "p"},
+        schema_ref="provider-api@1",
+        capabilities=("raw-vectors",),
     )
     provider, _ = _publish(service, provider)
     embed = _manifest(
-        kind="model", key="embed", version="1.0.0", config={"model": "e"},
-        schema_ref="embed-api@2", capabilities=("embed",),
+        kind="model",
+        key="embed",
+        version="1.0.0",
+        config={"model": "e"},
+        schema_ref="embed-api@2",
+        capabilities=("embed",),
         dependencies=(
             ManifestDependency(
-                resource_kind="model", resource_key="provider",
-                required_version="1.0.0", compatible_major=1,
-                required_schema="provider-api@1", required_capabilities=("raw-vectors",),
+                resource_kind="model",
+                resource_key="provider",
+                required_version="1.0.0",
+                compatible_major=1,
+                required_schema="provider-api@1",
+                required_capabilities=("raw-vectors",),
             ),
         ),
     )
     embed, _ = _publish(service, embed)
     workflow = _manifest(
-        kind="workflow", key="wf", version="1.0.0", config={"nodes": ["a"]},
+        kind="workflow",
+        key="wf",
+        version="1.0.0",
+        config={"nodes": ["a"]},
         required_capabilities=("embed",),
         dependencies=(
             ManifestDependency(
-                resource_kind="model", resource_key="embed",
-                required_version="1.0.0", compatible_major=1,
-                required_schema="embed-api@2", required_capabilities=("embed",),
+                resource_kind="model",
+                resource_key="embed",
+                required_version="1.0.0",
+                compatible_major=1,
+                required_schema="embed-api@2",
+                required_capabilities=("embed",),
             ),
         ),
     )
@@ -411,7 +432,10 @@ def test_missing_transitive_dependency_refused() -> None:
     service = ReleaseService(clock=FrozenClock(NOW))
     leaf, _ = _publish(service, _manifest(kind="model", key="leaf", version="1.0.0"))
     mid = _manifest(
-        kind="model", key="mid", version="1.0.0", dependencies=(_dep("leaf"),),
+        kind="model",
+        key="mid",
+        version="1.0.0",
+        dependencies=(_dep("leaf"),),
     )
     mid, _ = _publish(service, mid)
     top = _manifest(deps=(_dep("mid"),))
@@ -450,7 +474,10 @@ def test_incompatible_major_schema_and_capability_refused() -> None:
         TENANT, ConfigSchema(schema_id="llm-api", version="2", allow_extra_fields=True)
     )
     dep = _manifest(
-        kind="model", key="llm", version="2.1.0", schema_ref="llm-api@2",
+        kind="model",
+        key="llm",
+        version="2.1.0",
+        schema_ref="llm-api@2",
         capabilities=("chat",),
     )
     dep, _ = _publish(service, dep)
@@ -552,9 +579,7 @@ def test_expected_major_and_approval_drift_expiry_and_suspend() -> None:
         service.validate(saved.manifest_id, expected_major=1)
     assert exc.value.code == ErrorCode.VERSION_CONFLICT
     validated = service.validate(saved.manifest_id, expected_major=2)
-    approved = service.approve(
-        validated.manifest_id, APPROVER, NOW - timedelta(minutes=1), NOW
-    )
+    approved = service.approve(validated.manifest_id, APPROVER, NOW - timedelta(minutes=1), NOW)
     with pytest.raises(ReleaseError) as exc2:
         service.publish(approved.manifest_id, now=NOW)
     assert exc2.value.code == ErrorCode.APPROVAL_REQUIRED
@@ -630,18 +655,14 @@ def test_manifest_validate_with_config_schema_and_required_capabilities() -> Non
     service = ReleaseService(clock=FrozenClock(NOW))
     schema = _schema().model_copy(update={"required_capabilities": ("chat",)})
     service.register_config_schema(TENANT, schema)
-    good = service.save(
-        _manifest(config={"name": "alpha", "steps": 2}, capabilities=("chat",))
-    )
+    good = service.save(_manifest(config={"name": "alpha", "steps": 2}, capabilities=("chat",)))
     validated = service.validate(good.manifest_id, schema=schema)
     assert validated.state == ReleaseState.VALIDATED
     bad_config = service.save(_manifest(key="bad", config={"name": "alpha"}))
     with pytest.raises(ReleaseError) as exc:
         service.validate(bad_config.manifest_id, schema=schema)
     assert exc.value.code == ErrorCode.MODEL_SCHEMA_INVALID
-    no_cap = service.save(
-        _manifest(key="nocap", config={"name": "alpha", "steps": 2})
-    )
+    no_cap = service.save(_manifest(key="nocap", config={"name": "alpha", "steps": 2}))
     with pytest.raises(ReleaseError) as exc2:
         service.validate(no_cap.manifest_id, schema=schema)
     assert exc2.value.code == ErrorCode.VERSION_CONFLICT
@@ -660,8 +681,8 @@ def test_apply_local_overrides_merges_whitelist_and_rejects_protected() -> None:
     service = ReleaseService(clock=FrozenClock(NOW))
     service.register_config_schema(TENANT, _schema())
     base = {"name": "alpha", "steps": 2, "mode": "safe"}
-    merged = service.apply_local_overrides(TENANT,
-        "agent-config", "1", base, {"name": "beta", "steps": 3}
+    merged = service.apply_local_overrides(
+        TENANT, "agent-config", "1", base, {"name": "beta", "steps": 3}
     )
     assert merged == {"name": "beta", "steps": 3, "mode": "safe"}
     assert base == {"name": "alpha", "steps": 2, "mode": "safe"}

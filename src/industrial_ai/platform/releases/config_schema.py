@@ -20,6 +20,7 @@
   长度/重复上限及独立安全复核，不能据此豁免残余风险；
 - 校验失败信息只包含字段名与原因，不包含配置值原文。
 """
+
 import json
 import math
 import re
@@ -65,55 +66,231 @@ PROTECTED_NAMESPACE_ROOTS = frozenset({"system", "platform", "admin", "internal"
 PROTECTED_KEYWORDS = frozenset(
     {
         # 预算/配额/费用/限流
-        "budget", "budgets", "quota", "quotas", "cost", "costs", "price", "prices",
-        "pricing", "spend", "spending", "billing", "bill", "charge", "charges",
-        "credit", "credits", "limit", "limits", "limiter", "rate", "rates",
-        "ratelimit", "throttle", "throttling", "allowance", "allowances",
+        "budget",
+        "budgets",
+        "quota",
+        "quotas",
+        "cost",
+        "costs",
+        "price",
+        "prices",
+        "pricing",
+        "spend",
+        "spending",
+        "billing",
+        "bill",
+        "charge",
+        "charges",
+        "credit",
+        "credits",
+        "limit",
+        "limits",
+        "limiter",
+        "rate",
+        "rates",
+        "ratelimit",
+        "throttle",
+        "throttling",
+        "allowance",
+        "allowances",
         # 权限/访问/角色/工具授权
-        "permission", "permissions", "perm", "perms", "acl", "acls", "rbac", "role",
-        "roles", "grant", "grants", "auth", "authorization", "authorize", "allowed",
-        "allow", "allowlist", "whitelist", "blacklist", "denylist", "forbidden",
-        "deny", "denied", "privilege", "privileges", "capability", "capabilities",
-        "tool", "tools", "executor", "executors", "command", "commands", "shell",
+        "permission",
+        "permissions",
+        "perm",
+        "perms",
+        "acl",
+        "acls",
+        "rbac",
+        "role",
+        "roles",
+        "grant",
+        "grants",
+        "auth",
+        "authorization",
+        "authorize",
+        "allowed",
+        "allow",
+        "allowlist",
+        "whitelist",
+        "blacklist",
+        "denylist",
+        "forbidden",
+        "deny",
+        "denied",
+        "privilege",
+        "privileges",
+        "capability",
+        "capabilities",
+        "tool",
+        "tools",
+        "executor",
+        "executors",
+        "command",
+        "commands",
+        "shell",
         # 审计
-        "audit", "audits", "auditing", "auditor", "auditors",
+        "audit",
+        "audits",
+        "auditing",
+        "auditor",
+        "auditors",
         # 版本/发布
-        "version", "versions", "versioned", "versioning", "revision", "revisions",
-        "release", "releases", "generation", "generations", "ver", "vers",
+        "version",
+        "versions",
+        "versioned",
+        "versioning",
+        "revision",
+        "revisions",
+        "release",
+        "releases",
+        "generation",
+        "generations",
+        "ver",
+        "vers",
         # 外发/外部 API
-        "egress", "external", "api", "apis", "endpoint", "endpoints", "url", "urls",
-        "uri", "webhook", "webhooks", "proxy", "outbound", "remote", "domain", "host",
+        "egress",
+        "external",
+        "api",
+        "apis",
+        "endpoint",
+        "endpoints",
+        "url",
+        "urls",
+        "uri",
+        "webhook",
+        "webhooks",
+        "proxy",
+        "outbound",
+        "remote",
+        "domain",
+        "host",
         # 数据分级/敏感
-        "classification", "classifications", "classify", "sensitivity", "sensitive",
-        "level", "levels", "grade", "grades", "grading", "tier", "tiers",
-        "dataclass", "secret", "secrets", "confidential", "restricted",
+        "classification",
+        "classifications",
+        "classify",
+        "sensitivity",
+        "sensitive",
+        "level",
+        "levels",
+        "grade",
+        "grades",
+        "grading",
+        "tier",
+        "tiers",
+        "dataclass",
+        "secret",
+        "secrets",
+        "confidential",
+        "restricted",
         # 安全/策略/审批/审核
-        "security", "secure", "policy", "policies", "approval", "approvals",
-        "approve", "approver", "approvers", "approved", "review", "reviews",
-        "gate", "gates", "compliance", "governance", "signoff", "signature",
+        "security",
+        "secure",
+        "policy",
+        "policies",
+        "approval",
+        "approvals",
+        "approve",
+        "approver",
+        "approvers",
+        "approved",
+        "review",
+        "reviews",
+        "gate",
+        "gates",
+        "compliance",
+        "governance",
+        "signoff",
+        "signature",
         # 凭据
-        "credential", "credentials", "password", "passwords", "passwd", "token",
-        "tokens", "apikey", "private",
+        "credential",
+        "credentials",
+        "password",
+        "passwords",
+        "passwd",
+        "token",
+        "tokens",
+        "apikey",
+        "private",
         # 平台命名空间
-        "system", "platform", "admin", "admins", "internal", "superuser",
+        "system",
+        "platform",
+        "admin",
+        "admins",
+        "internal",
+        "superuser",
     }
 )
 # 中文字段名同样按受保护语义词拒绝（宁严勿漏）。
 PROTECTED_CJK_TERMS = (
-    "预算", "配额", "费用", "价格", "计费", "成本", "限流", "限额", "额度",
-    "权限", "角色", "授权", "审计", "版本", "发布", "数据分级", "分级", "密级",
-    "敏感", "安全", "策略", "审批", "审核", "外部", "接口", "密钥", "凭证", "令牌",
+    "预算",
+    "配额",
+    "费用",
+    "价格",
+    "计费",
+    "成本",
+    "限流",
+    "限额",
+    "额度",
+    "权限",
+    "角色",
+    "授权",
+    "审计",
+    "版本",
+    "发布",
+    "数据分级",
+    "分级",
+    "密级",
+    "敏感",
+    "安全",
+    "策略",
+    "审批",
+    "审核",
+    "外部",
+    "接口",
+    "密钥",
+    "凭证",
+    "令牌",
 )
 
 # R2-01 语义黑名单扩充（纵深防御）：权限/限流/区域/驻留/保留/权益/脱敏等近义词。
 PROTECTED_KEYWORDS = PROTECTED_KEYWORDS | frozenset(
     {
-        "access", "control", "controls", "network", "entitlement", "entitlements",
-        "scope", "scopes", "login", "sso", "mfa", "rpm", "qps", "rps",
-        "concurrency", "concurrent", "parallel", "throughput", "retention",
-        "retentions", "region", "regions", "residency", "geo", "zone",
-        "class", "classes", "pii", "masking", "mask", "redaction", "redact",
-        "anonymize", "anonymization", "anonymized", "disclosure",
+        "access",
+        "control",
+        "controls",
+        "network",
+        "entitlement",
+        "entitlements",
+        "scope",
+        "scopes",
+        "login",
+        "sso",
+        "mfa",
+        "rpm",
+        "qps",
+        "rps",
+        "concurrency",
+        "concurrent",
+        "parallel",
+        "throughput",
+        "retention",
+        "retentions",
+        "region",
+        "regions",
+        "residency",
+        "geo",
+        "zone",
+        "class",
+        "classes",
+        "pii",
+        "masking",
+        "mask",
+        "redaction",
+        "redact",
+        "anonymize",
+        "anonymization",
+        "anonymized",
+        "disclosure",
     }
 )
 
@@ -126,24 +303,83 @@ PROTECTED_KEYWORDS = PROTECTED_KEYWORDS | frozenset(
 # ----------------------------------------------------------------------
 PLATFORM_OVERRIDABLE_FIELD_CATALOG = frozenset(
     {
-        "name", "title", "label", "description", "display_name", "tags",
-        "mode", "steps", "settings", "safe_setting", "runtime",
-        "enabled", "ratio", "threshold", "temperature", "top_k", "top_p",
-        "timeout_seconds", "retry_count", "priority", "max_attempts",
-        "batch_size", "chunk_size", "overlap", "language", "format",
+        "name",
+        "title",
+        "label",
+        "description",
+        "display_name",
+        "tags",
+        "mode",
+        "steps",
+        "settings",
+        "safe_setting",
+        "runtime",
+        "enabled",
+        "ratio",
+        "threshold",
+        "temperature",
+        "top_k",
+        "top_p",
+        "timeout_seconds",
+        "retry_count",
+        "priority",
+        "max_attempts",
+        "batch_size",
+        "chunk_size",
+        "overlap",
+        "language",
+        "format",
     }
 )
 # 允许组合成可覆盖字段名的安全词根（snake token 全词匹配；与显式目录互为补充，
 # 兼容如 only_a / safe_setting / max_steps 等平台测试/业务常见命名）。
 PLATFORM_OVERRIDABLE_TOKEN_CATALOG = frozenset(
     {
-        "name", "title", "label", "labels", "description", "display",
-        "mode", "step", "steps", "setting", "settings", "safe", "only", "a", "b",
-        "runtime", "enabled", "ratio", "tag", "tags", "threshold", "temperature",
-        "top", "k", "p", "timeout", "seconds", "retry", "count", "priority",
-        "max", "attempt", "attempts", "batch", "size", "chunk", "overlap",
-        "language", "format", "value", "values", "option", "options",
-        "feature", "features",
+        "name",
+        "title",
+        "label",
+        "labels",
+        "description",
+        "display",
+        "mode",
+        "step",
+        "steps",
+        "setting",
+        "settings",
+        "safe",
+        "only",
+        "a",
+        "b",
+        "runtime",
+        "enabled",
+        "ratio",
+        "tag",
+        "tags",
+        "threshold",
+        "temperature",
+        "top",
+        "k",
+        "p",
+        "timeout",
+        "seconds",
+        "retry",
+        "count",
+        "priority",
+        "max",
+        "attempt",
+        "attempts",
+        "batch",
+        "size",
+        "chunk",
+        "overlap",
+        "language",
+        "format",
+        "value",
+        "values",
+        "option",
+        "options",
+        "feature",
+        "features",
     }
 )
 # 嵌套覆盖深度上限（R2-03：超深输入显式拒绝，避免 RecursionError）。
@@ -241,9 +477,7 @@ def is_protected_field(name: str) -> bool:
         if len(flat) >= 4 and flat in collapsed:
             return True
     # 仅对 >=4 字符的关键词做压平包含匹配（避免 ver/rate 等短词误杀 overlap）。
-    return any(
-        len(keyword) >= 4 and keyword in collapsed for keyword in PROTECTED_KEYWORDS
-    )
+    return any(len(keyword) >= 4 and keyword in collapsed for keyword in PROTECTED_KEYWORDS)
 
 
 def is_platform_overridable_field(name: str) -> bool:
@@ -313,17 +547,13 @@ def check_value_issues(field: str, spec: ConfigFieldSpec, value: Any) -> list[Co
         if spec.maximum is not None and float(value) > spec.maximum:
             issues.append(ConfigIssue(field, f"取值大于最大值 {spec.maximum}", "value"))
     if spec.type == "string":
-        limit = (
-            spec.max_length if spec.max_length is not None else DEFAULT_MAX_STRING_LENGTH
-        )
+        limit = spec.max_length if spec.max_length is not None else DEFAULT_MAX_STRING_LENGTH
         if len(value) > limit:
             issues.append(ConfigIssue(field, f"字符串长度超过上限 {limit}", "value"))
             return issues
         if spec.pattern is not None:
             if _pattern_has_dangerous_quantifier(spec.pattern):
-                issues.append(
-                    ConfigIssue(field, "pattern 不在安全正则子集内，拒绝执行", "value")
-                )
+                issues.append(ConfigIssue(field, "pattern 不在安全正则子集内，拒绝执行", "value"))
             else:
                 try:
                     matched = re.fullmatch(spec.pattern, value) is not None
@@ -384,9 +614,7 @@ def iter_protected_paths(value: Any, prefix: str = "") -> Iterator[str]:
             for raw_key, child in current.items():
                 key = str(raw_key)
                 path = f"{current_prefix}.{key}" if current_prefix else key
-                if is_protected_field(key) or (
-                    current_prefix and is_protected_field(path)
-                ):
+                if is_protected_field(key) or (current_prefix and is_protected_field(path)):
                     yield path
                 if depth < MAX_NESTING_DEPTH:
                     stack.append((child, path, depth + 1))
@@ -423,11 +651,7 @@ def validate_config_issues(schema: ConfigSchema, config: Mapping[str, Any]) -> l
         issues.append(ConfigIssue("<config>", "配置 JSON 超过大小上限", "value"))
         return issues
     if _exceeds_max_depth(config):
-        issues.append(
-            ConfigIssue(
-                "<config>", f"配置嵌套深度超过上限 {MAX_NESTING_DEPTH}", "value"
-            )
-        )
+        issues.append(ConfigIssue("<config>", f"配置嵌套深度超过上限 {MAX_NESTING_DEPTH}", "value"))
         return issues
     for name, spec in schema.fields.items():
         if name not in config:
@@ -452,15 +676,11 @@ def validate_config_issues(schema: ConfigSchema, config: Mapping[str, Any]) -> l
 _ASCII_CLASS_SETS: dict[str, frozenset[str]] = {
     "d": frozenset("0123456789"),
     "s": frozenset(" \t\n\r\f\v"),
-    "w": frozenset(
-        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
-    ),
+    "w": frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"),
 }
 
 
-def _parse_safe_escape(
-    pattern: str, index: int
-) -> tuple[frozenset[str], str | None, int] | None:
+def _parse_safe_escape(pattern: str, index: int) -> tuple[frozenset[str], str | None, int] | None:
     r"""解析反斜杠开头的安全原子；返回 (字符集, 单字符字面或 None, 下一索引)。
 
     仅支持 \d/\w/\s、\xHH（可打印 ASCII）及标点转义字面量；不支持
@@ -475,9 +695,7 @@ def _parse_safe_escape(
         return None
     if code == "x":
         digits = pattern[index + 2 : index + 4]
-        if len(digits) != 2 or any(
-            char not in "0123456789abcdefABCDEF" for char in digits
-        ):
+        if len(digits) != 2 or any(char not in "0123456789abcdefABCDEF" for char in digits):
             return None
         value = int(digits, 16)
         if value < 0x20 or value > 0x7E:
@@ -489,9 +707,7 @@ def _parse_safe_escape(
     return None
 
 
-def _parse_class_atom(
-    pattern: str, index: int
-) -> tuple[frozenset[str], str | None, int] | None:
+def _parse_class_atom(pattern: str, index: int) -> tuple[frozenset[str], str | None, int] | None:
     """解析字符类内的一个原子（转义类或可打印 ASCII 字面量）。"""
     if index >= len(pattern):
         return None
@@ -503,9 +719,7 @@ def _parse_class_atom(
     return frozenset(char), char, index + 1
 
 
-def _parse_character_class(
-    pattern: str, index: int
-) -> tuple[frozenset[str], int] | None:
+def _parse_character_class(pattern: str, index: int) -> tuple[frozenset[str], int] | None:
     """解析正字符类 [...]（不支持 [] 空类、[^...] 取反、嵌套/交集）。
 
     返回 (字符集, 结束 ] 之后的下一索引)；非法或不支持返回 None。
@@ -524,11 +738,7 @@ def _parse_character_class(
             return None
         chars.update(first[0])
         cursor = first[2]
-        if (
-            cursor + 1 < len(pattern)
-            and pattern[cursor] == "-"
-            and pattern[cursor + 1] != "]"
-        ):
+        if cursor + 1 < len(pattern) and pattern[cursor] == "-" and pattern[cursor + 1] != "]":
             second = _parse_class_atom(pattern, cursor + 1)
             if first[1] is None or second is None or second[1] is None:
                 return None
@@ -544,9 +754,7 @@ def _parse_character_class(
     return frozenset(chars), cursor + 1
 
 
-def _read_safe_quantifier(
-    pattern: str, index: int
-) -> tuple[int, int | None, int] | None:
+def _read_safe_quantifier(pattern: str, index: int) -> tuple[int, int | None, int] | None:
     """读取安全量词（* + {m} {m,n} {m,}）；无返回 (1,1,index)；非法返回 None。
 
     目的：统一注册与直接校验的量词边界。约束：``?`` 及 lazy 后缀不属于
@@ -708,17 +916,13 @@ def validate_schema_issues(schema: ConfigSchema) -> list[ConfigIssue]:
     if not schema.version or len(schema.version) > 64:
         issues.append(ConfigIssue("version", "schema version 为空或超过 64 字符", "schema"))
     if len(schema.fields) > MAX_SCHEMA_FIELDS:
-        issues.append(
-            ConfigIssue("fields", f"schema 字段数超过上限 {MAX_SCHEMA_FIELDS}", "schema")
-        )
+        issues.append(ConfigIssue("fields", f"schema 字段数超过上限 {MAX_SCHEMA_FIELDS}", "schema"))
     for name in schema.fields:
         # R2-01：字段声明不套用受保护语义黑名单——system_prompt/max_tokens/
         # log_level 等普通字段可正常作为「不可覆盖」基础配置存在；只有白名单
         # 与 override 路径受安全目录与语义黑名单限制。
         if not _FIELD_NAME_RE.fullmatch(name):
-            issues.append(
-                ConfigIssue(str(name), "字段名必须为小写 snake_case 标识符", "schema")
-            )
+            issues.append(ConfigIssue(str(name), "字段名必须为小写 snake_case 标识符", "schema"))
     for name in schema.overridable_fields:
         if is_protected_field(name):
             issues.append(
@@ -744,11 +948,7 @@ def validate_schema_issues(schema: ConfigSchema) -> list[ConfigIssue]:
                     "schema",
                 )
             )
-        if (
-            spec.minimum is not None
-            and spec.maximum is not None
-            and spec.minimum > spec.maximum
-        ):
+        if spec.minimum is not None and spec.maximum is not None and spec.minimum > spec.maximum:
             issues.append(ConfigIssue(name, "minimum 不得大于 maximum", "schema"))
         if spec.items_type is not None and spec.type != "array":
             issues.append(ConfigIssue(name, "items_type 仅适用于 array 字段", "schema"))

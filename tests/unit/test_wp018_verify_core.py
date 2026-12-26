@@ -6,6 +6,7 @@ execution/TEST_CASES.json，不复制 A13 自测断言。全部离线执行（�
 逐 Agent 灰度与影响分析、回滚、在途固定、CAS 反例、审批有效期/digest 漂移、
 撤销不可复活、权限活检 fail-closed 与 TypedError 可诊断性。
 """
+
 import sys
 from datetime import timedelta
 from pathlib import Path
@@ -64,9 +65,7 @@ def _published(
     返回:
         ReleaseManifest: 发布后的权威清单。
     """
-    manifest = make_manifest(
-        tenant, kind=kind, key=key, version=version, deps=tuple(deps), **extra
-    )
+    manifest = make_manifest(tenant, kind=kind, key=key, version=version, deps=tuple(deps), **extra)
     published, _binding = publish_manifest(service, manifest)
     return published
 
@@ -137,8 +136,7 @@ def test_tc018_pos_config_revision_schema_validate_approve_publish_resolve() -> 
     )
     assert accepted == {"display_name": "Localized", "mode": "balanced"}
     merged = service.apply_local_overrides(
-        tenant,
-        schema.schema_id, schema.version, base, {"max_steps": 9}
+        tenant, schema.schema_id, schema.version, base, {"max_steps": 9}
     )
     assert merged == {**base, "max_steps": 9}
     assert merged["display_name"] == base["display_name"]
@@ -157,14 +155,10 @@ def test_tc018_pos_transitive_closure_pins_all_release_categories() -> None:
 
     agent = _published(service, tenant, kind="agent_revision", key="verify-agent")
     evaluation = _published(service, tenant, kind="evaluation_profile", key="verify-eval")
-    kb_generation = _published(
-        service, tenant, kind="knowledge_generation", key="verify-kb-gen"
-    )
+    kb_generation = _published(service, tenant, kind="knowledge_generation", key="verify-kb-gen")
     strategy = _published(service, tenant, kind="strategy", key="verify-strategy")
     tool = _published(service, tenant, kind="tool", key="verify-tool")
-    node_executor = _published(
-        service, tenant, kind="node_executor", key="verify-node-exec"
-    )
+    node_executor = _published(service, tenant, kind="node_executor", key="verify-node-exec")
     prompt = _published(
         service,
         tenant,
@@ -269,9 +263,7 @@ def test_tc018_pos_pause_resume_rollback_and_inflight_pin_chain() -> None:
     service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     v1 = _published(service, tenant, version="1.0.0")
     v2 = _published(service, tenant, version="2.0.0")
-    assert service.resolve_active(tenant, "workflow", "verify-main").manifest_id == (
-        v2.manifest_id
-    )
+    assert service.resolve_active(tenant, "workflow", "verify-main").manifest_id == (v2.manifest_id)
 
     suspended = service.suspend(v2.manifest_id)
     assert suspended.state == ReleaseState.SUSPENDED
@@ -281,12 +273,14 @@ def test_tc018_pos_pause_resume_rollback_and_inflight_pin_chain() -> None:
     assert "暂停" in exc_suspended.value.message
     resumed = service.resume(v2.manifest_id)
     assert resumed.state == ReleaseState.PUBLISHED
-    assert service.resolve_active(tenant, "workflow", "verify-main").manifest_id == (
-        v2.manifest_id
-    )
+    assert service.resolve_active(tenant, "workflow", "verify-main").manifest_id == (v2.manifest_id)
 
     agent_binding = service.opt_in_agent(
-        tenant, "verify-pin-agent", "workflow", "verify-main", v2.manifest_id,
+        tenant,
+        "verify-pin-agent",
+        "workflow",
+        "verify-main",
+        v2.manifest_id,
         now=VERIFY_NOW,
     )
     assert agent_binding.manifest_id == v2.manifest_id
@@ -305,15 +299,17 @@ def test_tc018_pos_pause_resume_rollback_and_inflight_pin_chain() -> None:
     service.resume(v2.manifest_id)
 
     rolled = service.rollback(
-        tenant, "workflow", "verify-main", "1.0.0", expected_row_version=2,
+        tenant,
+        "workflow",
+        "verify-main",
+        "1.0.0",
+        expected_row_version=2,
         now=VERIFY_NOW,
     )
     assert rolled.manifest_id == v1.manifest_id
     assert rolled.manifest_digest == v1.content_digest
     assert rolled.row_version == 3
-    assert service.resolve_active(tenant, "workflow", "verify-main").manifest_id == (
-        v1.manifest_id
-    )
+    assert service.resolve_active(tenant, "workflow", "verify-main").manifest_id == (v1.manifest_id)
     # 在途固定不随租户级回滚漂移；撤销后立即拒绝。
     assert service.resolve_for_run(tenant, run_id, "workflow", "verify-main").manifest_id == (
         v2.manifest_id
@@ -322,9 +318,7 @@ def test_tc018_pos_pause_resume_rollback_and_inflight_pin_chain() -> None:
     with pytest.raises(ReleaseError) as exc_pin_revoked:
         service.resolve_for_run(tenant, run_id, "workflow", "verify-main")
     assert exc_pin_revoked.value.code == ErrorCode.REVOKED
-    assert service.resolve_active(tenant, "workflow", "verify-main").manifest_id == (
-        v1.manifest_id
-    )
+    assert service.resolve_active(tenant, "workflow", "verify-main").manifest_id == (v1.manifest_id)
 
 
 # ----------------------------------------------------------------------
@@ -417,12 +411,10 @@ def test_tc018_neg_dependency_cycles_self_two_and_three_node_refused() -> None:
     assert service.get(self_loop.manifest_id).state == ReleaseState.DRAFT
 
     a = service.save(
-        make_manifest(tenant, kind="model", key="verify-a",
-                      deps=(make_dependency("verify-b"),))
+        make_manifest(tenant, kind="model", key="verify-a", deps=(make_dependency("verify-b"),))
     )
     b = service.save(
-        make_manifest(tenant, kind="model", key="verify-b",
-                      deps=(make_dependency("verify-a"),))
+        make_manifest(tenant, kind="model", key="verify-b", deps=(make_dependency("verify-a"),))
     )
     with pytest.raises(ReleaseError) as exc_two:
         service.validate(a.manifest_id)
@@ -430,16 +422,13 @@ def test_tc018_neg_dependency_cycles_self_two_and_three_node_refused() -> None:
     assert "循环" in exc_two.value.message
 
     x = service.save(
-        make_manifest(tenant, kind="model", key="verify-x",
-                      deps=(make_dependency("verify-y"),))
+        make_manifest(tenant, kind="model", key="verify-x", deps=(make_dependency("verify-y"),))
     )
     y = service.save(
-        make_manifest(tenant, kind="model", key="verify-y",
-                      deps=(make_dependency("verify-z"),))
+        make_manifest(tenant, kind="model", key="verify-y", deps=(make_dependency("verify-z"),))
     )
     z = service.save(
-        make_manifest(tenant, kind="model", key="verify-z",
-                      deps=(make_dependency("verify-x"),))
+        make_manifest(tenant, kind="model", key="verify-z", deps=(make_dependency("verify-x"),))
     )
     with pytest.raises(ReleaseError) as exc_three:
         service.validate(x.manifest_id)
@@ -483,19 +472,14 @@ def test_tc018_neg_incompatible_major_schema_capability_refused() -> None:
     )
     for label, dependency, token in cases:
         parent = service.save(
-            make_manifest(
-                tenant, key=f"verify-incompat-{label}", deps=(dependency,)
-            )
+            make_manifest(tenant, key=f"verify-incompat-{label}", deps=(dependency,))
         )
         with pytest.raises(ReleaseError) as exc:
             service.validate(parent.manifest_id)
         assert exc.value.code == ErrorCode.VERSION_CONFLICT, label
         assert token in exc.value.message, label
         assert service.get(parent.manifest_id).state == ReleaseState.DRAFT
-        assert (
-            service.get_active_binding(tenant, "workflow", f"verify-incompat-{label}")
-            is None
-        )
+        assert service.get_active_binding(tenant, "workflow", f"verify-incompat-{label}") is None
 
     missing_cap = service.save(
         make_manifest(
@@ -528,9 +512,7 @@ def test_tc018_neg_incompatible_major_schema_capability_refused() -> None:
     validated = service.validate(compatible.manifest_id)
     assert validated.state == ReleaseState.VALIDATED
 
-    wrong_major = service.save(
-        make_manifest(tenant, key="verify-wrong-major", version="3.0.0")
-    )
+    wrong_major = service.save(make_manifest(tenant, key="verify-wrong-major", version="3.0.0"))
     with pytest.raises(ReleaseError) as exc_major:
         service.validate(wrong_major.manifest_id, expected_major=1)
     assert exc_major.value.code == ErrorCode.VERSION_CONFLICT
@@ -559,9 +541,7 @@ def test_tc018_neg_unvalidated_expired_and_digest_drifted_approval_refused() -> 
         """为指定键构造一份已审批清单（审批有效期可定制）。"""
         saved = service.save(make_manifest(tenant, key=key))
         validated = service.validate(saved.manifest_id)
-        return service.approve(
-            validated.manifest_id, VERIFY_APPROVER, expires_at, VERIFY_NOW
-        )
+        return service.approve(validated.manifest_id, VERIFY_APPROVER, expires_at, VERIFY_NOW)
 
     past = _approved_with("verify-approval-past", VERIFY_NOW - timedelta(seconds=1))
     with pytest.raises(ReleaseError) as exc_past:
@@ -577,18 +557,14 @@ def test_tc018_neg_unvalidated_expired_and_digest_drifted_approval_refused() -> 
     assert exc_exact.value.code == ErrorCode.APPROVAL_REQUIRED
     assert "过期" in exc_exact.value.message
 
-    short = _approved_with(
-        "verify-approval-short", VERIFY_NOW + timedelta(seconds=30)
-    )
+    short = _approved_with("verify-approval-short", VERIFY_NOW + timedelta(seconds=30))
     with pytest.raises(ReleaseError) as exc_short:
         service.publish(short.manifest_id, now=VERIFY_NOW + timedelta(seconds=31))
     assert exc_short.value.code == ErrorCode.APPROVAL_REQUIRED
     assert "过期" in exc_short.value.message
 
     drift = _approved_with("verify-approval-drift", None)
-    service._manifests[drift.manifest_id] = drift.model_copy(
-        update={"config": {"tampered": True}}
-    )
+    service._manifests[drift.manifest_id] = drift.model_copy(update={"config": {"tampered": True}})
     with pytest.raises(ReleaseError) as exc_drift:
         service.publish(drift.manifest_id, now=VERIFY_NOW)
     assert exc_drift.value.code == ErrorCode.APPROVAL_REQUIRED
@@ -616,9 +592,7 @@ def test_tc018_neg_unvalidated_expired_and_digest_drifted_approval_refused() -> 
         service2.publish(approved_parent.manifest_id, now=VERIFY_NOW)
     assert exc_closure.value.code == ErrorCode.APPROVAL_REQUIRED
     assert "闭包" in exc_closure.value.message
-    assert (
-        service2.get_active_binding(other, "workflow", "verify-drift-parent") is None
-    )
+    assert service2.get_active_binding(other, "workflow", "verify-drift-parent") is None
 
 
 def test_tc018_neg_stale_cas_fence_never_overwrites_any_binding() -> None:
@@ -636,9 +610,7 @@ def test_tc018_neg_stale_cas_fence_never_overwrites_any_binding() -> None:
 
     saved_v2 = service.save(make_manifest(tenant, version="2.0.0"))
     validated_v2 = service.validate(saved_v2.manifest_id)
-    approved_v2 = service.approve(
-        validated_v2.manifest_id, VERIFY_APPROVER, None, VERIFY_NOW
-    )
+    approved_v2 = service.approve(validated_v2.manifest_id, VERIFY_APPROVER, None, VERIFY_NOW)
     for stale in (0, 99):
         with pytest.raises(ReleaseError) as exc:
             service.publish(approved_v2.manifest_id, expected_row_version=stale, now=VERIFY_NOW)
@@ -649,15 +621,17 @@ def test_tc018_neg_stale_cas_fence_never_overwrites_any_binding() -> None:
         assert current.row_version == 1
         assert current.manifest_id == v1.manifest_id
 
-    second = service.publish(
-        approved_v2.manifest_id, expected_row_version=1, now=VERIFY_NOW
-    )
+    second = service.publish(approved_v2.manifest_id, expected_row_version=1, now=VERIFY_NOW)
     assert second.row_version == 2
     assert second.manifest_id == approved_v2.manifest_id
 
     with pytest.raises(ReleaseError) as exc_rollback:
         service.rollback(
-            tenant, "workflow", "verify-main", "1.0.0", expected_row_version=1,
+            tenant,
+            "workflow",
+            "verify-main",
+            "1.0.0",
+            expected_row_version=1,
             now=VERIFY_NOW,
         )
     assert exc_rollback.value.code == ErrorCode.STALE_FENCE
@@ -666,21 +640,34 @@ def test_tc018_neg_stale_cas_fence_never_overwrites_any_binding() -> None:
     assert current.manifest_id == approved_v2.manifest_id
     assert current.row_version == 2
     rolled = service.rollback(
-        tenant, "workflow", "verify-main", "1.0.0", expected_row_version=2,
+        tenant,
+        "workflow",
+        "verify-main",
+        "1.0.0",
+        expected_row_version=2,
         now=VERIFY_NOW,
     )
     assert rolled.manifest_id == v1.manifest_id
     assert rolled.row_version == 3
 
     agent_binding = service.opt_in_agent(
-        tenant, "verify-cas-agent", "workflow", "verify-main", v1.manifest_id,
+        tenant,
+        "verify-cas-agent",
+        "workflow",
+        "verify-main",
+        v1.manifest_id,
         now=VERIFY_NOW,
     )
     assert agent_binding.row_version == 1
     with pytest.raises(ReleaseError) as exc_optin:
         service.opt_in_agent(
-            tenant, "verify-cas-agent", "workflow", "verify-main",
-            approved_v2.manifest_id, expected_row_version=0, now=VERIFY_NOW,
+            tenant,
+            "verify-cas-agent",
+            "workflow",
+            "verify-main",
+            approved_v2.manifest_id,
+            expected_row_version=0,
+            now=VERIFY_NOW,
         )
     assert exc_optin.value.code == ErrorCode.STALE_FENCE
     kept = service.get_agent_binding(tenant, "verify-cas-agent", "workflow", "verify-main")
@@ -690,16 +677,26 @@ def test_tc018_neg_stale_cas_fence_never_overwrites_any_binding() -> None:
 
     with pytest.raises(ReleaseError) as exc_rb_agent:
         service.rollback_agent(
-            tenant, "verify-cas-agent", "workflow", "verify-main", "2.0.0",
-            expected_row_version=99, now=VERIFY_NOW,
+            tenant,
+            "verify-cas-agent",
+            "workflow",
+            "verify-main",
+            "2.0.0",
+            expected_row_version=99,
+            now=VERIFY_NOW,
         )
     assert exc_rb_agent.value.code == ErrorCode.STALE_FENCE
     kept = service.get_agent_binding(tenant, "verify-cas-agent", "workflow", "verify-main")
     assert kept is not None
     assert kept.manifest_id == v1.manifest_id
     moved = service.rollback_agent(
-        tenant, "verify-cas-agent", "workflow", "verify-main", "2.0.0",
-        expected_row_version=1, now=VERIFY_NOW,
+        tenant,
+        "verify-cas-agent",
+        "workflow",
+        "verify-main",
+        "2.0.0",
+        expected_row_version=1,
+        now=VERIFY_NOW,
     )
     assert moved.manifest_id == approved_v2.manifest_id
     assert moved.row_version == 2
@@ -715,9 +712,7 @@ def test_tc018_neg_rollout_cas_and_observation_gate_refuse_premature_switch() ->
     service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     v1 = _published(service, tenant, version="1.0.0")
     agent = "verify-rollout-agent"
-    service.opt_in_agent(
-        tenant, agent, "workflow", "verify-main", v1.manifest_id, now=VERIFY_NOW
-    )
+    service.opt_in_agent(tenant, agent, "workflow", "verify-main", v1.manifest_id, now=VERIFY_NOW)
     v2 = _published(service, tenant, version="2.0.0")
     rollout = service.start_rollout(
         v2.manifest_id,
@@ -763,9 +758,7 @@ def test_tc018_neg_rollout_cas_and_observation_gate_refuse_premature_switch() ->
     assert done.row_version == 2
     assert service.get_rollout(rollout.rollout_id).state == RolloutState.COMPLETED
     with pytest.raises(ReleaseError) as exc_again:
-        service.complete_rollout(
-            rollout.rollout_id, now=VERIFY_NOW + timedelta(seconds=200)
-        )
+        service.complete_rollout(rollout.rollout_id, now=VERIFY_NOW + timedelta(seconds=200))
     assert exc_again.value.code == ErrorCode.VERSION_CONFLICT
 
 
@@ -780,9 +773,7 @@ def test_tc018_neg_revoked_manifest_cannot_be_resurrected() -> None:
     v1 = _published(service, tenant, version="1.0.0")
     v2 = _published(service, tenant, version="2.0.0")
     agent = "verify-revoke-agent"
-    service.opt_in_agent(
-        tenant, agent, "workflow", "verify-main", v1.manifest_id, now=VERIFY_NOW
-    )
+    service.opt_in_agent(tenant, agent, "workflow", "verify-main", v1.manifest_id, now=VERIFY_NOW)
     revoked = service.revoke(v2.manifest_id)
     assert revoked.state == ReleaseState.REVOKED
     again = service.revoke(v2.manifest_id)
@@ -823,14 +814,10 @@ def test_tc018_neg_revoked_manifest_cannot_be_resurrected() -> None:
         service.resolve_active(tenant, "workflow", "verify-main")
     assert exc_active.value.code == ErrorCode.REVOKED
 
-    legal = service.rollback(
-        tenant, "workflow", "verify-main", "1.0.0", now=VERIFY_NOW
-    )
+    legal = service.rollback(tenant, "workflow", "verify-main", "1.0.0", now=VERIFY_NOW)
     assert legal.manifest_id == v1.manifest_id
     assert service.get(v2.manifest_id).state == ReleaseState.REVOKED
-    assert service.resolve_active(tenant, "workflow", "verify-main").manifest_id == (
-        v1.manifest_id
-    )
+    assert service.resolve_active(tenant, "workflow", "verify-main").manifest_id == (v1.manifest_id)
 
 
 def test_tc018_neg_revoked_config_revision_cannot_be_resurrected() -> None:
@@ -906,15 +893,11 @@ def test_tc018_neg_config_revision_unvalidated_expired_and_stale_fence() -> None
     v3 = service.validate_config_revision(r3.revision_id, schema.schema_id, schema.version)
     a3 = service.approve_config_revision(v3.revision_id, VERIFY_APPROVER, None, VERIFY_NOW)
     with pytest.raises(ReleaseError) as exc_stale:
-        service.publish_config_revision(
-            a3.revision_id, expected_row_version=0, now=VERIFY_NOW
-        )
+        service.publish_config_revision(a3.revision_id, expected_row_version=0, now=VERIFY_NOW)
     assert exc_stale.value.code == ErrorCode.STALE_FENCE
     # 无公开配置绑定查询方法：用 resolve_config 证明绑定未被陈旧 fence 切换。
     assert service.resolve_config(tenant, "verify-config").revision_id == r1.revision_id
-    newer = service.publish_config_revision(
-        a3.revision_id, expected_row_version=1, now=VERIFY_NOW
-    )
+    newer = service.publish_config_revision(a3.revision_id, expected_row_version=1, now=VERIFY_NOW)
     assert newer.row_version == 2
     assert newer.revision_id == r3.revision_id
 
@@ -945,9 +928,7 @@ def test_tc018_neg_inflight_pin_never_drifts_but_revocation_wins() -> None:
     service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     agent = "verify-pin-agent"
     v1 = _published(service, tenant, version="1.0.0")
-    service.opt_in_agent(
-        tenant, agent, "workflow", "verify-main", v1.manifest_id, now=VERIFY_NOW
-    )
+    service.opt_in_agent(tenant, agent, "workflow", "verify-main", v1.manifest_id, now=VERIFY_NOW)
     run_old = uuid4()
     run_canary = uuid4()
     run_new = uuid4()
@@ -1049,9 +1030,7 @@ def test_tc018_neg_permission_probe_is_live_fail_closed_and_propagates_domain() 
     service = ReleaseService(authorization_probe=probe, clock=FrozenClock(VERIFY_NOW))
     agent = "verify-probe-agent"
     v1 = _published(service, tenant, version="1.0.0")
-    service.opt_in_agent(
-        tenant, agent, "workflow", "verify-main", v1.manifest_id, now=VERIFY_NOW
-    )
+    service.opt_in_agent(tenant, agent, "workflow", "verify-main", v1.manifest_id, now=VERIFY_NOW)
     run_id = uuid4()
     assert (
         service.pin_for_run(
@@ -1111,26 +1090,52 @@ def test_tc018_neg_rollout_requires_subscription_explicit_fields_and_observation
     service = ReleaseService(clock=FrozenClock(VERIFY_NOW))
     agent = "verify-rollout-agent"
     v1 = _published(service, tenant, version="1.0.0")
-    service.opt_in_agent(
-        tenant, agent, "workflow", "verify-main", v1.manifest_id, now=VERIFY_NOW
-    )
+    service.opt_in_agent(tenant, agent, "workflow", "verify-main", v1.manifest_id, now=VERIFY_NOW)
     v2 = _published(service, tenant, version="2.0.0")
 
     invalid = (
-        {"traffic_percent": 0, "observation_seconds": 30,
-         "baseline_ref": "eval:a16", "rollback_condition": "regression>0"},
-        {"traffic_percent": 101, "observation_seconds": 30,
-         "baseline_ref": "eval:a16", "rollback_condition": "regression>0"},
-        {"traffic_percent": True, "observation_seconds": 30,
-         "baseline_ref": "eval:a16", "rollback_condition": "regression>0"},
-        {"traffic_percent": 20, "observation_seconds": 0,
-         "baseline_ref": "eval:a16", "rollback_condition": "regression>0"},
-        {"traffic_percent": 20, "observation_seconds": False,
-         "baseline_ref": "eval:a16", "rollback_condition": "regression>0"},
-        {"traffic_percent": 20, "observation_seconds": 30,
-         "baseline_ref": "   ", "rollback_condition": "regression>0"},
-        {"traffic_percent": 20, "observation_seconds": 30,
-         "baseline_ref": "eval:a16", "rollback_condition": ""},
+        {
+            "traffic_percent": 0,
+            "observation_seconds": 30,
+            "baseline_ref": "eval:a16",
+            "rollback_condition": "regression>0",
+        },
+        {
+            "traffic_percent": 101,
+            "observation_seconds": 30,
+            "baseline_ref": "eval:a16",
+            "rollback_condition": "regression>0",
+        },
+        {
+            "traffic_percent": True,
+            "observation_seconds": 30,
+            "baseline_ref": "eval:a16",
+            "rollback_condition": "regression>0",
+        },
+        {
+            "traffic_percent": 20,
+            "observation_seconds": 0,
+            "baseline_ref": "eval:a16",
+            "rollback_condition": "regression>0",
+        },
+        {
+            "traffic_percent": 20,
+            "observation_seconds": False,
+            "baseline_ref": "eval:a16",
+            "rollback_condition": "regression>0",
+        },
+        {
+            "traffic_percent": 20,
+            "observation_seconds": 30,
+            "baseline_ref": "   ",
+            "rollback_condition": "regression>0",
+        },
+        {
+            "traffic_percent": 20,
+            "observation_seconds": 30,
+            "baseline_ref": "eval:a16",
+            "rollback_condition": "",
+        },
     )
     for index, kwargs in enumerate(invalid):
         with pytest.raises(ReleaseError) as exc:
@@ -1249,7 +1254,5 @@ def test_tc018_neg_rollout_requires_subscription_explicit_fields_and_observation
     )
     assert resolved.manifest_id == v2.manifest_id
     with pytest.raises(ReleaseError) as exc_stopped_complete:
-        service.complete_rollout(
-            rollout3.rollout_id, now=VERIFY_NOW + timedelta(seconds=31)
-        )
+        service.complete_rollout(rollout3.rollout_id, now=VERIFY_NOW + timedelta(seconds=31))
     assert exc_stopped_complete.value.code == ErrorCode.VERSION_CONFLICT

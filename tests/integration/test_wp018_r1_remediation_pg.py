@@ -10,6 +10,7 @@
 - 超长输入在边界以 MODEL_SCHEMA_INVALID 拒绝（不裸 DataError）；空 agent_key
   类型化；默认 SystemClock 下 now 不能覆盖服务端时间。
 """
+
 import os
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
@@ -60,9 +61,7 @@ def _svc(engine: sa.Engine, tenant: UUID, **kwargs) -> PgReleaseService:
 
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
-    return PgReleaseService(
-        engine, clock=FrozenClock(NOW), tenant_id=tenant, **kwargs
-    )
+    return PgReleaseService(engine, clock=FrozenClock(NOW), tenant_id=tenant, **kwargs)
 
 
 def _manifest(
@@ -114,9 +113,7 @@ def test_r1_0006_has_tenant_scoped_schema_and_schema_digest_column() -> None:
     head = ScriptDirectory.from_config(Config("alembic.ini")).get_current_head()
     assert head == "0006"
     with engine.connect() as conn:
-        version = conn.execute(
-            sa.text("SELECT version_num FROM alembic_version")
-        ).scalar_one()
+        version = conn.execute(sa.text("SELECT version_num FROM alembic_version")).scalar_one()
         schema_cols = {
             row[0]
             for row in conn.execute(
@@ -160,14 +157,13 @@ def test_r1_config_schema_tenant_isolated_on_real_pg() -> None:
     s1.register_config_schema(
         t1,
         ConfigSchema(
-            schema_id="shared-pg", version="1",
+            schema_id="shared-pg",
+            version="1",
             fields={"name": ConfigFieldSpec(type="string", required=True)},
         ),
     )
     rev2 = s2.save_config_revision(
-        ConfigRevision(
-            tenant_id=t2, config_key="k", revision=1, config={"name": "x"}
-        )
+        ConfigRevision(tenant_id=t2, config_key="k", revision=1, config={"name": "x"})
     )
     with pytest.raises(ReleaseError) as exc:
         s2.validate_config_revision(rev2.revision_id, "shared-pg", "1")
@@ -176,34 +172,35 @@ def test_r1_config_schema_tenant_isolated_on_real_pg() -> None:
     s2.register_config_schema(
         t2,
         ConfigSchema(
-            schema_id="shared-pg", version="1",
+            schema_id="shared-pg",
+            version="1",
             fields={"title": ConfigFieldSpec(type="string", required=True)},
         ),
     )
     rev2b = s2.save_config_revision(
-        ConfigRevision(
-            tenant_id=t2, config_key="k2", revision=1, config={"title": "ok"}
-        )
+        ConfigRevision(tenant_id=t2, config_key="k2", revision=1, config={"title": "ok"})
     )
     validated = s2.validate_config_revision(rev2b.revision_id, "shared-pg", "1")
     assert validated.schema_id == "shared-pg" and validated.schema_digest is not None
     # t1 自己的定义仍是 name，不受 t2 影响。
     rev1 = s1.save_config_revision(
-        ConfigRevision(
-            tenant_id=t1, config_key="k", revision=1, config={"title": "wrong"}
-        )
+        ConfigRevision(tenant_id=t1, config_key="k", revision=1, config={"title": "wrong"})
     )
     with pytest.raises(ReleaseError) as exc2:
         s1.validate_config_revision(rev1.revision_id, "shared-pg", "1")
     assert exc2.value.code == ErrorCode.MODEL_SCHEMA_INVALID
     with engine.connect() as conn:
-        rows = conn.execute(
-            sa.text(
-                "SELECT tenant_id FROM config_schema WHERE schema_id = 'shared-pg'"
-                " AND tenant_id IN (:a, :b)"
-            ),
-            {"a": t1, "b": t2},
-        ).scalars().all()
+        rows = (
+            conn.execute(
+                sa.text(
+                    "SELECT tenant_id FROM config_schema WHERE schema_id = 'shared-pg'"
+                    " AND tenant_id IN (:a, :b)"
+                ),
+                {"a": t1, "b": t2},
+            )
+            .scalars()
+            .all()
+        )
     assert set(rows) == {t1, t2}
     engine.dispose()
 
@@ -218,22 +215,19 @@ def _setup_r1_scope_attack(engine: sa.Engine):
     s1 = _svc(engine, t1)
     # 配置 revision 1 已发布；revision 2 已审批未发布（供跨租户发布攻击）。
     schema = ConfigSchema(
-        schema_id="cfg", version="1",
+        schema_id="cfg",
+        version="1",
         fields={"name": ConfigFieldSpec(type="string", required=True)},
     )
     s1.register_config_schema(t1, schema)
     rev1 = s1.save_config_revision(
-        ConfigRevision(
-            tenant_id=t1, config_key="cfg", revision=1, config={"name": "a"}
-        )
+        ConfigRevision(tenant_id=t1, config_key="cfg", revision=1, config={"name": "a"})
     )
     v = s1.validate_config_revision(rev1.revision_id, "cfg", "1")
     a = s1.approve_config_revision(v.revision_id, approver, None, NOW)
     s1.publish_config_revision(a.revision_id, now=NOW)
     rev2 = s1.save_config_revision(
-        ConfigRevision(
-            tenant_id=t1, config_key="cfg", revision=2, config={"name": "b"}
-        )
+        ConfigRevision(tenant_id=t1, config_key="cfg", revision=2, config={"name": "b"})
     )
     v2r = s1.validate_config_revision(rev2.revision_id, "cfg", "1")
     approved_rev2 = s1.approve_config_revision(v2r.revision_id, approver, None, NOW)
@@ -245,13 +239,24 @@ def _setup_r1_scope_attack(engine: sa.Engine):
     validated3 = s1.validate(saved3.manifest_id)
     approved3 = s1.approve(validated3.manifest_id, approver, None, NOW)
     rollout = s1.start_rollout(
-        v2.manifest_id, "agent-a", traffic_percent=100, observation_seconds=60,
-        baseline_ref="eval:v1", rollback_condition="regress>0", now=NOW,
+        v2.manifest_id,
+        "agent-a",
+        traffic_percent=100,
+        observation_seconds=60,
+        baseline_ref="eval:v1",
+        rollback_condition="regress>0",
+        now=NOW,
     )
     return {
-        "t1": t1, "t2": t2, "approver": approver, "s1": s1,
-        "v1": v1, "v2": v2, "approved3": approved3,
-        "rollout": rollout, "approved_rev2": approved_rev2,
+        "t1": t1,
+        "t2": t2,
+        "approver": approver,
+        "s1": s1,
+        "v1": v1,
+        "v2": v2,
+        "approved3": approved3,
+        "rollout": rollout,
+        "approved_rev2": approved_rev2,
     }
 
 
@@ -277,8 +282,13 @@ def test_r1_id_only_without_scope_denied_and_cross_tenant_ids_rejected() -> None
         lambda: unscoped.resume(v1.manifest_id),
         lambda: unscoped.revoke(v1.manifest_id),
         lambda: unscoped.start_rollout(
-            v2.manifest_id, "agent-b", traffic_percent=10, observation_seconds=30,
-            baseline_ref="eval", rollback_condition="r", now=NOW,
+            v2.manifest_id,
+            "agent-b",
+            traffic_percent=10,
+            observation_seconds=30,
+            baseline_ref="eval",
+            rollback_condition="r",
+            now=NOW,
         ),
         lambda: unscoped.get_rollout(rollout.rollout_id),
         lambda: unscoped.complete_rollout(rollout.rollout_id, now=NOW + timedelta(seconds=61)),
@@ -288,9 +298,7 @@ def test_r1_id_only_without_scope_denied_and_cross_tenant_ids_rejected() -> None
         lambda: unscoped.report_baseline_result(rollout.rollout_id, False, now=NOW),
         lambda: unscoped.get_config_revision(approved_rev2.revision_id),
         lambda: unscoped.validate_config_revision(approved_rev2.revision_id, "cfg", "1"),
-        lambda: unscoped.approve_config_revision(
-            approved_rev2.revision_id, uuid4(), None, NOW
-        ),
+        lambda: unscoped.approve_config_revision(approved_rev2.revision_id, uuid4(), None, NOW),
         lambda: unscoped.publish_config_revision(approved_rev2.revision_id, now=NOW),
         lambda: unscoped.suspend_config_revision(approved_rev2.revision_id),
         lambda: unscoped.resume_config_revision(approved_rev2.revision_id),
@@ -352,13 +360,9 @@ def test_r1_db_io_failure_maps_to_retryable_release_error() -> None:
     bad_engine = sa.create_engine(bad_url, pool_pre_ping=True)
     try:
         bad_tenant = uuid4()
-        bad = PgReleaseService(
-            bad_engine, tenant_id=bad_tenant, clock=FrozenClock(NOW)
-        )
+        bad = PgReleaseService(bad_engine, tenant_id=bad_tenant, clock=FrozenClock(NOW))
         with pytest.raises(ReleaseError) as exc:
-            bad.resolve_active(
-                bad_tenant, KIND, KEY, correlation_id="cid-r1-io"
-            )
+            bad.resolve_active(bad_tenant, KIND, KEY, correlation_id="cid-r1-io")
         err = exc.value
         assert err.code == ErrorCode.DEPENDENCY_UNAVAILABLE
         assert err.retryable is True
@@ -367,9 +371,7 @@ def test_r1_db_io_failure_maps_to_retryable_release_error() -> None:
         assert isinstance(err.__cause__, sa.exc.OperationalError)
         # 写路径同样类型化（不自动重放，调用方需重读 row_version 后决策）。
         with pytest.raises(ReleaseError) as exc2:
-            bad.save(
-                _manifest(bad_tenant, "1.0.0"), correlation_id="cid-r1-io-w"
-            )
+            bad.save(_manifest(bad_tenant, "1.0.0"), correlation_id="cid-r1-io-w")
         assert exc2.value.code == ErrorCode.DEPENDENCY_UNAVAILABLE
         assert exc2.value.retryable is True
         assert exc2.value.correlation_id == "cid-r1-io-w"
@@ -397,14 +399,24 @@ def test_r1_overlong_inputs_boundary_typed_errors_not_dataerror() -> None:
     v2 = _publish(s, _manifest(tenant, "2.0.0"), approver)
     with pytest.raises(ReleaseError) as exc2:
         s.start_rollout(
-            v2.manifest_id, "agent-a", traffic_percent=10, observation_seconds=30,
-            baseline_ref="b" * 300, rollback_condition="r", now=NOW,
+            v2.manifest_id,
+            "agent-a",
+            traffic_percent=10,
+            observation_seconds=30,
+            baseline_ref="b" * 300,
+            rollback_condition="r",
+            now=NOW,
         )
     assert exc2.value.code == ErrorCode.MODEL_SCHEMA_INVALID
     with pytest.raises(ReleaseError) as exc3:
         s.start_rollout(
-            v2.manifest_id, "agent-a", traffic_percent=10, observation_seconds=30,
-            baseline_ref="b", rollback_condition="r" * 600, now=NOW,
+            v2.manifest_id,
+            "agent-a",
+            traffic_percent=10,
+            observation_seconds=30,
+            baseline_ref="b",
+            rollback_condition="r" * 600,
+            now=NOW,
         )
     assert exc3.value.code == ErrorCode.MODEL_SCHEMA_INVALID
     with pytest.raises(ReleaseError) as exc4:
@@ -431,9 +443,7 @@ def test_r1_pg_default_clock_rejects_now_override() -> None:
     s = PgReleaseService(engine, tenant_id=tenant)  # 缺省 SystemClock
     saved = s.save(_manifest(tenant, "1.0.0"))
     validated = s.validate(saved.manifest_id)
-    expired = s.approve(
-        validated.manifest_id, approver, datetime.now(UTC) - timedelta(seconds=1)
-    )
+    expired = s.approve(validated.manifest_id, approver, datetime.now(UTC) - timedelta(seconds=1))
     with pytest.raises(ReleaseError) as exc:
         s.publish(expired.manifest_id, now=NOW - timedelta(hours=1))
     assert exc.value.code == ErrorCode.MODEL_SCHEMA_INVALID

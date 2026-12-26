@@ -5,6 +5,7 @@ R1-02 schema_ref 强制绑定、R1-04 config_schema 租户隔离、R1-06 可信�
 R1-07 ReDoS/长度上限、R1-08 探针 DomainError 时 AUTO_STOPPED、R1-09 空
 agent_key 类型化错误。断言未削弱上一轮 47 例；新发现以本文件失败测试显式暴露。
 """
+
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -41,8 +42,16 @@ from _wp018_verify_support import (  # noqa: E402
 pytestmark = pytest.mark.unit
 
 
-def _published(service: ReleaseService, tenant, *, kind="workflow", key="a16-r1-main",
-               version="1.0.0", deps=(), **extra):
+def _published(
+    service: ReleaseService,
+    tenant,
+    *,
+    kind="workflow",
+    key="a16-r1-main",
+    version="1.0.0",
+    deps=(),
+    **extra,
+):
     """发布一份 R1 复验夹具清单并返回 PUBLISHED 清单。
 
     参数:
@@ -54,9 +63,7 @@ def _published(service: ReleaseService, tenant, *, kind="workflow", key="a16-r1-
     返回:
         ReleaseManifest: 发布后的清单。
     """
-    manifest = make_manifest(
-        tenant, kind=kind, key=key, version=version, deps=tuple(deps), **extra
-    )
+    manifest = make_manifest(tenant, kind=kind, key=key, version=version, deps=tuple(deps), **extra)
     published, _binding = publish_manifest(service, manifest)
     return published
 
@@ -216,7 +223,9 @@ def test_tc018_neg_r1_schema_ref_forces_registered_schema_and_digest_binding() -
 
     valid = service.save(
         make_manifest(
-            tenant, key="a16-r1-valid", config={"step_count": 3},
+            tenant,
+            key="a16-r1-valid",
+            config={"step_count": 3},
             schema_ref="a16-r1-api@2",
         )
     )
@@ -227,7 +236,9 @@ def test_tc018_neg_r1_schema_ref_forces_registered_schema_and_digest_binding() -
 
     bad_config = service.save(
         make_manifest(
-            tenant, key="a16-r1-bad-config", config={"step_count": "three"},
+            tenant,
+            key="a16-r1-bad-config",
+            config={"step_count": "three"},
             schema_ref="a16-r1-api@2",
         )
     )
@@ -238,7 +249,9 @@ def test_tc018_neg_r1_schema_ref_forces_registered_schema_and_digest_binding() -
 
     unregistered = service.save(
         make_manifest(
-            tenant, key="a16-r1-unregistered", config={"step_count": 1},
+            tenant,
+            key="a16-r1-unregistered",
+            config={"step_count": 1},
             schema_ref="a16-r1-api@9",
         )
     )
@@ -247,13 +260,16 @@ def test_tc018_neg_r1_schema_ref_forces_registered_schema_and_digest_binding() -
     assert exc_unregistered.value.code == ErrorCode.MODEL_SCHEMA_INVALID
 
     other = ConfigSchema(
-        schema_id="a16-r1-other", version="1",
+        schema_id="a16-r1-other",
+        version="1",
         fields={"step_count": ConfigFieldSpec(type="integer", required=True)},
     )
     service.register_config_schema(tenant, other)
     mismatch = service.save(
         make_manifest(
-            tenant, key="a16-r1-mismatch", config={"step_count": 1},
+            tenant,
+            key="a16-r1-mismatch",
+            config={"step_count": 1},
             schema_ref="a16-r1-api@2",
         )
     )
@@ -264,7 +280,9 @@ def test_tc018_neg_r1_schema_ref_forces_registered_schema_and_digest_binding() -
     changed_schema = schema.model_copy(update={"allow_extra_fields": True})
     changed = service.save(
         make_manifest(
-            tenant, key="a16-r1-changed-schema", config={"step_count": 1},
+            tenant,
+            key="a16-r1-changed-schema",
+            config={"step_count": 1},
             schema_ref="a16-r1-api@2",
         )
     )
@@ -274,40 +292,41 @@ def test_tc018_neg_r1_schema_ref_forces_registered_schema_and_digest_binding() -
 
     # 正向对照：目标经真实 schema 校验并绑定摘要后，required_schema 匹配通过。
     target = _published(
-        service, tenant, kind="model", key="a16-r1-dep",
-        config={"step_count": 1}, schema_ref="a16-r1-api@2",
+        service,
+        tenant,
+        kind="model",
+        key="a16-r1-dep",
+        config={"step_count": 1},
+        schema_ref="a16-r1-api@2",
     )
     assert target.schema_digest == schema.compute_digest()
     parent = service.save(
         make_manifest(
-            tenant, key="a16-r1-parent",
-            deps=(
-                make_dependency(
-                    "a16-r1-dep", required_schema="a16-r1-api@2"
-                ),
-            ),
+            tenant,
+            key="a16-r1-parent",
+            deps=(make_dependency("a16-r1-dep", required_schema="a16-r1-api@2"),),
         )
     )
     assert service.validate(parent.manifest_id).state == ReleaseState.VALIDATED
 
     # 反例：伪造“已发布但从未经 schema 校验”的依赖（schema_digest 为空）。
     forged_draft = make_manifest(
-        tenant, kind="model", key="a16-r1-forged", config={"step_count": 1},
+        tenant,
+        kind="model",
+        key="a16-r1-forged",
+        config={"step_count": 1},
         schema_ref="a16-r1-api@2",
     )
     saved_forged = service.save(forged_draft)
-    forged = saved_forged.model_copy(
-        update={"state": ReleaseState.PUBLISHED, "row_version": 2}
-    )
+    forged = saved_forged.model_copy(update={"state": ReleaseState.PUBLISHED, "row_version": 2})
     forged = forged.model_copy(update={"content_digest": forged.compute_digest()})
     assert forged.schema_digest is None
     service._manifests[forged.manifest_id] = forged
     needs_schema = service.save(
         make_manifest(
-            tenant, key="a16-r1-needs-schema",
-            deps=(
-                make_dependency("a16-r1-forged", required_schema="a16-r1-api@2"),
-            ),
+            tenant,
+            key="a16-r1-needs-schema",
+            deps=(make_dependency("a16-r1-forged", required_schema="a16-r1-api@2"),),
         )
     )
     with pytest.raises(ReleaseError) as exc_unbound:
@@ -315,7 +334,8 @@ def test_tc018_neg_r1_schema_ref_forces_registered_schema_and_digest_binding() -
     assert exc_unbound.value.code == ErrorCode.VERSION_CONFLICT
     plain_parent = service.save(
         make_manifest(
-            tenant, key="a16-r1-plain-parent",
+            tenant,
+            key="a16-r1-plain-parent",
             deps=(make_dependency("a16-r1-forged"),),
         )
     )
@@ -351,9 +371,7 @@ def test_tc018_security_2_r1_config_schema_tenant_isolated() -> None:
     service.register_config_schema(tenant_a, schema_a)
 
     rev_b = service.save_config_revision(
-        make_config_revision(
-            tenant_b, config_key="a16-r1-iso", revision=1, config={"only_b": 7}
-        )
+        make_config_revision(tenant_b, config_key="a16-r1-iso", revision=1, config={"only_b": 7})
     )
     with pytest.raises(ReleaseError) as exc_foreign:
         service.validate_config_revision(rev_b.revision_id, "a16-r1-iso", "1")
@@ -374,18 +392,16 @@ def test_tc018_security_2_r1_config_schema_tenant_isolated() -> None:
     assert validated_a.schema_digest == schema_a.compute_digest()
 
     wrong_shape = service.save_config_revision(
-        make_config_revision(
-            tenant_a, config_key="a16-r1-iso", revision=2, config={"only_b": 7}
-        )
+        make_config_revision(tenant_a, config_key="a16-r1-iso", revision=2, config={"only_b": 7})
     )
     with pytest.raises(ReleaseError) as exc_shape:
         service.validate_config_revision(wrong_shape.revision_id, "a16-r1-iso", "1")
     assert exc_shape.value.code == ErrorCode.MODEL_SCHEMA_INVALID
 
     third = make_tenant()
-    assert service.validate_local_overrides(
-        tenant_b, "a16-r1-iso", "1", {"only_b": 7}
-    ) == {"only_b": 7}
+    assert service.validate_local_overrides(tenant_b, "a16-r1-iso", "1", {"only_b": 7}) == {
+        "only_b": 7
+    }
     with pytest.raises(ReleaseError) as exc_third:
         service.validate_local_overrides(third, "a16-r1-iso", "1", {"only_b": 7})
     assert exc_third.value.code == ErrorCode.MODEL_SCHEMA_INVALID
@@ -407,7 +423,10 @@ def test_tc018_security_2_r1_default_clock_rejects_external_now_bypass() -> None
 
     with pytest.raises(ReleaseError) as exc_approve:
         service.approve(
-            validated.manifest_id, VERIFY_APPROVER, None, now=VERIFY_NOW,
+            validated.manifest_id,
+            VERIFY_APPROVER,
+            None,
+            now=VERIFY_NOW,
             correlation_id="a16-r1-now-approve",
         )
     assert exc_approve.value.code == ErrorCode.MODEL_SCHEMA_INVALID
@@ -495,9 +514,7 @@ def test_tc018_security_2_r1_redos_and_oversized_values_rejected() -> None:
             )
         )
         with pytest.raises(ReleaseError) as exc_value:
-            service.validate_config_revision(
-                revision.revision_id, limits.schema_id, limits.version
-            )
+            service.validate_config_revision(revision.revision_id, limits.schema_id, limits.version)
         assert exc_value.value.code == ErrorCode.MODEL_SCHEMA_INVALID, index
         assert service.get_config_revision(revision.revision_id).state == ReleaseState.DRAFT
 
@@ -581,15 +598,11 @@ def test_tc018_security_2_r1_baseline_failure_autostops_on_probe_domain_error() 
             raise RuntimeError("a16-r1 probe down")
         return True
 
-    service = ReleaseService(
-        authorization_probe=probe, clock=FrozenClock(VERIFY_NOW)
-    )
+    service = ReleaseService(authorization_probe=probe, clock=FrozenClock(VERIFY_NOW))
     key = "a16-r1-baseline"
     agent = "a16-r1-baseline-agent"
     v1 = _published(service, tenant, key=key, version="1.0.0")
-    service.opt_in_agent(
-        tenant, agent, "workflow", key, v1.manifest_id, now=VERIFY_NOW
-    )
+    service.opt_in_agent(tenant, agent, "workflow", key, v1.manifest_id, now=VERIFY_NOW)
     v2 = _published(service, tenant, key=key, version="2.0.0")
 
     rollout = service.start_rollout(
@@ -653,10 +666,7 @@ def test_tc018_neg_r1_opt_in_agent_invalid_agent_key_is_typed_release_error() ->
         assert exc.value.code == ErrorCode.MODEL_SCHEMA_INVALID, repr(bad)
         assert exc.value.retryable is False
         assert exc.value.correlation_id == "a16-r1-agentkey"
-        assert (
-            service.get_agent_binding(tenant, bad, "workflow", "a16-r1-agentkey")
-            is None
-        )
+        assert service.get_agent_binding(tenant, bad, "workflow", "a16-r1-agentkey") is None
 
 
 # ----------------------------------------------------------------------
