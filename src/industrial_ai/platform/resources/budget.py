@@ -15,6 +15,7 @@
 available + committed + spent == root_budget 恒成立；committed 恒等于在途
 （RESERVED/PENDING）预留金额之和；unknown 保留 committed（pending）绝不归零。
 """
+
 import threading
 from dataclasses import dataclass
 from datetime import datetime
@@ -81,8 +82,7 @@ class PriceRegistry:
             (
                 p
                 for p in revisions
-                if p.effective_at <= now
-                and (p.expires_at is None or now < p.expires_at)
+                if p.effective_at <= now and (p.expires_at is None or now < p.expires_at)
             ),
             key=lambda p: p.revision,
         )
@@ -95,9 +95,7 @@ class PriceRegistry:
         """
         revisions = self._effective(model_profile_id)
         if not revisions:
-            raise DomainError(
-                ErrorCode.PRICE_UNKNOWN, "价格版本未知或已过期，禁止付费调用"
-            )
+            raise DomainError(ErrorCode.PRICE_UNKNOWN, "价格版本未知或已过期，禁止付费调用")
         return revisions[-1]
 
     def revision(self, model_profile_id: UUID, revision: int) -> PriceRevision:
@@ -109,22 +107,16 @@ class PriceRegistry:
         for price in self._effective(model_profile_id):
             if price.revision == revision:
                 return price
-        raise DomainError(
-            ErrorCode.PRICE_UNKNOWN, "指定价格版本未知或已过期，禁止结算"
-        )
+        raise DomainError(ErrorCode.PRICE_UNKNOWN, "指定价格版本未知或已过期，禁止结算")
 
-    def cost_of(
-        self, model_profile_id: UUID, input_tokens: int, output_tokens: int
-    ) -> Money:
+    def cost_of(self, model_profile_id: UUID, input_tokens: int, output_tokens: int) -> Money:
         """按当前有效价格计算费用（Decimal，禁 float；含币种）。
 
         参数: model_profile_id: UUID, input_tokens: int, output_tokens: int。
         返回: Money。异常与事务/幂等约束见模块级说明与冻结契约。
         """
         price = self.current(model_profile_id)
-        return self.cost_of_revision(
-            model_profile_id, price.revision, input_tokens, output_tokens
-        )
+        return self.cost_of_revision(model_profile_id, price.revision, input_tokens, output_tokens)
 
     def cost_of_revision(
         self,
@@ -275,9 +267,7 @@ class BudgetService:
             model_profile_id=model_profile_id,
         )
 
-    def _ledger_for(
-        self, tenant_id: UUID, root_run_id: UUID, budget: Money
-    ) -> _RootLedger:
+    def _ledger_for(self, tenant_id: UUID, root_run_id: UUID, budget: Money) -> _RootLedger:
         """获取或初始化 (tenant, root_run) 根账本（以已解析根预算初始化）。
 
         参数: tenant_id: 租户, root_run_id: 根任务, budget: 已解析的根预算上限。
@@ -418,11 +408,7 @@ class BudgetService:
 
         参数与 reserve 一致；异常: DomainError(QUOTA_EXCEEDED)。
         """
-        parent = (
-            self._reservations.get(parent_reservation_id)
-            if parent_reservation_id
-            else None
-        )
+        parent = self._reservations.get(parent_reservation_id) if parent_reservation_id else None
         if parent_reservation_id and parent is None:
             raise _raise(ErrorCode.QUOTA_EXCEEDED, "父预留不存在", trace_id)
         if parent is not None:
@@ -464,9 +450,7 @@ class BudgetService:
             )
             if budget is not None:
                 if budget.currency != worst_cost.currency:
-                    raise _raise(
-                        ErrorCode.QUOTA_EXCEEDED, "预留币种与根预算不一致", trace_id
-                    )
+                    raise _raise(ErrorCode.QUOTA_EXCEEDED, "预留币种与根预算不一致", trace_id)
                 # 分层限额：最坏费用不得超过最严 max_root_budget（fail-closed）。
                 if worst_cost.amount > budget.amount:
                     raise _raise(
@@ -509,9 +493,7 @@ class BudgetService:
         self._reservations[reservation.reservation_id] = reservation
         return reservation
 
-    def _settle_ledger(
-        self, reservation: BudgetReservation, actual: Money
-    ) -> None:
+    def _settle_ledger(self, reservation: BudgetReservation, actual: Money) -> None:
         """结算时回写根账本：释放未用余额、记录真实费用（账本平衡）。
 
         参数: reservation: 被结算预留, actual: 实际费用。
@@ -537,8 +519,7 @@ class BudgetService:
                 currency=ledger.spent.currency,
             ),
             available=Money(
-                amount=ledger.available.amount
-                + (reservation.reserved.amount - actual.amount),
+                amount=ledger.available.amount + (reservation.reserved.amount - actual.amount),
                 currency=ledger.available.currency,
             ),
         )

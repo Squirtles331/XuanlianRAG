@@ -33,6 +33,12 @@ __pycache__/
 !/evidence/
 !/tools/
 
+# KB-0119：允许前端与 Java 工程，其他 services 子项继续默认忽略。
+!/web/
+!/services/
+/services/*
+!/services/java/
+
 # ==================================================
 # 3. 允许提交的工程配置文件
 # ==================================================
@@ -181,3 +187,24 @@ __pycache__/
 **/*.pt
 **/*.pth
 **/*.ckpt
+
+# KB-0119：模块规则尚未合入时也排除依赖、缓存、产物及本机配置。
+/web/**/node_modules/
+/web/**/.npm/
+/web/**/.vite/
+/web/**/.cache/
+/web/**/*.tsbuildinfo
+/web/**/target/
+/web/**/.run/
+/web/**/.env*
+!/web/**/.env.example
+/services/java/**/node_modules/
+/services/java/**/.m2/
+/services/java/**/.gradle/
+/services/java/**/.cache/
+/services/java/**/target/
+/services/java/**/.run/
+/services/java/**/.env*
+!/services/java/**/.env.example
+/services/java/**/*.jks
+/services/java/**/*.keystore

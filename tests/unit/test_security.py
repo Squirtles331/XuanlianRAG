@@ -4,6 +4,7 @@
 伪造签名、跨租户、过期、撤销重放、默认拒绝、策略版本二次校验、
 对象版本绑定、双权限分离、委托不提权、supervisor 跨租户防线。
 """
+
 import hmac
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
@@ -52,24 +53,22 @@ def _claims(**overrides):
 
 def _sign(claims, key=KEY):
     """按验证器算法签名（伪造测试用错误密钥）。"""
-    return hmac.new(
-        key.encode(), repr(sorted(claims.items())).encode(), "sha256"
-    ).hexdigest()
+    return hmac.new(key.encode(), repr(sorted(claims.items())).encode(), "sha256").hexdigest()
 
 
 def _verifier(revoked=None):
     """构建验证器。"""
-    return IdentityVerifier(
-        ISSUER, AUD, {"k1": KEY}, revocation_registry=revoked or set()
-    )
+    return IdentityVerifier(ISSUER, AUD, {"k1": KEY}, revocation_registry=revoked or set())
 
 
 def _acl(**overrides):
     """构造资源 ACL（operator 对资源持 read）。"""
     entries = overrides.pop("entries", None) or [
         AclEntry(
-            tenant_id=TENANT, resource_id=uuid4(),
-            role="operator", actions=frozenset({Action.READ}),
+            tenant_id=TENANT,
+            resource_id=uuid4(),
+            role="operator",
+            actions=frozenset({Action.READ}),
         )
     ]
     return ResourceAcl(
@@ -182,9 +181,7 @@ def test_acl_positive_intersection() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    decision = AclEvaluator().evaluate(
-        _principal(), _scope(), Action.READ, _acl(), now=NOW
-    )
+    decision = AclEvaluator().evaluate(_principal(), _scope(), Action.READ, _acl(), now=NOW)
     assert decision.allowed and decision.policy_revision == 3
 
 
@@ -205,9 +202,7 @@ def test_supervisor_cross_tenant_denied() -> None:
     """
     supervisor = _principal(roles=("admin",))
     with pytest.raises(DomainError):
-        AclEvaluator().evaluate(
-            supervisor, _scope(TENANT_B), Action.READ, _acl(), now=NOW
-        )
+        AclEvaluator().evaluate(supervisor, _scope(TENANT_B), Action.READ, _acl(), now=NOW)
 
 
 def test_policy_revision_mismatch_denied() -> None:
@@ -226,12 +221,17 @@ def test_object_version_binding_mismatch_denied() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    acl = _acl(entries=[
-        AclEntry(
-            tenant_id=TENANT, resource_id=uuid4(), role="operator",
-            actions=frozenset({Action.READ}), required_object_version="v7",
-        )
-    ])
+    acl = _acl(
+        entries=[
+            AclEntry(
+                tenant_id=TENANT,
+                resource_id=uuid4(),
+                role="operator",
+                actions=frozenset({Action.READ}),
+                required_object_version="v7",
+            )
+        ]
+    )
     with pytest.raises(DomainError) as exc:
         AclEvaluator().evaluate(
             _principal(), _scope(), Action.READ, acl, object_version="v6", now=NOW
@@ -245,9 +245,7 @@ def test_egress_permission_separate() -> None:
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
     with pytest.raises(DomainError) as exc:
-        AclEvaluator().evaluate(
-            _principal(), _scope(), Action.READ, _acl(), egress=True, now=NOW
-        )
+        AclEvaluator().evaluate(_principal(), _scope(), Action.READ, _acl(), egress=True, now=NOW)
     assert "外发" in exc.value.message
 
 
@@ -261,9 +259,13 @@ def test_delegation_cannot_escalate() -> None:
     from industrial_ai.platform.security import Delegation
 
     delegation = Delegation(
-        delegation_id=uuid4(), grantor_id=USER, grantee_id=uuid4(),
-        tenant_id=TENANT, actions=frozenset({Action.ADMIN}),
-        expires_at=NOW + timedelta(hours=1), policy_revision=3,
+        delegation_id=uuid4(),
+        grantor_id=USER,
+        grantee_id=uuid4(),
+        tenant_id=TENANT,
+        actions=frozenset({Action.ADMIN}),
+        expires_at=NOW + timedelta(hours=1),
+        policy_revision=3,
     )
     with pytest.raises(DomainError) as exc:
         verifier.resolve_delegation(delegation, grantor, TENANT, 3, NOW)
@@ -280,9 +282,13 @@ def test_delegation_valid_subset() -> None:
     from industrial_ai.platform.security import Delegation
 
     delegation = Delegation(
-        delegation_id=uuid4(), grantor_id=USER, grantee_id=uuid4(),
-        tenant_id=TENANT, actions=frozenset({Action.READ, Action.WRITE}),
-        expires_at=NOW + timedelta(hours=1), policy_revision=3,
+        delegation_id=uuid4(),
+        grantor_id=USER,
+        grantee_id=uuid4(),
+        tenant_id=TENANT,
+        actions=frozenset({Action.READ, Action.WRITE}),
+        expires_at=NOW + timedelta(hours=1),
+        policy_revision=3,
     )
     grantee = verifier.resolve_delegation(delegation, grantor, TENANT, 3, NOW)
     assert grantee.principal_id == delegation.grantee_id
@@ -297,14 +303,16 @@ def test_delegation_expired_denied() -> None:
     from industrial_ai.platform.security import Delegation
 
     delegation = Delegation(
-        delegation_id=uuid4(), grantor_id=USER, grantee_id=uuid4(),
-        tenant_id=TENANT, actions=frozenset({Action.READ}),
-        expires_at=NOW - timedelta(minutes=1), policy_revision=3,
+        delegation_id=uuid4(),
+        grantor_id=USER,
+        grantee_id=uuid4(),
+        tenant_id=TENANT,
+        actions=frozenset({Action.READ}),
+        expires_at=NOW - timedelta(minutes=1),
+        policy_revision=3,
     )
     with pytest.raises(DomainError):
-        verifier.resolve_delegation(
-            delegation, _principal(roles=("admin",)), TENANT, 3, NOW
-        )
+        verifier.resolve_delegation(delegation, _principal(roles=("admin",)), TENANT, 3, NOW)
 
 
 def test_denials_are_audited_masked() -> None:
@@ -314,8 +322,12 @@ def test_denials_are_audited_masked() -> None:
     """
     writer = AuditWriter()
     writer.record(
-        tenant_id=TENANT, actor_id=USER, action="read", object_ref="doc/1",
-        allowed=False, reason="动作未授权",
+        tenant_id=TENANT,
+        actor_id=USER,
+        action="read",
+        object_ref="doc/1",
+        allowed=False,
+        reason="动作未授权",
         details={"api_key": "sk-super-secret", "token": "bearer-x", "note": "尝试读取"},
     )
     events = writer.events()

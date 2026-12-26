@@ -9,6 +9,7 @@
 - 首输出前 429 → 回退链下一画像（同授权域），回退审计可追溯。
 全部经 M01 外发 + M02 预算（富治理装配），传输经 httpx.MockTransport。
 """
+
 from uuid import uuid4
 
 import httpx
@@ -40,10 +41,14 @@ def _chat_request(profile_id, **overrides):
     参数: profile_id: 画像 ID。overrides: 覆盖字段。
     """
     base = dict(
-        tenant_id=TENANT, principal_id=PRINCIPAL, profile_id=profile_id,
-        agent_ref=TEST_AGENT, kind=ModelKind.CHAT,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
+        profile_id=profile_id,
+        agent_ref=TEST_AGENT,
+        kind=ModelKind.CHAT,
         payload={"messages": [{"role": "user", "content": "诊断帮助"}]},
-        data_level=DataLevel.D2_INTERNAL, purpose="qa",
+        data_level=DataLevel.D2_INTERNAL,
+        purpose="qa",
     )
     base.update(overrides)
     return ModelRequest(**base)
@@ -65,8 +70,11 @@ def test_stream_happy_path_settles_actual_usage() -> None:
         return httpx.Response(200, content=sse_body(lines))
 
     gateway, budget, _, _, _ = build_rich_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     stream = gateway.stream(_chat_request(profile.profile_id))
     events = list(stream)
@@ -95,8 +103,11 @@ def test_stream_json_schema_valid_then_done() -> None:
         return httpx.Response(200, content=sse_body(lines))
 
     gateway, budget, _, _, _ = build_rich_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     stream = gateway.stream(_chat_request(profile.profile_id, json_schema=schema))
     events = list(stream)
@@ -123,8 +134,11 @@ def test_stream_schema_invalid_after_output_error_event() -> None:
         return httpx.Response(200, content=sse_body(lines))
 
     gateway, budget, _, _, _ = build_rich_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     stream = gateway.stream(_chat_request(profile.profile_id, json_schema=schema))
     events = list(stream)
@@ -147,8 +161,11 @@ def test_stream_eof_without_done_partial_pending() -> None:
         return httpx.Response(200, content=sse_body(chat_delta_lines("部分内容")))
 
     gateway, budget, _, _, _ = build_rich_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     stream = gateway.stream(_chat_request(profile.profile_id))
     events = list(stream)
@@ -208,8 +225,11 @@ def test_stream_disconnect_after_first_output_no_fallback() -> None:
         )
 
     gateway, budget, _, _, _ = build_rich_stack(
-        [primary, fallback], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [primary, fallback],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     stream = gateway.stream(_chat_request(primary.profile_id))
     events = list(stream)
@@ -239,8 +259,12 @@ def test_stream_retry_before_first_output_same_profile() -> None:
         )
 
     gateway, budget, _, _, _ = build_rich_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL, stream_retries=2,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
+        stream_retries=2,
         sleep_fn=sleeps.append,
     )
     stream = gateway.stream(_chat_request(profile.profile_id))
@@ -274,8 +298,11 @@ def test_stream_429_before_output_falls_back_and_audits() -> None:
         )
 
     gateway, budget, audit, _, _ = build_rich_stack(
-        [primary, fallback], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [primary, fallback],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     stream = gateway.stream(_chat_request(primary.profile_id))
     events = list(stream)
@@ -304,17 +331,16 @@ def test_stream_cancel_mid_stream_partial_pending() -> None:
     flag = {"cancel": False}
 
     def handler(request):
-        return httpx.Response(
-            200, content=sse_body([*chat_delta_lines("a", "b"), "data: [DONE]"])
-        )
+        return httpx.Response(200, content=sse_body([*chat_delta_lines("a", "b"), "data: [DONE]"]))
 
     gateway, budget, _, _, _ = build_rich_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
-    stream = gateway.stream(
-        _chat_request(profile.profile_id), should_cancel=lambda: flag["cancel"]
-    )
+    stream = gateway.stream(_chat_request(profile.profile_id), should_cancel=lambda: flag["cancel"])
     collected = []
     for event in stream:
         collected.append(event)
@@ -345,9 +371,7 @@ def test_stream_egress_denied_no_request() -> None:
     )
     with pytest.raises(DomainError) as exc:
         list(gateway.stream(_chat_request(profile.profile_id)))
-    assert exc.value.code.value in {
-        ErrorCode.EGRESS_DENIED.value, ErrorCode.DATA_RESTRICTED.value
-    }
+    assert exc.value.code.value in {ErrorCode.EGRESS_DENIED.value, ErrorCode.DATA_RESTRICTED.value}
     assert calls["n"] == 0
 
 
@@ -370,8 +394,12 @@ def test_stream_429_respects_retry_after_same_profile() -> None:
         )
 
     gateway, budget, _, _, _ = build_rich_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL, stream_retries=2,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
+        stream_retries=2,
         sleep_fn=sleeps.append,
     )
     stream = gateway.stream(_chat_request(profile.profile_id))
@@ -402,8 +430,12 @@ def test_stream_429_without_header_exponential_backoff() -> None:
         )
 
     gateway, budget, _, _, _ = build_rich_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL, stream_retries=2,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
+        stream_retries=2,
         sleep_fn=sleeps.append,
     )
     stream = gateway.stream(_chat_request(profile.profile_id))
@@ -434,8 +466,12 @@ def test_stream_intermediate_attempts_recorded() -> None:
         )
 
     gateway, budget, _, _, _ = build_rich_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL, stream_retries=2,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
+        stream_retries=2,
         sleep_fn=sleeps.append,
     )
     events = list(gateway.stream(_chat_request(profile.profile_id)))

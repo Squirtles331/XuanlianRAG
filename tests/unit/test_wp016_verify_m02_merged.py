@@ -8,6 +8,7 @@ StandardGovernancePort 注入验证（固定时钟、MockTransport 零真实外�
 真实 PG 版本的预占/结算/释放/PENDING/幂等/价格/父子划拨/M01 协同见
 tests/integration/test_wp016_verify_m02_merged.py。
 """
+
 from decimal import Decimal
 from uuid import uuid4
 
@@ -71,9 +72,7 @@ def _ok_handler(request: httpx.Request) -> httpx.Response:
         json={
             "id": "cmpl-quota",
             "model": "model-a",
-            "choices": [
-                {"message": {"role": "assistant", "content": "配额复验答复"}}
-            ],
+            "choices": [{"message": {"role": "assistant", "content": "配额复验答复"}}],
             "usage": {"prompt_tokens": 10, "completion_tokens": 5},
         },
     )
@@ -150,13 +149,9 @@ def test_m02_quota_governor_rate_limit_through_governance_port() -> None:
     first = gateway.invoke(_chat_request(profile.profile_id))
     assert first.content == "配额复验答复"
     assert len(calls) == 1
-    assert [str(i.status.value) for i in budget._reservations.values()] == [
-        "settled"
-    ]
+    assert [str(i.status.value) for i in budget._reservations.values()] == ["settled"]
     with pytest.raises(DomainError) as exc:
         gateway.invoke(_chat_request(profile.profile_id))
     assert exc.value.code == ErrorCode.RATE_LIMIT
     assert len(calls) == 1  # 第二次被 M02 配额拒绝，未发起传输
-    assert [str(i.status.value) for i in budget._reservations.values()] == [
-        "settled"
-    ]
+    assert [str(i.status.value) for i in budget._reservations.values()] == ["settled"]

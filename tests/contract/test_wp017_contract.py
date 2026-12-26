@@ -10,6 +10,7 @@
 - 网关端到端契约：model 由画像注入、路径/载荷形状、向量空间 meta 回传、
   重排索引/分数与价格 revision。
 """
+
 import json
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -53,9 +54,7 @@ NOW = datetime(2026, 12, 25, 0, 0, tzinfo=UTC)
 
 def _guard() -> OutboundGuard:
     """构造离线测试用出站守卫（llm.test 固定解析为公网地址）。"""
-    return OutboundGuard(
-        resolver=lambda host: ["93.184.216.34"] if host == "llm.test" else []
-    )
+    return OutboundGuard(resolver=lambda host: ["93.184.216.34"] if host == "llm.test" else [])
 
 
 def _embedding_profile(**overrides) -> ModelProfile:
@@ -133,9 +132,7 @@ def test_embedding_profile_meta_contract_and_non_embedding_cannot_forge() -> Non
     assert (meta.space, meta.dimensions, meta.metric) == ("space-a", 4, "cosine")
     assert meta.profile_id == legacy.profile_id and meta.profile_revision == 1
     # 显式 metric 规范化小写；meta 反映观测修订字段。
-    dot = _embedding_profile(
-        embedding_metric="  DOT ", observed_provider_revision="rev-2026-12"
-    )
+    dot = _embedding_profile(embedding_metric="  DOT ", observed_provider_revision="rev-2026-12")
     assert dot.embedding_metric == "dot"
     assert dot.embedding_space_meta().observed_provider_revision == "rev-2026-12"
     # 非法维度：0 / 负数一律拒绝。
@@ -199,8 +196,7 @@ def test_protocol_enum_closed_and_capability_endpoint_dispatch_contract() -> Non
         == "/embeddings"
     )
     assert (
-        resolve_endpoint_path(ProviderProtocol.OPENAI_COMPATIBLE, ModelKind.RERANKER)
-        == "/rerank"
+        resolve_endpoint_path(ProviderProtocol.OPENAI_COMPATIBLE, ModelKind.RERANKER) == "/rerank"
     )
     for kind in (
         ModelKind.CHAT,
@@ -299,9 +295,7 @@ def test_reranker_adapter_request_and_payload_contract() -> None:
             adapter.validate_request(bad, profile)
         assert exc.value.code == ErrorCode.PROVIDER_UNAVAILABLE
     # 冻结规格的批量上限仅约束 Embedding；Reranker 文档规模由检索层与窗口上界约束。
-    assert adapter.validate_request(
-        {"query": "q", "documents": ["a"] * 20}, profile
-    ) == (20, None)
+    assert adapter.validate_request({"query": "q", "documents": ["a"] * 20}, profile) == (20, None)
 
 
 def test_capability_embedding_response_contract_and_order_restoration() -> None:
@@ -353,14 +347,10 @@ def test_capability_reranker_response_contract() -> None:
     )
     assert indices == [2, 0] and scores == [0.9, 0.1]
     with pytest.raises(DomainError) as exc:
-        adapter.validate_response(
-            {"results": [{"index": 0, "score": 0.5}]}, 3, 2, uuid4()
-        )
+        adapter.validate_response({"results": [{"index": 0, "score": 0.5}]}, 3, 2, uuid4())
     assert exc.value.code == ErrorCode.MODEL_SCHEMA_INVALID
     with pytest.raises(DomainError) as exc2:
-        adapter.validate_response(
-            {"results": [{"index": 0, "score": "0.5"}]}, 1, None, uuid4()
-        )
+        adapter.validate_response({"results": [{"index": 0, "score": "0.5"}]}, 1, None, uuid4())
     assert exc2.value.code == ErrorCode.MODEL_SCHEMA_INVALID
 
 
@@ -404,10 +394,23 @@ def test_wp017_response_extension_fields_and_base_response_stability() -> None:
         finished_at=NOW,
     )
     assert set(base.model_dump()) == {
-        "response_id", "request_id", "profile_id", "model", "content",
-        "structured", "vectors", "scores", "input_tokens", "output_tokens",
-        "cost", "latency_ms", "finished_at", "partial", "finish_reason",
-        "provider_request_id", "usage_status",
+        "response_id",
+        "request_id",
+        "profile_id",
+        "model",
+        "content",
+        "structured",
+        "vectors",
+        "scores",
+        "input_tokens",
+        "output_tokens",
+        "cost",
+        "latency_ms",
+        "finished_at",
+        "partial",
+        "finish_reason",
+        "provider_request_id",
+        "usage_status",
     }
     assert issubclass(CapabilityModelResponse, ModelResponse)
     extended = CapabilityModelResponse(
@@ -430,8 +433,11 @@ def test_wp017_response_extension_fields_and_base_response_stability() -> None:
     candidate = RerankCandidate(index=1, score=0.5, score_source="rrf")
     assert candidate.score_source == "rrf"
     outcome = RerankOutcome(
-        candidates=(candidate,), degraded=True, source="rrf",
-        degradation_reason="PROVIDER_UNAVAILABLE", rerank_required=False,
+        candidates=(candidate,),
+        degraded=True,
+        source="rrf",
+        degradation_reason="PROVIDER_UNAVAILABLE",
+        rerank_required=False,
     )
     assert outcome.degraded is True and outcome.source == "rrf"
     assert outcome.response is None
@@ -563,9 +569,7 @@ def test_gateway_unknown_price_and_bad_protocol_are_fail_closed_contract() -> No
     gateway = ModelGateway(
         HttpxProviderAdapter(
             SecretProvider(lambda ref: "sk-contract"),
-            transport=httpx.MockTransport(
-                lambda request: httpx.Response(200, json={"data": []})
-            ),
+            transport=httpx.MockTransport(lambda request: httpx.Response(200, json={"data": []})),
             egress_guard=_guard(),
         ),
         [profile],

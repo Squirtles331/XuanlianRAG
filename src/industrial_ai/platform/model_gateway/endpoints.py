@@ -12,6 +12,7 @@
   亦须显式启用且 wildcard_purposes 显式声明（测试/单机基线专用）。
   生产必须注入已发布的 ProviderProfile + 端点注册表。
 """
+
 from uuid import uuid4
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode

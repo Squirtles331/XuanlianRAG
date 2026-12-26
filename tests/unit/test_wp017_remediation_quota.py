@@ -7,6 +7,7 @@
 - 非流式 invoke 与流式 ModelStream 两条路径同样遵守「仅 acquire 成功才 release」；
 - 预算预留/释放生命周期与既有门禁不回退。
 """
+
 from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import uuid4
@@ -37,9 +38,7 @@ KEY = "sk-wp017-remediation-test"
 
 def _guard() -> OutboundGuard:
     """构造离线出站守卫（仅 llm.test 解析为公网地址，无真实网络）。"""
-    return OutboundGuard(
-        resolver=lambda host: ["93.184.216.34"] if host == "llm.test" else []
-    )
+    return OutboundGuard(resolver=lambda host: ["93.184.216.34"] if host == "llm.test" else [])
 
 
 class _QuotaRecorder:
@@ -61,9 +60,7 @@ class _QuotaRecorder:
         def acquire(tenant_id, profile) -> None:
             self.acquires += 1
             if self.deny:
-                raise DomainError(
-                    ErrorCode.QUOTA_EXCEEDED, "并发配额已满", retryable=False
-                )
+                raise DomainError(ErrorCode.QUOTA_EXCEEDED, "并发配额已满", retryable=False)
 
         def release(tenant_id, profile) -> None:
             self.releases += 1

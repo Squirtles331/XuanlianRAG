@@ -10,6 +10,7 @@
   同事务落账；只记录 unknown 事实，不写费用、不改预留状态。
 - 金额以 Decimal 精确换算 minor（scale=1e6），超出精度 fail-closed。
 """
+
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -118,9 +119,7 @@ class BudgetLedgerRepository:
         with self._engine.begin() as conn:
             yield conn
 
-    def create_root(
-        self, tenant_id: UUID, root_run_id: UUID, budget: Money
-    ) -> bool:
+    def create_root(self, tenant_id: UUID, root_run_id: UUID, budget: Money) -> bool:
         """创建根账本行（available=budget, reserved=0）；已存在则返回 False。
 
         参数: tenant_id: 租户, root_run_id: 根任务, budget: 根预算金额。
@@ -149,7 +148,10 @@ class BudgetLedgerRepository:
             return result.rowcount == 1
 
     def reserve(
-        self, tenant_id: UUID, root_run_id: UUID, amount: Money,
+        self,
+        tenant_id: UUID,
+        root_run_id: UUID,
+        amount: Money,
         conn: Connection | None = None,
     ) -> bool:
         """原子预占：available>=amount 才扣减（行级条件更新，超额返回 False）。
@@ -197,18 +199,13 @@ class BudgetLedgerRepository:
             return SettleOutcome.REJECTED
         with self._connection(conn) as c:
             exists = c.execute(
-                sa.text(
-                    "SELECT 1 FROM usage_receipt WHERE idempotency_key = :k"
-                ),
+                sa.text("SELECT 1 FROM usage_receipt WHERE idempotency_key = :k"),
                 {"k": idempotency_key},
             ).first()
             if exists is not None:
                 return SettleOutcome.IDEMPOTENT
             ledger_id = c.execute(
-                sa.text(
-                    "SELECT id FROM budget_ledger WHERE tenant_id = :t"
-                    " AND root_run_id = :r"
-                ),
+                sa.text("SELECT id FROM budget_ledger WHERE tenant_id = :t AND root_run_id = :r"),
                 {"t": tenant_id, "r": root_run_id},
             ).scalar_one_or_none()
             if ledger_id is None:
@@ -251,7 +248,10 @@ class BudgetLedgerRepository:
             return SettleOutcome.SETTLED
 
     def release(
-        self, tenant_id: UUID, root_run_id: UUID, amount: Money,
+        self,
+        tenant_id: UUID,
+        root_run_id: UUID,
+        amount: Money,
         conn: Connection | None = None,
     ) -> bool:
         """释放未用预留：reserved 退回 available（仅 reserved 状态）。
@@ -286,14 +286,14 @@ class BudgetLedgerRepository:
         """
         with self._connection(conn) as c:
             return c.execute(
-                sa.text(
-                    "SELECT id FROM budget_ledger WHERE tenant_id = :t AND root_run_id = :r"
-                ),
+                sa.text("SELECT id FROM budget_ledger WHERE tenant_id = :t AND root_run_id = :r"),
                 {"t": tenant_id, "r": root_run_id},
             ).scalar_one_or_none()
 
     def insert_reservation(
-        self, reservation: BudgetReservation, ledger_id: UUID,
+        self,
+        reservation: BudgetReservation,
+        ledger_id: UUID,
         conn: Connection | None = None,
     ) -> None:
         """将逐预留写入 budget_reservation 权威表（重启/跨实例可恢复，DEF-002）。
@@ -354,9 +354,7 @@ class BudgetLedgerRepository:
             root_run_id=row.root_run_id,
             parent_reservation_id=row.parent_reservation_id,
             model_profile_id=row.model_profile_id,
-            reserved=Money(
-                amount=from_minor(int(row.reserved_minor)), currency=str(row.currency)
-            ),
+            reserved=Money(amount=from_minor(int(row.reserved_minor)), currency=str(row.currency)),
             worst_case_tokens=int(row.worst_case_tokens),
             call_count=int(row.call_count),
             status=ReservationStatus(str(row.status)),
@@ -386,7 +384,9 @@ class BudgetLedgerRepository:
             return result.rowcount == 1
 
     def update_reservation_reserved(
-        self, reservation_id: UUID, reserved_minor: int,
+        self,
+        reservation_id: UUID,
+        reserved_minor: int,
         conn: Connection | None = None,
     ) -> bool:
         """父划拨后回写父预留剩余金额（row_version CAS 自增，父子合计恒等）。
@@ -483,9 +483,7 @@ class BudgetLedgerRepository:
             # 以权威预留行校验租户，避免调用方仅凭猜测的 UUID 跨租户登记；
             # FOR SHARE 与结算/释放的 UPDATE 串行，仅持有到本短事务结束。
             row = c.execute(
-                sa.text(
-                    "SELECT tenant_id FROM budget_reservation WHERE id = :id FOR SHARE"
-                ),
+                sa.text("SELECT tenant_id FROM budget_reservation WHERE id = :id FOR SHARE"),
                 {"id": reservation_id},
             ).one_or_none()
             if row is None:
@@ -560,14 +558,18 @@ class BudgetLedgerRepository:
             tuple[AttemptLedgerRecord, ...]：按 ordinal 升序的只读明细。
         """
         with self._engine.connect() as conn:
-            rows = conn.execute(
-                sa.text(
-                    "SELECT id, tenant_id, reservation_id, ordinal, outcome,"
-                    " recorded_at, reconciliation_id FROM budget_attempt"
-                    " WHERE tenant_id = :t AND reservation_id = :r ORDER BY ordinal"
-                ),
-                {"t": tenant_id, "r": reservation_id},
-            ).mappings().all()
+            rows = (
+                conn.execute(
+                    sa.text(
+                        "SELECT id, tenant_id, reservation_id, ordinal, outcome,"
+                        " recorded_at, reconciliation_id FROM budget_attempt"
+                        " WHERE tenant_id = :t AND reservation_id = :r ORDER BY ordinal"
+                    ),
+                    {"t": tenant_id, "r": reservation_id},
+                )
+                .mappings()
+                .all()
+            )
         return tuple(
             AttemptLedgerRecord(
                 id=row["id"],
@@ -598,10 +600,7 @@ class BudgetLedgerRepository:
             if row is None:
                 raise LookupError("根账本不存在")
             ledger_id = conn.execute(
-                sa.text(
-                    "SELECT id FROM budget_ledger WHERE tenant_id = :t"
-                    " AND root_run_id = :r"
-                ),
+                sa.text("SELECT id FROM budget_ledger WHERE tenant_id = :t AND root_run_id = :r"),
                 {"t": tenant_id, "r": root_run_id},
             ).scalar_one()
             spent = conn.execute(
@@ -683,9 +682,7 @@ class PgBudgetService:
         )
         with self._lock:
             parent = (
-                self._resolve_reservation(parent_reservation_id)
-                if parent_reservation_id
-                else None
+                self._resolve_reservation(parent_reservation_id) if parent_reservation_id else None
             )
             if parent_reservation_id and parent is None:
                 raise DomainError(ErrorCode.QUOTA_EXCEEDED, "父预留不存在")
@@ -703,9 +700,7 @@ class PgBudgetService:
                 if parent.reserved.currency != worst_cost.currency:
                     raise DomainError(ErrorCode.QUOTA_EXCEEDED, "子预留币种不一致")
                 if parent.reserved.amount < worst_cost.amount:
-                    raise DomainError(
-                        ErrorCode.QUOTA_EXCEEDED, "子任务划拨超出父预留"
-                    )
+                    raise DomainError(ErrorCode.QUOTA_EXCEEDED, "子任务划拨超出父预留")
                 parent_reserved = Money(
                     amount=parent.reserved.amount - worst_cost.amount,
                     currency=parent.reserved.currency,
@@ -731,9 +726,7 @@ class PgBudgetService:
                     )
                 else:
                     if not self._repo.reserve(tenant_id, root_run_id, worst_cost, conn=conn):
-                        raise DomainError(
-                            ErrorCode.QUOTA_EXCEEDED, "预占超出根预算剩余"
-                        )
+                        raise DomainError(ErrorCode.QUOTA_EXCEEDED, "预占超出根预算剩余")
                 ledger_id = self._repo.ledger_id(tenant_id, root_run_id, conn=conn)
                 if ledger_id is None:
                     raise DomainError(ErrorCode.QUOTA_EXCEEDED, "根账本不存在")
@@ -747,9 +740,7 @@ class PgBudgetService:
             self._reservations[reservation.reservation_id] = reservation
             return reservation
 
-    def settle(
-        self, receipt: UsageReceipt, idempotency_key: str | None = None
-    ) -> UsageReceipt:
+    def settle(self, receipt: UsageReceipt, idempotency_key: str | None = None) -> UsageReceipt:
         """按真实用量结算（仓储幂等 + 进程内幂等键双保险）。
 
         参数: receipt: UsageReceipt, idempotency_key: 可选幂等键。
@@ -783,12 +774,8 @@ class PgBudgetService:
                     self._settled_keys.add(key)
                     return settled
                 if outcome == SettleOutcome.REJECTED:
-                    raise DomainError(
-                        ErrorCode.QUOTA_EXCEEDED, "实际费用超出预留或账本不匹配"
-                    )
-                self._repo.update_reservation_status(
-                    receipt.reservation_id, "settled", conn=conn
-                )
+                    raise DomainError(ErrorCode.QUOTA_EXCEEDED, "实际费用超出预留或账本不匹配")
+                self._repo.update_reservation_status(receipt.reservation_id, "settled", conn=conn)
             # 事务已提交，再更新缓存（重启后仍为终态）。
             self._reservations[reservation.reservation_id] = reservation.model_copy(
                 update={"status": ReservationStatus.SETTLED}

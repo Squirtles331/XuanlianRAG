@@ -13,6 +13,7 @@ StandardGovernancePort / ModelGateway 真实协同，覆盖：
 映射：M02-FUNC→test_m02_pg_success_settle_idempotent_and_audit_chain；
 M02-EDGE→其余用例；合并协同（M01 外发门禁 + M02 账本）→全部用例。
 """
+
 from decimal import Decimal
 from uuid import uuid4
 
@@ -78,10 +79,7 @@ def test_m02_pg_success_settle_idempotent_and_audit_chain() -> None:
     assert balance.available_minor == 999_960
     assert balance.reserved_minor == 0
     assert balance.spent_minor == 40
-    assert (
-        balance.available_minor + balance.reserved_minor + balance.spent_minor
-        == 1_000_000
-    )
+    assert balance.available_minor + balance.reserved_minor + balance.spent_minor == 1_000_000
     assert receipt_count(stack) == 1
     # M02 仓储层幂等：同 provider id + request_id 组成的治理幂等键重复结算不重复扣款。
     key = f"cmpl-ds0026-ok:{request.request_id}"
@@ -101,9 +99,7 @@ def test_m02_pg_success_settle_idempotent_and_audit_chain() -> None:
     # M01/M03 审计链：放行外发、放行结算均落审计。
     actions = {event.action for event in stack.audit.events()}
     assert {"egress.evaluate", "egress.authorize", "model_gateway.invoke"} <= actions
-    allowed = [
-        e for e in stack.audit.events() if e.action == "model_gateway.invoke"
-    ]
+    allowed = [e for e in stack.audit.events() if e.action == "model_gateway.invoke"]
     assert allowed and allowed[-1].allowed is True
 
 
@@ -112,9 +108,7 @@ def test_m02_pg_failure_release_restores_ledger() -> None:
 
     独立断言：失败后权威预留 released、available 恢复、无 usage_receipt。
     """
-    stack = build_pg_stack(
-        lambda req: httpx.Response(500, json={"error": "boom"}), max_retries=1
-    )
+    stack = build_pg_stack(lambda req: httpx.Response(500, json={"error": "boom"}), max_retries=1)
     with pytest.raises(DomainError) as exc:
         stack.gateway.invoke(make_request(stack))
     assert exc.value.code == ErrorCode.PROVIDER_UNAVAILABLE
@@ -128,8 +122,7 @@ def test_m02_pg_failure_release_restores_ledger() -> None:
     assert balance.spent_minor == 0
     assert receipt_count(stack) == 0
     assert any(
-        e.action == "model_gateway.invoke" and e.allowed is False
-        for e in stack.audit.events()
+        e.action == "model_gateway.invoke" and e.allowed is False for e in stack.audit.events()
     )
 
 
@@ -196,9 +189,7 @@ def test_m02_pg_parent_child_carve_through_request_reservation_id() -> None:
     before = stack.repo.balance(stack.tenant_id, stack.root_run_id)
     assert before.available_minor == 967_232
     assert before.reserved_minor == 32_768
-    response = stack.gateway.invoke(
-        make_request(stack, reservation_id=parent.reservation_id)
-    )
+    response = stack.gateway.invoke(make_request(stack, reservation_id=parent.reservation_id))
     assert response.content == "M02 合并树复验答复"
     assert len(stack.calls) == 1
     rows = reservation_rows(stack)
@@ -218,9 +209,7 @@ def test_m02_pg_parent_child_carve_through_request_reservation_id() -> None:
     assert after.available_minor == 999_960
     assert after.reserved_minor == 0
     assert after.spent_minor == 40
-    assert (
-        after.available_minor + after.reserved_minor + after.spent_minor == 1_000_000
-    )
+    assert after.available_minor + after.reserved_minor + after.spent_minor == 1_000_000
 
 
 def test_m03_rate_limit_via_governance_port_releases_reservation_balance() -> None:
@@ -228,9 +217,7 @@ def test_m03_rate_limit_via_governance_port_releases_reservation_balance() -> No
 
     独立断言：第二次调用零新增传输，新增的预留被释放且账本回到首次结算后。
     """
-    stack = build_pg_stack(
-        _ok_handler, rate_limit_per_minute=1, max_retries=0
-    )
+    stack = build_pg_stack(_ok_handler, rate_limit_per_minute=1, max_retries=0)
     first = stack.gateway.invoke(make_request(stack))
     assert first.content == "M02 合并树复验答复"
     assert len(stack.calls) == 1

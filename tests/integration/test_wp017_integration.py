@@ -12,6 +12,7 @@
 每个用例使用独立 uuid4（tenant/root_run）隔离，不共享、不清理他人数据；
 不依赖真实外网/provider 凭证，未使用 MockTransport 代替协议栈。
 """
+
 import json
 import os
 import threading
@@ -170,8 +171,7 @@ def _respond(mode: str, body: dict, call_no: int, tokens: int) -> tuple[int, dic
     return 200, {
         "model": model,
         "results": [
-            {"index": index, "score": score}
-            for index, score in zip(indices, scores, strict=True)
+            {"index": index, "score": score} for index, score in zip(indices, scores, strict=True)
         ],
         "usage": {"total_tokens": tokens},
     }
@@ -262,9 +262,7 @@ def _build(
     engine = _engine()
     repo = BudgetLedgerRepository(engine)
     tenant, principal, root = uuid4(), uuid4(), uuid4()
-    assert repo.create_root(
-        tenant, root, Money(amount=Decimal("1"), currency="CNY")
-    )
+    assert repo.create_root(tenant, root, Money(amount=Decimal("1"), currency="CNY"))
     guard = OutboundGuard(allow_insecure_loopback=True)
     registry = EndpointRegistry(guard=guard)
     catalog = ProviderCatalog(registry=registry)
@@ -288,9 +286,7 @@ def _build(
             ),
         )
         registry.register(
-            ProviderEndpoint(
-                ref=f"ep:{key}", base_url=profile.api_endpoint, region="cn-east"
-            )
+            ProviderEndpoint(ref=f"ep:{key}", base_url=profile.api_endpoint, region="cn-east")
         )
     prices = PriceRegistry(FrozenClock(NOW))
     if register_price:
@@ -337,9 +333,7 @@ def _build(
         now_fn=lambda: NOW,
     ).build()
     adapter = HttpxProviderAdapter(
-        SecretProvider(
-            lambda ref: "sk-local-wp017" if str(ref).startswith("sec:") else None
-        ),
+        SecretProvider(lambda ref: "sk-local-wp017" if str(ref).startswith("sec:") else None),
         transport=httpx.HTTPTransport(),
         max_retries=max_retries,
         backoff_seconds=0.0,
@@ -394,28 +388,36 @@ def _request(stack: _Stack, profile: ModelProfile, payload: dict) -> ModelReques
 def _reservation_rows(stack: _Stack) -> list[dict]:
     """回查本用例根任务的权威 budget_reservation 行（按创建顺序）。"""
     with stack.engine.connect() as conn:
-        rows = conn.execute(
-            sa.text(
-                "SELECT id, status, reserved_minor, price_revision,"
-                " worst_case_tokens, parent_reservation_id"
-                " FROM budget_reservation WHERE tenant_id = :t AND root_run_id = :r"
-                " ORDER BY created_at, id"
-            ),
-            {"t": stack.tenant, "r": stack.root_run},
-        ).mappings().all()
+        rows = (
+            conn.execute(
+                sa.text(
+                    "SELECT id, status, reserved_minor, price_revision,"
+                    " worst_case_tokens, parent_reservation_id"
+                    " FROM budget_reservation WHERE tenant_id = :t AND root_run_id = :r"
+                    " ORDER BY created_at, id"
+                ),
+                {"t": stack.tenant, "r": stack.root_run},
+            )
+            .mappings()
+            .all()
+        )
     return [dict(row) for row in rows]
 
 
 def _receipt_rows(stack: _Stack) -> list[dict]:
     """回查本租户 usage_receipt 权威行（金额/币种/状态/幂等键）。"""
     with stack.engine.connect() as conn:
-        rows = conn.execute(
-            sa.text(
-                "SELECT id, ledger_id, actual_minor, currency, status, idempotency_key"
-                " FROM usage_receipt WHERE tenant_id = :t ORDER BY created_at, id"
-            ),
-            {"t": stack.tenant},
-        ).mappings().all()
+        rows = (
+            conn.execute(
+                sa.text(
+                    "SELECT id, ledger_id, actual_minor, currency, status, idempotency_key"
+                    " FROM usage_receipt WHERE tenant_id = :t ORDER BY created_at, id"
+                ),
+                {"t": stack.tenant},
+            )
+            .mappings()
+            .all()
+        )
     return [dict(row) for row in rows]
 
 
@@ -439,9 +441,7 @@ def test_embedding_real_http_pg_reserve_settle_receipt_meta_and_cost() -> None:
     try:
         profile = _embedding_profile(base_url)
         stack = _build([profile])
-        response = stack.gateway.invoke(
-            _request(stack, profile, {"input": ["甲", "乙", "丙"]})
-        )
+        response = stack.gateway.invoke(_request(stack, profile, {"input": ["甲", "乙", "丙"]}))
         # 向量按 index 恢复原始顺序（服务端倒序返回）。
         assert response.vectors == [
             [1.0, 1.0, 1.0, 1.0],
@@ -526,24 +526,26 @@ def test_embedding_retry_attempt_persisted_with_migration_0005() -> None:
         assert len(reservations) == 1 and reservations[0]["status"] == "settled"
         # 0005：budget_attempt 明细 + usage_reconciliation（abandoned/repair_key）。
         with stack.engine.connect() as conn:
-            joined = conn.execute(
-                sa.text(
-                    "SELECT a.ordinal, a.outcome, r.status AS recon_status,"
-                    " r.repair_key, r.tenant_id AS recon_tenant"
-                    " FROM budget_attempt a JOIN usage_reconciliation r"
-                    " ON r.id = a.reconciliation_id"
-                    " WHERE a.tenant_id = :t ORDER BY a.ordinal"
-                ),
-                {"t": stack.tenant},
-            ).mappings().all()
+            joined = (
+                conn.execute(
+                    sa.text(
+                        "SELECT a.ordinal, a.outcome, r.status AS recon_status,"
+                        " r.repair_key, r.tenant_id AS recon_tenant"
+                        " FROM budget_attempt a JOIN usage_reconciliation r"
+                        " ON r.id = a.reconciliation_id"
+                        " WHERE a.tenant_id = :t ORDER BY a.ordinal"
+                    ),
+                    {"t": stack.tenant},
+                )
+                .mappings()
+                .all()
+            )
         rows = [dict(row) for row in joined]
         assert len(rows) == 1
         assert rows[0]["ordinal"] == 1 and rows[0]["outcome"] == "server_error"
         assert rows[0]["recon_status"] == "abandoned"
         assert rows[0]["recon_tenant"] == stack.tenant
-        assert rows[0]["repair_key"] == (
-            f"attempt:{reservations[0]['id']}:1"
-        )
+        assert rows[0]["repair_key"] == (f"attempt:{reservations[0]['id']}:1")
         receipts = _receipt_rows(stack)
         assert len(receipts) == 1 and receipts[0]["actual_minor"] == 20
         assert _balance(stack) == {"available": 999_980, "reserved": 0, "spent": 20}
@@ -569,8 +571,7 @@ def test_embedding_dimension_error_and_provider_failure_release_in_pg() -> None:
         assert _receipt_rows(stack) == []
         assert _balance(stack) == {"available": 1_000_000, "reserved": 0, "spent": 0}
         assert any(
-            e.action == "model_gateway.invoke" and e.allowed is False
-            for e in stack.audit.events()
+            e.action == "model_gateway.invoke" and e.allowed is False for e in stack.audit.events()
         )
     finally:
         server.shutdown()
@@ -665,9 +666,7 @@ def test_rerank_invalid_index_releases_and_required_failure_blocks_in_pg() -> No
         profile = _rerank_profile(base_url)
         stack = _build([profile])
         with pytest.raises(DomainError) as exc:
-            stack.gateway.invoke(
-                _request(stack, profile, {"query": "q", "documents": ["a", "b"]})
-            )
+            stack.gateway.invoke(_request(stack, profile, {"query": "q", "documents": ["a", "b"]}))
         assert exc.value.code == ErrorCode.MODEL_SCHEMA_INVALID
         assert _reservation_rows(stack)[0]["status"] == "released"
         assert _receipt_rows(stack) == []
@@ -710,9 +709,7 @@ def test_rerank_invalid_index_releases_and_required_failure_blocks_in_pg() -> No
             (1, 0.2, "rrf"),
         ]
         assert _reservation_rows(stack3)[0]["status"] == "released"
-        degraded = [
-            e for e in stack3.audit.events() if e.action == "model_gateway.rerank_degraded"
-        ]
+        degraded = [e for e in stack3.audit.events() if e.action == "model_gateway.rerank_degraded"]
         assert len(degraded) == 1 and degraded[0].details["source"] == "rrf"
     finally:
         server2.shutdown()
@@ -755,13 +752,9 @@ def test_embedding_cross_space_excluded_and_same_space_fallback_settled_in_pg() 
     try:
         primary = _embedding_profile(base_url, model="embed-a", priority=0)
         same = _embedding_profile(base_url, model="embed-b", priority=1)
-        cross = _embedding_profile(
-            base_url, model="embed-c", priority=2, space="space-other"
-        )
+        cross = _embedding_profile(base_url, model="embed-c", priority=2, space="space-other")
         stack = _build([primary, same, cross], max_retries=0)
-        response = stack.gateway.invoke(
-            _request(stack, primary, {"input": ["x"]})
-        )
+        response = stack.gateway.invoke(_request(stack, primary, {"input": ["x"]}))
         models = [item["body"]["model"] for item in calls]
         assert models == ["embed-a", "embed-b"]
         assert "embed-c" not in models
@@ -773,9 +766,7 @@ def test_embedding_cross_space_excluded_and_same_space_fallback_settled_in_pg() 
         receipts = _receipt_rows(stack)
         assert len(receipts) == 1 and receipts[0]["actual_minor"] == 20
         assert _balance(stack) == {"available": 999_980, "reserved": 0, "spent": 20}
-        fallback = [
-            e for e in stack.audit.events() if e.action == "model_gateway.fallback"
-        ]
+        fallback = [e for e in stack.audit.events() if e.action == "model_gateway.fallback"]
         assert fallback and fallback[0].details["vector_space"]["space"] == "space-wp017"
     finally:
         server.shutdown()
@@ -804,8 +795,7 @@ def test_price_unknown_zero_http_zero_reservation_in_pg() -> None:
             "spent": 0,
         }
         assert any(
-            e.action == "model_gateway.invoke" and e.allowed is False
-            for e in stack.audit.events()
+            e.action == "model_gateway.invoke" and e.allowed is False for e in stack.audit.events()
         )
     finally:
         server.shutdown()

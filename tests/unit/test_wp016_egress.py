@@ -8,6 +8,7 @@
 - 出口代理白名单缺省拒绝，显式批准才放行；
 - EndpointRegistry 登记即硬校验（非法端点登记被拒）。
 """
+
 import pytest
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode

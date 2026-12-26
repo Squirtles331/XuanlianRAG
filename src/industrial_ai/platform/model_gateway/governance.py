@@ -11,6 +11,7 @@ M03-R01 规定网关依赖 M01/M02「不是直接 import，端口注入」。本
 本模块只 import M01/M02 的契约值对象（resources.contracts/security 契约），
 不 import 其实现模块；M01/M02 对象一律以注入参数传入（鸭子类型）。
 """
+
 from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -89,9 +90,7 @@ class StandardGovernancePort:
             record_attempt=self._record_attempt,
         )
 
-    def _quota_acquire_wrap(
-        self, tenant_id: UUID, profile: ModelProfile
-    ) -> None:
+    def _quota_acquire_wrap(self, tenant_id: UUID, profile: ModelProfile) -> None:
         """配额占用（先按画像注册配额，再占用；未注册拒绝——fail-closed）。
 
         参数:
@@ -104,9 +103,7 @@ class StandardGovernancePort:
         self._limiter.configure(tenant_id, profile)
         self._limiter.acquire(tenant_id, profile)
 
-    def _quota_release_wrap(
-        self, tenant_id: UUID, profile: ModelProfile
-    ) -> None:
+    def _quota_release_wrap(self, tenant_id: UUID, profile: ModelProfile) -> None:
         """配额释放（与占用严格对称）。
 
         参数:
@@ -138,9 +135,7 @@ class StandardGovernancePort:
         # 区域批准（F3 整改）：白名单缺省（None）即拒绝一切外发，不再跳过
         # 校验；未知区域（None）同样拒绝（fail-closed）。
         region = (
-            resolved.provider.region
-            if resolved.provider is not None
-            else resolved.endpoint.region
+            resolved.provider.region if resolved.provider is not None else resolved.endpoint.region
         )
         if self._regions is None:
             raise DomainError(
@@ -196,9 +191,7 @@ class StandardGovernancePort:
         # 不用「当前最新版本」悄悄替换画像价格引用。
         self._prices.revision(profile.profile_id, profile.price_revision)
 
-    def _cost_for(
-        self, profile: ModelProfile, input_tokens: int, output_tokens: int
-    ) -> Money:
+    def _cost_for(self, profile: ModelProfile, input_tokens: int, output_tokens: int) -> Money:
         """按画像 price_revision 计算费用（Decimal + 价格版本币种，禁 float）。
 
         参数:
@@ -269,9 +262,7 @@ class StandardGovernancePort:
         """
         # 与网关响应的成本口径一致：按画像声明的 price_revision 精确结算，
         # 避免 registry 追加新版本后把旧画像的用量按新价格计费。
-        cost = self._cost_for(
-            profile, response.input_tokens, response.output_tokens
-        )
+        cost = self._cost_for(profile, response.input_tokens, response.output_tokens)
         receipt = UsageReceipt(
             tenant_id=request.tenant_id,
             reservation_id=reservation.reservation_id,
@@ -282,12 +273,8 @@ class StandardGovernancePort:
             created_at=self._now(),
         )
         # 幂等键：provider 请求 ID（无则内部稳定 ID）+ 请求 ID，重复响应不重复计费。
-        provider_key = response.provider_request_id or (
-            "internal:" + str(response.response_id)
-        )
-        return self._budget.settle(
-            receipt, idempotency_key=f"{provider_key}:{request.request_id}"
-        )
+        provider_key = response.provider_request_id or ("internal:" + str(response.response_id))
+        return self._budget.settle(receipt, idempotency_key=f"{provider_key}:{request.request_id}")
 
     def _release(self, request: ModelRequest, profile: ModelProfile, reservation: Any) -> None:
         """M02 失败释放未用预留（仅 RESERVED 可释放，终态由 M02 拒绝）。

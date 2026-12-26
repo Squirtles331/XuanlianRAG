@@ -8,6 +8,7 @@ price_revision 精确口径、chat/结构化输出回归。
 
 离线（MockTransport 边界，无外网、无真实 provider）；不代表 MODEL 轨。
 """
+
 import json
 import sys
 from datetime import UTC, datetime
@@ -380,9 +381,7 @@ def test_m03_func_gateway_rerank_response_contract_fields() -> None:
     )
     stack = _build_offline_stack([profile], lambda request: _json_reply(200, body))
     response = stack.gateway.invoke(
-        stack.request(
-            profile, {"query": "q", "documents": ["d0", "d1"], "top_n": 2}
-        )
+        stack.request(profile, {"query": "q", "documents": ["d0", "d1"], "top_n": 2})
     )
 
     assert isinstance(response, CapabilityModelResponse)
@@ -411,9 +410,7 @@ def test_m03_func_embedding_meta_incomplete_rejected_pre_send() -> None:
     with pytest.raises(DomainError) as excinfo:
         stack.gateway.invoke(request)
 
-    _expected_error(
-        excinfo.value, ErrorCode.EMBED_SPACE_MISMATCH, request, retryable=False
-    )
+    _expected_error(excinfo.value, ErrorCode.EMBED_SPACE_MISMATCH, request, retryable=False)
     assert any(d.type == "embedding_meta_incomplete" for d in excinfo.value.details)
     assert stack.requests == []
     assert stack.rec.reservations == []
@@ -429,9 +426,7 @@ def test_m03_func_chat_and_json_schema_unchanged_through_gateway() -> None:
     profile = _make_chat_profile(model="chat-a")
     body = {
         "model": "chat-a",
-        "choices": [
-            {"message": {"content": '{"answer": "ok"}'}, "finish_reason": "stop"}
-        ],
+        "choices": [{"message": {"content": '{"answer": "ok"}'}, "finish_reason": "stop"}],
         "usage": {"prompt_tokens": 3, "completion_tokens": 2},
     }
     stack = _build_offline_stack([profile], lambda request: _json_reply(200, body))
@@ -489,9 +484,7 @@ def test_m03_func_chat_json_schema_violation_is_diagnostic_failure() -> None:
     with pytest.raises(DomainError) as excinfo:
         stack.gateway.invoke(request)
 
-    _expected_error(
-        excinfo.value, ErrorCode.MODEL_SCHEMA_INVALID, request, retryable=False
-    )
+    _expected_error(excinfo.value, ErrorCode.MODEL_SCHEMA_INVALID, request, retryable=False)
     assert len(stack.rec.reservations) == 1
     assert len(stack.rec.releases) == 1
     assert stack.rec.settles == []
@@ -576,9 +569,7 @@ def test_m03_func_httpx_adapter_uses_protocol_specific_path_for_both_kinds() -> 
         ),
     )
     rerank_stack.gateway.invoke(
-        rerank_stack.request(
-            rerank_profile, {"query": "q", "documents": ["d0"], "top_n": 1}
-        )
+        rerank_stack.request(rerank_profile, {"query": "q", "documents": ["d0"], "top_n": 1})
     )
     assert rerank_stack.requests[0].url.path == "/v1/rerank"
     assert json.loads(rerank_stack.requests[0].content)["model"] == rerank_profile.model

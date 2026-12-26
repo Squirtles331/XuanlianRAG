@@ -10,6 +10,7 @@
 - 速率/并发配额扣减一致（限流拒绝发生在调用前）；
 - 回退/拒绝审计 append-only 可追溯。
 """
+
 import threading
 from uuid import uuid4
 
@@ -41,10 +42,14 @@ def _chat_request(profile_id, **overrides):
     参数: profile_id: 画像 ID。overrides: 覆盖字段。
     """
     base = dict(
-        tenant_id=TENANT, principal_id=PRINCIPAL, profile_id=profile_id,
-        agent_ref=TEST_AGENT, kind=ModelKind.CHAT,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
+        profile_id=profile_id,
+        agent_ref=TEST_AGENT,
+        kind=ModelKind.CHAT,
         payload={"messages": [{"role": "user", "content": "诊断帮助"}]},
-        data_level=DataLevel.D2_INTERNAL, purpose="qa",
+        data_level=DataLevel.D2_INTERNAL,
+        purpose="qa",
     )
     base.update(overrides)
     return ModelRequest(**base)
@@ -82,8 +87,7 @@ def test_egress_denied_no_http_call() -> None:
         gateway.invoke(_chat_request(profile.profile_id))
     assert exc.value.code == ErrorCode.EGRESS_DENIED
     assert calls["n"] == 0
-    assert any(e.action == "model_gateway.invoke" and not e.allowed
-               for e in audit.events())
+    assert any(e.action == "model_gateway.invoke" and not e.allowed for e in audit.events())
 
 
 def test_data_level_above_profile_ceiling_denied() -> None:
@@ -99,8 +103,11 @@ def test_data_level_above_profile_ceiling_denied() -> None:
         return httpx.Response(200, json=_ok_response())
 
     gateway, _, _, _, _ = build_rich_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     with pytest.raises(DomainError) as exc:
         gateway.invoke(_chat_request(profile.profile_id))
@@ -123,8 +130,11 @@ def test_purpose_not_approved_by_provider_denied() -> None:
         return httpx.Response(200, json=_ok_response())
 
     gateway, _, _, _, _ = build_rich_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     with pytest.raises(DomainError) as exc:
         gateway.invoke(_chat_request(profile.profile_id))
@@ -145,8 +155,11 @@ def test_region_not_approved_denied() -> None:
         return httpx.Response(200, json=_ok_response())
 
     gateway, _, _, _, _ = build_rich_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
         region_allowlist={"cn-north"},
     )
     with pytest.raises(DomainError) as exc:
@@ -168,8 +181,11 @@ def test_missing_principal_denied() -> None:
         return httpx.Response(200, json=_ok_response())
 
     gateway, _, _, _, _ = build_rich_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     with pytest.raises(DomainError) as exc:
         gateway.invoke(_chat_request(profile.profile_id, principal_id=None))
@@ -190,13 +206,16 @@ def test_disabled_provider_denied() -> None:
         return httpx.Response(200, json=_ok_response())
 
     gateway, _, _, _, _ = build_rich_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     # 直接停用目录中的提供商画像（构造路径一致）。
-    gateway._catalog._providers["openai"] = gateway._catalog._providers[
-        "openai"
-    ].model_copy(update={"enabled": False})
+    gateway._catalog._providers["openai"] = gateway._catalog._providers["openai"].model_copy(
+        update={"enabled": False}
+    )
     with pytest.raises(DomainError) as exc:
         gateway.invoke(_chat_request(profile.profile_id))
     assert exc.value.code == ErrorCode.PROVIDER_UNAVAILABLE
@@ -216,8 +235,11 @@ def test_price_unknown_fail_closed() -> None:
         return httpx.Response(200, json=_ok_response())
 
     gateway, _, _, _, _ = build_rich_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     # 移除价格注册：预算前置校验必须失败（价格未知禁止付费调用）。
     gateway._prices._prices.clear()
@@ -240,19 +262,23 @@ def test_child_exceeds_parent_reservation_denied() -> None:
         return httpx.Response(200, json=_ok_response())
 
     gateway, budget, _, _, _ = build_rich_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     # 极小父预留（不足最坏费用），子调用划拨必须被拒绝。
     parent = budget.reserve(
-        tenant_id=TENANT, root_run_id=uuid4(),
+        tenant_id=TENANT,
+        root_run_id=uuid4(),
         model_profile_id=profile.profile_id,
-        worst_input_tokens=1, worst_output_tokens=1, call_count=1,
+        worst_input_tokens=1,
+        worst_output_tokens=1,
+        call_count=1,
     )
     with pytest.raises(DomainError) as exc:
-        gateway.invoke(
-            _chat_request(profile.profile_id, reservation_id=parent.reservation_id)
-        )
+        gateway.invoke(_chat_request(profile.profile_id, reservation_id=parent.reservation_id))
     assert exc.value.code == ErrorCode.QUOTA_EXCEEDED
     assert calls["n"] == 0
 
@@ -268,8 +294,11 @@ def test_success_settles_actual_usage_idempotent() -> None:
         return httpx.Response(200, json=_ok_response())
 
     gateway, budget, audit, _, _ = build_rich_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     response = gateway.invoke(_chat_request(profile.profile_id))
     assert response.input_tokens == 100 and response.output_tokens == 50
@@ -280,8 +309,7 @@ def test_success_settles_actual_usage_idempotent() -> None:
     again = budget.settle(receipt, idempotency_key=key)
     assert again.receipt_id == receipt.receipt_id
     assert len(budget._receipts) == 1
-    assert any(e.action == "model_gateway.invoke" and e.allowed
-               for e in audit.events())
+    assert any(e.action == "model_gateway.invoke" and e.allowed for e in audit.events())
 
 
 def test_failure_releases_reservation() -> None:
@@ -295,8 +323,11 @@ def test_failure_releases_reservation() -> None:
         return httpx.Response(500, json={"error": "boom"})
 
     gateway, budget, _, _, _ = build_rich_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     with pytest.raises(DomainError) as exc:
         gateway.invoke(_chat_request(profile.profile_id))
@@ -317,13 +348,14 @@ def test_cancel_unknown_cost_pending() -> None:
         return httpx.Response(200, json=_ok_response())
 
     gateway, budget, _, _, _ = build_rich_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     with pytest.raises(DomainError) as exc:
-        gateway.invoke(
-            _chat_request(profile.profile_id), should_cancel=lambda: True
-        )
+        gateway.invoke(_chat_request(profile.profile_id), should_cancel=lambda: True)
     assert exc.value.code == ErrorCode.EFFECT_UNKNOWN
     assert calls["n"] == 0
     assert reservation_states(budget) == [ReservationStatus.PENDING.value]
@@ -342,8 +374,11 @@ def test_rate_limit_rejects_before_call() -> None:
         return httpx.Response(200, json=_ok_response())
 
     gateway, _, _, _, _ = build_rich_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     first = gateway.invoke(_chat_request(profile.profile_id))
     assert first.content == "答复"
@@ -383,8 +418,12 @@ def test_secret_missing_rich_stack_fail_closed() -> None:
         return httpx.Response(200, json=_ok_response())
 
     gateway, budget, _, _, _ = build_rich_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL, secret=None,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
+        secret=None,
     )
     with pytest.raises(DomainError) as exc:
         gateway.invoke(_chat_request(profile.profile_id))
@@ -453,16 +492,18 @@ def test_region_allowlist_default_denies_egress() -> None:
     catalog.register(
         "openai",
         ProviderProfile(
-            provider_id=uuid4(), revision=1,
-            allowed_endpoint_ref="ep:openai", secret_ref="sec:openai",
-            region="cn-east", approved_purposes=("qa",),
+            provider_id=uuid4(),
+            revision=1,
+            allowed_endpoint_ref="ep:openai",
+            secret_ref="sec:openai",
+            region="cn-east",
+            approved_purposes=("qa",),
             data_classes=(DataLevel.D1_PUBLIC, DataLevel.D2_INTERNAL),
             enabled=True,
         ),
     )
     registry.register(
-        ProviderEndpoint(ref="ep:openai", base_url="https://llm.test/v1",
-                         region="cn-east")
+        ProviderEndpoint(ref="ep:openai", base_url="https://llm.test/v1", region="cn-east")
     )
     builder = StandardGovernancePort(
         egress_policy=object(),  # 区域校验先于 M01 判定，不会触达
@@ -533,13 +574,14 @@ def test_intermediate_retry_attempts_audited() -> None:
         return httpx.Response(200, json=_ok_response())
 
     gateway, _, audit, _, _ = build_rich_stack(
-        [profile], [make_grant(TENANT, PRINCIPAL)], handler,
-        tenant_id=TENANT, principal_id=PRINCIPAL,
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        handler,
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
     )
     gateway.invoke(_chat_request(profile.profile_id))
-    attempts = [
-        e for e in audit.events() if e.action == "model_gateway.attempt"
-    ]
+    attempts = [e for e in audit.events() if e.action == "model_gateway.attempt"]
     assert len(attempts) == 2
     assert all(e.details and e.details.get("attempt_no") in (1, 2) for e in attempts)
     assert any(e.details.get("reason") == "server_error" for e in attempts)

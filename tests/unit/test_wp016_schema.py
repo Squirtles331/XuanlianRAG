@@ -7,6 +7,7 @@
 - 违规描述只含「路径+规则名」不含实例值（无原文泄露）；
 - 未知 type/非法 pattern 显式失败（schema 本身非法可诊断）。
 """
+
 import pytest
 
 from industrial_ai.platform.model_gateway import (
@@ -29,9 +30,11 @@ def test_object_required_and_types_pass() -> None:
             "diagnosis": {"type": "string"},
             "parts": {
                 "type": "array",
-                "items": {"type": "object",
-                          "required": ["name"],
-                          "properties": {"name": {"type": "string"}}},
+                "items": {
+                    "type": "object",
+                    "required": ["name"],
+                    "properties": {"name": {"type": "string"}},
+                },
             },
         },
     }

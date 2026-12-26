@@ -10,6 +10,7 @@
 Case ↔ 测试映射：本文件全部属 TC-016-NEG（反例与故障诊断）。
 全部注入固定时钟 + 注入 sleep/jitter，不依赖真实墙钟/睡眠。
 """
+
 from uuid import uuid4
 
 import httpx
@@ -29,8 +30,14 @@ pytestmark = pytest.mark.unit
 TEST_KEY = "sk-verify-secret"
 
 
-def _adapter(handler, *, max_retries=3, retry_time_budget_seconds=120.0,
-             max_retry_after_seconds=30.0, backoff_seconds=0.2):
+def _adapter(
+    handler,
+    *,
+    max_retries=3,
+    retry_time_budget_seconds=120.0,
+    max_retry_after_seconds=30.0,
+    backoff_seconds=0.2,
+):
     """构造固定时钟适配器（注入 sleep/jitter 收集器，确定性退避）。
 
     参数:
@@ -172,6 +179,7 @@ def test_network_error_retried_then_fails() -> None:
 
     独立断言：TransportError 触发重试，最终带 disconnect 明细。
     """
+
     def handler(request: httpx.Request) -> httpx.Response:
         raise httpx.TransportError("connection reset")
 
@@ -187,6 +195,7 @@ def test_timeout_diagnosable() -> None:
 
     独立断言：超时错误可诊断且可重试（预算内）。
     """
+
     def handler(request: httpx.Request) -> httpx.Response:
         raise httpx.TimeoutException("read timed out")
 
@@ -226,7 +235,8 @@ def test_secret_only_in_authorization_header() -> None:
 
     adapter, profile, resolved, _, _ = _adapter(handler)
     adapter.execute(
-        profile, resolved,
+        profile,
+        resolved,
         {"model": "m", "messages": [{"role": "user", "content": "x"}]},
         correlation_id=uuid4(),
     )

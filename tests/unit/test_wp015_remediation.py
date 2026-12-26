@@ -5,6 +5,7 @@
 以及跨租户划拨被拒后父预留不被缩减。本文件为 A13 新增，不修改 A16 的
 4 个测试/证据文件；全部离线运行（禁公网），固定时钟显式注入。
 """
+
 from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import uuid4
@@ -34,8 +35,11 @@ def _registry(clock: FrozenClock | None = None) -> tuple[PriceRegistry, object]:
     registry = PriceRegistry(clock)
     registry.register(
         PriceRevision(
-            revision=1, model_profile_id=profile, currency="CNY",
-            input_per_1k=Decimal("0.002"), output_per_1k=Decimal("0.004"),
+            revision=1,
+            model_profile_id=profile,
+            currency="CNY",
+            input_per_1k=Decimal("0.002"),
+            output_per_1k=Decimal("0.004"),
             effective_at=_NOW,
         )
     )
@@ -43,13 +47,19 @@ def _registry(clock: FrozenClock | None = None) -> tuple[PriceRegistry, object]:
 
 
 def _policy(
-    tenant, level, budget: str, **scope,
+    tenant,
+    level,
+    budget: str,
+    **scope,
 ) -> QuotaPolicy:
     """构造一条指定层级/预算的配额策略（缺省限流/并发宽松）。"""
     return QuotaPolicy(
-        tenant_id=tenant, level=level,
+        tenant_id=tenant,
+        level=level,
         max_root_budget=Money(amount=Decimal(budget), currency="CNY"),
-        max_calls_per_minute=1000, max_concurrency=100, price_revision=1,
+        max_calls_per_minute=1000,
+        max_concurrency=100,
+        price_revision=1,
         **scope,
     )
 
@@ -64,8 +74,9 @@ def test_defect004_cross_tenant_child_carve_rejected_code() -> None:
     parent_tenant, child_tenant = uuid4(), uuid4()
     parent = service.reserve(parent_tenant, uuid4(), profile, 1_000, 0)  # 0.002
     with pytest.raises(DomainError) as exc:
-        service.reserve(child_tenant, uuid4(), profile, 400, 0,
-                        parent_reservation_id=parent.reservation_id)
+        service.reserve(
+            child_tenant, uuid4(), profile, 400, 0, parent_reservation_id=parent.reservation_id
+        )
     assert exc.value.code == ErrorCode.QUOTA_EXCEEDED
     # 父预留金额必须保持不变（划拨被拒，未缩减）。
     assert service.get(parent.reservation_id).reserved.amount == Decimal("0.002")
@@ -95,12 +106,8 @@ def test_defect005_precise_project_scope_resolution() -> None:
     tenant, project_a, project_b = uuid4(), uuid4(), uuid4()
     governor = QuotaGovernor(clock)
     governor.register(_policy(tenant, QuotaLevel.TENANT, "1.00"))
-    governor.register(
-        _policy(tenant, QuotaLevel.PROJECT, "0.010", project_id=project_a)
-    )
-    governor.register(
-        _policy(tenant, QuotaLevel.PROJECT, "0.030", project_id=project_b)
-    )
+    governor.register(_policy(tenant, QuotaLevel.PROJECT, "0.010", project_id=project_a))
+    governor.register(_policy(tenant, QuotaLevel.PROJECT, "0.030", project_id=project_b))
     # project_a → min(1.00, 0.010) = 0.010；project_b → min(1.00, 0.030) = 0.030。
     assert governor.root_budget(tenant, project_id=project_a).amount == Decimal("0.010")
     assert governor.root_budget(tenant, project_id=project_b).amount == Decimal("0.030")
@@ -117,13 +124,7 @@ def test_defect005_model_level_scope_filter() -> None:
     tenant, profile_a, profile_b = uuid4(), uuid4(), uuid4()
     governor = QuotaGovernor(clock)
     governor.register(_policy(tenant, QuotaLevel.TENANT, "1.00"))
-    governor.register(
-        _policy(tenant, QuotaLevel.MODEL, "0.005", model_profile_id=profile_a)
-    )
+    governor.register(_policy(tenant, QuotaLevel.MODEL, "0.005", model_profile_id=profile_a))
     # 模型 A 命中其 MODEL 层限额；模型 B 无 MODEL 层策略 → 仅租户层。
-    assert governor.root_budget(
-        tenant, model_profile_id=profile_a
-    ).amount == Decimal("0.005")
-    assert governor.root_budget(
-        tenant, model_profile_id=profile_b
-    ).amount == Decimal("1.00")
+    assert governor.root_budget(tenant, model_profile_id=profile_a).amount == Decimal("0.005")
+    assert governor.root_budget(tenant, model_profile_id=profile_b).amount == Decimal("1.00")

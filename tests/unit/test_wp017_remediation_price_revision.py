@@ -8,6 +8,7 @@
 本文件只覆盖 D-034-02 的域内单元回归；真实 PG 路径由 A16 原失败 integration
 用例（tests/integration/test_wp017_verify_integration.py，只读）验收。
 """
+
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
@@ -72,9 +73,7 @@ def test_inmemory_reserve_pins_profile_price_revision_when_multiple_effective() 
     100 输入 token × 0.002/千 = 0.0002 CNY（rev1）；按 rev2 会是 0.0004。
     """
     service = BudgetService(_registry())
-    reservation = service.reserve(
-        TENANT, ROOT_RUN, PROFILE, 100, 0, price_revision=1
-    )
+    reservation = service.reserve(TENANT, ROOT_RUN, PROFILE, 100, 0, price_revision=1)
     assert reservation.price_revision == 1
     assert reservation.reserved.amount == Decimal("0.0002")
     assert reservation.reserved.currency == "CNY"
@@ -104,9 +103,7 @@ def test_inmemory_reserve_unknown_or_expired_pinned_revision_fail_closed() -> No
 
     expired_service = BudgetService(_registry(expire_rev1=True))
     with pytest.raises(DomainError) as expired:
-        expired_service.reserve(
-            TENANT, ROOT_RUN, PROFILE, 100, 0, price_revision=1
-        )
+        expired_service.reserve(TENANT, ROOT_RUN, PROFILE, 100, 0, price_revision=1)
     assert expired.value.code == ErrorCode.PRICE_UNKNOWN
     assert expired_service._reservations == {}
 
