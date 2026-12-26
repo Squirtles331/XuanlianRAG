@@ -22,6 +22,7 @@ from uuid import UUID, uuid4
 import pytest
 import sqlalchemy as sa
 
+from industrial_ai.contracts.clock import FrozenClock
 from industrial_ai.contracts.errors import ErrorCode
 from industrial_ai.platform.releases import (
     ConfigFieldSpec,
@@ -60,6 +61,16 @@ def _engine() -> sa.Engine:
     except Exception as exc:
         pytest.fail(f"BLOCKED：真实 PostgreSQL 不可达（{type(exc).__name__}: {exc}）")
     return engine
+
+
+def _svc(engine: sa.Engine, tenant: UUID, **kwargs):
+    """构造绑定租户作用域与 FrozenClock(NOW) 的 PgReleaseService。
+
+    参数: engine/tenant 与可选 kwargs（如 redis_url）；返回租户作用域门面。
+    """
+    return PgReleaseService(
+        engine, clock=FrozenClock(NOW), tenant_id=tenant, **kwargs
+    )
 
 
 def _redis_client():
@@ -184,10 +195,11 @@ def test_pg_release_lifecycle_closure_and_revoke_persist_across_instances() -> N
     engine = _engine()
     tenant = uuid4()
     approver = uuid4()
-    service = PgReleaseService(engine)
+    service = _svc(engine, tenant)
 
     # --- ConfigRevision + schema 持久化 ---
     service.register_config_schema(
+        tenant,
         ConfigSchema(
             schema_id="agent-config",
             version="1",
@@ -208,18 +220,34 @@ def test_pg_release_lifecycle_closure_and_revoke_persist_across_instances() -> N
     validated = service.validate_config_revision(rev.revision_id, "agent-config", "1")
     approved_rev = service.approve_config_revision(validated.revision_id, approver, None, NOW)
     service.publish_config_revision(approved_rev.revision_id, now=NOW)
-    fresh = PgReleaseService(engine)
+    fresh = _svc(engine, tenant)
     active_rev = fresh.resolve_config(tenant, "agent-default")
     assert active_rev.revision_id == rev.revision_id
     assert active_rev.state == ReleaseState.PUBLISHED
     assert active_rev.schema_digest is not None
 
-    # --- 三层依赖：provider ← embed ← workflow ---
+    # --- 三层依赖：provider ← embed ← workflow（schema 按租户注册并强制绑定）---
+    service.register_config_schema(
+        tenant,
+        ConfigSchema(
+            schema_id="provider-api",
+            version="1",
+            fields={"service": ConfigFieldSpec(type="string", required=True)},
+        ),
+    )
+    service.register_config_schema(
+        tenant,
+        ConfigSchema(
+            schema_id="embed-api",
+            version="2",
+            fields={"model": ConfigFieldSpec(type="string", required=True)},
+        ),
+    )
     provider = _publish(
         service,
         _manifest(
             tenant, version="1.0.0", key="provider", kind="model",
-            config={"api": "provider"}, schema_ref="provider-api@1",
+            config={"service": "provider"}, schema_ref="provider-api@1",
             capabilities=("raw",),
         ),
         approver,
@@ -245,7 +273,7 @@ def test_pg_release_lifecycle_closure_and_revoke_persist_across_instances() -> N
         ),
         approver,
     )
-    fresh = PgReleaseService(engine)
+    fresh = _svc(engine, tenant)
     active = fresh.resolve_active(tenant, KIND, KEY)
     assert active.manifest_id == workflow.manifest_id
     assert {(p.resource_kind, p.resource_key, p.version) for p in active.pinned_closure} == {
@@ -286,7 +314,7 @@ def test_pg_release_lifecycle_closure_and_revoke_persist_across_instances() -> N
 
     # 撤销深层 provider：任一新实例/活跃解析立即 REVOKED（实时读 PG）。
     fresh.revoke(provider.manifest_id)
-    latest = PgReleaseService(engine)
+    latest = _svc(engine, tenant)
     with pytest.raises(ReleaseError) as exc:
         latest.resolve_active(tenant, KIND, KEY)
     assert exc.value.code == ErrorCode.REVOKED
@@ -302,7 +330,7 @@ def test_pg_release_lifecycle_closure_and_revoke_persist_across_instances() -> N
     # 撤销配置 revision → 新实例解析 REVOKED。
     fresh.revoke_config_revision(rev.revision_id)
     with pytest.raises(ReleaseError) as exc2:
-        PgReleaseService(engine).resolve_config(tenant, "agent-default")
+        _svc(engine, tenant).resolve_config(tenant, "agent-default")
     assert exc2.value.code == ErrorCode.REVOKED
     engine.dispose()
 
@@ -315,7 +343,7 @@ def test_pg_concurrent_publish_cas_only_one_wins() -> None:
     engine = _engine()
     tenant = uuid4()
     approver = uuid4()
-    setup = PgReleaseService(engine)
+    setup = _svc(engine, tenant)
     v1 = _publish(setup, _manifest(tenant, "1.0.0"), approver)
     v2 = _approved(setup, _manifest(tenant, "2.0.0"), approver)
     v3 = _approved(setup, _manifest(tenant, "3.0.0"), approver)
@@ -326,7 +354,7 @@ def test_pg_concurrent_publish_cas_only_one_wins() -> None:
     def attempt(manifest_id: UUID):
         local_engine = sa.create_engine(PG_URL, pool_pre_ping=True)
         try:
-            local = PgReleaseService(local_engine)
+            local = _svc(local_engine, tenant)
             barrier.wait(timeout=10)
             local.publish(manifest_id, expected_row_version=1, now=NOW)
             return ("ok", str(manifest_id))
@@ -344,7 +372,7 @@ def test_pg_concurrent_publish_cas_only_one_wins() -> None:
     assert error_codes == ["STALE_FENCE"]
 
     # 最终绑定只指向唯一胜者，row_version 仅自增一次（无覆盖）。
-    fresh = PgReleaseService(engine)
+    fresh = _svc(engine, tenant)
     final = fresh.get_active_binding(tenant, KIND, KEY)
     assert final is not None
     winner_ids = {
@@ -375,7 +403,7 @@ def test_pg_agent_binding_cas_conflict_and_rollout_completion_fence() -> None:
     engine = _engine()
     tenant = uuid4()
     approver = uuid4()
-    service = PgReleaseService(engine)
+    service = _svc(engine, tenant)
     v1 = _publish(service, _manifest(tenant, "1.0.0"), approver)
     v2 = _publish(service, _manifest(tenant, "2.0.0"), approver)
     v3 = _publish(service, _manifest(tenant, "3.0.0"), approver)
@@ -386,7 +414,7 @@ def test_pg_agent_binding_cas_conflict_and_rollout_completion_fence() -> None:
             tenant, "agent-a", KIND, KEY, v2.manifest_id, expected_row_version=99, now=NOW
         )
     assert exc.value.code == ErrorCode.STALE_FENCE
-    current = PgReleaseService(engine).get_agent_binding(tenant, "agent-a", KIND, KEY)
+    current = _svc(engine, tenant).get_agent_binding(tenant, "agent-a", KIND, KEY)
     assert current is not None and current.manifest_id == v1.manifest_id
     assert current.row_version == 1
 
@@ -400,16 +428,16 @@ def test_pg_agent_binding_cas_conflict_and_rollout_completion_fence() -> None:
             rollout.rollout_id, expected_row_version=999, now=NOW + timedelta(seconds=61)
         )
     assert exc2.value.code == ErrorCode.STALE_FENCE
-    current = PgReleaseService(engine).get_agent_binding(tenant, "agent-a", KIND, KEY)
+    current = _svc(engine, tenant).get_agent_binding(tenant, "agent-a", KIND, KEY)
     assert current is not None and current.manifest_id == v1.manifest_id
-    assert PgReleaseService(engine).get_rollout(rollout.rollout_id).state == RolloutState.OBSERVING
+    assert _svc(engine, tenant).get_rollout(rollout.rollout_id).state == RolloutState.OBSERVING
     done = service.complete_rollout(
         rollout.rollout_id,
         expected_row_version=rollout.row_version,
         now=NOW + timedelta(seconds=61),
     )
     assert done.manifest_id == v2.manifest_id and done.row_version == 2
-    assert PgReleaseService(engine).get_rollout(rollout.rollout_id).state == RolloutState.COMPLETED
+    assert _svc(engine, tenant).get_rollout(rollout.rollout_id).state == RolloutState.COMPLETED
     _ = v3
     engine.dispose()
 
@@ -423,7 +451,7 @@ def test_pg_rollout_pin_autostop_and_redis_revocation_signal() -> None:
     redis_client = _redis_client()
     tenant = uuid4()
     approver = uuid4()
-    service = PgReleaseService(engine, redis_url=REDIS_URL)
+    service = _svc(engine, tenant, redis_url=REDIS_URL)
     v1 = _publish(service, _manifest(tenant, "1.0.0"), approver)
     service.opt_in_agent(tenant, "agent-a", KIND, KEY, v1.manifest_id, now=NOW)
     service.opt_in_agent(tenant, "agent-b", KIND, KEY, v1.manifest_id, now=NOW)
@@ -435,7 +463,7 @@ def test_pg_rollout_pin_autostop_and_redis_revocation_signal() -> None:
     )
     assert rollout.state == RolloutState.OBSERVING
     # 新实例读取持久化灰度并按确定性流量分桶：两版本都能出现。
-    fresh = PgReleaseService(engine)
+    fresh = _svc(engine, tenant)
     versions = {}
     for index in range(60):
         traffic_key = f"req-{index}"
@@ -486,28 +514,28 @@ def test_pg_rollout_pin_autostop_and_redis_revocation_signal() -> None:
         now=NOW + timedelta(seconds=61),
     )
     assert binding.manifest_id == v2.manifest_id
-    assert PgReleaseService(engine).get_rollout(rollout.rollout_id).state == RolloutState.COMPLETED
-    assert PgReleaseService(engine).resolve_for_agent(
+    assert _svc(engine, tenant).get_rollout(rollout.rollout_id).state == RolloutState.COMPLETED
+    assert _svc(engine, tenant).resolve_for_agent(
         tenant, "agent-a", KIND, KEY, traffic_key="any"
     ).manifest_id == v2.manifest_id
     # 在途固定旧版本不随扩量漂移。
-    assert PgReleaseService(engine).resolve_for_run(
+    assert _svc(engine, tenant).resolve_for_run(
         tenant, run_old, KIND, KEY
     ).manifest_id == v1.manifest_id
-    assert PgReleaseService(engine).resolve_for_run(
+    assert _svc(engine, tenant).resolve_for_run(
         tenant, run_new, KIND, KEY
     ).manifest_id == v2.manifest_id
 
     # 基准回归失败 → AUTO_STOPPED（另一个 Agent 的独立灰度，不影响 agent-a）。
-    rollout_b = PgReleaseService(engine).start_rollout(
+    rollout_b = _svc(engine, tenant).start_rollout(
         v2.manifest_id, "agent-b",
         traffic_percent=100, observation_seconds=60,
         baseline_ref="eval:golden-v1", rollback_condition="regression>0.01", now=NOW,
     )
-    stopped = PgReleaseService(engine).report_baseline_result(rollout_b.rollout_id, False)
+    stopped = _svc(engine, tenant).report_baseline_result(rollout_b.rollout_id, False)
     assert stopped.state == RolloutState.AUTO_STOPPED
     assert stopped.rollback_blocked_reason is None
-    assert PgReleaseService(engine).resolve_for_agent(
+    assert _svc(engine, tenant).resolve_for_agent(
         tenant, "agent-b", KIND, KEY, traffic_key="any"
     ).manifest_id == v1.manifest_id
 
@@ -517,11 +545,11 @@ def test_pg_rollout_pin_autostop_and_redis_revocation_signal() -> None:
     channel = RevocationSignalChannel(redis_client)
     assert channel.is_announced(tenant, v1.manifest_id) is True
     # 未配置 Redis 的新实例同样实时拒绝固定旧版本（PG 为权威）。
-    for instance in (PgReleaseService(engine), service):
+    for instance in (_svc(engine, tenant), service):
         with pytest.raises(ReleaseError) as exc2:
             instance.resolve_for_run(tenant, run_old, KIND, KEY)
         assert exc2.value.code == ErrorCode.REVOKED
-    assert PgReleaseService(engine).resolve_for_run(
+    assert _svc(engine, tenant).resolve_for_run(
         tenant, run_new, KIND, KEY
     ).manifest_id == v2.manifest_id
     redis_client.close()
@@ -536,7 +564,7 @@ def test_pg_revoked_version_reuse_and_rollback_never_resurrect() -> None:
     engine = _engine()
     tenant = uuid4()
     approver = uuid4()
-    service = PgReleaseService(engine)
+    service = _svc(engine, tenant)
     v1 = _publish(service, _manifest(tenant, "1.0.0"), approver)
     v2 = _publish(service, _manifest(tenant, "2.0.0"), approver)
     service.revoke(v2.manifest_id)
@@ -554,6 +582,6 @@ def test_pg_revoked_version_reuse_and_rollback_never_resurrect() -> None:
     )
     assert binding.manifest_id == v1.manifest_id
     assert binding.row_version == before.row_version + 1
-    assert PgReleaseService(engine).resolve_active(tenant, KIND, KEY).manifest_id == v1.manifest_id
-    assert PgReleaseService(engine).get(v2.manifest_id).state == ReleaseState.REVOKED
+    assert _svc(engine, tenant).resolve_active(tenant, KIND, KEY).manifest_id == v1.manifest_id
+    assert _svc(engine, tenant).get(v2.manifest_id).state == ReleaseState.REVOKED
     engine.dispose()

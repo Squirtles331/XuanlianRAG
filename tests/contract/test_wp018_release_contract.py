@@ -11,6 +11,7 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
+from industrial_ai.contracts.clock import FrozenClock
 from industrial_ai.contracts.errors import ErrorCode
 from industrial_ai.platform.releases import (
     ActiveBinding,
@@ -140,7 +141,7 @@ def test_manifest_lifecycle_digest_binding_contract() -> None:
 
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
     saved = service.save(_manifest())
     assert saved.state == ReleaseState.DRAFT
     assert saved.content_digest == saved.compute_digest() and len(saved.content_digest) == 64
@@ -178,7 +179,7 @@ def test_illegal_lifecycle_transitions_are_typed_contract_errors() -> None:
 
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
     saved = service.save(_manifest())
     cases = [
         (lambda: service.approve(saved.manifest_id, APPROVER, None, NOW), "VERSION_CONFLICT"),
@@ -216,8 +217,8 @@ def test_config_schema_and_revision_contract() -> None:
     assert len(schema.compute_digest()) == 64
     changed = schema.model_copy(update={"overridable_fields": ("name",)})
     assert changed.compute_digest() != schema.compute_digest()
-    service = ReleaseService()
-    registered = service.register_config_schema(schema)
+    service = ReleaseService(clock=FrozenClock(NOW))
+    registered = service.register_config_schema(TENANT, schema)
     assert registered.compute_digest() == schema.compute_digest()
     revision = ConfigRevision(
         tenant_id=TENANT, config_key="agent-default", revision=1,
@@ -259,7 +260,7 @@ def test_rollout_contract_requires_explicit_tenant_agent_traffic_baseline() -> N
 
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
     v1, _ = _published(service, _manifest("1.0.0"))
     v2, _ = _published(service, _manifest("2.0.0"))
     first = service.opt_in_agent(TENANT, "agent-a", "workflow", "main", v1.manifest_id, now=NOW)
@@ -296,7 +297,7 @@ def test_impact_report_and_pin_contract() -> None:
 
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
     v1, _ = _published(service, _manifest("1.0.0"))
     v2, _ = _published(service, _manifest("2.0.0"))
     service.opt_in_agent(TENANT, "agent-a", "workflow", "main", v1.manifest_id, now=NOW)

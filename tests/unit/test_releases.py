@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import pytest
 
+from industrial_ai.contracts.clock import FrozenClock
 from industrial_ai.contracts.errors import DomainError
 from industrial_ai.platform.releases import (
     ManifestDependency,
@@ -33,7 +34,7 @@ def _manifest(kind="workflow", key="main", version="1.0.0", deps=(), config=None
 
 def _service_with_validated(manifest):
     """保存+验证清单的便捷服务。"""
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
     saved = service.save(manifest)
     return service, service.validate(saved.manifest_id)
 
@@ -56,7 +57,7 @@ def test_publish_without_validation_refused() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
     saved = service.save(_manifest())
     with pytest.raises(DomainError):
         service.approve(saved.manifest_id, APPROVER, None, NOW)
@@ -109,7 +110,7 @@ def test_missing_dependency_refused() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
     saved = service.save(_manifest(
         deps=(ManifestDependency(
             resource_kind="model", resource_key="main-llm",
@@ -126,7 +127,7 @@ def test_circular_dependency_refused() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
     a = service.save(_manifest(kind="model", key="a", version="1.0.0", deps=(
         ManifestDependency(resource_kind="model", resource_key="b",
                            required_version="1.0.0"),
@@ -146,7 +147,7 @@ def test_incompatible_major_refused() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
     dep = service.save(_manifest(kind="model", key="llm", version="2.1.0"))
     manifest = _manifest(deps=(
         ManifestDependency(
@@ -165,7 +166,7 @@ def test_revoked_dependency_refused_at_publish() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
     dep = service.save(_manifest(kind="model", key="llm", version="1.0.0"))
     service.validate(dep.manifest_id)
     service.approve(dep.manifest_id, APPROVER, None, NOW)
@@ -236,7 +237,7 @@ def test_schema_missing_field_refused() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
     saved = service.save(_manifest(config={"other": 1}))
     with pytest.raises(DomainError):
         service.validate(saved.manifest_id, schema_fields={"nodes"})
@@ -247,7 +248,7 @@ def test_duplicate_version_refused() -> None:
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    service = ReleaseService()
+    service = ReleaseService(clock=FrozenClock(NOW))
     service.save(_manifest())
     with pytest.raises(DomainError) as exc:
         service.save(_manifest())

@@ -19,12 +19,14 @@
 内存实现（本类）用于离线单测；``PgReleaseService`` 复用本类同一套规则，
 把状态装载自 / 写回 PostgreSQL，并以 row_version 条件更新保证并发 CAS。
 """
+import copy
 import hashlib
 from collections.abc import Iterable, Mapping
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
+from industrial_ai.contracts.clock import Clock, FrozenClock, SystemClock
 from industrial_ai.contracts.errors import DomainError, ErrorCode, ErrorDetail
 from industrial_ai.platform.releases.config_schema import (
     ConfigIssue,
@@ -93,27 +95,94 @@ class ReleaseService:
     绝不覆盖并发写入。PG 持久化由 ``PgReleaseService`` 复用同一套规则。
     """
 
-    def __init__(self, authorization_probe: AuthorizationProbe | None = None) -> None:
-        """初始化内存注册表与可选的实时权限活检端口。
+    def __init__(
+        self,
+        authorization_probe: AuthorizationProbe | None = None,
+        *,
+        clock: Clock | None = None,
+    ) -> None:
+        """初始化内存注册表与可选的实时权限活检端口/可信时钟。
 
         参数:
             authorization_probe: 每次解析版本时调用的实时权限活检函数
                 ``(tenant, kind, key, manifest) -> bool``；返回 False 或抛
-                DomainError 即拒绝（默认 None 表示离线场景不做额外活检）。
+                DomainError 即拒绝（默认 None 表示离线场景不做额外活检；
+                生产装配必须注入，否则没有实时权限活检这道线）。
+            clock: 服务端可信时钟；缺省 SystemClock。公开 API 的 ``now`` 参数
+                只为兼容既有测试而保留：SystemClock 下传入与可信时钟不一致
+                的 now 会被拒绝；FrozenClock（仅测试注入）可按调用传值方便
+                控制观察期/过期时间。生产不得注入 FrozenClock。
         """
         self._manifests: dict[UUID, ReleaseManifest] = {}
         self._bindings: dict[tuple[UUID, str, str], ActiveBinding] = {}
-        self._schemas: dict[tuple[str, str], ConfigSchema] = {}
+        self._schemas: dict[tuple[UUID, str, str], ConfigSchema] = {}
         self._config_revisions: dict[UUID, ConfigRevision] = {}
         self._config_bindings: dict[tuple[UUID, str], ConfigBinding] = {}
         self._agent_bindings: dict[tuple[UUID, str, str, str], AgentBinding] = {}
         self._rollouts: dict[UUID, ReleaseRollout] = {}
         self._run_pins: dict[tuple[UUID, UUID, str, str], RunReleasePin] = {}
         self._authorization_probe = authorization_probe
+        self._clock: Clock = clock if clock is not None else SystemClock()
 
     # ------------------------------------------------------------------
     # 类型化错误与内部校验工具
     # ------------------------------------------------------------------
+    def _resolve_now(
+        self, now: datetime | None, *, correlation_id: str | None = None
+    ) -> datetime:
+        """解析服务端可信时间：拒绝外部 now 篡改审批/观察期时间门禁。
+
+        SystemClock（生产默认）只接受 None 或恰好等于可信时钟的 now；仅当
+        构造时注入 FrozenClock（测试专用）才允许按调用传值，便于控制流程。
+
+        异常:
+            ReleaseError: MODEL_SCHEMA_INVALID（now 试图覆盖服务端时钟）。
+        """
+        trusted = self._clock.now()
+        if now is None or now == trusted:
+            return trusted
+        if isinstance(self._clock, FrozenClock):
+            return now
+        raise self._error(
+            ErrorCode.MODEL_SCHEMA_INVALID,
+            "不接受外部 now 覆盖服务端可信时钟；请通过构造注入可控 Clock",
+            correlation_id=correlation_id,
+        )
+
+    def _check_tenant_scope(
+        self,
+        actual_tenant_id: UUID,
+        scope: UUID | None,
+        *,
+        correlation_id: str | None = None,
+    ) -> None:
+        """校验对象归属与可信租户作用域一致；不一致按“不存在”拒绝不泄露存在性。"""
+        if scope is not None and actual_tenant_id != scope:
+            raise self._error(
+                ErrorCode.VERSION_CONFLICT,
+                "发布对象不存在或不在当前租户作用域",
+                correlation_id=correlation_id,
+            )
+
+    def _raise_config_issues(
+        self,
+        issues: list[ConfigIssue],
+        subject: str,
+        *,
+        correlation_id: str | None = None,
+    ) -> None:
+        """把配置校验问题转为统一 ReleaseError：受保护语义→ACL_DENIED，其余 schema。"""
+        if not issues:
+            return
+        first_issue = issues[0]
+        protected = any(issue.kind == "protected" for issue in issues)
+        raise self._error(
+            ErrorCode.ACL_DENIED if protected else ErrorCode.MODEL_SCHEMA_INVALID,
+            f"{subject}: {first_issue.field} {first_issue.message}",
+            correlation_id=correlation_id,
+            details=self._issue_details(issues),
+        )
+
     def _error(
         self,
         code: ErrorCode,
@@ -193,6 +262,13 @@ class ReleaseService:
                 f"依赖 schema 不兼容: 期望 {dep.required_schema}，实际 {target.schema_ref}",
                 correlation_id=correlation_id,
             )
+        if dep.required_schema is not None and target.schema_digest is None:
+            # required_schema 只能匹配“确实按声明 schema 校验并绑定摘要”的版本。
+            raise self._error(
+                ErrorCode.VERSION_CONFLICT,
+                "依赖声明 schema 但未绑定实际校验的 schema 摘要",
+                correlation_id=correlation_id,
+            )
         missing = sorted(set(dep.required_capabilities) - set(target.capabilities))
         if missing:
             raise self._error(
@@ -261,6 +337,7 @@ class ReleaseService:
                             f"依赖内容摘要不一致: {dep_id}",
                             correlation_id=correlation_id,
                         )
+                    self._assert_schema_binding(target, correlation_id=correlation_id)
                     collected[(target.resource_kind, target.resource_key, target.version)] = target
             finally:
                 visiting.discard(node_id)
@@ -291,6 +368,54 @@ class ReleaseService:
             for m in ordered
         )
         return pinned, ordered
+
+    @staticmethod
+    def _parse_schema_ref(schema_ref: str) -> tuple[str, str] | None:
+        """解析 ``schema_id@version`` 引用；格式非法返回 None（按未注册拒绝）。"""
+        if "@" not in schema_ref:
+            return None
+        schema_id, version = schema_ref.rsplit("@", 1)
+        if not schema_id or not version:
+            return None
+        return schema_id, version
+
+    def _schema_by_ref(self, tenant_id: UUID, schema_ref: str) -> ConfigSchema | None:
+        """按同租户注册表查找 schema 引用；未注册或格式非法返回 None。"""
+        parsed = self._parse_schema_ref(schema_ref)
+        if parsed is None:
+            return None
+        return self._schemas.get((tenant_id, parsed[0], parsed[1]))
+
+    def _assert_schema_binding(
+        self, manifest: ReleaseManifest, *, correlation_id: str | None = None
+    ) -> None:
+        """断言清单声明的 schema_ref 已绑定同租户注册 schema 的真实摘要。
+
+        schema_ref 非空却无 schema_digest（从未实际校验）→ 拒绝；
+        注册表缺失或摘要不一致（漂移）→ 拒绝。
+        """
+        schema_ref = manifest.schema_ref
+        if schema_ref is None:
+            return
+        if manifest.schema_digest is None:
+            raise self._error(
+                ErrorCode.VERSION_CONFLICT,
+                "清单声明 schema_ref 但未绑定实际校验的 schema 摘要（需重新验证）",
+                correlation_id=correlation_id,
+            )
+        schema = self._schema_by_ref(manifest.tenant_id, schema_ref)
+        if schema is None:
+            raise self._error(
+                ErrorCode.MODEL_SCHEMA_INVALID,
+                f"清单 schema_ref 未在本租户注册: {schema_ref}",
+                correlation_id=correlation_id,
+            )
+        if schema.compute_digest() != manifest.schema_digest:
+            raise self._error(
+                ErrorCode.VERSION_CONFLICT,
+                "清单绑定的 schema 摘要与已注册 schema 不一致",
+                correlation_id=correlation_id,
+            )
 
     def _assert_manifest_live(
         self,
@@ -327,6 +452,7 @@ class ReleaseService:
                 "清单内容摘要不一致（内容已漂移）",
                 correlation_id=correlation_id,
             )
+        self._assert_schema_binding(manifest, correlation_id=correlation_id)
         pinned, _deps = self._collect_closure(manifest, correlation_id=correlation_id)
         if pinned != manifest.pinned_closure or closure_digest(pinned) != manifest.closure_digest:
             raise self._error(
@@ -350,18 +476,6 @@ class ReleaseService:
             ):
                 return manifest
         return None
-
-    def _find_in_resource(
-        self, tenant_id: UUID, resource_kind: str, resource_key: str, version: str
-    ) -> ReleaseManifest:
-        """查找指定版本清单；不存在时以 VERSION_CONFLICT 抛出。"""
-        target = self._find_manifest(tenant_id, resource_kind, resource_key, version)
-        if target is None:
-            raise self._error(
-                ErrorCode.VERSION_CONFLICT,
-                f"版本不存在: {resource_kind}/{resource_key}@{version}",
-            )
-        return target
 
     def _rollout_for_key(
         self,
@@ -411,6 +525,27 @@ class ReleaseService:
         同 (tenant, kind, key, version) 已存在（无论状态，含 revoked）即拒绝；
         同 manifest_id 重复登记亦拒绝。返回写入后的草稿清单。
         """
+        # 边界先校验与 PG 列宽对齐（不依赖 DataError 兜底）。
+        for field_name, limit in (
+            ("resource_kind", 64),
+            ("resource_key", 128),
+            ("version", 64),
+        ):
+            value = getattr(manifest, field_name)
+            if not isinstance(value, str) or not value.strip() or len(value) > limit:
+                raise self._error(
+                    ErrorCode.MODEL_SCHEMA_INVALID,
+                    f"{field_name} 必须为 1..{limit} 字符的非空字符串",
+                    correlation_id=correlation_id,
+                )
+        if manifest.schema_ref is not None and (
+            len(manifest.schema_ref) > 128 or not manifest.schema_ref.strip()
+        ):
+            raise self._error(
+                ErrorCode.MODEL_SCHEMA_INVALID,
+                "schema_ref 必须为 1..128 字符的非空引用",
+                correlation_id=correlation_id,
+            )
         if manifest.manifest_id in self._manifests:
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,
@@ -446,6 +581,7 @@ class ReleaseService:
                 "approved_digest": None,
                 "approved_at": None,
                 "approval_expires_at": None,
+                "schema_digest": None,
                 "pinned_closure": (),
                 "closure_digest": "",
             }
@@ -454,16 +590,24 @@ class ReleaseService:
         self._manifests[stamped.manifest_id] = stamped
         return stamped
 
-    def get(self, manifest_id: UUID, *, correlation_id: str | None = None) -> ReleaseManifest:
-        """按清单 ID 读取当前状态（不存在 → VERSION_CONFLICT）。
+    def get(
+        self,
+        manifest_id: UUID,
+        *,
+        correlation_id: str | None = None,
+        tenant_id: UUID | None = None,
+    ) -> ReleaseManifest:
+        """按清单 ID 读取当前状态（不存在或不在 tenant 作用域 → VERSION_CONFLICT）。
 
-        参数/返回同 ReleaseService 同名方法；失败以 ReleaseError 返回；事务约束见类说明。
+        参数/返回同 ReleaseService 同名方法；tenant_id 为可信调用方租户，
+        不一致按“不存在”拒绝不泄露存在性；PG 生产门面必须绑定租户作用域。
         """
         manifest = self._manifests.get(manifest_id)
         if manifest is None:
             raise self._error(
                 ErrorCode.VERSION_CONFLICT, "清单不存在", correlation_id=correlation_id
             )
+        self._check_tenant_scope(manifest.tenant_id, tenant_id, correlation_id=correlation_id)
         return manifest
 
     def validate(
@@ -474,14 +618,18 @@ class ReleaseService:
         *,
         schema: ConfigSchema | None = None,
         correlation_id: str | None = None,
+        tenant_id: UUID | None = None,
     ) -> ReleaseManifest:
         """验证清单：schema/config、全传递依赖闭包、兼容性与能力。
 
-        通过后进入 VALIDATED 并固定 pinned_closure/closure_digest，随后重算
-        content_digest（审批将绑定包含闭包的新摘要）。任何缺失/循环/不兼容/
-        撤销/未发布依赖均拒绝，且不改变清单状态（失败不产生部分写入）。
+        manifest.schema_ref 非空时强制按该引用在同租户注册表取 schema 并完整
+        校验（未注册/入参 schema 与声明不一致均拒绝），把 schema 摘要写入
+        manifest 并纳入 content_digest 与审批绑定；schema_ref 为空时保留
+        既有兼容语义（可用显式传入的已注册 schema 做校验）。
         """
-        manifest = self.get(manifest_id, correlation_id=correlation_id)
+        manifest = self.get(
+            manifest_id, correlation_id=correlation_id, tenant_id=tenant_id
+        )
         if manifest.state not in (ReleaseState.DRAFT, ReleaseState.VALIDATED):
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,
@@ -511,30 +659,59 @@ class ReleaseService:
         pinned, deps = self._collect_closure(manifest, correlation_id=correlation_id)
         for dep in deps:
             closure_caps |= set(dep.capabilities)
-        # 2. 完整 config schema 校验（类型/必填/枚举/范围/未知字段）。
-        if schema is not None:
-            registered = self._schemas.get((schema.schema_id, schema.version))
+        # 2. 决定绑定的 schema：schema_ref 优先，同租户注册表强制查找。
+        bound_schema: ConfigSchema | None = None
+        if manifest.schema_ref:
+            if schema is not None and schema.schema_ref() != manifest.schema_ref:
+                raise self._error(
+                    ErrorCode.MODEL_SCHEMA_INVALID,
+                    "传入 schema 与 manifest.schema_ref 不一致",
+                    correlation_id=correlation_id,
+                )
+            parsed = self._parse_schema_ref(manifest.schema_ref)
+            if parsed is None:
+                raise self._error(
+                    ErrorCode.MODEL_SCHEMA_INVALID,
+                    f"manifest.schema_ref 格式非法: {manifest.schema_ref}",
+                    correlation_id=correlation_id,
+                )
+            bound_schema = self._schemas.get(
+                (manifest.tenant_id, parsed[0], parsed[1])
+            )
+            if bound_schema is None:
+                raise self._error(
+                    ErrorCode.MODEL_SCHEMA_INVALID,
+                    f"manifest.schema_ref 未在本租户注册: {manifest.schema_ref}",
+                    correlation_id=correlation_id,
+                )
+            if schema is not None and schema.compute_digest() != bound_schema.compute_digest():
+                raise self._error(
+                    ErrorCode.MODEL_SCHEMA_INVALID,
+                    "传入 schema 内容与 schema_ref 对应的注册 schema 不一致",
+                    correlation_id=correlation_id,
+                )
+        elif schema is not None:
+            registered = self._schemas.get(
+                (manifest.tenant_id, schema.schema_id, schema.version)
+            )
             if registered is None or registered.compute_digest() != schema.compute_digest():
                 raise self._error(
                     ErrorCode.MODEL_SCHEMA_INVALID,
                     "配置 schema 未注册或其定义与注册版本不一致",
                     correlation_id=correlation_id,
                 )
-            issues = validate_config_issues(schema, manifest.config)
+            bound_schema = registered
+        # 3. 完整 config schema 校验（类型/必填/枚举/范围/上限/未知字段）。
+        if bound_schema is not None:
+            issues = validate_config_issues(bound_schema, manifest.config)
             if issues:
-                first_issue = issues[0]
-                detail_message = (
-                    f"配置不符合 schema {schema.schema_ref()}: "
-                    f"{first_issue.field} {first_issue.message}"
-                )
-                raise self._error(
-                    ErrorCode.MODEL_SCHEMA_INVALID,
-                    detail_message,
+                self._raise_config_issues(
+                    issues,
+                    f"配置不符合 schema {bound_schema.schema_ref()}",
                     correlation_id=correlation_id,
-                    details=self._issue_details(issues),
                 )
             missing_caps = sorted(
-                set(schema.required_capabilities)
+                set(bound_schema.required_capabilities)
                 - (set(manifest.capabilities) | closure_caps)
             )
             if missing_caps:
@@ -546,6 +723,9 @@ class ReleaseService:
         validated = manifest.model_copy(
             update={
                 "state": ReleaseState.VALIDATED,
+                "schema_digest": (
+                    bound_schema.compute_digest() if bound_schema is not None else None
+                ),
                 "pinned_closure": pinned,
                 "closure_digest": closure_digest(pinned),
                 "row_version": manifest.row_version + 1,
@@ -565,14 +745,17 @@ class ReleaseService:
         now: datetime | None = None,
         *,
         correlation_id: str | None = None,
+        tenant_id: UUID | None = None,
     ) -> ReleaseManifest:
         """审批已通过验证的清单：绑定当前内容 digest 与有效期。
 
         仅 VALIDATED 可审批；审批时校验摘要完整性，随后写入 approved_digest。
         过期时间允许早于当前时刻（由发布时统一以“审批已过期”拒绝）。
         """
-        now = now or datetime.now(UTC)
-        manifest = self.get(manifest_id, correlation_id=correlation_id)
+        now = self._resolve_now(now, correlation_id=correlation_id)
+        manifest = self.get(
+            manifest_id, correlation_id=correlation_id, tenant_id=tenant_id
+        )
         if manifest.state != ReleaseState.VALIDATED:
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,
@@ -605,6 +788,7 @@ class ReleaseService:
         now: datetime | None = None,
         *,
         correlation_id: str | None = None,
+        tenant_id: UUID | None = None,
     ) -> ActiveBinding:
         """发布：审批有效（digest 一致+未过期）后原子 CAS 切换租户级绑定。
 
@@ -612,8 +796,10 @@ class ReleaseService:
         给定整数时必须等于当前绑定 row_version（无绑定视为 0），否则
         STALE_FENCE 拒绝且不改写绑定或清单状态。
         """
-        now = now or datetime.now(UTC)
-        manifest = self.get(manifest_id, correlation_id=correlation_id)
+        now = self._resolve_now(now, correlation_id=correlation_id)
+        manifest = self.get(
+            manifest_id, correlation_id=correlation_id, tenant_id=tenant_id
+        )
         if manifest.state != ReleaseState.APPROVED:
             raise self._error(
                 ErrorCode.APPROVAL_REQUIRED, "未审批清单不能发布", correlation_id=correlation_id
@@ -702,13 +888,19 @@ class ReleaseService:
         return manifest
 
     def suspend(
-        self, manifest_id: UUID, *, correlation_id: str | None = None
+        self,
+        manifest_id: UUID,
+        *,
+        correlation_id: str | None = None,
+        tenant_id: UUID | None = None,
     ) -> ReleaseManifest:
         """暂停已发布清单（可显式恢复后重新进入可解析状态）。
 
         参数/返回同 ReleaseService 同名方法；失败以 ReleaseError 返回；事务约束见类说明。
         """
-        manifest = self.get(manifest_id, correlation_id=correlation_id)
+        manifest = self.get(
+            manifest_id, correlation_id=correlation_id, tenant_id=tenant_id
+        )
         if manifest.state != ReleaseState.PUBLISHED:
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,
@@ -725,13 +917,19 @@ class ReleaseService:
         return suspended
 
     def resume(
-        self, manifest_id: UUID, *, correlation_id: str | None = None
+        self,
+        manifest_id: UUID,
+        *,
+        correlation_id: str | None = None,
+        tenant_id: UUID | None = None,
     ) -> ReleaseManifest:
         """恢复被暂停的清单（revoked 永不可恢复；仅 SUSPENDED→PUBLISHED）。
 
         参数/返回同 ReleaseService 同名方法；失败以 ReleaseError 返回；事务约束见类说明。
         """
-        manifest = self.get(manifest_id, correlation_id=correlation_id)
+        manifest = self.get(
+            manifest_id, correlation_id=correlation_id, tenant_id=tenant_id
+        )
         if manifest.state == ReleaseState.REVOKED:
             raise self._error(
                 ErrorCode.REVOKED, "已撤销版本不可恢复", correlation_id=correlation_id
@@ -752,14 +950,20 @@ class ReleaseService:
         return resumed
 
     def revoke(
-        self, manifest_id: UUID, *, correlation_id: str | None = None
+        self,
+        manifest_id: UUID,
+        *,
+        correlation_id: str | None = None,
+        tenant_id: UUID | None = None,
     ) -> ReleaseManifest:
         """撤销（安全停用，实时生效、不可逆；重复撤销幂等返回）。
 
         撤销只改状态：已发出的绑定/在途固定引用在下次解析立即失败，绝不
         因固定版本引用而恢复权限；被撤销版本的身份也不可再次登记复用。
         """
-        manifest = self.get(manifest_id, correlation_id=correlation_id)
+        manifest = self.get(
+            manifest_id, correlation_id=correlation_id, tenant_id=tenant_id
+        )
         if manifest.state == ReleaseState.REVOKED:
             return manifest
         revoked = manifest.model_copy(
@@ -786,7 +990,7 @@ class ReleaseService:
 
         已撤销版本（REVOKED）不可恢复；已暂停/草稿/未审批版本不是合法目标。
         """
-        _ = now
+        _ = self._resolve_now(now, correlation_id=correlation_id)
         target = self._find_manifest(tenant_id, resource_kind, resource_key, target_version)
         if target is None:
             raise self._error(
@@ -857,8 +1061,16 @@ class ReleaseService:
         expected_row_version 语义与发布 CAS 一致（无绑定视为 0）；存在未结束
         灰度（OBSERVING/PAUSED）时拒绝直接改绑，必须完成或先取消灰度。
         """
-        _ = now
-        manifest = self.get(manifest_id, correlation_id=correlation_id)
+        _ = self._resolve_now(now, correlation_id=correlation_id)
+        if not isinstance(agent_key, str) or not agent_key.strip() or len(agent_key) > 128:
+            raise self._error(
+                ErrorCode.MODEL_SCHEMA_INVALID,
+                "agent_key 必须为 1..128 字符的非空字符串",
+                correlation_id=correlation_id,
+            )
+        manifest = self.get(
+            manifest_id, correlation_id=correlation_id, tenant_id=tenant_id
+        )
         if (
             manifest.tenant_id != tenant_id
             or manifest.resource_kind != resource_kind
@@ -922,13 +1134,14 @@ class ReleaseService:
         rollback_condition: str,
         now: datetime | None = None,
         correlation_id: str | None = None,
+        tenant_id: UUID | None = None,
     ) -> ReleaseRollout:
         """为单个已订阅 Agent 启动灰度（显式流量/观察期/基准/回滚条件）。
 
         候选必须为已发布且实时合法；Agent 必须已有显式绑定，且当前无未结束
         灰度。观察期间 Agent 绑定保持不变（只按流量分桶路由到候选）。
         """
-        now = now or datetime.now(UTC)
+        now = self._resolve_now(now, correlation_id=correlation_id)
         if (
             not isinstance(traffic_percent, int)
             or isinstance(traffic_percent, bool)
@@ -949,19 +1162,32 @@ class ReleaseService:
                 "灰度 observation_seconds 必须为正整数（明确观察时间）",
                 correlation_id=correlation_id,
             )
-        if not isinstance(agent_key, str) or not agent_key.strip():
+        if not isinstance(agent_key, str) or not agent_key.strip() or len(agent_key) > 128:
             raise self._error(
                 ErrorCode.MODEL_SCHEMA_INVALID,
-                "灰度必须指定显式 agent_key",
+                "灰度必须指定 1..128 字符的显式 agent_key",
                 correlation_id=correlation_id,
             )
-        if not baseline_ref.strip() or not rollback_condition.strip():
+        if (
+            not isinstance(baseline_ref, str)
+            or not isinstance(rollback_condition, str)
+            or not baseline_ref.strip()
+            or not rollback_condition.strip()
+        ):
             raise self._error(
                 ErrorCode.MODEL_SCHEMA_INVALID,
                 "灰度必须明确 baseline_ref 基准与 rollback_condition 回滚条件",
                 correlation_id=correlation_id,
             )
-        manifest = self.get(manifest_id, correlation_id=correlation_id)
+        if len(baseline_ref.strip()) > 256 or len(rollback_condition.strip()) > 512:
+            raise self._error(
+                ErrorCode.MODEL_SCHEMA_INVALID,
+                "baseline_ref 不得超过 256 字符，rollback_condition 不得超过 512 字符",
+                correlation_id=correlation_id,
+            )
+        manifest = self.get(
+            manifest_id, correlation_id=correlation_id, tenant_id=tenant_id
+        )
         self._assert_manifest_live(manifest, correlation_id=correlation_id)
         key = (manifest.tenant_id, agent_key, manifest.resource_kind, manifest.resource_key)
         binding = self._agent_bindings.get(key)
@@ -1003,8 +1229,14 @@ class ReleaseService:
         self._rollouts[rollout.rollout_id] = rollout
         return rollout
 
-    def get_rollout(self, rollout_id: UUID, *, correlation_id: str | None = None) -> ReleaseRollout:
-        """按 ID 读取灰度记录（不存在 → VERSION_CONFLICT）。
+    def get_rollout(
+        self,
+        rollout_id: UUID,
+        *,
+        correlation_id: str | None = None,
+        tenant_id: UUID | None = None,
+    ) -> ReleaseRollout:
+        """按 ID 读取灰度记录（不存在或不在 tenant 作用域 → VERSION_CONFLICT）。
 
         参数与返回签名见本方法；事务与异常约束按既有冻结契约。
         """
@@ -1013,6 +1245,7 @@ class ReleaseService:
             raise self._error(
                 ErrorCode.VERSION_CONFLICT, "灰度记录不存在", correlation_id=correlation_id
             )
+        self._check_tenant_scope(rollout.tenant_id, tenant_id, correlation_id=correlation_id)
         return rollout
 
     def resolve_for_agent(
@@ -1032,7 +1265,7 @@ class ReleaseService:
         观察期间按 ``traffic_key`` 桶决定候选与否；无论命中哪一方，都要通过
         实时状态/摘要/闭包/权限活检（撤销立即拒绝）。
         """
-        _ = now
+        _ = self._resolve_now(now, correlation_id=correlation_id)
         key = (tenant_id, agent_key, resource_kind, resource_key)
         binding = self._agent_bindings.get(key)
         if binding is None:
@@ -1083,15 +1316,19 @@ class ReleaseService:
         expected_row_version: int | None = None,
         now: datetime | None = None,
         correlation_id: str | None = None,
+        tenant_id: UUID | None = None,
     ) -> AgentBinding:
         """观察期满后显式完成扩量：CAS 把 Agent 绑定切换到候选版本。
 
         观察期未满、候选失效、Agent 绑定在灰度期间被并发修改（row_version
-        或目标变化）均拒绝；失败不写绑定、不改灰度状态。
+        或目标变化）均拒绝；失败不写绑定、不改灰度状态。观察期满后处于
+        PAUSED 的灰度也可显式完成（避免操作不当只能取消）。
         """
-        now = now or datetime.now(UTC)
-        rollout = self.get_rollout(rollout_id, correlation_id=correlation_id)
-        if rollout.state != RolloutState.OBSERVING:
+        now = self._resolve_now(now, correlation_id=correlation_id)
+        rollout = self.get_rollout(
+            rollout_id, correlation_id=correlation_id, tenant_id=tenant_id
+        )
+        if rollout.state not in (RolloutState.OBSERVING, RolloutState.PAUSED):
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,
                 f"灰度状态 {rollout.state.value} 不可完成扩量",
@@ -1109,7 +1346,9 @@ class ReleaseService:
                 "观察期未结束，禁止完成扩量",
                 correlation_id=correlation_id,
             )
-        candidate = self.get(rollout.manifest_id, correlation_id=correlation_id)
+        candidate = self.get(
+            rollout.manifest_id, correlation_id=correlation_id, tenant_id=tenant_id
+        )
         self._assert_manifest_live(candidate, correlation_id=correlation_id)
         key = (rollout.tenant_id, rollout.agent_key, rollout.resource_kind, rollout.resource_key)
         binding = self._agent_bindings.get(key)
@@ -1146,13 +1385,16 @@ class ReleaseService:
         expected_row_version: int | None = None,
         now: datetime | None = None,
         correlation_id: str | None = None,
+        tenant_id: UUID | None = None,
     ) -> ReleaseRollout:
         """取消观察中/已暂停的灰度（ROLLED_BACK）：Agent 保持原绑定不变。
 
         参数/返回同 ReleaseService 同名方法；失败以 ReleaseError 返回；事务约束见类说明。
         """
-        _ = now
-        rollout = self.get_rollout(rollout_id, correlation_id=correlation_id)
+        _ = self._resolve_now(now, correlation_id=correlation_id)
+        rollout = self.get_rollout(
+            rollout_id, correlation_id=correlation_id, tenant_id=tenant_id
+        )
         if rollout.state not in (RolloutState.OBSERVING, RolloutState.PAUSED):
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,
@@ -1180,12 +1422,15 @@ class ReleaseService:
         *,
         expected_row_version: int | None = None,
         correlation_id: str | None = None,
+        tenant_id: UUID | None = None,
     ) -> ReleaseRollout:
         """暂停观察中灰度：暂停期间不再向候选版本分流，Agent 保持原绑定。
 
         参数/返回同 ReleaseService 同名方法；失败以 ReleaseError 返回；事务约束见类说明。
         """
-        rollout = self.get_rollout(rollout_id, correlation_id=correlation_id)
+        rollout = self.get_rollout(
+            rollout_id, correlation_id=correlation_id, tenant_id=tenant_id
+        )
         if rollout.state != RolloutState.OBSERVING:
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,
@@ -1213,13 +1458,16 @@ class ReleaseService:
         *,
         now: datetime | None = None,
         correlation_id: str | None = None,
+        tenant_id: UUID | None = None,
     ) -> ReleaseRollout:
         """恢复已暂停灰度（观察期已结束则拒绝，应完成或取消）。
 
         参数/返回同 ReleaseService 同名方法；失败以 ReleaseError 返回；事务约束见类说明。
         """
-        now = now or datetime.now(UTC)
-        rollout = self.get_rollout(rollout_id, correlation_id=correlation_id)
+        now = self._resolve_now(now, correlation_id=correlation_id)
+        rollout = self.get_rollout(
+            rollout_id, correlation_id=correlation_id, tenant_id=tenant_id
+        )
         if rollout.state != RolloutState.PAUSED:
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,
@@ -1248,8 +1496,11 @@ class ReleaseService:
             return "旧版本清单不存在（不可恢复已被物理删除的版本）"
         try:
             self._assert_manifest_live(previous)
-        except ReleaseError as exc:
-            return exc.message
+        except DomainError as exc:
+            message = getattr(exc, "message", None) or str(exc) or type(exc).__name__
+            return message
+        except Exception as exc:
+            return f"旧版本实时校验不可用: {type(exc).__name__}"
         return None
 
     def report_baseline_result(
@@ -1259,15 +1510,20 @@ class ReleaseService:
         *,
         now: datetime | None = None,
         correlation_id: str | None = None,
+        tenant_id: UUID | None = None,
     ) -> ReleaseRollout:
         """上报基线对比结果：失败自动停止扩量（AUTO_STOPPED），不再分流候选。
 
         失败时记录旧版本是否仍可回滚（rollback_blocked_reason，非空表示旧版本
         已撤销/暂停/删除，绝不恢复失效权限）；随后 Agent 解析回原绑定，若原
-        绑定已失效则实时解析以 REVOKED/VERSION_CONFLICT 拒绝。
+        绑定已失效则实时解析以 REVOKED/VERSION_CONFLICT 拒绝。检查旧版本的
+        活检若抛 DomainError（含 ReleaseError）或其它异常，一律 fail-safe
+        写 AUTO_STOPPED + blocked_reason，不外泄异常、不让候选继续分流。
         """
-        _ = now
-        rollout = self.get_rollout(rollout_id, correlation_id=correlation_id)
+        _ = self._resolve_now(now, correlation_id=correlation_id)
+        rollout = self.get_rollout(
+            rollout_id, correlation_id=correlation_id, tenant_id=tenant_id
+        )
         if rollout.state not in (RolloutState.OBSERVING, RolloutState.PAUSED):
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,
@@ -1303,7 +1559,7 @@ class ReleaseService:
 
         存在未结束灰度时须先取消；目标版本还需实时通过闭包与权限活检。
         """
-        _ = now
+        _ = self._resolve_now(now, correlation_id=correlation_id)
         key = (tenant_id, agent_key, resource_kind, resource_key)
         binding = self._agent_bindings.get(key)
         if binding is None:
@@ -1373,7 +1629,7 @@ class ReleaseService:
         固定后即使灰度扩量/Agent 改绑/共享升级，本 run 仍解析到固定版本；
         但实时撤销/暂停/依赖撤销/权限活检始终生效（不因固定而恢复权限）。
         """
-        now = now or datetime.now(UTC)
+        now = self._resolve_now(now, correlation_id=correlation_id)
         key = (tenant_id, run_id, resource_kind, resource_key)
         existing = self._run_pins.get(key)
         if existing is not None:
@@ -1434,7 +1690,7 @@ class ReleaseService:
         未固定 → VERSION_CONFLICT；固定版本被撤销/暂停或依赖被撤销 →
         立即 REVOKED/VERSION_CONFLICT（固定不等于权限永久有效）。
         """
-        _ = now
+        _ = self._resolve_now(now, correlation_id=correlation_id)
         pin = self._run_pins.get((tenant_id, run_id, resource_kind, resource_key))
         if pin is None:
             raise self._error(
@@ -1501,6 +1757,21 @@ class ReleaseService:
             status="unchanged_requires_opt_in",
         )
 
+    def _assert_candidate_analyzable(
+        self, manifest: ReleaseManifest, *, correlation_id: str | None = None
+    ) -> None:
+        """影响分析只接受仍合法（PUBLISHED 且未撤销）的候选版本。"""
+        if manifest.state == ReleaseState.REVOKED:
+            raise self._error(
+                ErrorCode.REVOKED, "候选版本已撤销，拒绝影响分析", correlation_id=correlation_id
+            )
+        if manifest.state != ReleaseState.PUBLISHED:
+            raise self._error(
+                ErrorCode.VERSION_CONFLICT,
+                f"候选版本状态 {manifest.state.value} 非已发布，拒绝影响分析",
+                correlation_id=correlation_id,
+            )
+
     def analyze_impact(
         self, tenant_id: UUID, manifest_id: UUID, *, correlation_id: str | None = None
     ) -> ImpactReport:
@@ -1508,14 +1779,18 @@ class ReleaseService:
 
         共享升级对已有绑定但未 opt-in/未进入灰度的 Agent 结论为
         ``unchanged_requires_opt_in``；未订阅 Agent 为 ``unsubscribed_no_effect``。
+        候选版本非 PUBLISHED（含已撤销）时拒绝分析，避免对失效候选给出误导结论。
         """
-        manifest = self.get(manifest_id, correlation_id=correlation_id)
+        manifest = self.get(
+            manifest_id, correlation_id=correlation_id, tenant_id=tenant_id
+        )
         if manifest.tenant_id != tenant_id:
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,
                 "清单不属于该租户，拒绝影响分析",
                 correlation_id=correlation_id,
             )
+        self._assert_candidate_analyzable(manifest, correlation_id=correlation_id)
         agents = sorted(
             binding.agent_key
             for binding in self._agent_bindings.values()
@@ -1560,7 +1835,9 @@ class ReleaseService:
 
         参数/返回同 ReleaseService 同名方法；失败以 ReleaseError 返回；事务约束见类说明。
         """
-        manifest = self.get(candidate_manifest_id, correlation_id=correlation_id)
+        manifest = self.get(
+            candidate_manifest_id, correlation_id=correlation_id, tenant_id=tenant_id
+        )
         if (
             manifest.tenant_id != tenant_id
             or manifest.resource_kind != resource_kind
@@ -1571,18 +1848,24 @@ class ReleaseService:
                 "候选清单与查询的租户/资源不匹配",
                 correlation_id=correlation_id,
             )
+        self._assert_candidate_analyzable(manifest, correlation_id=correlation_id)
         return self._agent_impact(tenant_id, agent_key, resource_kind, resource_key, manifest)
 
     # ------------------------------------------------------------------
     # ConfigSchema 与 ConfigRevision（配置 schema/草稿→验证→审批→发布）
     # ------------------------------------------------------------------
     def register_config_schema(
-        self, schema: ConfigSchema, *, correlation_id: str | None = None
+        self,
+        tenant_id: UUID,
+        schema: ConfigSchema,
+        *,
+        correlation_id: str | None = None,
     ) -> ConfigSchema:
-        """注册不可变配置 schema（同 id+version 同摘要幂等，异摘要冲突）。
+        """注册不可变配置 schema（按 tenant 作用域隔离；同 id+version 同摘要幂等）。
 
-        schema 的覆盖白名单若包含受保护字段以 ACL_DENIED 拒绝；其余定义非法
-        以 MODEL_SCHEMA_INVALID 拒绝。
+        schema 的字段/白名单若包含受保护语义名（含大小写/变体/嵌套路径）或
+        非法定义，以 ACL_DENIED / MODEL_SCHEMA_INVALID 拒绝；不同租户可各自
+        注册同名同版本（互不可见、互不抢占）。
         """
         issues = validate_schema_issues(schema)
         protected = [i for i in issues if i.kind == "protected"]
@@ -1600,28 +1883,33 @@ class ReleaseService:
                 correlation_id=correlation_id,
                 details=self._issue_details(issues),
             )
-        key = (schema.schema_id, schema.version)
+        key = (tenant_id, schema.schema_id, schema.version)
         existing = self._schemas.get(key)
         if existing is not None:
             if existing.compute_digest() == schema.compute_digest():
                 return existing
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,
-                "同名同版本 schema 已注册且内容不同（schema 不可变）",
+                "本租户同名同版本 schema 已注册且内容不同（schema 不可变）",
                 correlation_id=correlation_id,
             )
         self._schemas[key] = schema
         return schema
 
     def _require_schema(
-        self, schema_id: str, schema_version: str, *, correlation_id: str | None = None
+        self,
+        tenant_id: UUID,
+        schema_id: str,
+        schema_version: str,
+        *,
+        correlation_id: str | None = None,
     ) -> ConfigSchema:
-        """读取已注册 schema；未注册则 MODEL_SCHEMA_INVALID。"""
-        schema = self._schemas.get((schema_id, schema_version))
+        """读取本租户已注册 schema；未注册（含他租户注册）则 MODEL_SCHEMA_INVALID。"""
+        schema = self._schemas.get((tenant_id, schema_id, schema_version))
         if schema is None:
             raise self._error(
                 ErrorCode.MODEL_SCHEMA_INVALID,
-                f"配置 schema 未注册: {schema_id}@{schema_version}",
+                f"配置 schema 未在本租户注册: {schema_id}@{schema_version}",
                 correlation_id=correlation_id,
             )
         return schema
@@ -1674,9 +1962,13 @@ class ReleaseService:
         return stamped
 
     def get_config_revision(
-        self, revision_id: UUID, *, correlation_id: str | None = None
+        self,
+        revision_id: UUID,
+        *,
+        correlation_id: str | None = None,
+        tenant_id: UUID | None = None,
     ) -> ConfigRevision:
-        """按 ID 读取配置 revision（不存在 → VERSION_CONFLICT）。
+        """按 ID 读取配置 revision（不存在或不在 tenant 作用域 → VERSION_CONFLICT）。
 
         参数/返回同 ReleaseService 同名方法；失败以 ReleaseError 返回；事务约束见类说明。
         """
@@ -1687,6 +1979,7 @@ class ReleaseService:
                 "配置 revision 不存在",
                 correlation_id=correlation_id,
             )
+        self._check_tenant_scope(revision.tenant_id, tenant_id, correlation_id=correlation_id)
         return revision
 
     def validate_config_revision(
@@ -1696,28 +1989,31 @@ class ReleaseService:
         schema_version: str,
         *,
         correlation_id: str | None = None,
+        tenant_id: UUID | None = None,
     ) -> ConfigRevision:
-        """验证配置 revision：按已注册 schema 做类型/必填/枚举/范围/未知字段。
+        """验证配置 revision：按本租户已注册 schema 做类型/必填/上限/枚举/范围。
 
         通过后进入 VALIDATED，写入 schema 绑定（id/version/digest）并重算摘要；
         未验证的 revision 不能审批/发布。
         """
-        revision = self.get_config_revision(revision_id, correlation_id=correlation_id)
+        revision = self.get_config_revision(
+            revision_id, correlation_id=correlation_id, tenant_id=tenant_id
+        )
         if revision.state not in (ReleaseState.DRAFT, ReleaseState.VALIDATED):
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,
                 f"配置 revision 状态 {revision.state.value} 不可验证",
                 correlation_id=correlation_id,
             )
-        schema = self._require_schema(schema_id, schema_version, correlation_id=correlation_id)
+        schema = self._require_schema(
+            revision.tenant_id, schema_id, schema_version, correlation_id=correlation_id
+        )
         issues = validate_config_issues(schema, revision.config)
-        if issues:
-            raise self._error(
-                ErrorCode.MODEL_SCHEMA_INVALID,
-                f"配置不符合 schema {schema.schema_ref()}: {issues[0].field} {issues[0].message}",
-                correlation_id=correlation_id,
-                details=self._issue_details(issues),
-            )
+        self._raise_config_issues(
+            issues,
+            f"配置不符合 schema {schema.schema_ref()}",
+            correlation_id=correlation_id,
+        )
         validated = revision.model_copy(
             update={
                 "state": ReleaseState.VALIDATED,
@@ -1739,13 +2035,16 @@ class ReleaseService:
         now: datetime | None = None,
         *,
         correlation_id: str | None = None,
+        tenant_id: UUID | None = None,
     ) -> ConfigRevision:
         """审批已验证的配置 revision：绑定当前 digest 与有效期。
 
         参数/返回同 ReleaseService 同名方法；失败以 ReleaseError 返回；事务约束见类说明。
         """
-        now = now or datetime.now(UTC)
-        revision = self.get_config_revision(revision_id, correlation_id=correlation_id)
+        now = self._resolve_now(now, correlation_id=correlation_id)
+        revision = self.get_config_revision(
+            revision_id, correlation_id=correlation_id, tenant_id=tenant_id
+        )
         if revision.state != ReleaseState.VALIDATED:
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,
@@ -1778,13 +2077,16 @@ class ReleaseService:
         now: datetime | None = None,
         *,
         correlation_id: str | None = None,
+        tenant_id: UUID | None = None,
     ) -> ConfigBinding:
         """发布已审批配置 revision：校验审批/有效期/schema 后 CAS 配置绑定。
 
         参数/返回同 ReleaseService 同名方法；失败以 ReleaseError 返回；事务约束见类说明。
         """
-        now = now or datetime.now(UTC)
-        revision = self.get_config_revision(revision_id, correlation_id=correlation_id)
+        now = self._resolve_now(now, correlation_id=correlation_id)
+        revision = self.get_config_revision(
+            revision_id, correlation_id=correlation_id, tenant_id=tenant_id
+        )
         if revision.state != ReleaseState.APPROVED:
             raise self._error(
                 ErrorCode.APPROVAL_REQUIRED,
@@ -1813,7 +2115,8 @@ class ReleaseService:
                 correlation_id=correlation_id,
             )
         schema = self._require_schema(
-            revision.schema_id, revision.schema_version, correlation_id=correlation_id
+            revision.tenant_id, revision.schema_id, revision.schema_version,
+            correlation_id=correlation_id,
         )
         if schema.compute_digest() != revision.schema_digest:
             raise self._error(
@@ -1822,13 +2125,9 @@ class ReleaseService:
                 correlation_id=correlation_id,
             )
         issues = validate_config_issues(schema, revision.config)
-        if issues:
-            raise self._error(
-                ErrorCode.MODEL_SCHEMA_INVALID,
-                f"配置发布前复核失败: {issues[0].field} {issues[0].message}",
-                correlation_id=correlation_id,
-                details=self._issue_details(issues),
-            )
+        self._raise_config_issues(
+            issues, "配置发布前复核失败", correlation_id=correlation_id
+        )
         key = (revision.tenant_id, revision.config_key)
         current = self._config_bindings.get(key)
         if expected_row_version is not None:
@@ -1910,13 +2209,19 @@ class ReleaseService:
         return revision
 
     def suspend_config_revision(
-        self, revision_id: UUID, *, correlation_id: str | None = None
+        self,
+        revision_id: UUID,
+        *,
+        correlation_id: str | None = None,
+        tenant_id: UUID | None = None,
     ) -> ConfigRevision:
         """暂停已发布配置 revision（SUSPENDED → 之后仅可撤销或恢复）。
 
         参数/返回同 ReleaseService 同名方法；失败以 ReleaseError 返回；事务约束见类说明。
         """
-        revision = self.get_config_revision(revision_id, correlation_id=correlation_id)
+        revision = self.get_config_revision(
+            revision_id, correlation_id=correlation_id, tenant_id=tenant_id
+        )
         if revision.state != ReleaseState.PUBLISHED:
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,
@@ -1933,13 +2238,19 @@ class ReleaseService:
         return suspended
 
     def resume_config_revision(
-        self, revision_id: UUID, *, correlation_id: str | None = None
+        self,
+        revision_id: UUID,
+        *,
+        correlation_id: str | None = None,
+        tenant_id: UUID | None = None,
     ) -> ConfigRevision:
         """恢复已暂停配置 revision（revoked 不可恢复）。
 
         参数/返回同 ReleaseService 同名方法；失败以 ReleaseError 返回；事务约束见类说明。
         """
-        revision = self.get_config_revision(revision_id, correlation_id=correlation_id)
+        revision = self.get_config_revision(
+            revision_id, correlation_id=correlation_id, tenant_id=tenant_id
+        )
         if revision.state == ReleaseState.REVOKED:
             raise self._error(
                 ErrorCode.REVOKED,
@@ -1962,13 +2273,19 @@ class ReleaseService:
         return resumed
 
     def revoke_config_revision(
-        self, revision_id: UUID, *, correlation_id: str | None = None
+        self,
+        revision_id: UUID,
+        *,
+        correlation_id: str | None = None,
+        tenant_id: UUID | None = None,
     ) -> ConfigRevision:
         """撤销配置 revision（实时生效、不可逆；重复撤销幂等）。
 
         参数/返回同 ReleaseService 同名方法；失败以 ReleaseError 返回；事务约束见类说明。
         """
-        revision = self.get_config_revision(revision_id, correlation_id=correlation_id)
+        revision = self.get_config_revision(
+            revision_id, correlation_id=correlation_id, tenant_id=tenant_id
+        )
         if revision.state == ReleaseState.REVOKED:
             return revision
         revoked = revision.model_copy(
@@ -2048,6 +2365,7 @@ class ReleaseService:
 
     def validate_local_overrides(
         self,
+        tenant_id: UUID,
         schema_id: str,
         schema_version: str,
         overrides: Mapping[str, Any],
@@ -2057,12 +2375,15 @@ class ReleaseService:
         """校验并返回 Agent 私有覆盖：受保护字段/非白名单 ACL_DENIED，值错拒绝。
 
         参数:
-            schema_id/schema_version: 已注册 schema 的标识。
-            overrides: 私有覆盖键值（允许部分字段）。
+            tenant_id: 调用方可信租户（schema 按租户隔离获取）。
+            schema_id/schema_version: 本租户已注册 schema 的标识。
+            overrides: 私有覆盖键值（允许部分顶层字段，嵌套 object/array 拒绝）。
         返回:
-            dict[str, Any]: 通过校验的覆盖副本（原对象不被修改）。
+            dict[str, Any]: 通过校验的深拷贝覆盖副本（原对象不被修改）。
         """
-        schema = self._require_schema(schema_id, schema_version, correlation_id=correlation_id)
+        schema = self._require_schema(
+            tenant_id, schema_id, schema_version, correlation_id=correlation_id
+        )
         if not isinstance(overrides, Mapping):
             raise self._error(
                 ErrorCode.MODEL_SCHEMA_INVALID,
@@ -2085,10 +2406,11 @@ class ReleaseService:
                 correlation_id=correlation_id,
                 details=self._issue_details(issues),
             )
-        return dict(overrides)
+        return copy.deepcopy(dict(overrides))
 
     def apply_local_overrides(
         self,
+        tenant_id: UUID,
         schema_id: str,
         schema_version: str,
         base_config: Mapping[str, Any],
@@ -2098,33 +2420,24 @@ class ReleaseService:
     ) -> dict[str, Any]:
         """合并 Agent 私有覆盖到基线配置并整体复核（返回新 dict，不改入参）。
 
-        基线配置与合并结果都必须满足已注册 schema；受保护字段或非白名单字段
-        由 ``validate_local_overrides`` 以 ACL_DENIED 拒绝，值不合规则拒绝。
+        基线配置与合并结果都必须满足本租户已注册 schema（含递归受保护语义
+        检查）；受保护字段或非白名单字段由 ``validate_local_overrides`` 以
+        ACL_DENIED 拒绝，值不合规则拒绝。
         """
         schema = self._require_schema(
-            schema_id, schema_version, correlation_id=correlation_id
+            tenant_id, schema_id, schema_version, correlation_id=correlation_id
         )
         base_issues = validate_config_issues(schema, base_config)
-        if base_issues:
-            first = base_issues[0]
-            raise self._error(
-                ErrorCode.MODEL_SCHEMA_INVALID,
-                f"基线配置不符合 schema: {first.field} {first.message}",
-                correlation_id=correlation_id,
-                details=self._issue_details(base_issues),
-            )
-        checked = self.validate_local_overrides(
-            schema_id, schema_version, overrides, correlation_id=correlation_id
+        self._raise_config_issues(
+            base_issues, "基线配置不符合 schema", correlation_id=correlation_id
         )
-        merged = dict(base_config)
+        checked = self.validate_local_overrides(
+            tenant_id, schema_id, schema_version, overrides, correlation_id=correlation_id
+        )
+        merged = copy.deepcopy(dict(base_config))
         merged.update(checked)
         merged_issues = validate_config_issues(schema, merged)
-        if merged_issues:
-            first = merged_issues[0]
-            raise self._error(
-                ErrorCode.MODEL_SCHEMA_INVALID,
-                f"合并后配置不符合 schema: {first.field} {first.message}",
-                correlation_id=correlation_id,
-                details=self._issue_details(merged_issues),
-            )
+        self._raise_config_issues(
+            merged_issues, "合并后配置不符合 schema", correlation_id=correlation_id
+        )
         return merged
