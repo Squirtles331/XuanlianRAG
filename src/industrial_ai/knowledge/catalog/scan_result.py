@@ -6,6 +6,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from pathlib import Path
 from uuid import UUID
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
@@ -39,7 +40,7 @@ def validate_result(version: DocumentVersion, result: ScanResult | None, now: da
     约束：无结果、错范围/来源/摘要/代次、过期或未知策略均不能转 READY。
     边界：完整 model_dump_json 还绑定文件类型、保留、所有者与 row_version。
     """
-    if result is None:
+    if not isinstance(result, ScanResult):
         raise DomainError(ErrorCode.SCAN_REQUIRED, "可信扫描结果未就绪")
     moments = (now, result.started_at, result.completed_at, result.expires_at)
     if (
@@ -47,9 +48,23 @@ def validate_result(version: DocumentVersion, result: ScanResult | None, now: da
         or result.passed is not True
         or result.subject != version.model_dump_json()
         or result.policy_revision != TEXT_POLICY
+        or TEXT_TYPES.get(Path(version.filename).suffix.lower()) != version.media_type
         or any(t.tzinfo is None or t.utcoffset() is None for t in moments)
         or not version.created_at <= result.started_at <= result.completed_at <= now
         or not now < result.expires_at <= result.started_at + RESULT_LIFETIME
     ):
         raise DomainError(ErrorCode.SCAN_REQUIRED, "扫描结果失效或绑定不匹配")
     return result.policy_revision
+
+
+def require_scanned_format(version: DocumentVersion) -> None:
+    """拒绝把二进制预检或任意政策字符串当作可读资格。
+
+    约束：仅现有文本政策可进入既有读取/发布控制路径。
+    边界：真实可信二进制扫描未装配，因此即使状态被错误标记也拒绝。
+    """
+    if (
+        version.scanner_revision != TEXT_POLICY
+        or TEXT_TYPES.get(Path(version.filename).suffix.lower()) != version.media_type
+    ):
+        raise DomainError(ErrorCode.SCAN_REQUIRED, "该格式没有可信扫描资格")

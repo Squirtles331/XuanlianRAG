@@ -11,7 +11,7 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode, ErrorDetail
-from industrial_ai.knowledge.catalog.isolation import QuarantineObjects, validate_upload
+from industrial_ai.knowledge.catalog.isolation import QuarantineObjects
 from industrial_ai.knowledge.catalog.models import (
     Binding,
     CatalogState,
@@ -30,7 +30,7 @@ from industrial_ai.knowledge.catalog.recovery import (
     RecoveryReceipt,
     inspect_objects,
 )
-from industrial_ai.knowledge.catalog.scan_result import validate_result
+from industrial_ai.knowledge.catalog.scan_result import require_scanned_format, validate_result
 
 
 class CatalogService:
@@ -191,7 +191,7 @@ class CatalogService:
         with self._transaction(context) as state:
             space = self._space(state, context, space_id)
             self._require(context, space, "upload")
-            validate_upload(command, content)
+            self._objects.validate_upload(command, content)
             if (
                 command.retention_until > space.retention_until
                 or command.retention_until <= self._clock()
@@ -332,6 +332,7 @@ class CatalogService:
                 raise self._fail(context, ErrorCode.VERSION_CONFLICT, "资料状态版本冲突")
             if version.state != State.READY or not version.scanner_revision:
                 raise self._fail(context, ErrorCode.SCAN_REQUIRED, "资料尚未通过扫描")
+            require_scanned_format(version)
             self._objects.get(version)
             generation = self._generation(context, version)
             self._require(context, space, "publish", version)
@@ -358,6 +359,7 @@ class CatalogService:
         space, version = self._version(state, context, version_id, action)
         if version.state not in {State.READY, State.PUBLISHED} or not version.scanner_revision:
             raise self._fail(context, ErrorCode.SCAN_REQUIRED, "资料不可读取")
+        require_scanned_format(version)
         if retrieval:
             if version.state != State.PUBLISHED:
                 raise self._fail(context, ErrorCode.INDEX_NOT_READY, "资料未发布")

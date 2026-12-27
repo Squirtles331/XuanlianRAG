@@ -14,6 +14,7 @@ from uuid import UUID, uuid4
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.knowledge.catalog.models import DocumentVersion, Upload
+from industrial_ai.knowledge.catalog.precheck import BINARY_TYPES, PrecheckReport, precheck_binary
 from industrial_ai.knowledge.catalog.scan_result import RESULT_LIFETIME, TEXT_POLICY, ScanResult
 
 MAX_BYTES = 1024 * 1024
@@ -26,7 +27,9 @@ _ACTIVE = re.compile(
 )
 
 
-def validate_upload(command: Upload, content: bytes) -> None:
+def validate_upload(
+    command: Upload, content: bytes, *, allow_binary_precheck: bool = False
+) -> None:
     """校验上传尺寸、文件名、后缀与声明类型。
 
     约束：1 MiB 硬上限、非空、无路径/控制字符、未知类型拒绝。
@@ -45,7 +48,10 @@ def validate_upload(command: Upload, content: bytes) -> None:
         or re.match(r"(?i)^(COM|LPT)[1-9](\.|$)", name)
     ):
         raise DomainError(ErrorCode.DOC_UNSUPPORTED, "不安全的原件名称")
-    if _MEDIA.get(Path(name).suffix.lower()) != command.media_type:
+    suffix = Path(name).suffix.lower()
+    if allow_binary_precheck and BINARY_TYPES.get(suffix) == command.media_type:
+        precheck_binary(suffix, content)
+    elif _MEDIA.get(suffix) != command.media_type:
         raise DomainError(ErrorCode.DOC_UNSUPPORTED, "当前扫描政策不支持该类型")
 
 
@@ -79,13 +85,14 @@ class QuarantineObjects:
     边界：部署方必须限制根目录 OS 权限；本类不抵御同权限进程操控整个文件系统。
     """
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, *, allow_binary_precheck: bool = False) -> None:
         """固定隔离根并拒绝链接路径。
 
         约束：根必须独立私有，父目录不可含符号链接或 junction。
         边界：不扫描或清理任意其他目录。
         """
         self.root = root.absolute()
+        self._allow_binary_precheck = allow_binary_precheck is True
         self._check_parents(self.root)
         try:
             self.root.mkdir(parents=True, exist_ok=True)
@@ -160,10 +167,32 @@ class QuarantineObjects:
         约束：业务服务不能传入结果或自行填写扫描通过；原文本扫描规则复用。
         边界：只证明本地文本政策，非杀毒结论；真实扫描服务尚未授权。
         """
+        if Path(version.filename).suffix.lower() in BINARY_TYPES:
+            self.precheck(version)
+            return None
         revision = scan_text(version, self.get(version))
         return ScanResult(
             uuid4(), version.model_dump_json(), revision, now, now, now + RESULT_LIFETIME, True
         )
+
+    def validate_upload(self, command: Upload, content: bytes) -> None:
+        """按装配的本机准入开关执行上传检查。
+
+        约束：默认仅原文本；开关只允许元信息合格的二进制继续隔离。
+        边界：开关不是病毒扫描或内容解析授权，不改变发布资格。
+        """
+        validate_upload(command, content, allow_binary_precheck=self._allow_binary_precheck)
+
+    def precheck(self, version: DocumentVersion) -> PrecheckReport:
+        """在实际隔离对象上执行只读元信息预检。
+
+        约束：必须显式启用本机合成政策，先核验实际文件身份、尺寸和摘要。
+        边界：预检记录不是 ScanResult，不能提交为扫描通过。
+        """
+        suffix = Path(version.filename).suffix.lower()
+        if not self._allow_binary_precheck or BINARY_TYPES.get(suffix) != version.media_type:
+            raise DomainError(ErrorCode.DOC_UNSUPPORTED, "本地二进制预检未准入")
+        return precheck_binary(suffix, self.get(version))
 
     def _verified_object(
         self,
