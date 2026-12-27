@@ -42,10 +42,14 @@ def test_s3_real_subprocess_restart_and_corruption(tmp_path: Path) -> None:
         "print(hashlib.sha256(QuarantineObjects(Path(sys.argv[1])).get(v)).hexdigest())"
     )
     command = [sys.executable, "-X", "utf8", "-c", script, str(h.objects.root), str(metadata)]
-    result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+    result = subprocess.run(
+        command, capture_output=True, text=True, encoding="utf-8", errors="strict", timeout=10
+    )
     assert result.returncode == 0 and result.stdout.strip() == version.sha256
     (h.objects.root / version.tenant_id.hex / version.blob_id.hex).write_bytes(b"tampered")
-    damaged = subprocess.run(command, capture_output=True, text=True, timeout=10)
+    damaged = subprocess.run(
+        command, capture_output=True, text=True, encoding="utf-8", errors="strict", timeout=10
+    )
     assert damaged.returncode != 0 and "DomainError" in damaged.stderr
     assert h.repository.state.versions[version.id] == version
 
