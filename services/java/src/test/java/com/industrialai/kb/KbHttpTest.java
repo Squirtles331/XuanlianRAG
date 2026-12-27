@@ -27,6 +27,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 
 import com.fasterxml.jackson.core.JsonPointer;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -40,7 +41,9 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -506,10 +509,15 @@ class KbHttpTest {
     }
 
     @Test
-    void writeReliabilityAcceptsOnlyAnExplicitSameKeyRetryAfterEmptyReadback() throws Exception {
+    void writeReliabilityForwardsExplicitSameKeyRetryWhenFixtureConfirmsNoCommit() throws Exception {
         String path = "/" + KB + "/sessions/" + SESSION + "/messages";
         UUID key = UUID.randomUUID();
         String body = "{\"question\":\"故障记录\"}";
+        /*
+         * 场景前提是夹具已另行确认首笔瞬时失败发生在提交前。空页可能来自分页或权限过滤，
+         * 因而只验证显式回读转发。测试客户端在同一上游运行中以原主体、库、会话、键和正文
+         * 主动重发一次，用来验证 BFF 按调用转发。
+         */
         try (var script = writeScript(false,
                 writes("POST", path, BROWSER_A, key, body, Reply.lost(201, Fault.DISCONNECT)),
                 writes("GET", path, BROWSER_A, null, null, Reply.ok(200, page(List.of()))),
@@ -589,6 +597,49 @@ class KbHttpTest {
             script.awaitFirst();
             assertWriteError(response, KbFailure.Code.UPSTREAM_ERROR);
         }
+    }
+
+    @ParameterizedTest(name = "{0} receives {1} and responds {2}")
+    @MethodSource("remainingWriteConflictCases")
+    void writeConflictReviewMapsAndSanitizesEachRemainingCombination(KbOperation operation,
+            KbFailure.Code upstreamCode, KbFailure.Code expectedCode) throws Exception {
+        String path = switch (operation) {
+            case LIST_SPACES -> "";
+            case GET_SPACE -> "/" + KB;
+            case LIST_SESSIONS, CREATE_SESSION -> "/" + KB + "/sessions";
+            case LIST_MESSAGES, ASK_QUESTION -> messagesPath();
+            case GET_SETTINGS -> "/" + KB + "/retrieval-settings";
+            case SAVE_SETTINGS -> throw new IllegalArgumentException("SAVE_SETTINGS conflicts are already covered");
+        };
+        String body = switch (operation) {
+            case CREATE_SESSION -> "{}";
+            case ASK_QUESTION -> "{\"question\":\"冲突验证\"}";
+            default -> null;
+        };
+        UUID key = body == null ? null : UUID.randomUUID();
+        String privateMessageId = UUID.randomUUID().toString();
+        String privateExcerpt = "合成上游冲突正文";
+        var problemFields = ProtocolJson.MAPPER.createObjectNode().put("message", privateExcerpt);
+        problemFields.putObject("data").put("messageId", privateMessageId).put("text", privateExcerpt);
+        try (var script = writeScript(false, writes(operation.method, path, BROWSER_A, key, body,
+                Reply.problem(upstreamCode, problemFields)))) {
+            assertNoStaleFields(send(writeRequest(operation.method, path, body, BROWSER_A, key)), expectedCode,
+                    privateExcerpt, privateMessageId, KB.toString(), SESSION.toString(), SUBJECT_A.toString());
+            script.verifyConsumed();
+        }
+    }
+
+    private static Stream<Arguments> remainingWriteConflictCases() {
+        var postCases = Stream.of(
+                Arguments.of(KbOperation.ASK_QUESTION, KbFailure.Code.REVISION_CONFLICT, KbFailure.Code.UPSTREAM_ERROR),
+                Arguments.of(KbOperation.CREATE_SESSION, KbFailure.Code.IDEMPOTENCY_CONFLICT, KbFailure.Code.IDEMPOTENCY_CONFLICT),
+                Arguments.of(KbOperation.CREATE_SESSION, KbFailure.Code.REQUEST_IN_PROGRESS, KbFailure.Code.REQUEST_IN_PROGRESS));
+        var getCases = Stream.of(KbOperation.LIST_SPACES, KbOperation.GET_SPACE, KbOperation.LIST_SESSIONS,
+                        KbOperation.LIST_MESSAGES, KbOperation.GET_SETTINGS)
+                .flatMap(operation -> Stream.of(KbFailure.Code.REVISION_CONFLICT,
+                                KbFailure.Code.IDEMPOTENCY_CONFLICT, KbFailure.Code.REQUEST_IN_PROGRESS)
+                        .map(code -> Arguments.of(operation, code, KbFailure.Code.UPSTREAM_ERROR)));
+        return Stream.concat(postCases, getCases);
     }
 
     private static WriteContractScript writeScript(boolean overlap, Expected... steps) {
