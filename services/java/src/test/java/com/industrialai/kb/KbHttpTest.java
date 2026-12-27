@@ -659,6 +659,131 @@ class KbHttpTest {
         assertThat(ProtocolJson.uuid(envelope.path("traceId").textValue())).isNotNull();
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "detail, PARAM_INVALID",
+        "history, SPACE_UNAVAILABLE",
+        "history, CAPACITY_LIMIT",
+        "spaces, NOT_FOUND"
+    })
+    void readBoundaryRejectsErrorsOutsideTheOperation(String target, KbFailure.Code code) throws Exception {
+        String path = switch (target) {
+            case "detail" -> "/" + KB;
+            case "history" -> messagesPath();
+            case "spaces" -> "";
+            default -> throw new IllegalArgumentException(target);
+        };
+        try (var script = writeScript(false, writes("GET", path, BROWSER_A, null, null, Reply.problem(code)))) {
+            assertWriteError(send(writeRequest("GET", path, null, BROWSER_A, null)), KbFailure.Code.UPSTREAM_ERROR);
+            script.verifyConsumed();
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "POST, '手册(/synthetic/private.txt)'",
+        "GET, '手册：C:/synthetic/private.txt'",
+        "GET, '手册【\\\\synthetic\\private.txt】'"
+    })
+    void readBoundaryRejectsSystemPathsInsideSourceLocators(String method, String locator) throws Exception {
+        String path = messagesPath();
+        UUID key = method.equals("POST") ? UUID.randomUUID() : null;
+        String body = key == null ? null : "{\"question\":\"核对来源\"}";
+        var message = answerData(locator, "合成段落");
+        Reply reply = key == null ? Reply.ok(200, page(List.of(message))) : Reply.ok(201, message);
+        try (var script = writeScript(false, writes(method, path, BROWSER_A, key, body, reply))) {
+            var response = send(writeRequest(method, path, body, BROWSER_A, key));
+            assertWriteError(response, KbFailure.Code.UPSTREAM_ERROR);
+            assertThat(response.body()).doesNotContain(message.path("messageId").textValue(), "合成段落");
+            script.verifyConsumed();
+        }
+    }
+
+    @Test
+    void readBoundaryProjectsSpaceDetailsAndMasksRevokedOrUnknownSpaces() throws Exception {
+        String path = "/" + KB;
+        String unknown = "/" + UUID.randomUUID();
+        var available = ProtocolJson.MAPPER.createObjectNode().put("kbId", KB.toString()).put("name", "合成目录")
+                .put("status", "AVAILABLE").put("canAsk", true).put("canConfigure", false);
+        var unavailable = available.deepCopy().put("status", "UNAVAILABLE").put("canAsk", false);
+        var withInternalFields = available.deepCopy().put("ownerId", SUBJECT_A.toString());
+        var oldProblem = ProtocolJson.MAPPER.createObjectNode().put("message", available.path("name").textValue());
+        oldProblem.set("data", withInternalFields);
+        try (var script = writeScript(false,
+                writes("GET", path, BROWSER_A, null, null, Reply.ok(200, withInternalFields)),
+                writes("GET", path, BROWSER_A, null, null, Reply.ok(200, unavailable)),
+                writes("GET", path, BROWSER_A, null, null, Reply.problem(KbFailure.Code.NOT_FOUND, oldProblem)),
+                writes("GET", unknown, BROWSER_B, null, null, Reply.problem(KbFailure.Code.NOT_FOUND)))) {
+            assertThat(writeSuccess(send(writeRequest("GET", path, null, BROWSER_A, null)), 200).path("data"))
+                    .isEqualTo(available);
+            assertThat(writeSuccess(send(writeRequest("GET", path, null, BROWSER_A, null)), 200).path("data"))
+                    .isEqualTo(unavailable);
+            var revoked = send(writeRequest("GET", path, null, BROWSER_A, null));
+            assertNoStaleFields(revoked, KbFailure.Code.NOT_FOUND, "合成目录", KB.toString(), SUBJECT_A.toString());
+            var missing = send(writeRequest("GET", unknown, null, BROWSER_B, null));
+            assertNoStaleFields(missing, KbFailure.Code.NOT_FOUND, unknown.substring(1));
+            script.verifyConsumed();
+        }
+    }
+
+    @Test
+    void readBoundaryPreservesAuthorizedSourcesAndDropsRevokedHistoryAndProblemData() throws Exception {
+        String path = messagesPath();
+        UUID key = UUID.randomUUID();
+        String question = "{\"question\":\"核对来源\"}";
+        var answer = answerData("样例/低压:L1-L2", "旧合成首段").put("appliedTopK", 2);
+        var older = answerData("检修记录:L3-L4", "旧合成第二段");
+        answer.withArray("segments").add(older.at("/segments/0").deepCopy());
+        var upstreamAnswer = answer.deepCopy().put("ownerId", SUBJECT_A.toString());
+        ((ObjectNode) upstreamAnswer.at("/segments/0/source")).put("downloadUrl", "/synthetic/internal");
+        ((ObjectNode) upstreamAnswer.at("/segments/1")).put("debug", "合成内部标记");
+        var stale = ProtocolJson.MAPPER.createObjectNode().put("message", "旧合成首段");
+        stale.set("data", upstreamAnswer);
+        var nonemptyDetails = stale.deepCopy();
+        nonemptyDetails.withArray("details").add(upstreamAnswer);
+        String[] sensitive = {"旧合成首段", "旧合成第二段", "核对来源", "样例/低压:L1-L2", "/synthetic/internal",
+                KB.toString(), SESSION.toString(), SUBJECT_A.toString(), answer.path("messageId").textValue(),
+                answer.at("/segments/0/source/documentId").textValue(), answer.at("/segments/0/source/chunkId").textValue()};
+        try (var script = writeScript(false,
+                writes("POST", path, BROWSER_A, key, question, Reply.ok(201, upstreamAnswer)),
+                writes("GET", path, BROWSER_A, null, null, Reply.ok(200, page(List.of(upstreamAnswer, older)))),
+                writes("GET", path, BROWSER_A, null, null, Reply.ok(200, page(List.of()))),
+                writes("GET", path, BROWSER_A, null, null, Reply.problem(KbFailure.Code.FORBIDDEN, stale)),
+                writes("GET", path, BROWSER_A, null, null, Reply.problem(KbFailure.Code.NOT_FOUND, nonemptyDetails)),
+                writes("POST", path, BROWSER_A, key, question, Reply.problem(KbFailure.Code.NOT_FOUND, stale)))) {
+            assertThat(writeSuccess(send(writeRequest("POST", path, question, BROWSER_A, key)), 201).path("data"))
+                    .isEqualTo(answer);
+            assertHistory(path, BROWSER_A, List.of(answer, older));
+            var filtered = writeSuccess(send(writeRequest("GET", path, null, BROWSER_A, null)), 200);
+            assertThat(filtered.at("/data/items")).isEqualTo(ProtocolJson.MAPPER.createArrayNode());
+            assertThat(filtered.at("/data/nextCursor").isNull()).isTrue();
+            assertNoStaleFields(send(writeRequest("GET", path, null, BROWSER_A, null)), KbFailure.Code.FORBIDDEN, sensitive);
+            assertNoStaleFields(send(writeRequest("GET", path, null, BROWSER_A, null)), KbFailure.Code.UPSTREAM_ERROR, sensitive);
+            assertNoStaleFields(send(writeRequest("POST", path, question, BROWSER_A, key)), KbFailure.Code.NOT_FOUND, sensitive);
+            script.verifyConsumed();
+        }
+    }
+
+    private static void assertNoStaleFields(HttpResponse<String> response, KbFailure.Code code, String... stale)
+            throws IOException {
+        assertWriteError(response, code);
+        assertThat(ProtocolJson.MAPPER.readTree(response.body()).properties()).extracting(Map.Entry::getKey)
+                .containsExactlyInAnyOrder("code", "message", "data", "traceId");
+        assertThat(response.body()).doesNotContain(stale);
+    }
+
+    private static String messagesPath() {
+        return "/" + KB + "/sessions/" + SESSION + "/messages";
+    }
+
+    private static ObjectNode answerData(String locator, String text) {
+        var message = messageData("核对来源").put("resultStatus", "ANSWERED");
+        message.withArray("segments").addObject().put("text", text).putObject("source")
+                .put("documentId", UUID.randomUUID().toString()).put("documentVersion", 1)
+                .put("chunkId", UUID.randomUUID().toString()).put("locator", locator);
+        return message;
+    }
+
     private HttpRequest.Builder request(String method, String path, String body, String token) {
         var result = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
                 .timeout(Duration.ofSeconds(8))

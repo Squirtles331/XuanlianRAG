@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -13,6 +12,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.HttpExchange;
 
 /**
@@ -104,9 +104,16 @@ final class WriteContractScript implements AutoCloseable {
             releaseBody.await(9, TimeUnit.SECONDS);
             return;
         }
-        Object data = reply.code() == null ? reply.data() : Map.of(
-                "code", reply.code().name(), "message", PRIVATE_MESSAGE, "trace_id", trace,
-                "retryable", true, "details", List.of());
+        Object data = reply.data();
+        if (reply.code() != null) {
+            var problem = ProtocolJson.MAPPER.createObjectNode()
+                    .put("code", reply.code().name()).put("message", PRIVATE_MESSAGE).put("retryable", true);
+            problem.putArray("details");
+            if (reply.data() instanceof ObjectNode overrides) {
+                problem.setAll(overrides);
+            }
+            data = problem.put("trace_id", trace);
+        }
         byte[] json = ProtocolJson.MAPPER.writeValueAsBytes(data);
         exchange.sendResponseHeaders(reply.status(), json.length);
         exchange.getResponseBody().write(json);
@@ -115,6 +122,10 @@ final class WriteContractScript implements AutoCloseable {
     @Override
     public void close() {
         releaseBody.countDown();
+        verifyConsumed();
+    }
+
+    void verifyConsumed() {
         assertThat(mismatches).as("scripted upstream mismatches").isEmpty();
         assertThat(calls.get()).as("exact outbound call count").isEqualTo(steps.size());
     }
@@ -129,6 +140,10 @@ final class WriteContractScript implements AutoCloseable {
 
         static Reply problem(KbFailure.Code code) {
             return new Reply(code.status, null, code, Fault.NONE);
+        }
+
+        static Reply problem(KbFailure.Code code, ObjectNode overrides) {
+            return new Reply(code.status, overrides, code, Fault.NONE);
         }
 
         static Reply lost(int status, Fault fault) {

@@ -194,11 +194,9 @@ final class PythonClient implements AutoCloseable {
             return new KbFailure(UPSTREAM_UNAVAILABLE);
         }
         KbFailure.Code mapped = KbFailure.Code.fromUpstream(status, code.textValue());
-        mapped = switch (mapped) {
-            case REVISION_CONFLICT -> operation == KbOperation.SAVE_SETTINGS ? mapped : UPSTREAM_ERROR;
-            case IDEMPOTENCY_CONFLICT, REQUEST_IN_PROGRESS -> operation.idempotentKeyRequired ? mapped : UPSTREAM_ERROR;
-            default -> mapped;
-        };
+        if (!operation.acceptsUpstreamFailure(mapped)) {
+            return new KbFailure(UPSTREAM_ERROR);
+        }
         if (mapped == CAPACITY_LIMIT) {
             Header[] after = response.getHeaders(HttpHeaders.RETRY_AFTER);
             if (after.length > 1 || (after.length == 1 && !after[0].getValue().matches("[0-9]{1,10}"))) {

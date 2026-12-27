@@ -17,6 +17,7 @@ import static com.industrialai.kb.KbFailure.Code.UPSTREAM_UNAVAILABLE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -239,6 +240,10 @@ final class OpenApiChecks {
             }
         }
         Map<String, Set<String>> byStatus = new HashMap<>();
+        var upstreamErrors = EnumSet.copyOf(errors);
+        upstreamErrors.removeAll(EnumSet.of(UNAUTHENTICATED, INTERNAL_ERROR));
+        assertThat(Arrays.stream(KbFailure.Code.values()).filter(operation::acceptsUpstreamFailure).toList())
+                .as("upstream error allowlist for %s", operation).containsExactlyInAnyOrderElementsOf(upstreamErrors);
         errors.forEach(error -> byStatus.computeIfAbsent(String.valueOf(error.status), unused -> new HashSet<>())
                 .add(error.name()));
         assertThat(responses.size()).as("response status count for %s", operation).isEqualTo(byStatus.size() + 1);
