@@ -26,6 +26,8 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.BooleanNode;
+import com.fasterxml.jackson.databind.node.IntNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import org.yaml.snakeyaml.LoaderOptions;
@@ -43,7 +45,6 @@ final class OpenApiChecks {
     private static final String PUBLIC_PREFIX = "/api/v1/kb/knowledge-spaces";
     private static final String SCHEMAS = "#/components/schemas/";
     private static final String PARAMS = "#/components/parameters/";
-    private static final String NO_STORE = "#/components/headers/NoStore";
     private static final UUID KB = UUID.fromString("10000000-0000-4000-8000-000000000001");
     private static final UUID SESSION = UUID.fromString("10000000-0000-4000-8000-000000000002");
 
@@ -104,25 +105,7 @@ final class OpenApiChecks {
     }
 
     private static void assertOperation(ObjectNode spec, KbOperation operation, String suffix, JsonNode contract) {
-        var expectedParams = new HashSet<String>();
-        if (suffix.contains("{kbId}")) {
-            expectedParams.add(PARAMS + "KbId");
-        }
-        if (suffix.contains("{sessionId}")) {
-            expectedParams.add(PARAMS + "SessionId");
-        }
-        if (operation.paged) {
-            expectedParams.add(PARAMS + "Cursor");
-            expectedParams.add(PARAMS + "Limit");
-        }
-        if (operation.idempotentKeyRequired) {
-            expectedParams.add(PARAMS + "IdempotencyKey");
-        }
-        var parameters = contract.path("parameters");
-        var refs = new HashSet<String>();
-        parameters.forEach(parameter -> refs.add(parameter.path("$ref").asText()));
-        assertThat(parameters.size()).as("parameter count for %s", operation).isEqualTo(expectedParams.size());
-        assertThat(refs).as("parameter references for %s", operation).isEqualTo(expectedParams);
+        assertParameters(spec, operation, suffix, contract.path("parameters"));
 
         String requestSchema = switch (operation) {
             case CREATE_SESSION -> "CreateSessionRequest";
@@ -135,7 +118,7 @@ final class OpenApiChecks {
             assertThat(request.isMissingNode()).isTrue();
         } else {
             assertThat(request.path("required").asBoolean()).isTrue();
-            assertThat(jsonSchema(request).path("$ref").asText()).isEqualTo(SCHEMAS + requestSchema);
+            assertSchemaReference(spec, jsonSchema(request), requestSchema);
         }
 
         String dataSchema = switch (operation) {
@@ -152,16 +135,90 @@ final class OpenApiChecks {
         assertThat(upstream.path("path").asText()).isEqualTo(operation.upstreamPath(KB, SESSION)
                 .replace(KB.toString(), "{kbId}").replace(SESSION.toString(), "{sessionId}"));
         assertThat(upstream.path("successStatus").asInt()).isEqualTo(operation.successStatus);
-        assertThat(upstream.path("dataSchema").path("$ref").asText()).isEqualTo(SCHEMAS + dataSchema);
+        assertSchemaReference(spec, upstream.path("dataSchema"), dataSchema);
 
         JsonNode responses = contract.path("responses");
         JsonNode success = responses.path(String.valueOf(operation.successStatus));
         assertThat(success.isObject()).as("success response for %s", operation).isTrue();
-        assertNoStore(success);
+        assertNoStore(spec, success, operation + " " + operation.successStatus);
         JsonNode successSchema = jsonSchema(success).path("allOf");
-        assertThat(successSchema.path(0).path("$ref").asText()).isEqualTo(SCHEMAS + "SuccessEnvelope");
-        assertThat(successSchema.at("/1/properties/data/$ref").asText()).isEqualTo(SCHEMAS + dataSchema);
+        assertSchemaReference(spec, successSchema.path(0), "SuccessEnvelope");
+        assertSchemaReference(spec, successSchema.at("/1/properties/data"), dataSchema);
         assertErrors(spec, operation, responses);
+    }
+
+    private static void assertParameters(ObjectNode spec, KbOperation operation, String suffix, JsonNode parameters) {
+        var expectedParams = new HashSet<String>();
+        if (suffix.contains("{kbId}")) {
+            expectedParams.add(PARAMS + "KbId");
+        }
+        if (suffix.contains("{sessionId}")) {
+            expectedParams.add(PARAMS + "SessionId");
+        }
+        if (operation.paged) {
+            expectedParams.add(PARAMS + "Cursor");
+            expectedParams.add(PARAMS + "Limit");
+        }
+        if (operation.idempotentKeyRequired) {
+            expectedParams.add(PARAMS + "IdempotencyKey");
+        }
+        assertThat(parameters.isArray()).as("parameter list for %s", operation).isTrue();
+        var refs = new HashSet<String>();
+        parameters.forEach(parameter -> refs.add(parameter.path("$ref").textValue()));
+        assertThat(parameters.size()).as("parameter count for %s", operation).isEqualTo(expectedParams.size());
+        assertThat(refs).as("parameter references for %s", operation).isEqualTo(expectedParams);
+        for (JsonNode reference : parameters) {
+            String component = reference.path("$ref").textValue().substring(PARAMS.length());
+            JsonNode definition = resolveComponent(spec, reference, "parameters", operation.toString());
+            assertParameter(component, definition);
+        }
+    }
+
+    private static void assertParameter(String component, JsonNode definition) {
+        JsonNode schema = definition.path("schema");
+        switch (component) {
+            case "KbId" -> assertUuidParameter(component, definition, "kbId", "path");
+            case "SessionId" -> assertUuidParameter(component, definition, "sessionId", "path");
+            case "IdempotencyKey" -> {
+                assertUuidParameter(component, definition, "Idempotency-Key", "header");
+                assertSchemaFields(schema, component, "type", "format");
+            }
+            case "Cursor" -> {
+                assertParameterFields(component, definition, "cursor", "query", false, "string");
+                assertInteger(schema, "minLength", 1, component);
+                assertInteger(schema, "maxLength", 512, component);
+            }
+            case "Limit" -> {
+                assertParameterFields(component, definition, "limit", "query", false, "integer");
+                assertInteger(schema, "minimum", 1, component);
+                assertInteger(schema, "maximum", 100, component);
+                assertInteger(schema, "default", 20, component);
+                assertSchemaFields(schema, component, "type", "minimum", "maximum", "default");
+            }
+            default -> throw new AssertionError("Unexpected parameter component " + component);
+        }
+    }
+
+    private static void assertUuidParameter(String component, JsonNode definition, String name, String location) {
+        assertParameterFields(component, definition, name, location, true, "string");
+        assertThat(definition.at("/schema/format").textValue()).as("%s format", component).isEqualTo("uuid");
+    }
+
+    private static void assertParameterFields(String component, JsonNode parameter, String name, String location,
+            boolean required, String type) {
+        assertThat(parameter.path("name").textValue()).as("%s name", component).isEqualTo(name);
+        assertThat(parameter.path("in").textValue()).as("%s location", component).isEqualTo(location);
+        assertThat(parameter.path("required")).as("%s required", component).isEqualTo(BooleanNode.valueOf(required));
+        assertThat(parameter.at("/schema/type").textValue()).as("%s type", component).isEqualTo(type);
+    }
+
+    private static void assertInteger(JsonNode schema, String key, int value, String component) {
+        assertThat(schema.path(key)).as("%s %s", component, key).isEqualTo(IntNode.valueOf(value));
+    }
+
+    private static void assertSchemaFields(JsonNode schema, String component, String... fields) {
+        assertThat(schema.properties()).as("%s schema fields", component)
+                .extracting(Map.Entry::getKey).containsExactlyInAnyOrder(fields);
     }
 
     private static void assertErrors(ObjectNode spec, KbOperation operation, JsonNode responses) {
@@ -186,12 +243,16 @@ final class OpenApiChecks {
                 .add(error.name()));
         assertThat(responses.size()).as("response status count for %s", operation).isEqualTo(byStatus.size() + 1);
         byStatus.forEach((status, expectedCodes) -> {
-            String ref = responses.path(status).path("$ref").asText();
-            assertThat(ref).as("response reference for %s %s", operation, status).startsWith("#/components/responses/");
-            JsonNode response = spec.at(ref.substring(1));
-            assertNoStore(response);
+            String context = operation + " " + status;
+            JsonNode response = resolveComponent(spec, responses.path(status), "responses", context);
+            assertNoStore(spec, response, context);
+            if (status.equals("429")) {
+                JsonNode retry = assertHeaderReference(spec, response, "Retry-After", "RetryAfter", context);
+                assertThat(retry.at("/schema/type").textValue()).as("RetryAfter type").isEqualTo("integer");
+                assertInteger(retry.path("schema"), "minimum", 0, "RetryAfter");
+            }
             JsonNode schema = jsonSchema(response).path("allOf");
-            assertThat(schema.path(0).path("$ref").asText()).isEqualTo(SCHEMAS + "ErrorEnvelope");
+            assertSchemaReference(spec, schema.path(0), "ErrorEnvelope");
             var codes = new HashSet<String>();
             schema.at("/1/properties/code/enum").forEach(code -> codes.add(code.asText()));
             assertThat(codes).as("error codes for %s %s", operation, status).isEqualTo(expectedCodes);
@@ -202,8 +263,38 @@ final class OpenApiChecks {
         return node.at("/content/application~1json/schema");
     }
 
-    private static void assertNoStore(JsonNode response) {
-        assertThat(response.at("/headers/Cache-Control/$ref").asText()).isEqualTo(NO_STORE);
+    private static void assertSchemaReference(ObjectNode spec, JsonNode reference, String name) {
+        assertThat(reference.path("$ref").textValue()).as("%s schema reference", name).isEqualTo(SCHEMAS + name);
+        resolveComponent(spec, reference, "schemas", name);
+    }
+
+    private static JsonNode resolveComponent(ObjectNode spec, JsonNode reference, String section, String context) {
+        String prefix = "#/components/" + section + "/";
+        String ref = reference.path("$ref").textValue();
+        assertThat(ref).as("%s %s reference", context, section).startsWith(prefix);
+        String name = ref.substring(prefix.length());
+        assertThat(name).as("%s component name", ref).matches("[A-Za-z0-9._-]+");
+        JsonNode component = spec.path("components").path(section).path(name);
+        assertThat(component.isObject() && !component.has("$ref")).as("resolved component %s", ref).isTrue();
+        return component;
+    }
+
+    private static JsonNode assertHeaderReference(ObjectNode spec, JsonNode response, String header,
+            String component, String context) {
+        JsonNode reference = response.path("headers").path(header);
+        assertThat(reference.path("$ref").textValue()).as("%s reference on %s for %s", component, header, context)
+                .isEqualTo("#/components/headers/" + component);
+        return resolveComponent(spec, reference, "headers", context);
+    }
+
+    private static void assertNoStore(ObjectNode spec, JsonNode response, String context) {
+        JsonNode noStore = assertHeaderReference(spec, response, "Cache-Control", "NoStore", context);
+        assertThat(noStore.has("name") || noStore.has("in")).as("NoStore response header location").isFalse();
+        assertThat(noStore.path("required")).as("NoStore required").isEqualTo(BooleanNode.TRUE);
+        assertThat(noStore.at("/schema/type").textValue()).as("NoStore type").isEqualTo("string");
+        assertThat(noStore.at("/schema/enum")).as("NoStore enum")
+                .isEqualTo(ProtocolJson.MAPPER.createArrayNode().add("no-store"));
+        assertSchemaFields(noStore.path("schema"), "NoStore", "type", "enum");
     }
 
     private record Route(String method, String path) {

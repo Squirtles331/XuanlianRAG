@@ -28,6 +28,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
+import com.fasterxml.jackson.core.JsonPointer;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.HttpExchange;
@@ -35,6 +36,8 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -175,6 +178,53 @@ class KbHttpTest {
         invalid.put("$ref", "#/components/responses/BadRequest");
         assertThatThrownBy(() -> OpenApiChecks.assertMatches(wrongError, mappings))
                 .isInstanceOf(AssertionError.class).hasMessageContaining("error codes for SAVE_SETTINGS 422");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', textBlock = """
+            Limit 100 to 101 | /components/parameters/Limit/schema/maximum | 101 | Limit maximum
+            Idempotency-Key made optional | /components/parameters/IdempotencyKey/required | false | IdempotencyKey required
+            Cache-Control enum drift | /components/headers/NoStore/schema/enum | ["private"] | NoStore enum
+            Limit type changed | /components/parameters/Limit/schema/type | "string" | Limit type
+            Limit maximum as text | /components/parameters/Limit/schema/maximum | "100" | Limit maximum
+            Limit minimum lowered | /components/parameters/Limit/schema/minimum | 0 | Limit minimum
+            Limit default changed | /components/parameters/Limit/schema/default | 21 | Limit default
+            Limit upper boundary made exclusive | /components/parameters/Limit/schema/exclusiveMaximum | true | Limit schema fields
+            Limit moved to a header | /components/parameters/Limit/in | "header" | Limit location
+            Limit optional flag missing | /components/parameters/Limit/required | REMOVE | Limit required
+            Limit definition missing | /components/parameters/Limit | REMOVE | resolved component #/components/parameters/Limit
+            Limit reference points to Cursor | /paths/~1api~1v1~1kb~1knowledge-spaces/get/parameters/1/$ref | "#/components/parameters/Cursor" | parameter references for LIST_SPACES
+            Idempotency-Key name changed | /components/parameters/IdempotencyKey/name | "X-Idempotency-Key" | IdempotencyKey name
+            Idempotency-Key moved to query | /components/parameters/IdempotencyKey/in | "query" | IdempotencyKey location
+            Idempotency-Key required as text | /components/parameters/IdempotencyKey/required | "true" | IdempotencyKey required
+            Idempotency-Key type changed | /components/parameters/IdempotencyKey/schema/type | "integer" | IdempotencyKey type
+            Idempotency-Key UUID format missing | /components/parameters/IdempotencyKey/schema/format | REMOVE | IdempotencyKey format
+            Idempotency-Key restricted to an enum | /components/parameters/IdempotencyKey/schema/enum | ["10000000-0000-4000-8000-000000000001"] | IdempotencyKey schema fields
+            Idempotency-Key definition missing | /components/parameters/IdempotencyKey | REMOVE | resolved component #/components/parameters/IdempotencyKey
+            Idempotency-Key operation reference missing | /paths/~1api~1v1~1kb~1knowledge-spaces~1{kbId}~1sessions/post/parameters/1/$ref | REMOVE | parameter references for CREATE_SESSION
+            Cache-Control made optional | /components/headers/NoStore/required | false | NoStore required
+            Cache-Control type changed | /components/headers/NoStore/schema/type | "integer" | NoStore type
+            Cache-Control accepts an additional value | /components/headers/NoStore/schema/enum | ["no-store","private"] | NoStore enum
+            Cache-Control in query location | /components/headers/NoStore/in | "query" | NoStore response header location
+            Cache-Control definition missing | /components/headers/NoStore | REMOVE | resolved component #/components/headers/NoStore
+            Success Cache-Control header missing | /paths/~1api~1v1~1kb~1knowledge-spaces/get/responses/200/headers/Cache-Control | REMOVE | NoStore reference on Cache-Control for LIST_SPACES 200
+            Error Cache-Control points to another header | /components/responses/BadRequest/headers/Cache-Control/$ref | "#/components/headers/RetryAfter" | NoStore reference on Cache-Control
+            Error points to an undefined response | /paths/~1api~1v1~1kb~1knowledge-spaces/get/responses/400/$ref | "#/components/responses/Missing" | resolved component #/components/responses/Missing
+            Request references a missing schema definition | /components/schemas/CreateSessionRequest | REMOVE | resolved component #/components/schemas/CreateSessionRequest
+            """)
+    void openApiRejectsSharedDefinitionDrift(String scenario, String path, String replacement, String error)
+            throws IOException {
+        var spec = OpenApiChecks.read();
+        var pointer = JsonPointer.compile(path);
+        var object = (ObjectNode) spec.at(pointer.head());
+        String property = pointer.last().getMatchingProperty();
+        if (replacement.equals("REMOVE")) {
+            assertThat(object.remove(property)).as(scenario).isNotNull();
+        } else {
+            object.set(property, ProtocolJson.MAPPER.readTree(replacement));
+        }
+        assertThatThrownBy(() -> OpenApiChecks.assertMatches(spec, mappings))
+                .as(scenario).isInstanceOf(AssertionError.class).hasMessageContaining(error);
     }
 
     @Test
