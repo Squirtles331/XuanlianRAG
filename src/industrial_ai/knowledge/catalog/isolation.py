@@ -1,0 +1,156 @@
+"""有界的本地隔离对象存储与保守文本扫描。
+
+约束：只接受 UTF-8 文本，不解压、不执行、不联网；原件从不按用户文件名落盘。
+边界：此扫描是确定性内容政策检查，不声称通用杀毒或 PDF/Office 安全解析。
+"""
+
+import hashlib
+import os
+import re
+import stat
+from pathlib import Path
+from uuid import UUID, uuid4
+
+from industrial_ai.contracts.errors import DomainError, ErrorCode
+from industrial_ai.knowledge.catalog.models import DocumentVersion, Upload
+
+MAX_BYTES = 1024 * 1024
+SCANNER_REVISION = "wp037-text-policy-1"
+_MEDIA = {".txt": "text/plain", ".md": "text/markdown", ".csv": "text/csv"}
+_ACTIVE = re.compile(
+    r"<\s*(?:script|iframe|object|embed|svg|html)\b|javascript\s*:|data\s*:|"
+    r"file\s*:|https?\s*://|!\[[^\]]*\]\(|EICAR-STANDARD-ANTIVIRUS-TEST-FILE",
+    re.IGNORECASE,
+)
+
+
+def validate_upload(command: Upload, content: bytes) -> None:
+    """校验上传尺寸、文件名、后缀与声明类型。
+
+    约束：1 MiB 硬上限、非空、无路径/控制字符、未知类型拒绝。
+    边界：本步骤不授予读取权，内容扫描仍须独立执行。
+    """
+    if not isinstance(content, bytes) or not content or len(content) > MAX_BYTES:
+        raise DomainError(ErrorCode.DOC_LIMIT, "原件为空或超过本地安全上限")
+    name = command.filename
+    if (
+        name != name.strip()
+        or name.endswith(".")
+        or name in {".", ".."}
+        or any(c in name for c in '/\\:<>"|?*')
+        or any(ord(c) < 32 or 0x202A <= ord(c) <= 0x202E for c in name)
+        or name.split(".")[0].upper() in {"CON", "PRN", "AUX", "NUL"}
+        or re.match(r"(?i)^(COM|LPT)[1-9](\.|$)", name)
+    ):
+        raise DomainError(ErrorCode.DOC_UNSUPPORTED, "不安全的原件名称")
+    if _MEDIA.get(Path(name).suffix.lower()) != command.media_type:
+        raise DomainError(ErrorCode.DOC_UNSUPPORTED, "当前扫描政策不支持该类型")
+
+
+def scan_text(version: DocumentVersion, content: bytes) -> str:
+    """扫描原件内容并绑定版本摘要。
+
+    约束：严格 UTF-8，拒绝压缩/二进制、主动内容、外链和公式入口。
+    边界：失败返回冻结错误码，不提取正文或修改分级；无后台任务和重试。
+    """
+    if len(content) != version.size or hashlib.sha256(content).hexdigest() != version.sha256:
+        raise DomainError(ErrorCode.DOC_CORRUPT, "原件校验失败")
+    if content.startswith((b"PK", b"MZ", b"%PDF", b"\x1f\x8b", b"Rar!", b"7z")):
+        raise DomainError(ErrorCode.DOC_UNSUPPORTED, "原件内容与文本类型不匹配")
+    try:
+        text = content.decode("utf-8-sig", errors="strict")
+    except UnicodeError as exc:
+        raise DomainError(ErrorCode.DOC_CORRUPT, "原件编码无效") from exc
+    if not text.strip() or any(ord(c) < 32 and c not in "\t\r\n" for c in text):
+        raise DomainError(ErrorCode.DOC_CORRUPT, "原件不是有效文本")
+    if _ACTIVE.search(text):
+        raise DomainError(ErrorCode.DATA_RESTRICTED, "原件命中主动内容政策")
+    if version.media_type == "text/csv" and re.search(r'(^|[,;\r\n])\s*["\']?[=+@-]', text):
+        raise DomainError(ErrorCode.DATA_RESTRICTED, "表格原件包含需人工核验的公式入口")
+    return SCANNER_REVISION
+
+
+class QuarantineObjects:
+    """保存隔离原件，永不生成可公开访问的 URL。
+
+    约束：根目录由可信装配方提供，内部仅使用 UUID；文件写入排他且 fsync。
+    边界：部署方必须限制根目录 OS 权限；本类不抵御同权限进程操控整个文件系统。
+    """
+
+    def __init__(self, root: Path) -> None:
+        """固定隔离根并拒绝链接路径。
+
+        约束：根必须独立私有，父目录不可含符号链接或 junction。
+        边界：不扫描或清理任意其他目录。
+        """
+        self.root = root.absolute()
+        self._check_parents(self.root)
+        self.root.mkdir(parents=True, exist_ok=True)
+
+    @staticmethod
+    def _check_parents(path: Path) -> None:
+        """拒绝目录链接和 Windows reparse point。
+
+        约束：创建和打开时重新检查已存在路径。
+        边界：只读元数据，不跟随目标、不尝试删除攻击路径。
+        """
+        for part in (path, *path.parents):
+            if part.is_symlink() or part.is_junction():
+                raise DomainError(ErrorCode.DOC_CORRUPT, "隔离路径包含链接")
+
+    def _path(self, tenant_id: UUID, blob_id: UUID) -> Path:
+        """从内部 UUID 生成限定路径。
+
+        约束：禁止传递字符串路径及复用用户文件名。
+        边界：每次访问重新核对父目录链接。
+        """
+        if not isinstance(tenant_id, UUID) or not isinstance(blob_id, UUID):
+            raise DomainError(ErrorCode.DOC_CORRUPT, "无效隔离对象引用")
+        path = self.root / tenant_id.hex / blob_id.hex
+        self._check_parents(path)
+        return path
+
+    def put(self, tenant_id: UUID, content: bytes) -> UUID:
+        """排他创建一份独立原件。
+
+        约束：相同内容跨租户也生成独立引用，无全局去重查询。
+        边界：写失败留在隔离区，不登记可读引用，不自动重试。
+        """
+        if not content or len(content) > MAX_BYTES:
+            raise DomainError(ErrorCode.DOC_LIMIT, "隔离对象超过安全上限")
+        blob_id = uuid4()
+        path = self._path(tenant_id, blob_id)
+        try:
+            path.parent.mkdir(exist_ok=True)
+            self._check_parents(path)
+            with path.open("xb") as handle:
+                handle.write(content)
+                handle.flush()
+                os.fsync(handle.fileno())
+        except OSError as exc:
+            raise DomainError(ErrorCode.DEPENDENCY_UNAVAILABLE, "隔离对象写入失败") from exc
+        return blob_id
+
+    def get(self, version: DocumentVersion) -> bytes:
+        """读取并核验实际原件字节。
+
+        约束：文件必须常规、单链接、有限大小，打开前后身份一致且 hash 匹配。
+        边界：这是内部扫描/读取原语；对外必须先经目录权限与状态检查。
+        """
+        path = self._path(version.tenant_id, version.blob_id)
+        try:
+            before = path.lstat()
+            if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
+                raise DomainError(ErrorCode.DOC_CORRUPT, "隔离对象类型不安全")
+            with path.open("rb") as handle:
+                opened = os.fstat(handle.fileno())
+                if (before.st_dev, before.st_ino) != (opened.st_dev, opened.st_ino):
+                    raise DomainError(ErrorCode.DOC_CORRUPT, "隔离对象发生替换")
+                content = handle.read(MAX_BYTES + 1)
+        except FileNotFoundError as exc:
+            raise DomainError(ErrorCode.DOC_CORRUPT, "登记原件缺失") from exc
+        except OSError as exc:
+            raise DomainError(ErrorCode.DEPENDENCY_UNAVAILABLE, "隔离对象读取失败") from exc
+        if len(content) != version.size or hashlib.sha256(content).hexdigest() != version.sha256:
+            raise DomainError(ErrorCode.DOC_CORRUPT, "登记原件校验失败")
+        return content
