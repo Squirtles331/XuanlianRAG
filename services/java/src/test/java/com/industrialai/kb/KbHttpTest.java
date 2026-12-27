@@ -31,6 +31,9 @@ import java.util.concurrent.atomic.AtomicReference;
 import com.fasterxml.jackson.core.JsonPointer;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.industrialai.kb.WriteContractScript.Expected;
+import com.industrialai.kb.WriteContractScript.Fault;
+import com.industrialai.kb.WriteContractScript.Reply;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
@@ -69,6 +72,7 @@ class KbHttpTest {
     private static final String DELEGATION_A = token();
     private static final String DELEGATION_B = token();
     private static final AtomicReference<Mode> MODE = new AtomicReference<>(Mode.NORMAL);
+    private static final AtomicReference<WriteContractScript> WRITE_SCRIPT = new AtomicReference<>();
     private static final AtomicReference<Forwarded> LAST = new AtomicReference<>();
     private static final AtomicInteger CALLS = new AtomicInteger();
     private static final CountDownLatch RELEASE_INVALID_BODY = new CountDownLatch(1);
@@ -93,7 +97,14 @@ class KbHttpTest {
         registry = credentialDirectory.resolve("registry.json");
         writeRegistry(true);
         upstream = HttpServer.create(new InetSocketAddress(InetAddress.getByAddress(new byte[]{127, 0, 0, 1}), 0), 0);
-        upstream.createContext("/api/v1/dev-kb/knowledge-spaces", KbHttpTest::respond);
+        upstream.createContext("/api/v1/dev-kb/knowledge-spaces", exchange -> {
+            WriteContractScript script = WRITE_SCRIPT.get();
+            if (script != null) {
+                script.respond(exchange);
+            } else {
+                respond(exchange);
+            }
+        });
         upstream.createContext("/redirect-target", exchange -> {
             CALLS.incrementAndGet();
             exchange.close();
@@ -108,6 +119,7 @@ class KbHttpTest {
 
     @AfterEach
     void resetFixture() throws IOException {
+        WRITE_SCRIPT.set(null);
         MODE.set(Mode.NORMAL);
         writeRegistry(true);
     }
@@ -410,6 +422,241 @@ class KbHttpTest {
         assertThat(answer.statusCode()).isEqualTo(200);
         assertThat(answer.body()).isEqualTo("{\"status\":\"UP\"}");
         assertThat(CALLS.get()).isEqualTo(before);
+    }
+
+    @Test
+    void writeReliabilityCreatesAndReplaysSessionsInTheCorrectSubjectScope() throws Exception {
+        String path = "/" + KB + "/sessions";
+        UUID key = UUID.randomUUID();
+        UUID nextKey = UUID.randomUUID();
+        var own = sessionData(SESSION);
+        var other = sessionData(UUID.randomUUID());
+        var next = sessionData(UUID.randomUUID());
+        try (var script = writeScript(true,
+                writes("POST", path, BROWSER_A, key, "{}", Reply.ok(201, own)),
+                writes("POST", path, BROWSER_A, key, "{}", Reply.ok(201, own)),
+                writes("POST", path, BROWSER_B, key, "{}", Reply.ok(201, other)),
+                writes("POST", path, BROWSER_A, nextKey, "{}", Reply.ok(201, next)),
+                writes("GET", path, BROWSER_A, null, null, Reply.ok(200, page(List.of(own, next)))),
+                writes("GET", path, BROWSER_B, null, null, Reply.ok(200, page(List.of(other)))))) {
+            var pending = BROWSER.sendAsync(writeRequest("POST", path, "{}", BROWSER_A, key).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            script.awaitFirst();
+            var duplicate = writeSuccess(send(writeRequest("POST", path, "{}", BROWSER_A, key)), 201);
+            var first = writeSuccess(pending.get(8, TimeUnit.SECONDS), 201);
+            assertThat(duplicate.path("data")).isEqualTo(first.path("data"));
+            assertThat(duplicate.path("traceId")).isNotEqualTo(first.path("traceId"));
+            assertWriteError(send(writeRequest("POST", path, "{\"title\":\"额外字段\"}", BROWSER_A, key)),
+                    KbFailure.Code.BAD_REQUEST);
+            var isolated = writeSuccess(send(writeRequest("POST", path, "{}", BROWSER_B, key)), 201);
+            assertThat(isolated.at("/data/sessionId")).isNotEqualTo(first.at("/data/sessionId"));
+            var different = writeSuccess(send(writeRequest("POST", path, "{}", BROWSER_A, nextKey)), 201);
+            assertThat(different.at("/data/sessionId")).isNotEqualTo(first.at("/data/sessionId"));
+            assertHistory(path, BROWSER_A, List.of(first.path("data"), different.path("data")));
+            assertHistory(path, BROWSER_B, List.of(isolated.path("data")));
+        }
+    }
+
+    @Test
+    void writeReliabilityPreservesAskReplayAndRejectsConflictAndCrossSubjectAccess() throws Exception {
+        String path = "/" + KB + "/sessions/" + SESSION + "/messages";
+        UUID key = UUID.randomUUID();
+        String body = "{\"question\":\"故障记录\"}";
+        String different = "{\"question\":\"另一问题\"}";
+        var original = messageData("故障记录");
+        try (var script = writeScript(true,
+                writes("POST", path, BROWSER_A, key, body, Reply.ok(201, original)),
+                writes("POST", path, BROWSER_A, key, body, Reply.problem(KbFailure.Code.REQUEST_IN_PROGRESS)),
+                writes("POST", path, BROWSER_A, key, body, Reply.ok(201, original)),
+                writes("POST", path, BROWSER_A, key, different, Reply.problem(KbFailure.Code.IDEMPOTENCY_CONFLICT)),
+                writes("POST", path, BROWSER_B, key, body, Reply.problem(KbFailure.Code.NOT_FOUND)),
+                writes("GET", path, BROWSER_B, null, null, Reply.problem(KbFailure.Code.NOT_FOUND)),
+                writes("GET", path, BROWSER_A, null, null, Reply.ok(200, page(List.of(original)))))) {
+            var pending = BROWSER.sendAsync(writeRequest("POST", path, body, BROWSER_A, key).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            script.awaitFirst();
+            assertWriteError(send(writeRequest("POST", path, body, BROWSER_A, key)), KbFailure.Code.REQUEST_IN_PROGRESS);
+            var first = writeSuccess(pending.get(8, TimeUnit.SECONDS), 201);
+            var replay = writeSuccess(send(writeRequest("POST", path, "{\"question\":\" 故障记录　\"}", BROWSER_A, key)), 201);
+            assertThat(replay.path("data")).isEqualTo(first.path("data"));
+            assertThat(replay.path("traceId")).isNotEqualTo(first.path("traceId"));
+            assertWriteError(send(writeRequest("POST", path, different, BROWSER_A, key)), KbFailure.Code.IDEMPOTENCY_CONFLICT);
+            assertWriteError(send(writeRequest("POST", path, body, BROWSER_B, key)), KbFailure.Code.NOT_FOUND);
+            assertWriteError(send(writeRequest("GET", path, null, BROWSER_B, null)), KbFailure.Code.NOT_FOUND);
+            assertHistory(path, BROWSER_A, List.of(first.path("data")));
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"DISCONNECT, UPSTREAM_UNAVAILABLE", "TRUNCATE, UPSTREAM_ERROR"})
+    void writeReliabilityReadsCommittedAskAfterLostResponseWithoutReplaying(Fault fault, KbFailure.Code error)
+            throws Exception {
+        String path = "/" + KB + "/sessions/" + SESSION + "/messages";
+        UUID key = UUID.randomUUID();
+        String body = "{\"question\":\"故障记录\"}";
+        var original = messageData("故障记录");
+        try (var script = writeScript(false,
+                writes("POST", path, BROWSER_A, key, body, Reply.lost(201, fault)),
+                writes("GET", path, BROWSER_A, null, null, Reply.ok(200, page(List.of(original)))))) {
+            var lost = send(writeRequest("POST", path, body, BROWSER_A, key));
+            script.awaitFirst();
+            assertWriteError(lost, error);
+            assertHistory(path, BROWSER_A, List.of(original));
+        }
+    }
+
+    @Test
+    void writeReliabilityAcceptsOnlyAnExplicitSameKeyRetryAfterEmptyReadback() throws Exception {
+        String path = "/" + KB + "/sessions/" + SESSION + "/messages";
+        UUID key = UUID.randomUUID();
+        String body = "{\"question\":\"故障记录\"}";
+        try (var script = writeScript(false,
+                writes("POST", path, BROWSER_A, key, body, Reply.lost(201, Fault.DISCONNECT)),
+                writes("GET", path, BROWSER_A, null, null, Reply.ok(200, page(List.of()))),
+                writes("POST", path, BROWSER_A, key, body, Reply.ok(201, messageData("故障记录"))))) {
+            var lost = send(writeRequest("POST", path, body, BROWSER_A, key));
+            script.awaitFirst();
+            assertWriteError(lost, KbFailure.Code.UPSTREAM_UNAVAILABLE);
+            assertHistory(path, BROWSER_A, List.of());
+            writeSuccess(send(writeRequest("POST", path, body, BROWSER_A, key)), 201);
+        }
+    }
+
+    @Test
+    void writeReliabilityForwardsConcurrentSettingsCasAndExplicitReadback() throws Exception {
+        String path = "/" + KB + "/retrieval-settings";
+        String first = "{\"topK\":20,\"expectedRevision\":1}";
+        String second = "{\"topK\":1,\"expectedRevision\":1}";
+        var initial = settingsData(5, 1);
+        var saved = settingsData(20, 2);
+        try (var script = writeScript(true,
+                writes("GET", path, BROWSER_A, null, null, Reply.ok(200, initial)),
+                writes("GET", path, BROWSER_A, null, null, Reply.ok(200, initial)),
+                writes("PUT", path, BROWSER_A, null, first, Reply.ok(200, saved)),
+                writes("PUT", path, BROWSER_A, null, second, Reply.problem(KbFailure.Code.REVISION_CONFLICT)),
+                writes("GET", path, BROWSER_A, null, null, Reply.ok(200, saved)),
+                writes("GET", path, BROWSER_B, null, null, Reply.ok(200, initial)))) {
+            assertThat(readSettings(path, BROWSER_A)).isEqualTo(initial);
+            assertThat(readSettings(path, BROWSER_A)).isEqualTo(initial);
+            var pending = BROWSER.sendAsync(writeRequest("PUT", path, first, BROWSER_A, null).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            script.awaitFirst();
+            assertWriteError(send(writeRequest("PUT", path, second, BROWSER_A, null)), KbFailure.Code.REVISION_CONFLICT);
+            var response = writeSuccess(pending.get(8, TimeUnit.SECONDS), 200);
+            assertThat(response.path("data")).isEqualTo(saved);
+            assertThat(readSettings(path, BROWSER_A)).isEqualTo(saved);
+            assertThat(readSettings(path, BROWSER_B)).isEqualTo(initial);
+        }
+    }
+
+    @Test
+    void writeReliabilityDoesNotReplayTimedOutSettingsWriteAndReturnsActualReadback() throws Exception {
+        String path = "/" + KB + "/retrieval-settings";
+        String first = "{\"topK\":20,\"expectedRevision\":1}";
+        String second = "{\"topK\":1,\"expectedRevision\":2}";
+        var afterTimeout = settingsData(20, 2);
+        var next = settingsData(1, 3);
+        var later = settingsData(2, 4);
+        try (var script = writeScript(false,
+                writes("PUT", path, BROWSER_A, null, first, Reply.lost(200, Fault.STALL)),
+                writes("GET", path, BROWSER_A, null, null, Reply.ok(200, afterTimeout)),
+                writes("PUT", path, BROWSER_A, null, second, Reply.ok(200, next)),
+                writes("GET", path, BROWSER_A, null, null, Reply.problem(KbFailure.Code.UPSTREAM_UNAVAILABLE)),
+                writes("GET", path, BROWSER_A, null, null, Reply.ok(200, later)))) {
+            var timedOut = send(writeRequest("PUT", path, first, BROWSER_A, null));
+            script.awaitFirst();
+            assertWriteError(timedOut, KbFailure.Code.UPSTREAM_TIMEOUT);
+            assertThat(readSettings(path, BROWSER_A)).isEqualTo(afterTimeout);
+            assertThat(writeSuccess(send(writeRequest("PUT", path, second, BROWSER_A, null)), 200).path("data"))
+                    .isEqualTo(next);
+            assertWriteError(send(writeRequest("GET", path, null, BROWSER_A, null)), KbFailure.Code.UPSTREAM_UNAVAILABLE);
+            assertThat(readSettings(path, BROWSER_A)).isEqualTo(later);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "POST, /sessions, {}, REVISION_CONFLICT",
+        "PUT, /retrieval-settings, '{\"topK\":2,\"expectedRevision\":1}', IDEMPOTENCY_CONFLICT",
+        "PUT, /retrieval-settings, '{\"topK\":2,\"expectedRevision\":1}', REQUEST_IN_PROGRESS"
+    })
+    void writeReliabilityRejectsAnUpstreamConflictOutsideTheOperation(String method, String suffix, String body,
+            KbFailure.Code upstreamCode) throws Exception {
+        String path = "/" + KB + suffix;
+        UUID key = method.equals("POST") ? UUID.randomUUID() : null;
+        try (var script = writeScript(false, writes(method, path, BROWSER_A, key, body, Reply.problem(upstreamCode)))) {
+            var response = send(writeRequest(method, path, body, BROWSER_A, key));
+            script.awaitFirst();
+            assertWriteError(response, KbFailure.Code.UPSTREAM_ERROR);
+        }
+    }
+
+    private static WriteContractScript writeScript(boolean overlap, Expected... steps) {
+        var script = new WriteContractScript(overlap, steps);
+        assertThat(WRITE_SCRIPT.compareAndSet(null, script)).isTrue();
+        return script;
+    }
+
+    private static Expected writes(String method, String path, String browser, UUID key, String body, Reply reply)
+            throws IOException {
+        boolean first = BROWSER_A.equals(browser);
+        return new Expected(method, path, first ? SUBJECT_A : SUBJECT_B, first ? DELEGATION_A : DELEGATION_B,
+                key, body == null ? null : ProtocolJson.MAPPER.readTree(body), reply);
+    }
+
+    private HttpRequest.Builder writeRequest(String method, String path, String body, String browser, UUID key) {
+        var outgoing = request(method, PATH + path, body, browser);
+        if (key != null) {
+            outgoing.setHeader("Idempotency-Key", key.toString());
+        }
+        return outgoing;
+    }
+
+    private static ObjectNode sessionData(UUID session) {
+        return ProtocolJson.MAPPER.createObjectNode().put("sessionId", session.toString())
+                .put("kbId", KB.toString()).put("createdAt", "2026-12-26T00:00:00Z");
+    }
+
+    private static ObjectNode messageData(String question) {
+        var message = sessionData(SESSION).put("messageId", UUID.randomUUID().toString()).put("question", question)
+                .put("answerMode", "EXTRACTIVE").put("resultStatus", "NO_RESULTS")
+                .put("appliedTopK", 1).put("settingsRevision", 2);
+        message.putArray("segments");
+        return message;
+    }
+
+    private static ObjectNode settingsData(int topK, int revision) {
+        return ProtocolJson.MAPPER.createObjectNode().put("kbId", KB.toString()).put("topK", topK).put("revision", revision);
+    }
+
+    private void assertHistory(String path, String browser, List<JsonNode> items) throws Exception {
+        var response = writeSuccess(send(writeRequest("GET", path, null, browser, null)), 200);
+        assertThat(response.at("/data/items")).containsExactlyElementsOf(items);
+    }
+
+    private JsonNode readSettings(String path, String browser) throws Exception {
+        return writeSuccess(send(writeRequest("GET", path, null, browser, null)), 200).path("data");
+    }
+
+    private static JsonNode writeSuccess(HttpResponse<String> response, int status) throws IOException {
+        assertThat(response.statusCode()).isEqualTo(status);
+        assertThat(response.headers().firstValue("Cache-Control")).contains("no-store");
+        var body = ProtocolJson.MAPPER.readTree(response.body());
+        assertThat(body.path("code").textValue()).isEqualTo("OK");
+        assertThat(ProtocolJson.uuid(body.path("traceId").textValue())).isNotNull();
+        assertThat(body.path("data").isObject()).isTrue();
+        return body;
+    }
+
+    private static void assertWriteError(HttpResponse<String> response, KbFailure.Code code) throws IOException {
+        assertThat(response.statusCode()).as(code.name()).isEqualTo(code.status);
+        assertThat(response.headers().firstValue("Cache-Control")).contains("no-store");
+        assertThat(response.body()).doesNotContain(WriteContractScript.PRIVATE_MESSAGE);
+        var envelope = ProtocolJson.MAPPER.readTree(response.body());
+        assertThat(envelope.path("code").textValue()).isEqualTo(code.name());
+        assertThat(envelope.path("message").textValue()).isEqualTo(code.message);
+        assertThat(envelope.path("data").isNull()).isTrue();
+        assertThat(ProtocolJson.uuid(envelope.path("traceId").textValue())).isNotNull();
     }
 
     private HttpRequest.Builder request(String method, String path, String body, String token) {

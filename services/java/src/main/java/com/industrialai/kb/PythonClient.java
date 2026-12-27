@@ -174,7 +174,7 @@ final class PythonClient implements AutoCloseable {
             if (response.getCode() == operation.successStatus) {
                 return UpstreamData.verify(operation, input, body);
             }
-            throw translate(response, body, trace);
+            throw translate(operation, response, body, trace);
         } catch (SocketTimeoutException timeout) {
             throw timeout;
         } catch (IOException invalidBody) {
@@ -182,7 +182,7 @@ final class PythonClient implements AutoCloseable {
         }
     }
 
-    private static KbFailure translate(ClassicHttpResponse response, JsonNode body, UUID trace) {
+    private static KbFailure translate(KbOperation operation, ClassicHttpResponse response, JsonNode body, UUID trace) {
         JsonNode code = body.path("code");
         JsonNode details = body.path("details");
         if (!code.isTextual() || !body.path("message").isTextual() || !body.path("retryable").isBoolean()
@@ -194,6 +194,11 @@ final class PythonClient implements AutoCloseable {
             return new KbFailure(UPSTREAM_UNAVAILABLE);
         }
         KbFailure.Code mapped = KbFailure.Code.fromUpstream(status, code.textValue());
+        mapped = switch (mapped) {
+            case REVISION_CONFLICT -> operation == KbOperation.SAVE_SETTINGS ? mapped : UPSTREAM_ERROR;
+            case IDEMPOTENCY_CONFLICT, REQUEST_IN_PROGRESS -> operation.idempotentKeyRequired ? mapped : UPSTREAM_ERROR;
+            default -> mapped;
+        };
         if (mapped == CAPACITY_LIMIT) {
             Header[] after = response.getHeaders(HttpHeaders.RETRY_AFTER);
             if (after.length > 1 || (after.length == 1 && !after[0].getValue().matches("[0-9]{1,10}"))) {
