@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.LinkedHashMap;
+
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -14,6 +16,10 @@ import org.springframework.boot.test.context.ConfigDataApplicationContextInitial
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.core.env.ConfigurableEnvironment;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
@@ -22,11 +28,17 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 class KbProfileSurfaceTest {
 
     private static final String PRIVATE_SETTING = "synthetic-surface-private-config";
+    private static final String DEV_ENABLED = "KB_DEV_ENABLED";
 
     @ParameterizedTest(name = "profiles [{0}], dev enabled [{1}]")
     @CsvSource({"'',", "dev,", "dev,false", "prod,false", "'dev,production',false"})
     void keepsOnlyMinimalHealthWhileBusinessIsDisabled(String profiles, String enabled) {
         var runner = new WebApplicationContextRunner()
+                .withInitializer(context -> {
+                    if (enabled == null) {
+                        isolateMissingSwitch(context.getEnvironment());
+                    }
+                })
                 .withInitializer(new ConfigDataApplicationContextInitializer())
                 .withUserConfiguration(KbApplication.class)
                 .withPropertyValues("spring.profiles.active=" + profiles);
@@ -34,6 +46,7 @@ class KbProfileSurfaceTest {
             runner = runner.withPropertyValues("KB_DEV_ENABLED=" + enabled);
         }
         runner.run(context -> {
+            assertThat(context.getEnvironment().getProperty(DEV_ENABLED)).isEqualTo(enabled);
             assertThat(context).doesNotHaveBean(KbController.class).doesNotHaveBean(DevAccess.class)
                     .doesNotHaveBean(PythonClient.class);
             var mappings = context.getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class);
@@ -50,6 +63,27 @@ class KbProfileSurfaceTest {
             mvc.perform(get("/actuator/health")).andExpect(status().isOk())
                     .andExpect(content().string("{\"status\":\"UP\"}"));
         });
+    }
+
+    /**
+     * 缺省用例必须看不到宿主开关，不能用显式 false 代替缺省。
+     * <p>只在当前上下文替换含开关的宿主属性源，保留应用配置和其他属性。
+     * <p>仅修改副本，避免影响并行测试或进程配置。
+     */
+    private static void isolateMissingSwitch(ConfigurableEnvironment environment) {
+        var sources = environment.getPropertySources();
+        if (environment.getSystemEnvironment().containsKey(DEV_ENABLED)) {
+            var variables = new LinkedHashMap<>(environment.getSystemEnvironment());
+            variables.keySet().removeIf(DEV_ENABLED::equalsIgnoreCase);
+            String name = StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME;
+            sources.replace(name, new SystemEnvironmentPropertySource(name, variables));
+        }
+        if (environment.getSystemProperties().containsKey(DEV_ENABLED)) {
+            var properties = new LinkedHashMap<>(environment.getSystemProperties());
+            properties.remove(DEV_ENABLED);
+            String name = StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME;
+            sources.replace(name, new MapPropertySource(name, properties));
+        }
     }
 
     @ParameterizedTest(name = "enabled startup refused with profiles [{0}]")
