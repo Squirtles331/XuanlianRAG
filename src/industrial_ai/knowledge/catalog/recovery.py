@@ -125,6 +125,9 @@ def inspect_objects(
                 if len(names) == 256:
                     raise DomainError(ErrorCode.DOC_LIMIT, "对象核对批次超过上限")
                 names.add(item.name)
+    except TimeoutError:
+        # 超时也属于 OSError，交由目录事务保留原始原因并标为不可重试。
+        raise
     except OSError as exc:
         raise DomainError(ErrorCode.DEPENDENCY_UNAVAILABLE, "隔离目录核对失败") from exc
     result = []
