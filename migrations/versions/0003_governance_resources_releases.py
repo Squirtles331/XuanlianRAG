@@ -8,6 +8,7 @@ resources（budget_ledger/usage_receipt）、releases（release_manifest/
 active_binding）。审计 append-only（禁止 UPDATE/DELETE 由应用层约束 +
 无更新路径），绑定 CAS（row_version 条件更新）。
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa
@@ -24,8 +25,10 @@ UUID_TYPE = sa.Uuid()
 def _stamp() -> sa.Column:
     """生成 UTC 时间戳公共列。"""
     return sa.Column(
-        "created_at", sa.DateTime(timezone=True),
-        server_default=sa.func.now(), nullable=False,
+        "created_at",
+        sa.DateTime(timezone=True),
+        server_default=sa.func.now(),
+        nullable=False,
     )
 
 
@@ -45,7 +48,8 @@ def upgrade() -> None:
         _stamp(),
     )
     op.create_index(
-        "ix_audit_event_tenant_time", "audit_event",
+        "ix_audit_event_tenant_time",
+        "audit_event",
         ["tenant_id", "created_at"],
     )
     op.create_table(
@@ -56,9 +60,7 @@ def upgrade() -> None:
         sa.Column("reason", sa.String(256), nullable=False),
         _stamp(),
     )
-    op.create_index(
-        "ux_revocation_jti", "revocation_event", ["jti"], unique=True
-    )
+    op.create_index("ux_revocation_jti", "revocation_event", ["jti"], unique=True)
     op.create_table(
         "resource_acl",
         sa.Column("id", UUID_TYPE, primary_key=True),
@@ -86,7 +88,9 @@ def upgrade() -> None:
         _stamp(),
     )
     op.create_index(
-        "ux_budget_root", "budget_ledger", ["tenant_id", "root_run_id"],
+        "ux_budget_root",
+        "budget_ledger",
+        ["tenant_id", "root_run_id"],
         unique=True,
     )
     op.create_table(
@@ -101,7 +105,9 @@ def upgrade() -> None:
         _stamp(),
     )
     op.create_index(
-        "ux_usage_receipt_key", "usage_receipt", ["idempotency_key"],
+        "ux_usage_receipt_key",
+        "usage_receipt",
+        ["idempotency_key"],
         unique=True,
     )
     op.create_table(
@@ -120,7 +126,8 @@ def upgrade() -> None:
         _stamp(),
     )
     op.create_index(
-        "ux_manifest_version", "release_manifest",
+        "ux_manifest_version",
+        "release_manifest",
         ["tenant_id", "resource_kind", "resource_key", "version"],
         unique=True,
     )
@@ -136,7 +143,8 @@ def upgrade() -> None:
         _stamp(),
     )
     op.create_index(
-        "ux_active_binding", "active_binding",
+        "ux_active_binding",
+        "active_binding",
         ["tenant_id", "resource_kind", "resource_key"],
         unique=True,
     )

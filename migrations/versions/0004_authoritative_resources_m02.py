@@ -11,6 +11,7 @@ usage_reconciliation（逐预留对账）。仅 ADD 表/索引，禁止 ALTER/DR
 一致性口径（06）：主键 UUID、UTC timestamptz、金额 Decimal/minor（BIGINT）、
 币种字段、tenant_id 非空、revision 不可变、row_version CAS、逐预留对账唯一键。
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa
@@ -26,9 +27,7 @@ UUID_TYPE = sa.Uuid()
 
 def _stamp(name: str = "created_at") -> sa.Column:
     """生成 UTC 时间戳公共列（NOT NULL + server_default now）。"""
-    return sa.Column(
-        name, sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
-    )
+    return sa.Column(name, sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False)
 
 
 def upgrade() -> None:

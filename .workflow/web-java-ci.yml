@@ -1,0 +1,40 @@
+version: "1.0"
+name: kb-web-java-ci
+displayName: Web and Java CI
+stages:
+  - name: verify
+    displayName: Test and build
+    strategy: naturally
+    trigger: auto
+    executor:
+      - gitee
+    steps:
+      - step: build@nodejs
+        name: web
+        displayName: Web CI
+        nodeVersion: "22.23.4"
+        commands: |
+          set -eu
+          cd web
+          npm ci
+          npm run lint
+          npm test
+          npm run build
+      - step: build@maven
+        name: java
+        displayName: Java CI
+        jdkVersion: "17"
+        mavenVersion: "3.9.11"
+        commands: |
+          set -eu
+          cd services/java
+          mvn -B verify
+triggers:
+  trigger: auto
+  push:
+    branches:
+      precise:
+        - master
+strategy:
+  retry: "0"
+  timeout: 20

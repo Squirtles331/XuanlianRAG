@@ -18,6 +18,7 @@ downgrade 逆序删除 0006 新增对象并移除新增列（可逆回到 0005�
 算法值，新校验会按摘要不一致 fail-closed 拒绝其解析（无生产写入方，未回填；
 需新版本重新验证审批）。
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa
@@ -66,13 +67,9 @@ def upgrade() -> None:
     op.add_column("release_manifest", sa.Column("schema_ref", sa.String(128), nullable=True))
     op.add_column("release_manifest", sa.Column("schema_digest", sa.String(64), nullable=True))
     op.add_column("release_manifest", sa.Column("capabilities", sa.JSON(), nullable=True))
-    op.add_column(
-        "release_manifest", sa.Column("required_capabilities", sa.JSON(), nullable=True)
-    )
+    op.add_column("release_manifest", sa.Column("required_capabilities", sa.JSON(), nullable=True))
     op.add_column("release_manifest", sa.Column("pinned_closure", sa.JSON(), nullable=True))
-    op.add_column(
-        "release_manifest", sa.Column("closure_digest", sa.String(64), nullable=True)
-    )
+    op.add_column("release_manifest", sa.Column("closure_digest", sa.String(64), nullable=True))
 
     # 2. config_schema：按租户隔离的不可变 schema 定义（tenant+schema_id+version 唯一）。
     op.create_table(
@@ -114,9 +111,7 @@ def upgrade() -> None:
         _updated_at(),
         sa.CheckConstraint("revision >= 1", name="ck_config_revision_revision_positive"),
         sa.CheckConstraint("row_version >= 1", name="ck_config_revision_row_version_positive"),
-        sa.UniqueConstraint(
-            "tenant_id", "config_key", "revision", name="ux_config_revision_key"
-        ),
+        sa.UniqueConstraint("tenant_id", "config_key", "revision", name="ux_config_revision_key"),
     )
 
     # 4. config_binding：租户×config_key 的活跃配置（CAS）。
@@ -214,9 +209,7 @@ def upgrade() -> None:
             name="ux_run_release_pin",
         ),
     )
-    op.create_index(
-        "ix_run_release_pin_manifest", "run_release_pin", ["tenant_id", "manifest_id"]
-    )
+    op.create_index("ix_run_release_pin_manifest", "run_release_pin", ["tenant_id", "manifest_id"])
 
 
 def downgrade() -> None:
