@@ -452,6 +452,21 @@ class CatalogService:
         with self._transaction(context) as state:
             return self._read(state, context, version_id, retrieval)
 
+    def _check_page_retention(
+        self,
+        context: Context,
+        scope: KnowledgeSpace,
+        items: tuple[DocumentVersion | KnowledgeSpace, ...],
+    ) -> None:
+        """防止后续授权等待期间已通过检查的条目到期。
+
+        约束：事务内最后一次授权后，以同一时点复核整页，截止时间优先。
+        边界：空页也校验父空间或页外锚点，不提供跨端口原子快照。
+        """
+        self._current_time(
+            context, scope.retention_until, *(item.retention_until for item in items)
+        )
+
     def list_versions(
         self,
         context: Context,
@@ -477,6 +492,7 @@ class CatalogService:
             self._require(context, space, "list")
             for version in result:
                 self._require(context, space, "list", version)
+            self._check_page_retention(context, space, result)
             return result
 
     def bind(self, context: Context, version_id: UUID, target_space_id: UUID) -> Binding:
@@ -659,6 +675,7 @@ class CatalogService:
             self._require(context, space, "list")
             for version in page.items:
                 self._require(context, space, "list", version)
+            self._check_page_retention(context, space, page.items)
             return page
 
     def page_spaces(
@@ -705,4 +722,5 @@ class CatalogService:
             self._require(context, anchor, "list")
             for space in page.items:
                 self._require(context, space, "list")
+            self._check_page_retention(context, anchor, page.items)
             return page
