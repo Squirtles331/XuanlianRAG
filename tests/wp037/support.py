@@ -74,7 +74,7 @@ class MemoryTransactions(CatalogRepository):
             yield working
             if self.fail_commit:
                 raise DomainError(ErrorCode.DEPENDENCY_UNAVAILABLE, "synthetic commit failure")
-            self.state = working
+            self.state = deepcopy(working)
 
 
 class SyntheticAuthority(AuthorizationPort):
