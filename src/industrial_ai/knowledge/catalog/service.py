@@ -23,6 +23,12 @@ from industrial_ai.knowledge.catalog.models import (
     Upload,
 )
 from industrial_ai.knowledge.catalog.ports import AuthorizationPort, CatalogRepository, IndexPort
+from industrial_ai.knowledge.catalog.recovery import (
+    RecoveryItem,
+    RecoveryPolicy,
+    RecoveryReceipt,
+    inspect_objects,
+)
 
 
 class CatalogService:
@@ -491,3 +497,31 @@ class CatalogService:
                 }
             )
             self._event(state, context, version_id, "cancelled")
+
+    def plan_recovery(
+        self,
+        context: Context,
+        space_id: UUID,
+        *,
+        receipts: tuple[RecoveryReceipt, ...] = (),
+        policy: RecoveryPolicy | None = None,
+    ) -> tuple[RecoveryItem, ...]:
+        """在权限活检和目录事务内生成只读对象核对结果。
+
+        约束：要求专用租户维护权限，前后再鉴权；没有物理删除入口。
+        边界：生产回执必须由批准的权威适配器提供；当前仅支持本地合成演练。
+        """
+        with self._transaction(context) as state:
+            space = self._space(state, context, space_id)
+            self._require(context, space, "reconcile_tenant")
+            result = inspect_objects(
+                self._objects,
+                state,
+                context.tenant_id,
+                space_id,
+                receipts,
+                policy if policy is not None else RecoveryPolicy(),
+                self._clock(),
+            )
+            self._require(context, space, "reconcile_tenant")
+            return result
