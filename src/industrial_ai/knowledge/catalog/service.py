@@ -11,7 +11,7 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode, ErrorDetail
-from industrial_ai.knowledge.catalog.isolation import QuarantineObjects, scan_text, validate_upload
+from industrial_ai.knowledge.catalog.isolation import QuarantineObjects, validate_upload
 from industrial_ai.knowledge.catalog.models import (
     Binding,
     CatalogState,
@@ -30,6 +30,7 @@ from industrial_ai.knowledge.catalog.recovery import (
     RecoveryReceipt,
     inspect_objects,
 )
+from industrial_ai.knowledge.catalog.scan_result import validate_result
 
 
 class CatalogService:
@@ -264,8 +265,11 @@ class CatalogService:
             if version.state != State.QUARANTINED:
                 raise self._fail(context, ErrorCode.VERSION_CONFLICT, "该状态不可扫描")
             try:
-                revision = scan_text(version, self._objects.get(version))
+                receipt = self._objects.scan_result(version, self._clock())
+                revision = validate_result(version, receipt, self._clock())
+                self._objects.get(version)
                 self._require(context, space, "scan", version)
+                validate_result(version, receipt, self._clock())
                 result = version.model_copy(
                     update={
                         "state": State.READY,
@@ -274,6 +278,12 @@ class CatalogService:
                     }
                 )
             except DomainError as exc:
+                if exc.code in {
+                    ErrorCode.SCAN_REQUIRED,
+                    ErrorCode.DEPENDENCY_UNAVAILABLE,
+                    ErrorCode.DEADLINE_EXCEEDED,
+                }:
+                    raise
                 failure = self._fail(context, exc.code, "隔离扫描失败")
                 result = version.model_copy(
                     update={

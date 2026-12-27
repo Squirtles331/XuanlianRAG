@@ -8,14 +8,16 @@ import hashlib
 import os
 import re
 import stat
+from datetime import datetime
 from pathlib import Path
 from uuid import UUID, uuid4
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.knowledge.catalog.models import DocumentVersion, Upload
+from industrial_ai.knowledge.catalog.scan_result import RESULT_LIFETIME, TEXT_POLICY, ScanResult
 
 MAX_BYTES = 1024 * 1024
-SCANNER_REVISION = "wp037-text-policy-1"
+SCANNER_REVISION = TEXT_POLICY
 _MEDIA = {".txt": "text/plain", ".md": "text/markdown", ".csv": "text/csv"}
 _ACTIVE = re.compile(
     r"<\s*(?:script|iframe|object|embed|svg|html)\b|javascript\s*:|data\s*:|"
@@ -151,6 +153,17 @@ class QuarantineObjects:
             version.size,
         )
         return content
+
+    def scan_result(self, version: DocumentVersion, now: datetime) -> ScanResult | None:
+        """从实际隔离字节执行已有文本政策并返回绑定结果。
+
+        约束：业务服务不能传入结果或自行填写扫描通过；原文本扫描规则复用。
+        边界：只证明本地文本政策，非杀毒结论；真实扫描服务尚未授权。
+        """
+        revision = scan_text(version, self.get(version))
+        return ScanResult(
+            uuid4(), version.model_dump_json(), revision, now, now, now + RESULT_LIFETIME, True
+        )
 
     def _verified_object(
         self,
