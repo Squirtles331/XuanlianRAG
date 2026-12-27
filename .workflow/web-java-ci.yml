@@ -35,11 +35,6 @@ triggers:
     branches:
       precise:
         - master
-        - chore/kb-T-01-web-java-ci
-  pr:
-    branches:
-      precise:
-        - master
 strategy:
   retry: "0"
   timeout: 20
