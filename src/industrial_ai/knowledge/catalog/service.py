@@ -22,6 +22,7 @@ from industrial_ai.knowledge.catalog.models import (
     State,
     Upload,
 )
+from industrial_ai.knowledge.catalog.pagination import CatalogCursor, CatalogPage, paginate
 from industrial_ai.knowledge.catalog.ports import AuthorizationPort, CatalogRepository, IndexPort
 from industrial_ai.knowledge.catalog.recovery import (
     RecoveryItem,
@@ -317,10 +318,10 @@ class CatalogService:
         """
         with self._transaction(context) as state:
             space, version = self._version(state, context, version_id, "publish")
-            if version.state != State.READY or not version.scanner_revision:
-                raise self._fail(context, ErrorCode.SCAN_REQUIRED, "资料尚未通过扫描")
             if version.row_version != expected_row_version:
                 raise self._fail(context, ErrorCode.VERSION_CONFLICT, "资料状态版本冲突")
+            if version.state != State.READY or not version.scanner_revision:
+                raise self._fail(context, ErrorCode.SCAN_REQUIRED, "资料尚未通过扫描")
             self._objects.get(version)
             generation = self._generation(context, version)
             self._require(context, space, "publish", version)
@@ -386,32 +387,12 @@ class CatalogService:
                 raise self._fail(context, ErrorCode.DOC_LIMIT, "目录页大小超限")
             if after is not None and not isinstance(after, UUID):
                 raise self._fail(context, ErrorCode.DOC_LIMIT, "目录游标无效")
-            candidates = sorted(
-                (
-                    v
-                    for v in state.versions.values()
-                    if v.tenant_id == context.tenant_id
-                    and v.space_id == space_id
-                    and (after is None or v.id.int > after.int)
-                ),
-                key=lambda v: v.id.int,
-            )
-            result: list[DocumentVersion] = []
-            for version in candidates:
-                if version.state in {State.REVOKED, State.DELETED}:
-                    continue
-                try:
-                    self._require(context, space, "list", version)
-                except DomainError as exc:
-                    if exc.code in {ErrorCode.ACL_DENIED, ErrorCode.REVOKED}:
-                        continue
-                    raise
-                result.append(version)
-                if len(result) == limit:
-                    break
+            candidates = self._visible_versions(state, context, space, None)
+            result = tuple(v for v in candidates if after is None or v.id.int > after.int)[:limit]
+            self._require(context, space, "list")
             for version in result:
                 self._require(context, space, "list", version)
-            return tuple(result)
+            return result
 
     def bind(self, context: Context, version_id: UUID, target_space_id: UUID) -> Binding:
         """在同租户目标空间创建显式原版链接。
@@ -525,3 +506,114 @@ class CatalogService:
             )
             self._require(context, space, "reconcile_tenant")
             return result
+
+    def _visible_versions(
+        self,
+        state: CatalogState,
+        context: Context,
+        space: KnowledgeSpace,
+        document_id: UUID | None,
+    ) -> tuple[DocumentVersion, ...]:
+        """收集本次确有权限的版本快照。
+
+        约束：每个版本当前活检，系统故障不当作空结果。
+        边界：仅在当前事务内使用，不缓存权限结果。
+        """
+        result = []
+        for version in sorted(state.versions.values(), key=lambda item: item.id.int):
+            if (
+                version.tenant_id != context.tenant_id
+                or version.space_id != space.id
+                or (document_id is not None and version.document_id != document_id)
+                or version.state in {State.REVOKED, State.DELETED}
+            ):
+                continue
+            try:
+                self._require(context, space, "list", version)
+            except DomainError as exc:
+                if exc.code in {ErrorCode.ACL_DENIED, ErrorCode.REVOKED}:
+                    continue
+                raise
+            result.append(version)
+        return tuple(result)
+
+    def page_versions(
+        self,
+        context: Context,
+        space_id: UUID,
+        *,
+        document_id: UUID | None = None,
+        cursor: CatalogCursor | None = None,
+        limit: int = 50,
+    ) -> CatalogPage[DocumentVersion]:
+        """按范围绑定游标查询空间或单文档版本。
+
+        约束：每页重做权限；版本/状态/成员变化使旧快照冲突。
+        边界：原 list_versions 和 DTO 保留；新游标只在模块内部使用。
+        """
+        with self._transaction(context) as state:
+            space = self._space(state, context, space_id)
+            self._require(context, space, "list")
+            if document_id is not None and not isinstance(document_id, UUID):
+                raise self._fail(context, ErrorCode.DOC_LIMIT, "文档查询标识无效")
+            versions = self._visible_versions(state, context, space, document_id)
+            page = paginate(
+                versions,
+                tuple(v.id for v in versions),
+                tuple(v.model_dump_json() for v in versions),
+                context,
+                space_id,
+                "versions:" + str(document_id),
+                cursor,
+                limit,
+            )
+            self._require(context, space, "list")
+            for version in page.items:
+                self._require(context, space, "list", version)
+            return page
+
+    def page_spaces(
+        self,
+        context: Context,
+        anchor_space_id: UUID,
+        *,
+        cursor: CatalogCursor | None = None,
+        limit: int = 50,
+    ) -> CatalogPage[KnowledgeSpace]:
+        """列出与获授权锚点同项目/Agent 分区的空间。
+
+        约束：锚点和每个空间都须实时许可，跨分区不返回名称或计数。
+        边界：不把公共/企业标记当作通配符；新方法不扩展公共契约。
+        """
+        with self._transaction(context) as state:
+            anchor = self._space(state, context, anchor_space_id)
+            self._require(context, anchor, "list")
+            spaces = []
+            for space in sorted(state.spaces.values(), key=lambda item: item.id.int):
+                if (space.tenant_id, space.project_id, space.agent_id) != (
+                    context.tenant_id,
+                    anchor.project_id,
+                    anchor.agent_id,
+                ):
+                    continue
+                try:
+                    self._require(context, space, "list")
+                except DomainError as exc:
+                    if exc.code in {ErrorCode.ACL_DENIED, ErrorCode.REVOKED}:
+                        continue
+                    raise
+                spaces.append(space)
+            page = paginate(
+                tuple(spaces),
+                tuple(s.id for s in spaces),
+                tuple(s.model_dump_json() for s in spaces),
+                context,
+                anchor_space_id,
+                "spaces",
+                cursor,
+                limit,
+            )
+            self._require(context, anchor, "list")
+            for space in page.items:
+                self._require(context, space, "list")
+            return page
