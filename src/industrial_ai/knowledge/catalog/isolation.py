@@ -85,7 +85,10 @@ class QuarantineObjects:
         """
         self.root = root.absolute()
         self._check_parents(self.root)
-        self.root.mkdir(parents=True, exist_ok=True)
+        try:
+            self.root.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise DomainError(ErrorCode.DEPENDENCY_UNAVAILABLE, "隔离根目录不可用") from exc
 
     @staticmethod
     def _check_parents(path: Path) -> None:
@@ -113,20 +116,24 @@ class QuarantineObjects:
     def put(self, tenant_id: UUID, content: bytes) -> UUID:
         """排他创建一份独立原件。
 
-        约束：相同内容跨租户也生成独立引用，无全局去重查询。
-        边界：写失败留在隔离区，不登记可读引用，不自动重试。
+        约束：先写独占 pending 并 fsync，再以排他链接发布，不覆盖既有定位。
+        边界：失败遗留 pending 或双链接只供只读对账，不返回成功，不自动清理。
         """
-        if not content or len(content) > MAX_BYTES:
+        if not isinstance(content, bytes) or not content or len(content) > MAX_BYTES:
             raise DomainError(ErrorCode.DOC_LIMIT, "隔离对象超过安全上限")
         blob_id = uuid4()
         path = self._path(tenant_id, blob_id)
+        pending = path.with_name(path.name + ".pending")
         try:
             path.parent.mkdir(exist_ok=True)
             self._check_parents(path)
-            with path.open("xb") as handle:
+            self._check_parents(pending)
+            with pending.open("xb") as handle:
                 handle.write(content)
                 handle.flush()
                 os.fsync(handle.fileno())
+            os.link(pending, path)
+            pending.unlink()
         except OSError as exc:
             raise DomainError(ErrorCode.DEPENDENCY_UNAVAILABLE, "隔离对象写入失败") from exc
         return blob_id
@@ -137,20 +144,56 @@ class QuarantineObjects:
         约束：文件必须常规、单链接、有限大小，打开前后身份一致且 hash 匹配。
         边界：这是内部扫描/读取原语；对外必须先经目录权限与状态检查。
         """
-        path = self._path(version.tenant_id, version.blob_id)
+        content, _ = self._verified_object(
+            version.tenant_id,
+            version.blob_id,
+            version.sha256,
+            version.size,
+        )
+        return content
+
+    def _verified_object(
+        self,
+        tenant_id: UUID,
+        blob_id: UUID,
+        digest: str,
+        size: int,
+    ) -> tuple[bytes, os.stat_result]:
+        """供读取和只读对账共用同一套字节及物理身份检查。
+
+        约束：打开前、打开后和读取后均核对身份/时间/链接数，不重试变化的文件。
+        边界：同权限恶意进程和掉电持久性不由本地适配器保证，部署仍需私有目录。
+        """
+        if type(size) is not int or not 0 < size <= MAX_BYTES:
+            raise DomainError(ErrorCode.DOC_LIMIT, "登记原件尺寸无效")
+        path = self._path(tenant_id, blob_id)
         try:
             before = path.lstat()
             if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
                 raise DomainError(ErrorCode.DOC_CORRUPT, "隔离对象类型不安全")
-            with path.open("rb") as handle:
+            flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+            with os.fdopen(os.open(path, flags), "rb") as handle:
                 opened = os.fstat(handle.fileno())
                 if (before.st_dev, before.st_ino) != (opened.st_dev, opened.st_ino):
                     raise DomainError(ErrorCode.DOC_CORRUPT, "隔离对象发生替换")
                 content = handle.read(MAX_BYTES + 1)
+                finished = os.fstat(handle.fileno())
+            self._check_parents(path)
+            after = path.lstat()
+            expected = (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, 1)
+            for current in (opened, finished, after):
+                if (
+                    current.st_dev,
+                    current.st_ino,
+                    current.st_size,
+                    current.st_mtime_ns,
+                    current.st_nlink,
+                ) != expected:
+                    raise DomainError(ErrorCode.DOC_CORRUPT, "读取期间对象发生变化")
         except FileNotFoundError as exc:
             raise DomainError(ErrorCode.DOC_CORRUPT, "登记原件缺失") from exc
         except OSError as exc:
             raise DomainError(ErrorCode.DEPENDENCY_UNAVAILABLE, "隔离对象读取失败") from exc
-        if len(content) != version.size or hashlib.sha256(content).hexdigest() != version.sha256:
+        if len(content) != size or hashlib.sha256(content).hexdigest() != digest:
             raise DomainError(ErrorCode.DOC_CORRUPT, "登记原件校验失败")
-        return content
+        return content, after

@@ -5,14 +5,13 @@
 """
 
 import hashlib
-import stat
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 from uuid import UUID
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
-from industrial_ai.knowledge.catalog.isolation import MAX_BYTES, QuarantineObjects
+from industrial_ai.knowledge.catalog.isolation import QuarantineObjects
 from industrial_ai.knowledge.catalog.models import CatalogState, State
 
 
@@ -134,42 +133,27 @@ def inspect_objects(
         receipt = receipt_by_id.get(blob_id)
         expected_hash = version.sha256 if version else receipt_by_id[blob_id].sha256
         expected_size = version.size if version else receipt_by_id[blob_id].size
-        path = namespace / blob_id.hex
         fingerprint = ""
         if blob_id.hex not in names:
             result.append(RecoveryItem(blob_id, RecoveryAction.MISSING, "object_missing", ""))
             continue
         try:
-            objects._check_parents(path)
-            info = path.lstat()
-            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > MAX_BYTES:
-                raise DomainError(ErrorCode.DOC_CORRUPT, "不安全对象类型")
-            with path.open("rb") as handle:
-                data = handle.read(MAX_BYTES + 1)
-            digest = hashlib.sha256(data).hexdigest()
-            after = path.lstat()
-            if (
-                (info.st_ino, info.st_dev, info.st_mtime_ns, info.st_size)
-                != (after.st_ino, after.st_dev, after.st_mtime_ns, after.st_size)
-                or digest != expected_hash
-                or len(data) != expected_size
-            ):
-                raise DomainError(ErrorCode.DOC_CORRUPT, "对象核对不一致")
+            _, info = objects._verified_object(tenant_id, blob_id, expected_hash, expected_size)
             basis = (
                 str(blob_id),
                 info.st_ino,
                 info.st_dev,
                 info.st_mtime_ns,
-                digest,
+                expected_hash,
                 version.row_version if version else None,
                 version.state.value if version else None,
             )
             fingerprint = hashlib.sha256(repr(basis).encode()).hexdigest()
-        except DomainError:
+        except DomainError as exc:
+            if exc.code not in {ErrorCode.DOC_CORRUPT, ErrorCode.DOC_LIMIT}:
+                raise
             result.append(RecoveryItem(blob_id, RecoveryAction.CORRUPT, "object_unsafe", ""))
             continue
-        except OSError as exc:
-            raise DomainError(ErrorCode.DEPENDENCY_UNAVAILABLE, "对象核对 I/O 失败") from exc
         if version and version.state not in {State.REVOKED, State.DELETED}:
             result.append(RecoveryItem(blob_id, RecoveryAction.KEEP, "referenced", fingerprint))
             continue

@@ -448,7 +448,7 @@ class CatalogService:
         with self._transaction(context) as state:
             _, version = self._version(state, context, version_id, action)
             key = (version.tenant_id, version.space_id, version.document_id)
-            state.tombstones[key] = self._clock()
+            state.tombstones.setdefault(key, self._clock())
             for item in tuple(state.versions.values()):
                 if (item.tenant_id, item.space_id, item.document_id) != key:
                     continue
