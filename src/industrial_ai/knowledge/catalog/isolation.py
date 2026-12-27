@@ -218,6 +218,8 @@ class QuarantineObjects:
         blob_id: UUID,
         digest: str,
         size: int,
+        *,
+        propagate_timeout: bool = False,
     ) -> tuple[bytes, os.stat_result]:
         """供读取和只读对账共用同一套字节及物理身份检查。
 
@@ -253,6 +255,9 @@ class QuarantineObjects:
         except FileNotFoundError as exc:
             raise DomainError(ErrorCode.DOC_CORRUPT, "登记原件缺失") from exc
         except OSError as exc:
+            # 仅恢复计划交由目录事务处理超时，get 和 precheck 仍返回脱敏的领域错误。
+            if propagate_timeout and isinstance(exc, TimeoutError):
+                raise
             raise DomainError(ErrorCode.DEPENDENCY_UNAVAILABLE, "隔离对象读取失败") from exc
         if len(content) != size or hashlib.sha256(content).hexdigest() != digest:
             _reject_content(ErrorCode.DOC_CORRUPT, "登记原件校验失败")

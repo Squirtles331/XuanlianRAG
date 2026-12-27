@@ -141,7 +141,9 @@ def inspect_objects(
             result.append(RecoveryItem(blob_id, RecoveryAction.MISSING, "object_missing", ""))
             continue
         try:
-            _, info = objects._verified_object(tenant_id, blob_id, expected_hash, expected_size)
+            _, info = objects._verified_object(
+                tenant_id, blob_id, expected_hash, expected_size, propagate_timeout=True
+            )
             basis = (
                 str(blob_id),
                 info.st_ino,
