@@ -257,7 +257,7 @@ class CatalogService:
         """执行真实本地内容检查并记录结果。
 
         约束：只能扫描隔离版本，成功后再次活检权限再转 READY。
-        边界：扫描/对象失败状态先提交再抛出，不丢失失败记录，不自动重试。
+        边界：明确内容失败先记 FAILED；结果缺失/过期或依赖故障保持隔离，无自动重试。
         """
         failure: DomainError | None = None
         with self._transaction(context) as state:
