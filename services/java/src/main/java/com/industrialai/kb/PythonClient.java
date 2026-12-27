@@ -174,37 +174,12 @@ final class PythonClient implements AutoCloseable {
             if (response.getCode() == operation.successStatus) {
                 return UpstreamData.verify(operation, input, body);
             }
-            throw translate(operation, response, body, trace);
+            throw KbUpstreamErrors.translate(operation, response, body, trace);
         } catch (SocketTimeoutException timeout) {
             throw timeout;
         } catch (IOException invalidBody) {
             throw new KbFailure(UPSTREAM_ERROR);
         }
-    }
-
-    private static KbFailure translate(KbOperation operation, ClassicHttpResponse response, JsonNode body, UUID trace) {
-        JsonNode code = body.path("code");
-        JsonNode details = body.path("details");
-        if (!code.isTextual() || !body.path("message").isTextual() || !body.path("retryable").isBoolean()
-                || !details.isArray() || !details.isEmpty() || !trace.toString().equals(body.path("trace_id").textValue())) {
-            return new KbFailure(UPSTREAM_ERROR);
-        }
-        int status = response.getCode();
-        if (status == 503 || (status == 401 && code.textValue().equals("INTERNAL_AUTH_FAILED"))) {
-            return new KbFailure(UPSTREAM_UNAVAILABLE);
-        }
-        KbFailure.Code mapped = KbFailure.Code.fromUpstream(status, code.textValue());
-        if (!operation.acceptsUpstreamFailure(mapped)) {
-            return new KbFailure(UPSTREAM_ERROR);
-        }
-        if (mapped == CAPACITY_LIMIT) {
-            Header[] after = response.getHeaders(HttpHeaders.RETRY_AFTER);
-            if (after.length > 1 || (after.length == 1 && !after[0].getValue().matches("[0-9]{1,10}"))) {
-                return new KbFailure(UPSTREAM_ERROR);
-            }
-            return new KbFailure(mapped, after.length == 1 ? after[0].getValue() : null);
-        }
-        return new KbFailure(mapped);
     }
 
     @Override

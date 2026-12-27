@@ -2,14 +2,26 @@
 
 仅用于 KB-0112 本机开发。使用 Java 17、Spring Boot 3.5.16 和 Maven。Tomcat、HttpClient、HttpCore、Jackson、Logback 和 Log4j 的安全补丁由 `pom.xml` 统一锁定。冻结的 [OpenAPI](openapi.yaml) 随 JAR 打包。
 
-## 构建和自测
+## 离线工程自测
 
 ```powershell
-mvn -B -ntp clean test
-mvn -q -DskipTests package
+java -version
+mvn -version
+mvn -o -B -ntp clean test '-Dtest=KbStartupValidationTest,KbAccessLoggingTest'
+mvn -o -B -ntp test '-Dtest=KbHttpTest#pagination*+openApiMatchesAllEightRegisteredBusinessOperations+healthDoesNotUseCredentialsOrCallPython'
 ```
 
-先单独执行测试，再打包。编译开启 `-Xlint:all`，警告视为失败。自测通过真实 HTTP 进入 Java，并使用本机协议夹具。真实检索验证使用 A13 的开发切片。依赖从 HTTPS Maven Central 解析。构建和运行可为当前进程指定任务专用的 Java 17。E01 复测使用 Azul Zulu `17.0.21.1+2`。
+在 `services/java` 执行，使用已校验、依赖齐备的本机 Maven 缓存。任务私有缓存可用 `-Dmaven.repo.local=<缓存绝对路径>` 指定。Enforcer 在 `validate` 检查 Java 17、Maven 版本和依赖收敛。编译开启 `-Xlint:all`，警告视为失败。上述定向检查覆盖启动配置、业务决策日志、分页与健康探针，使用本机合成登记和上游夹具。真实 Python 联调及全量构建另按原门禁执行。E01 复测使用 Azul Zulu `17.0.21.1+2`。
+
+## 仅启动 Java 健康探针
+
+在一个独立 PowerShell 终端运行以下命令，并在另一终端检查环回地址。结束后在启动终端停止 Java 进程。
+
+```powershell
+$env:KB_DEV_ENABLED = 'false'
+mvn -o -B -ntp spring-boot:run
+curl.exe --fail http://127.0.0.1:8080/actuator/health
+```
 
 ## 开启开发模式
 
@@ -50,6 +62,8 @@ java -jar target/kb-bff-1.0.0.jar
 curl.exe --fail-with-body http://127.0.0.1:8080/actuator/health
 ```
 
-默认地址为 Java `127.0.0.1:8080`、Python `127.0.0.1:8000`、浏览器同源代理 `127.0.0.1:5173`。若端口冲突，由本机操作者同步调整 Java `SERVER_PORT`、`KB_PYTHON_PORT` 或 `KB_BROWSER_PORT` 以及对应进程配置。Java 主机固定为 IPv4 环回。生产 profile 与业务开关同时启用会拒绝启动。
+默认地址为 Java `127.0.0.1:8080`、Python `127.0.0.1:8000`、浏览器同源代理 `127.0.0.1:5173`。若端口冲突，由本机操作者同步调整 Java `SERVER_PORT`、`KB_PYTHON_PORT` 或 `KB_BROWSER_PORT` 以及对应进程配置。`SERVER_PORT=0` 可由本机测试使用随机环回端口。Python 和浏览器端口要求 1–65535。业务开关缺省关闭，只接受 `true` 或 `false`，大小写不敏感。Java 主机固定为 IPv4 环回，健康探针共用监听。启用业务需要显式 `dev`，与 `prod`、`production` 混用会拒绝启动。
+
+业务决策日志由 `com.industrialai.kb.KbAccessLog` 输出，字段只包含固定服务名、操作、决定、服务端生成的 traceId 和耗时。用同一个 traceId 关联客户端错误和上游调用。日志不记录头、路径参数、正文或异常对象。
 
 浏览器只提交自己的 Bearer。同源代理转发 `/api/v1/kb/**`。临时凭据只在进程内存和私有运行文件内使用，停服后清除。Python 进程结束清除本轮知识库问答状态。

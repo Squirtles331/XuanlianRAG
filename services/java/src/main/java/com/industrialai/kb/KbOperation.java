@@ -37,15 +37,6 @@ enum KbOperation {
     }
 
     boolean acceptsUpstreamFailure(KbFailure.Code code) {
-        boolean write = !method.equals("GET");
-        return switch (code) {
-            case BAD_REQUEST, FORBIDDEN, UPSTREAM_ERROR, UPSTREAM_UNAVAILABLE, UPSTREAM_TIMEOUT -> true;
-            case NOT_FOUND -> this != LIST_SPACES;
-            case PARAM_INVALID -> paged || write;
-            case SPACE_UNAVAILABLE, CAPACITY_LIMIT -> write;
-            case REVISION_CONFLICT -> this == SAVE_SETTINGS;
-            case IDEMPOTENCY_CONFLICT, REQUEST_IN_PROGRESS -> idempotentKeyRequired;
-            case UNAUTHENTICATED, INTERNAL_ERROR -> false;
-        };
+        return KbUpstreamErrors.accepts(this, code);
     }
 }

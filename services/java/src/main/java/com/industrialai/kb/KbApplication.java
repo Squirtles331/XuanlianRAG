@@ -11,7 +11,6 @@ import org.springframework.context.ApplicationListener;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.Environment;
-import org.springframework.core.env.Profiles;
 
 /**
  * 启动本地知识库 BFF。
@@ -30,13 +29,7 @@ public class KbApplication {
     }
 
     static void requireDevelopmentMode(Environment environment) {
-        if (environment.getProperty("KB_DEV_ENABLED", Boolean.class, false)
-                && !environment.acceptsProfiles(Profiles.of("dev & !prod & !production"))) {
-            throw new IllegalStateException("知识库业务要求显式 dev profile，且不可与生产 profile 并用");
-        }
-        if (environment.containsProperty("management.server.port")) {
-            throw new IllegalStateException("健康探针须与 Java 服务共用环回监听");
-        }
+        KbLocalSettings.validateStartup(environment);
     }
 
     @Bean
