@@ -70,6 +70,10 @@ final class WriteContractScript implements AutoCloseable {
         assertThat(exchange.getRequestMethod()).as("method at step %d", index).isEqualTo(expected.method());
         assertThat(exchange.getRequestURI().getPath()).as("path at step %d", index)
                 .isEqualTo("/api/v1/dev-kb/knowledge-spaces" + expected.path());
+        if (expected.rawQuery() != null) {
+            assertThat(exchange.getRequestURI().getRawQuery()).as("raw query at step %d", index)
+                    .isEqualTo(expected.rawQuery());
+        }
         assertThat(List.of(expected.subject().toString()).equals(headers.get(BrowserRequest.SUBJECT_HEADER)))
                 .as("one correct subject at step %d", index).isTrue();
         assertThat(List.of("Bearer " + expected.delegation()).equals(headers.get("Authorization")))
@@ -130,7 +134,11 @@ final class WriteContractScript implements AutoCloseable {
         assertThat(calls.get()).as("exact outbound call count").isEqualTo(steps.size());
     }
 
-    record Expected(String method, String path, UUID subject, String delegation, UUID key, JsonNode body, Reply reply) {
+    record Expected(String method, String path, UUID subject, String delegation, UUID key, JsonNode body,
+            String rawQuery, Reply reply) {
+        Expected(String method, String path, UUID subject, String delegation, UUID key, JsonNode body, Reply reply) {
+            this(method, path, subject, delegation, key, body, null, reply);
+        }
     }
 
     record Reply(int status, Object data, KbFailure.Code code, Fault fault) {

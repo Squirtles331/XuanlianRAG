@@ -8,9 +8,11 @@ import java.math.BigInteger;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -43,6 +45,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -66,6 +69,8 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 class KbHttpTest {
 
     private static final String PATH = "/api/v1/kb/knowledge-spaces";
+    private static final String PAGE_CURSOR = "翻+/%2B?&=# 空";
+    private static final String ENCODED_PAGE_CURSOR = "%E7%BF%BB%2B%2F%252B%3F%26%3D%23%20%E7%A9%BA";
     private static final UUID KB = UUID.randomUUID();
     private static final UUID SESSION = UUID.randomUUID();
     private static final UUID SUBJECT_A = UUID.randomUUID();
@@ -821,6 +826,151 @@ class KbHttpTest {
         assertThat(ProtocolJson.MAPPER.readTree(response.body()).properties()).extracting(Map.Entry::getKey)
                 .containsExactlyInAnyOrder("code", "message", "data", "traceId");
         assertThat(response.body()).doesNotContain(stale);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = KbOperation.class, names = {"LIST_SPACES", "LIST_SESSIONS", "LIST_MESSAGES"})
+    void paginationFollowsTwoPagesAndTransmitsOpaqueCursorExactlyOnce(KbOperation operation) throws Exception {
+        String path = paginationPath(operation);
+        var firstItem = paginationItem(operation, "合成第一页");
+        var secondItem = paginationItem(operation, "合成第二页");
+        String upstreamQuery = "cursor=" + ENCODED_PAGE_CURSOR + "&limit=1";
+        try (var script = writeScript(false,
+                pageRequest(path, BROWSER_A, "limit=1", pageReply(List.of(firstItem), PAGE_CURSOR)),
+                pageRequest(path, BROWSER_A, upstreamQuery, pageReply(List.of(secondItem), null)))) {
+            var first = writeSuccess(send(writeRequest("GET", path + "?limit=1", null, BROWSER_A, null)), 200);
+            assertPaginationPage(first.path("data"), firstItem, PAGE_CURSOR);
+            String cursor = first.at("/data/nextCursor").textValue();
+            String nextPath = path + "?limit=1&cursor=" + URLEncoder.encode(cursor, StandardCharsets.UTF_8);
+            var second = writeSuccess(send(writeRequest("GET", nextPath, null, BROWSER_A, null)), 200);
+            assertPaginationPage(second.path("data"), secondItem, null);
+            assertThat(first.path("traceId")).isNotEqualTo(second.path("traceId"));
+            script.verifyConsumed();
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = KbOperation.class, names = {"LIST_SPACES", "LIST_SESSIONS", "LIST_MESSAGES"})
+    void paginationReauthenticatesAndSanitizesExpiredOrWrongDomainCursor(KbOperation operation) throws Exception {
+        String path = paginationPath(operation);
+        var item = paginationItem(operation, "合成受限条目");
+        var problem = ProtocolJson.MAPPER.createObjectNode().put("message", "合成上游分页诊断 " + PAGE_CURSOR);
+        problem.putObject("data").set("previousPage", page(List.of(item)).put("nextCursor", PAGE_CURSOR));
+        var rejected = Reply.problem(KbFailure.Code.BAD_REQUEST, problem);
+        String upstreamQuery = "cursor=" + ENCODED_PAGE_CURSOR + "&limit=1";
+        String next = path + "?" + upstreamQuery;
+        try (var script = writeScript(false,
+                pageRequest(path, BROWSER_A, "limit=1", pageReply(List.of(item), PAGE_CURSOR)),
+                pageRequest(path, BROWSER_A, upstreamQuery, rejected),
+                pageRequest(path, BROWSER_B, upstreamQuery, rejected))) {
+            var first = writeSuccess(send(writeRequest("GET", path + "?limit=1", null, BROWSER_A, null)), 200);
+            assertPaginationPage(first.path("data"), item, PAGE_CURSOR);
+
+            // 分别模拟原主体的游标过期和另一主体的游标错域。Java 不解释游标的含义。
+            assertNoStaleFields(send(writeRequest("GET", next, null, BROWSER_A, null)), KbFailure.Code.BAD_REQUEST,
+                    "合成上游分页诊断", "合成受限条目", PAGE_CURSOR, SUBJECT_A.toString(), KB.toString(), SESSION.toString());
+            writeRegistry(false);
+            assertNoStaleFields(send(writeRequest("GET", next, null, BROWSER_A, null)), KbFailure.Code.UNAUTHENTICATED,
+                    "合成受限条目", PAGE_CURSOR, SUBJECT_A.toString(), KB.toString(), SESSION.toString());
+            assertNoStaleFields(send(writeRequest("GET", next, null, BROWSER_B, null)), KbFailure.Code.BAD_REQUEST,
+                    "合成上游分页诊断", "合成受限条目", PAGE_CURSOR, SUBJECT_A.toString(), KB.toString(), SESSION.toString());
+            script.verifyConsumed();
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = KbOperation.class, names = {"LIST_SPACES", "LIST_SESSIONS", "LIST_MESSAGES"})
+    void paginationEnforcesCursorLengthAndLimitBoundaries(KbOperation operation) throws Exception {
+        String path = paginationPath(operation);
+        String longest = "x".repeat(512);
+        var empty = pageReply(List.of(), null);
+        var item = paginationItem(operation, "合成边界条目");
+        try (var script = writeScript(false,
+                pageRequest(path, BROWSER_A, "cursor=x&limit=20", empty),
+                pageRequest(path, BROWSER_A, "cursor=" + longest + "&limit=100", pageReply(List.of(item), longest)))) {
+            var defaultLimit = writeSuccess(send(writeRequest("GET", path + "?cursor=x", null, BROWSER_A, null)), 200);
+            assertPaginationPage(defaultLimit.path("data"), null, null);
+            var upperBounds = writeSuccess(send(writeRequest("GET", path + "?limit=100&cursor=" + longest,
+                    null, BROWSER_A, null)), 200);
+            assertPaginationPage(upperBounds.path("data"), item, longest);
+            for (String query : List.of("limit=0", "limit=101")) {
+                assertWriteError(send(writeRequest("GET", path + "?" + query, null, BROWSER_A, null)),
+                        KbFailure.Code.PARAM_INVALID);
+            }
+            for (String query : List.of("cursor=", "cursor=" + longest + "x")) {
+                assertWriteError(send(writeRequest("GET", path + "?" + query, null, BROWSER_A, null)),
+                        KbFailure.Code.BAD_REQUEST);
+            }
+            script.verifyConsumed();
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = KbOperation.class, names = {"LIST_SPACES", "LIST_SESSIONS", "LIST_MESSAGES"})
+    void paginationRejectsPagesWithTooManyItemsOrInvalidNextCursor(KbOperation operation) throws Exception {
+        String path = paginationPath(operation);
+        var item = paginationItem(operation, "合成待抑制条目");
+        var another = paginationItem(operation, "合成溢出条目");
+        var twoItems = page(List.of(item, another));
+        var malformed = List.of(
+                twoItems,
+                page(List.of(item)).put("nextCursor", ""),
+                page(List.of(item)).put("nextCursor", "x".repeat(513)),
+                page(List.of(item)).put("nextCursor", 1),
+                page(List.of(item)).without("nextCursor"));
+        Expected[] responses = malformed.stream()
+                .map(body -> pageRequest(path, BROWSER_A, "limit=1", Reply.ok(200, body))).toArray(Expected[]::new);
+        try (var script = writeScript(false, responses)) {
+            for (int i = 0; i < malformed.size(); i++) {
+                assertNoStaleFields(send(writeRequest("GET", path + "?limit=1", null, BROWSER_A, null)),
+                        KbFailure.Code.UPSTREAM_ERROR, "合成待抑制条目", "合成溢出条目", KB.toString(), SESSION.toString());
+            }
+            script.verifyConsumed();
+        }
+    }
+
+    private static String paginationPath(KbOperation operation) {
+        return switch (operation) {
+            case LIST_SPACES -> "";
+            case LIST_SESSIONS -> "/" + KB + "/sessions";
+            case LIST_MESSAGES -> messagesPath();
+            default -> throw new IllegalArgumentException(operation.name());
+        };
+    }
+
+    private static ObjectNode paginationItem(KbOperation operation, String label) {
+        return switch (operation) {
+            case LIST_SPACES -> ProtocolJson.MAPPER.createObjectNode()
+                    .put("kbId", UUID.randomUUID().toString()).put("name", label)
+                    .put("status", "AVAILABLE").put("canAsk", true).put("canConfigure", false);
+            case LIST_SESSIONS -> sessionData(UUID.randomUUID());
+            case LIST_MESSAGES -> messageData(label);
+            default -> throw new IllegalArgumentException(operation.name());
+        };
+    }
+
+    private static Expected pageRequest(String path, String browser, String rawQuery, Reply reply) {
+        boolean first = BROWSER_A.equals(browser);
+        return new Expected("GET", path, first ? SUBJECT_A : SUBJECT_B, first ? DELEGATION_A : DELEGATION_B,
+                null, null, rawQuery, reply);
+    }
+
+    private static Reply pageReply(List<?> items, String cursor) {
+        return Reply.ok(200, page(items).put("nextCursor", cursor));
+    }
+
+    private static void assertPaginationPage(JsonNode data, JsonNode item, String cursor) {
+        assertThat(data.properties()).extracting(Map.Entry::getKey).containsExactlyInAnyOrder("items", "nextCursor");
+        var expectedItems = ProtocolJson.MAPPER.createArrayNode();
+        if (item != null) {
+            expectedItems.add(item);
+        }
+        assertThat(data.path("items")).isEqualTo(expectedItems);
+        if (cursor == null) {
+            assertThat(data.path("nextCursor").isNull()).isTrue();
+        } else {
+            assertThat(data.path("nextCursor").textValue()).isEqualTo(cursor);
+        }
     }
 
     private static String messagesPath() {
