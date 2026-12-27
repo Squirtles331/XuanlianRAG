@@ -6,6 +6,7 @@ Revises: 0001
 范围约束：与 0001 同口径，仅包含 S01 底座真实使用的表；事件 seq 与
 投递幂等键的唯一索引为 06 冻结一致性语义的物理保障。
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa
@@ -22,8 +23,7 @@ BIG_PK = sa.BigInteger().with_variant(sa.Integer, "sqlite")
 
 def _stamp(name: str = "created_at") -> sa.Column:
     """生成 UTC 时间戳公共列。"""
-    return sa.Column(name, sa.DateTime(timezone=True),
-                     server_default=sa.func.now(), nullable=False)
+    return sa.Column(name, sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False)
 
 
 def upgrade() -> None:
@@ -39,8 +39,9 @@ def upgrade() -> None:
         sa.Column("value_schema", sa.String(128), nullable=False),
         sa.Column("variable_revision", sa.Integer, nullable=False),
     )
-    op.create_index("uq_variable", "runtime_variable",
-                    ["run_id", "scope_node", "variable_key"], unique=True)
+    op.create_index(
+        "uq_variable", "runtime_variable", ["run_id", "scope_node", "variable_key"], unique=True
+    )
 
     op.create_table(
         "task_event",
@@ -52,8 +53,9 @@ def upgrade() -> None:
         sa.Column("event_version", sa.String(16), nullable=False),
         sa.Column("run_id", UUID_TYPE, nullable=False),
         sa.Column("trace_id", sa.String(64), nullable=False),
-        sa.Column("occurred_at", sa.DateTime(timezone=True),
-                  server_default=sa.func.now(), nullable=False),
+        sa.Column(
+            "occurred_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+        ),
         sa.Column("sanitized_data", sa.Text, nullable=False),
     )
     op.create_index("uq_event_seq", "task_event", ["root_run_id", "seq"], unique=True)
@@ -62,7 +64,8 @@ def upgrade() -> None:
     op.create_table(
         "human_action_request",
         sa.Column("id", UUID_TYPE, primary_key=True),
-        _stamp(), _stamp("updated_at"),
+        _stamp(),
+        _stamp("updated_at"),
         sa.Column("tenant_id", UUID_TYPE, nullable=False),
         sa.Column("run_id", UUID_TYPE, sa.ForeignKey("task_run.id"), nullable=False),
         sa.Column("subject_ref", sa.Text, nullable=False),
@@ -90,8 +93,7 @@ def upgrade() -> None:
         sa.Column("external_idempotency_key", sa.String(128), nullable=True),
         sa.Column("effect_status", sa.String(32), nullable=False),
     )
-    op.create_index("uq_effect_key", "execution_receipt",
-                    ["tenant_id", "effect_key"], unique=True)
+    op.create_index("uq_effect_key", "execution_receipt", ["tenant_id", "effect_key"], unique=True)
 
     op.create_table(
         "outbox_event",
@@ -103,8 +105,9 @@ def upgrade() -> None:
         sa.Column("aggregate_version", sa.BigInteger, nullable=False),
         sa.Column("operation", sa.String(64), nullable=False),
         sa.Column("payload_hash", sa.String(64), nullable=False),
-        sa.Column("occurred_at", sa.DateTime(timezone=True),
-                  server_default=sa.func.now(), nullable=False),
+        sa.Column(
+            "occurred_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+        ),
     )
     op.create_index("uq_outbox_event", "outbox_event", ["event_id"], unique=True)
 
@@ -112,8 +115,9 @@ def upgrade() -> None:
         "outbox_delivery",
         sa.Column("id", BIG_PK, primary_key=True, autoincrement=True),
         sa.Column("tenant_id", UUID_TYPE, nullable=False),
-        sa.Column("event_id", sa.String(128),
-                  sa.ForeignKey("outbox_event.event_id"), nullable=False),
+        sa.Column(
+            "event_id", sa.String(128), sa.ForeignKey("outbox_event.event_id"), nullable=False
+        ),
         sa.Column("target", sa.String(64), nullable=False),
         sa.Column("status", sa.String(16), nullable=False),
         sa.Column("attempt_count", sa.Integer, nullable=False),
@@ -132,12 +136,12 @@ def upgrade() -> None:
         sa.Column("tenant_id", UUID_TYPE, nullable=False),
         sa.Column("target", sa.String(64), nullable=False),
         sa.Column("event_id", sa.String(128), nullable=False),
-        sa.Column("received_at", sa.DateTime(timezone=True),
-                  server_default=sa.func.now(), nullable=False),
+        sa.Column(
+            "received_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+        ),
         sa.Column("payload_hash", sa.String(64), nullable=False),
     )
-    op.create_index("uq_inbox", "inbox_receipt",
-                    ["tenant_id", "target", "event_id"], unique=True)
+    op.create_index("uq_inbox", "inbox_receipt", ["tenant_id", "target", "event_id"], unique=True)
 
 
 def downgrade() -> None:

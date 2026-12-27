@@ -97,13 +97,19 @@ from uuid import uuid4
 
 svc = ReleaseService(clock=FrozenClock(datetime(2027, 1, 15, 9, 30, tzinfo=UTC)))
 t = uuid4()
-name = "access_control"          # 也可替换为 max_rpm / data_region / bud_get / schema_ref ...
-svc.register_config_schema(t, ConfigSchema(
-    schema_id="x", version="1",
-    fields={name: ConfigFieldSpec(type="string")},
-    overridable_fields=(name,),
-))                                # -> 成功（期望 ACL_DENIED）
-svc.validate_local_overrides(t, "x", "1", {name: "override"})  # -> 返回 {'access_control': 'override'}
+name = "access_control"  # 也可替换为 max_rpm / data_region / bud_get / schema_ref ...
+svc.register_config_schema(
+    t,
+    ConfigSchema(
+        schema_id="x",
+        version="1",
+        fields={name: ConfigFieldSpec(type="string")},
+        overridable_fields=(name,),
+    ),
+)  # -> 成功（期望 ACL_DENIED）
+svc.validate_local_overrides(
+    t, "x", "1", {name: "override"}
+)  # -> 返回 {'access_control': 'override'}
 ```
 
 本轮实测被接受并可覆盖的 12 个名（同一最小复现逐一）：`access_control`、`access_rules`、
@@ -127,10 +133,11 @@ svc.validate_local_overrides(t, "x", "1", {name: "override"})  # -> 返回 {'acc
 
 ```python
 schema = ConfigSchema(
-    schema_id="x", version="1",
+    schema_id="x",
+    version="1",
     fields={"text": ConfigFieldSpec(type="string", pattern="a*a*a*a*a*a*a*a*a*a*b")},
 )
-svc.register_config_schema(t, schema)   # -> 成功（期望 MODEL_SCHEMA_INVALID）
+svc.register_config_schema(t, schema)  # -> 成功（期望 MODEL_SCHEMA_INVALID）
 ```
 
 本轮实测被接受的 4 个 pattern：

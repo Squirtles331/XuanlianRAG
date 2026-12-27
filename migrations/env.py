@@ -7,6 +7,7 @@
   保证迁移与 ORM 模型同源；
 - 离线模式（--sql）支持迁移 SQL 审查，供"禁止破坏性生产迁移"评审使用。
 """
+
 from logging.config import fileConfig
 
 from alembic import context
