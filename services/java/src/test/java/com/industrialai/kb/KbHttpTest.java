@@ -19,8 +19,10 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -61,6 +63,7 @@ class KbHttpTest {
     private static final AtomicReference<Mode> MODE = new AtomicReference<>(Mode.NORMAL);
     private static final AtomicReference<Forwarded> LAST = new AtomicReference<>();
     private static final AtomicInteger CALLS = new AtomicInteger();
+    private static final CountDownLatch RELEASE_INVALID_BODY = new CountDownLatch(1);
     private static final ExecutorService FIXTURE_WORKERS = Executors.newCachedThreadPool();
     private static final HttpClient BROWSER = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
 
@@ -271,6 +274,18 @@ class KbHttpTest {
     }
 
     @Test
+    void rejectsInvalidTraceWithoutWaitingForTheUnfinishedBody() throws Exception {
+        int before = CALLS.get();
+        MODE.set(Mode.WRONG_TRACE_WITH_STALLED_BODY);
+        try {
+            expect(request("POST", PATH + "/" + KB + "/sessions", "{}", BROWSER_A), 502, "UPSTREAM_ERROR");
+            assertThat(CALLS.get()).isEqualTo(before + 1);
+        } finally {
+            RELEASE_INVALID_BODY.countDown();
+        }
+    }
+
+    @Test
     void healthDoesNotUseCredentialsOrCallPython() throws Exception {
         int before = CALLS.get();
         var answer = send(request("GET", "/actuator/health", null, null));
@@ -321,7 +336,8 @@ class KbHttpTest {
                 requestHeaders.getFirst("Idempotency-Key"), exchange.getRequestURI().getRawQuery(), input));
         Mode mode = MODE.get();
         exchange.getResponseHeaders().set("Content-Type", "application/json");
-        exchange.getResponseHeaders().set("X-Trace-Id", mode == Mode.WRONG_TRACE ? UUID.randomUUID().toString() : trace);
+        boolean wrongTrace = mode == Mode.WRONG_TRACE || mode == Mode.WRONG_TRACE_WITH_STALLED_BODY;
+        exchange.getResponseHeaders().set("X-Trace-Id", wrongTrace ? UUID.randomUUID().toString() : trace);
         if (mode == Mode.DISCONNECT || mode == Mode.MALFORMED) {
             if (mode == Mode.MALFORMED) {
                 exchange.sendResponseHeaders(200, 1);
@@ -334,6 +350,19 @@ class KbHttpTest {
             exchange.getResponseHeaders().set("Location", "/redirect-target");
             exchange.sendResponseHeaders(307, -1);
             exchange.close();
+            return;
+        }
+        if (mode == Mode.WRONG_TRACE_WITH_STALLED_BODY) {
+            exchange.sendResponseHeaders(201, 0);
+            try {
+                exchange.getResponseBody().write('{');
+                exchange.getResponseBody().flush();
+                RELEASE_INVALID_BODY.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException stop) {
+                Thread.currentThread().interrupt();
+            } finally {
+                exchange.close();
+            }
             return;
         }
         if (mode == Mode.SLOW) {
@@ -445,7 +474,7 @@ class KbHttpTest {
 
     private enum Mode {
         NORMAL, INTERNAL_AUTH, NOT_FOUND, REVISION, RATE, EMPTY, NO_SOURCE, WRONG_KB, WRONG_TRACE, REDIRECT,
-        DISCONNECT, MALFORMED, SLOW
+        WRONG_TRACE_WITH_STALLED_BODY, DISCONNECT, MALFORMED, SLOW
     }
 
     private record Forwarded(List<String> auth, List<String> subjects, String cookie, String userAgent, String trace,

@@ -7,7 +7,6 @@ import static com.industrialai.kb.KbFailure.Code.UPSTREAM_TIMEOUT;
 import static com.industrialai.kb.KbFailure.Code.UPSTREAM_UNAVAILABLE;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -128,7 +127,19 @@ final class PythonClient implements AutoCloseable {
 
     private Object exchange(KbOperation operation, BrowserRequest input, UUID trace, HttpUriRequestBase request) {
         try {
-            return http.execute(request, response -> decode(operation, input, trace, response));
+            return http.execute(request, response -> {
+                try {
+                    return decode(operation, input, trace, response);
+                } catch (IOException | RuntimeException failed) {
+                    /*
+                     * 保留已判定的响应错误，避免 HttpClient 在关闭时继续读取未完成的响应体。
+                     * 解析阶段由响应处理器持有流，先中止尚未回收的连接，再由库关闭响应。
+                     * 已读到 EOF 的连接已交还连接池，不受此请求的取消影响。
+                     */
+                    request.cancel();
+                    throw failed;
+                }
+            });
         } catch (SocketTimeoutException timeout) {
             throw new KbFailure(UPSTREAM_TIMEOUT);
         } catch (ClientProtocolException invalidResponse) {
@@ -158,8 +169,8 @@ final class PythonClient implements AutoCloseable {
         } catch (IllegalArgumentException invalidType) {
             throw new KbFailure(UPSTREAM_ERROR);
         }
-        try (InputStream stream = response.getEntity().getContent()) {
-            JsonNode body = ProtocolJson.read(stream, MAX_RESPONSE_BYTES);
+        try {
+            JsonNode body = ProtocolJson.read(response.getEntity().getContent(), MAX_RESPONSE_BYTES);
             if (response.getCode() == operation.successStatus) {
                 return UpstreamData.verify(operation, input, body);
             }
