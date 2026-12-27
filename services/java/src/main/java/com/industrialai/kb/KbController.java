@@ -6,6 +6,7 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Validator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -37,11 +38,13 @@ final class KbController {
     private static final Logger LOGGER = LoggerFactory.getLogger(KbController.class);
     private final DevAccess access;
     private final PythonClient client;
+    private final Validator validator;
     private final String browserOrigin;
 
-    KbController(DevAccess access, PythonClient client, Environment env) {
+    KbController(DevAccess access, PythonClient client, Environment env, Validator validator) {
         this.access = access;
         this.client = client;
+        this.validator = validator;
         browserOrigin = "http://127.0.0.1:" + KbDevConfiguration.port(env, "KB_BROWSER_PORT", 5173);
     }
 
@@ -92,7 +95,7 @@ final class KbController {
         UUID trace = UUID.randomUUID();
         long started = System.nanoTime();
         try {
-            BrowserRequest validated = BrowserRequest.read(operation, kbId, sessionId, request, browserOrigin);
+            BrowserRequest validated = BrowserRequest.read(operation, kbId, sessionId, request, browserOrigin, validator);
             DevAccess.Identity identity = access.authenticate(BrowserRequest.headers(request, HttpHeaders.AUTHORIZATION));
             Object data = client.execute(operation, validated, identity, trace);
             recordDecision(operation, "OK", trace, started);

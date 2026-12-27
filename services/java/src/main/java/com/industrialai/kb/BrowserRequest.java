@@ -20,6 +20,10 @@ import java.util.UUID;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Validator;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
 import org.springframework.http.MediaType;
 
 /**
@@ -36,7 +40,7 @@ record BrowserRequest(UUID kbId, UUID sessionId, String cursor, int limit, UUID 
             "X-Role", "X-Roles", "X-Forwarded-User", "X-Remote-User", "X-Proxy-User");
 
     static BrowserRequest read(KbOperation operation, String kb, String session,
-            HttpServletRequest raw, String browserOrigin) {
+            HttpServletRequest raw, String browserOrigin, Validator validator) {
         rejectIdentityHeaders(raw);
         if (!operation.method.equals(raw.getMethod())) {
             throw new KbFailure(BAD_REQUEST);
@@ -47,7 +51,7 @@ record BrowserRequest(UUID kbId, UUID sessionId, String cursor, int limit, UUID 
         UUID sessionId = session == null ? null : uuid(session);
         UUID key = operation.idempotentKeyRequired
                 ? uuid(singleHeader(raw, "Idempotency-Key")) : null;
-        ObjectNode body = operation.method.equals("GET") ? noBody(raw) : body(operation, raw);
+        ObjectNode body = operation.method.equals("GET") ? noBody(raw) : body(operation, raw, validator);
         String cursor = query.get("cursor");
         if (cursor != null && !ProtocolJson.textWithin(cursor, 1, 512)) {
             throw new KbFailure(BAD_REQUEST);
@@ -147,7 +151,7 @@ record BrowserRequest(UUID kbId, UUID sessionId, String cursor, int limit, UUID 
         return null;
     }
 
-    private static ObjectNode body(KbOperation operation, HttpServletRequest raw) {
+    private static ObjectNode body(KbOperation operation, HttpServletRequest raw, Validator validator) {
         JsonNode input;
         try {
             MediaType contentType = MediaType.parseMediaType(singleHeader(raw, "Content-Type"));
@@ -191,13 +195,15 @@ record BrowserRequest(UUID kbId, UUID sessionId, String cursor, int limit, UUID 
         } else if (operation == KbOperation.SAVE_SETTINGS) {
             JsonNode topK = input.path("topK");
             JsonNode revision = input.path("expectedRevision");
-            if (!topK.isIntegralNumber() || !topK.canConvertToInt() || topK.intValue() < 1
-                    || topK.intValue() > 20 || !revision.isIntegralNumber()
-                    || revision.bigIntegerValue().signum() <= 0) {
+            if (!topK.isIntegralNumber() || !topK.canConvertToInt() || !revision.isIntegralNumber()) {
                 throw new KbFailure(PARAM_INVALID);
             }
-            safe.put("topK", topK.intValue());
-            safe.put("expectedRevision", revision.bigIntegerValue());
+            var settings = new SettingsUpdate(topK.intValue(), revision.bigIntegerValue());
+            if (!validator.validate(settings).isEmpty()) {
+                throw new KbFailure(PARAM_INVALID);
+            }
+            safe.put("topK", settings.topK());
+            safe.put("expectedRevision", settings.expectedRevision());
         }
         return safe;
     }
@@ -215,5 +221,8 @@ record BrowserRequest(UUID kbId, UUID sessionId, String cursor, int limit, UUID 
             }
         }
         return false;
+    }
+
+    private record SettingsUpdate(@Min(1) @Max(20) int topK, @Positive BigInteger expectedRevision) {
     }
 }

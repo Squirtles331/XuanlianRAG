@@ -1,8 +1,10 @@
 package com.industrialai.kb;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
+import java.math.BigInteger;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -33,12 +35,15 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /**
  * 通过本机真实 HTTP 驱动 Spring 和受控的上游协议夹具。
@@ -73,6 +78,10 @@ class KbHttpTest {
 
     @LocalServerPort
     private int port;
+
+    @Autowired
+    @Qualifier("requestMappingHandlerMapping")
+    private RequestMappingHandlerMapping mappings;
 
     @DynamicPropertySource
     static void startFixture(DynamicPropertyRegistry properties) throws IOException {
@@ -142,6 +151,33 @@ class KbHttpTest {
     }
 
     @Test
+    void openApiMatchesAllEightRegisteredBusinessOperations() throws IOException {
+        OpenApiChecks.assertMatches(OpenApiChecks.read(), mappings);
+    }
+
+    @Test
+    void openApiCheckRejectsRemovedRouteWrongSuccessAndWrongTypedError() throws IOException {
+        String sessions = PATH + "/{kbId}/sessions";
+        String settings = PATH + "/{kbId}/retrieval-settings";
+        var missingRoute = OpenApiChecks.read();
+        ((ObjectNode) missingRoute.path("paths").path(sessions)).remove("post");
+        assertThatThrownBy(() -> OpenApiChecks.assertMatches(missingRoute, mappings))
+                .isInstanceOf(AssertionError.class).hasMessageContaining("OpenAPI method and path set");
+
+        var wrongSuccess = OpenApiChecks.read();
+        var responses = (ObjectNode) wrongSuccess.path("paths").path(sessions).path("post").path("responses");
+        responses.set("200", responses.remove("201"));
+        assertThatThrownBy(() -> OpenApiChecks.assertMatches(wrongSuccess, mappings))
+                .isInstanceOf(AssertionError.class).hasMessageContaining("success response for CREATE_SESSION");
+
+        var wrongError = OpenApiChecks.read();
+        var invalid = (ObjectNode) wrongError.path("paths").path(settings).path("put").path("responses").path("422");
+        invalid.put("$ref", "#/components/responses/BadRequest");
+        assertThatThrownBy(() -> OpenApiChecks.assertMatches(wrongError, mappings))
+                .isInstanceOf(AssertionError.class).hasMessageContaining("error codes for SAVE_SETTINGS 422");
+    }
+
+    @Test
     void selectsEachDelegationByVerifiedSubjectAndDropsBrowserHeaders() throws Exception {
         for (boolean first : List.of(true, false)) {
             var result = expect(request("GET", PATH + "?cursor=a%2Bb&limit=3", null, first ? BROWSER_A : BROWSER_B)
@@ -204,6 +240,38 @@ class KbHttpTest {
         expect(request("PUT", settings, "{\"topK\":1.0,\"expectedRevision\":1}", BROWSER_A), 422, "PARAM_INVALID");
         expect(request("PUT", settings, "{\"topK\":20,\"expectedRevision\":0}", BROWSER_A), 422, "PARAM_INVALID");
         assertThat(CALLS.get()).isEqualTo(before);
+    }
+
+    @Test
+    void settingsValidationRejectsDomainValuesBeforeAuthAndKeepsStrictJson() throws Exception {
+        int before = CALLS.get();
+        String settings = PATH + "/" + KB + "/retrieval-settings";
+        for (String json : List.of(
+                "{\"topK\":0,\"expectedRevision\":1}", "{\"topK\":21,\"expectedRevision\":1}",
+                "{\"topK\":2,\"expectedRevision\":-1}", "{\"topK\":2,\"expectedRevision\":0}",
+                "{\"topK\":4294967298,\"expectedRevision\":1}", "{\"topK\":true,\"expectedRevision\":1}",
+                "{\"topK\":2,\"expectedRevision\":1e0}", "{\"topK\":2,\"expectedRevision\":\"1\"}",
+                "{\"topK\":2}")) {
+            JsonNode error = expect(request("PUT", settings, json, BROWSER_A), 422, "PARAM_INVALID");
+            assertThat(error.path("message").asText()).isEqualTo(KbFailure.Code.PARAM_INVALID.message);
+        }
+        expect(request("PUT", settings, "{\"topK\":2,\"topK\":3,\"expectedRevision\":1}", BROWSER_A),
+                400, "BAD_REQUEST");
+        expect(request("PUT", settings, "{\"topK\":2,\"expectedRevision\":1,\"extra\":true}", BROWSER_A),
+                400, "BAD_REQUEST");
+        expect(request("PUT", settings, "{\"topK\":21,\"expectedRevision\":1}", null), 422, "PARAM_INVALID");
+        expect(request("PUT", settings, "{\"topK\":2,\"expectedRevision\":1}", null), 401, "UNAUTHENTICATED");
+        assertThat(CALLS.get()).isEqualTo(before);
+
+        var revision = new BigInteger("18446744073709551616");
+        for (int topK : List.of(1, 20)) {
+            String json = "{\"topK\":%d,\"expectedRevision\":%s}".formatted(topK, revision);
+            JsonNode data = expect(request("PUT", settings, json, BROWSER_A), 200, "OK").path("data");
+            assertThat(data.path("topK").asInt()).isEqualTo(topK);
+            assertThat(data.path("revision").bigIntegerValue()).isEqualTo(revision.add(BigInteger.ONE));
+            assertThat(LAST.get().body.path("expectedRevision").bigIntegerValue()).isEqualTo(revision);
+        }
+        assertThat(CALLS.get()).isEqualTo(before + 2);
     }
 
     @Test
@@ -414,8 +482,10 @@ class KbHttpTest {
         String now = "2026-12-26T00:00:00Z";
         String kbId = (mode == Mode.WRONG_KB ? UUID.randomUUID() : KB).toString();
         if (path.endsWith("/retrieval-settings")) {
+            var revision = method.equals("PUT")
+                    ? body.path("expectedRevision").bigIntegerValue().add(BigInteger.ONE) : BigInteger.ONE;
             return Map.of("kbId", kbId, "topK", method.equals("PUT") ? body.path("topK").intValue() : 5,
-                    "revision", method.equals("PUT") ? body.path("expectedRevision").intValue() + 1 : 1);
+                    "revision", revision);
         }
         if (path.endsWith("/messages")) {
             ObjectNode message = ProtocolJson.MAPPER.createObjectNode();

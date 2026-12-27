@@ -1,0 +1,211 @@
+package com.industrialai.kb;
+
+import static com.industrialai.kb.KbFailure.Code.BAD_REQUEST;
+import static com.industrialai.kb.KbFailure.Code.CAPACITY_LIMIT;
+import static com.industrialai.kb.KbFailure.Code.FORBIDDEN;
+import static com.industrialai.kb.KbFailure.Code.IDEMPOTENCY_CONFLICT;
+import static com.industrialai.kb.KbFailure.Code.INTERNAL_ERROR;
+import static com.industrialai.kb.KbFailure.Code.NOT_FOUND;
+import static com.industrialai.kb.KbFailure.Code.PARAM_INVALID;
+import static com.industrialai.kb.KbFailure.Code.REQUEST_IN_PROGRESS;
+import static com.industrialai.kb.KbFailure.Code.REVISION_CONFLICT;
+import static com.industrialai.kb.KbFailure.Code.SPACE_UNAVAILABLE;
+import static com.industrialai.kb.KbFailure.Code.UNAUTHENTICATED;
+import static com.industrialai.kb.KbFailure.Code.UPSTREAM_ERROR;
+import static com.industrialai.kb.KbFailure.Code.UPSTREAM_TIMEOUT;
+import static com.industrialai.kb.KbFailure.Code.UPSTREAM_UNAVAILABLE;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+import org.yaml.snakeyaml.LoaderOptions;
+import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
+
+/**
+ * 将随应用打包的 OpenAPI 与启动后真实注册的业务接口对照。
+ *
+ * <p>核对公开方法、路径、业务结果及内部转发元数据。使用本地资源和安全 YAML 解析，
+ * 所有引用只从当前文档解析，健康探针单独验证。
+ */
+final class OpenApiChecks {
+
+    private static final String PUBLIC_PREFIX = "/api/v1/kb/knowledge-spaces";
+    private static final String SCHEMAS = "#/components/schemas/";
+    private static final String PARAMS = "#/components/parameters/";
+    private static final String NO_STORE = "#/components/headers/NoStore";
+    private static final UUID KB = UUID.fromString("10000000-0000-4000-8000-000000000001");
+    private static final UUID SESSION = UUID.fromString("10000000-0000-4000-8000-000000000002");
+
+    private OpenApiChecks() {
+    }
+
+    static ObjectNode read() throws IOException {
+        var loader = new LoaderOptions();
+        loader.setAllowDuplicateKeys(false);
+        try (var stream = OpenApiChecks.class.getResourceAsStream("/openapi.yaml")) {
+            assertThat(stream).as("packaged OpenAPI").isNotNull();
+            Object content = new Yaml(new SafeConstructor(loader)).load(stream);
+            return ProtocolJson.MAPPER.valueToTree(content);
+        }
+    }
+
+    static void assertMatches(ObjectNode spec, RequestMappingHandlerMapping mvc) {
+        Map<Route, String> registered = new HashMap<>();
+        mvc.getHandlerMethods().forEach((mapping, handler) -> {
+            for (String path : mapping.getPatternValues()) {
+                if (path.startsWith("/api/v1/kb/")) {
+                    assertThat(mapping.getMethodsCondition().getMethods()).as(path).hasSize(1);
+                    var verb = mapping.getMethodsCondition().getMethods().iterator().next().name();
+                    assertThat(registered.put(new Route(verb, path), handler.getMethod().getName())).isNull();
+                }
+            }
+        });
+        Map<Route, JsonNode> documented = new HashMap<>();
+        spec.path("paths").properties().forEach(item -> {
+            if (!item.getKey().equals("/actuator/health")) {
+                item.getValue().properties().forEach(method -> documented.put(
+                        new Route(method.getKey().toUpperCase(Locale.ROOT), item.getKey()), method.getValue()));
+            }
+        });
+        assertThat(registered).hasSize(8);
+        assertThat(documented.keySet()).as("OpenAPI method and path set")
+                .containsExactlyInAnyOrderElementsOf(registered.keySet());
+
+        for (KbOperation operation : KbOperation.values()) {
+            String suffix = operation.suffix.formatted("{kbId}", "{sessionId}");
+            Route route = new Route(operation.method, PUBLIC_PREFIX + suffix);
+            JsonNode contract = documented.get(route);
+            assertThat(contract).as("documented operation for %s", operation).isNotNull();
+            assertThat(contract.path("operationId").asText()).as("operationId for %s", operation)
+                    .isEqualTo(registered.get(route));
+            assertOperation(spec, operation, suffix, contract);
+        }
+        JsonNode settings = spec.at("/components/schemas/SaveSettingsRequest");
+        assertThat(settings.at("/additionalProperties").asBoolean(true)).isFalse();
+        Set<String> required = new HashSet<>();
+        settings.path("required").forEach(field -> required.add(field.asText()));
+        assertThat(required).containsExactlyInAnyOrder("topK", "expectedRevision");
+        assertThat(settings.at("/properties/topK/type").asText()).isEqualTo("integer");
+        assertThat(settings.at("/properties/topK/minimum").asInt()).isEqualTo(1);
+        assertThat(settings.at("/properties/topK/maximum").asInt()).isEqualTo(20);
+        assertThat(settings.at("/properties/expectedRevision/type").asText()).isEqualTo("integer");
+        assertThat(settings.at("/properties/expectedRevision/minimum").asInt()).isEqualTo(1);
+    }
+
+    private static void assertOperation(ObjectNode spec, KbOperation operation, String suffix, JsonNode contract) {
+        var expectedParams = new HashSet<String>();
+        if (suffix.contains("{kbId}")) {
+            expectedParams.add(PARAMS + "KbId");
+        }
+        if (suffix.contains("{sessionId}")) {
+            expectedParams.add(PARAMS + "SessionId");
+        }
+        if (operation.paged) {
+            expectedParams.add(PARAMS + "Cursor");
+            expectedParams.add(PARAMS + "Limit");
+        }
+        if (operation.idempotentKeyRequired) {
+            expectedParams.add(PARAMS + "IdempotencyKey");
+        }
+        var parameters = contract.path("parameters");
+        var refs = new HashSet<String>();
+        parameters.forEach(parameter -> refs.add(parameter.path("$ref").asText()));
+        assertThat(parameters.size()).as("parameter count for %s", operation).isEqualTo(expectedParams.size());
+        assertThat(refs).as("parameter references for %s", operation).isEqualTo(expectedParams);
+
+        String requestSchema = switch (operation) {
+            case CREATE_SESSION -> "CreateSessionRequest";
+            case ASK_QUESTION -> "AskQuestionRequest";
+            case SAVE_SETTINGS -> "SaveSettingsRequest";
+            default -> null;
+        };
+        JsonNode request = contract.path("requestBody");
+        if (requestSchema == null) {
+            assertThat(request.isMissingNode()).isTrue();
+        } else {
+            assertThat(request.path("required").asBoolean()).isTrue();
+            assertThat(jsonSchema(request).path("$ref").asText()).isEqualTo(SCHEMAS + requestSchema);
+        }
+
+        String dataSchema = switch (operation) {
+            case LIST_SPACES -> "SpacePage";
+            case GET_SPACE -> "Space";
+            case LIST_SESSIONS -> "SessionPage";
+            case CREATE_SESSION -> "Session";
+            case LIST_MESSAGES -> "MessagePage";
+            case ASK_QUESTION -> "Message";
+            case GET_SETTINGS, SAVE_SETTINGS -> "Settings";
+        };
+        JsonNode upstream = contract.path("x-python-upstream");
+        assertThat(upstream.path("method").asText()).isEqualTo(operation.method);
+        assertThat(upstream.path("path").asText()).isEqualTo(operation.upstreamPath(KB, SESSION)
+                .replace(KB.toString(), "{kbId}").replace(SESSION.toString(), "{sessionId}"));
+        assertThat(upstream.path("successStatus").asInt()).isEqualTo(operation.successStatus);
+        assertThat(upstream.path("dataSchema").path("$ref").asText()).isEqualTo(SCHEMAS + dataSchema);
+
+        JsonNode responses = contract.path("responses");
+        JsonNode success = responses.path(String.valueOf(operation.successStatus));
+        assertThat(success.isObject()).as("success response for %s", operation).isTrue();
+        assertNoStore(success);
+        JsonNode successSchema = jsonSchema(success).path("allOf");
+        assertThat(successSchema.path(0).path("$ref").asText()).isEqualTo(SCHEMAS + "SuccessEnvelope");
+        assertThat(successSchema.at("/1/properties/data/$ref").asText()).isEqualTo(SCHEMAS + dataSchema);
+        assertErrors(spec, operation, responses);
+    }
+
+    private static void assertErrors(ObjectNode spec, KbOperation operation, JsonNode responses) {
+        var errors = EnumSet.of(BAD_REQUEST, UNAUTHENTICATED, FORBIDDEN, INTERNAL_ERROR,
+                UPSTREAM_ERROR, UPSTREAM_UNAVAILABLE, UPSTREAM_TIMEOUT);
+        if (operation != KbOperation.LIST_SPACES) {
+            errors.add(NOT_FOUND);
+        }
+        if (operation.paged || !operation.method.equals("GET")) {
+            errors.add(PARAM_INVALID);
+        }
+        if (!operation.method.equals("GET")) {
+            errors.addAll(EnumSet.of(SPACE_UNAVAILABLE, CAPACITY_LIMIT));
+            if (operation.idempotentKeyRequired) {
+                errors.addAll(EnumSet.of(IDEMPOTENCY_CONFLICT, REQUEST_IN_PROGRESS));
+            } else {
+                errors.add(REVISION_CONFLICT);
+            }
+        }
+        Map<String, Set<String>> byStatus = new HashMap<>();
+        errors.forEach(error -> byStatus.computeIfAbsent(String.valueOf(error.status), unused -> new HashSet<>())
+                .add(error.name()));
+        assertThat(responses.size()).as("response status count for %s", operation).isEqualTo(byStatus.size() + 1);
+        byStatus.forEach((status, expectedCodes) -> {
+            String ref = responses.path(status).path("$ref").asText();
+            assertThat(ref).as("response reference for %s %s", operation, status).startsWith("#/components/responses/");
+            JsonNode response = spec.at(ref.substring(1));
+            assertNoStore(response);
+            JsonNode schema = jsonSchema(response).path("allOf");
+            assertThat(schema.path(0).path("$ref").asText()).isEqualTo(SCHEMAS + "ErrorEnvelope");
+            var codes = new HashSet<String>();
+            schema.at("/1/properties/code/enum").forEach(code -> codes.add(code.asText()));
+            assertThat(codes).as("error codes for %s %s", operation, status).isEqualTo(expectedCodes);
+        });
+    }
+
+    private static JsonNode jsonSchema(JsonNode node) {
+        return node.at("/content/application~1json/schema");
+    }
+
+    private static void assertNoStore(JsonNode response) {
+        assertThat(response.at("/headers/Cache-Control/$ref").asText()).isEqualTo(NO_STORE);
+    }
+
+    private record Route(String method, String path) {
+    }
+}
