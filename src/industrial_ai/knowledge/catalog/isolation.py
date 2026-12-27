@@ -10,6 +10,7 @@ import re
 import stat
 from datetime import datetime
 from pathlib import Path
+from typing import Never
 from uuid import UUID, uuid4
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
@@ -55,6 +56,23 @@ def validate_upload(
         raise DomainError(ErrorCode.DOC_UNSUPPORTED, "当前扫描政策不支持该类型")
 
 
+class ContentRejected(ValueError):
+    """标记实际字节检查得出的否决结论。
+
+    约束：仅在取得字节并判定其完整性或文本政策不合格时生成。
+    边界：缺文件、端口拒绝、预检和读取故障均不构成内容结论。
+    """
+
+
+def _reject_content(code: ErrorCode, message: str) -> Never:
+    """为实际字节判定保留本地异常原因。
+
+    约束：对象端口仍只抛出冻结的 DomainError，调用方无需识别新错误码。
+    边界：只在内容检查点使用，错误文案不包含原件数据。
+    """
+    raise DomainError(code, message) from ContentRejected(message)
+
+
 def scan_text(version: DocumentVersion, content: bytes) -> str:
     """扫描原件内容并绑定版本摘要。
 
@@ -62,19 +80,19 @@ def scan_text(version: DocumentVersion, content: bytes) -> str:
     边界：失败返回冻结错误码，不提取正文或修改分级；无后台任务和重试。
     """
     if len(content) != version.size or hashlib.sha256(content).hexdigest() != version.sha256:
-        raise DomainError(ErrorCode.DOC_CORRUPT, "原件校验失败")
+        _reject_content(ErrorCode.DOC_CORRUPT, "原件校验失败")
     if content.startswith((b"PK", b"MZ", b"%PDF", b"\x1f\x8b", b"Rar!", b"7z")):
-        raise DomainError(ErrorCode.DOC_UNSUPPORTED, "原件内容与文本类型不匹配")
+        _reject_content(ErrorCode.DOC_UNSUPPORTED, "原件内容与文本类型不匹配")
     try:
         text = content.decode("utf-8-sig", errors="strict")
-    except UnicodeError as exc:
-        raise DomainError(ErrorCode.DOC_CORRUPT, "原件编码无效") from exc
+    except UnicodeError:
+        _reject_content(ErrorCode.DOC_CORRUPT, "原件编码无效")
     if not text.strip() or any(ord(c) < 32 and c not in "\t\r\n" for c in text):
-        raise DomainError(ErrorCode.DOC_CORRUPT, "原件不是有效文本")
+        _reject_content(ErrorCode.DOC_CORRUPT, "原件不是有效文本")
     if _ACTIVE.search(text):
-        raise DomainError(ErrorCode.DATA_RESTRICTED, "原件命中主动内容政策")
+        _reject_content(ErrorCode.DATA_RESTRICTED, "原件命中主动内容政策")
     if version.media_type == "text/csv" and re.search(r'(^|[,;\r\n])\s*["\']?[=+@-]', text):
-        raise DomainError(ErrorCode.DATA_RESTRICTED, "表格原件包含需人工核验的公式入口")
+        _reject_content(ErrorCode.DATA_RESTRICTED, "表格原件包含需人工核验的公式入口")
     return SCANNER_REVISION
 
 
@@ -237,5 +255,5 @@ class QuarantineObjects:
         except OSError as exc:
             raise DomainError(ErrorCode.DEPENDENCY_UNAVAILABLE, "隔离对象读取失败") from exc
         if len(content) != size or hashlib.sha256(content).hexdigest() != digest:
-            raise DomainError(ErrorCode.DOC_CORRUPT, "登记原件校验失败")
+            _reject_content(ErrorCode.DOC_CORRUPT, "登记原件校验失败")
         return content, after

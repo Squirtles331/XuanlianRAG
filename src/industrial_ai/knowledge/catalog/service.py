@@ -8,10 +8,11 @@ import hashlib
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime
+from typing import Literal
 from uuid import UUID, uuid4
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode, ErrorDetail
-from industrial_ai.knowledge.catalog.isolation import QuarantineObjects
+from industrial_ai.knowledge.catalog.isolation import ContentRejected, QuarantineObjects
 from industrial_ai.knowledge.catalog.models import (
     Binding,
     CatalogState,
@@ -31,6 +32,14 @@ from industrial_ai.knowledge.catalog.recovery import (
     inspect_objects,
 )
 from industrial_ai.knowledge.catalog.scan_result import require_scanned_format, validate_result
+
+
+class _CatalogError(DomainError):
+    """区分本服务已脱敏的错误和端口错误。
+
+    约束：本地文案和关联标识只由目录服务生成。
+    边界：端口自带 trace 不能作为跳过脱敏的依据。
+    """
 
 
 class CatalogService:
@@ -69,25 +78,45 @@ class CatalogService:
         try:
             with self._repository.transaction() as state:
                 yield state
+        except _CatalogError:
+            raise
         except DomainError as exc:
-            if any(item.type == "trace_id" for item in exc.details):
-                raise
-            raise self._fail(context, exc.code, exc.message) from exc
+            raise self._fail(context, exc.code, "目录操作未完成", retryable=exc.retryable) from exc
         except TimeoutError as exc:
             raise self._fail(context, ErrorCode.DEADLINE_EXCEEDED, "目录依赖超时") from exc
         except OSError as exc:
             raise self._fail(context, ErrorCode.DEPENDENCY_UNAVAILABLE, "目录依赖不可用") from exc
 
     @staticmethod
-    def _fail(context: Context, code: ErrorCode, message: str) -> DomainError:
+    def _fail(
+        context: Context, code: ErrorCode, message: str, *, retryable: bool | None = None
+    ) -> DomainError:
         """生成可关联且不泄漏正文的冻结错误。
 
         约束：错误关联 trace，不携带文件名、来源或对象存储路径。
         边界：只使用现有错误枚举，不修改公共契约。
         """
-        return DomainError(
-            code, message, [ErrorDetail(type="trace_id", message=str(context.trace_id))]
+        return _CatalogError(
+            code,
+            message,
+            [ErrorDetail(type="trace_id", message=str(context.trace_id))],
+            retryable=retryable,
         )
+
+    def _current_time(self, context: Context, *retention_limits: datetime) -> datetime:
+        """用一次可信采样校验截止时间和所有相关保留期限。
+
+        约束：端口等待也计入耗时，等于期限即拒绝。
+        边界：管理已过期资料仍受请求截止时间约束。
+        """
+        now = self._clock()
+        if now.tzinfo is None or now.utcoffset() is None:
+            raise self._fail(context, ErrorCode.DEPENDENCY_UNAVAILABLE, "安全时钟不可用")
+        if now >= context.deadline_at:
+            raise self._fail(context, ErrorCode.DEADLINE_EXCEEDED, "目录操作截止时间已到")
+        if any(now >= limit for limit in retention_limits):
+            raise self._fail(context, ErrorCode.REVOKED, "资料保留期限已结束")
+        return now
 
     def _require(
         self,
@@ -101,11 +130,7 @@ class CatalogService:
         约束：租户/项目/Agent 上下文必须精确匹配，公共类型不能绕过。
         边界：缺失与越权均不暴露资源是否存在；下游错误补 trace 后上抛。
         """
-        now = self._clock()
-        if now.tzinfo is None:
-            raise self._fail(context, ErrorCode.DEPENDENCY_UNAVAILABLE, "安全时钟不可用")
-        if now >= context.deadline_at:
-            raise self._fail(context, ErrorCode.DEADLINE_EXCEEDED, "目录操作截止时间已到")
+        now = self._current_time(context)
         if (
             context.tenant_id != space.tenant_id
             or (space.project_id is not None and context.project_id != space.project_id)
@@ -115,11 +140,15 @@ class CatalogService:
         try:
             self._authorization.require(context, space, action, version, now)
         except DomainError as exc:
-            raise self._fail(context, exc.code, "资源操作未获当前授权") from exc
-        if action not in {"revoke", "delete"} and (
-            space.retention_until <= now or (version and version.retention_until <= now)
-        ):
-            raise self._fail(context, ErrorCode.REVOKED, "资料保留期限已结束")
+            raise self._fail(
+                context, exc.code, "资源操作未获当前授权", retryable=exc.retryable
+            ) from exc
+        if action in {"revoke", "delete"}:
+            self._current_time(context)
+        elif version is None:
+            self._current_time(context, space.retention_until)
+        else:
+            self._current_time(context, space.retention_until, version.retention_until)
 
     def _space(self, state: CatalogState, context: Context, space_id: UUID) -> KnowledgeSpace:
         """在事务内读取空间，隐藏跨租户存在性。
@@ -180,6 +209,32 @@ class CatalogService:
                 self._event(state, context, space.id, "space_created")
             return space
 
+    def _upload_base(
+        self, state: CatalogState, context: Context, space: KnowledgeSpace, command: Upload
+    ) -> DocumentVersion | None:
+        """定位并核验追加所依据的精确版本。
+
+        约束：落盘前后均在同一事务检查墓碑、版本、空间归属和前版授权。
+        边界：首版没有前版，仍须满足零初始版本与空间权限。
+        """
+        if (context.tenant_id, space.id, command.document_id) in state.tombstones:
+            raise self._fail(context, ErrorCode.REVOKED, "资料已失效")
+        siblings = [
+            v
+            for v in state.versions.values()
+            if v.tenant_id == context.tenant_id and v.document_id == command.document_id
+        ]
+        if any(v.space_id != space.id for v in siblings):
+            raise self._fail(context, ErrorCode.VERSION_CONFLICT, "文档所属空间冲突")
+        previous = max(siblings, key=lambda v: v.version, default=None)
+        if (previous.version if previous else 0) != command.expected_version:
+            raise self._fail(context, ErrorCode.VERSION_CONFLICT, "原件版本冲突")
+        if previous is not None:
+            self._require(context, space, "upload", previous)
+            if command.classification < max(v.classification for v in siblings):
+                raise self._fail(context, ErrorCode.DATA_RESTRICTED, "原件分级不可自动降低")
+        return previous
+
     def upload(
         self, context: Context, space_id: UUID, command: Upload, content: bytes
     ) -> DocumentVersion:
@@ -194,7 +249,7 @@ class CatalogService:
             self._objects.validate_upload(command, content)
             if (
                 command.retention_until > space.retention_until
-                or command.retention_until <= self._clock()
+                or command.retention_until <= self._current_time(context, space.retention_until)
             ):
                 raise self._fail(context, ErrorCode.DOC_LIMIT, "原件保留期限不合法")
             doc_key = (context.tenant_id, space_id, command.document_id)
@@ -209,33 +264,21 @@ class CatalogService:
                     raise self._fail(context, ErrorCode.VERSION_CONFLICT, "幂等命令内容冲突")
                 _, result = self._version(state, context, prior[1], "upload")
                 return result
-            if any(
-                v.tenant_id == context.tenant_id
-                and v.document_id == command.document_id
-                and v.space_id != space_id
-                for v in state.versions.values()
-            ):
-                raise self._fail(context, ErrorCode.VERSION_CONFLICT, "文档所属空间冲突")
-            siblings = [
-                v
-                for v in state.versions.values()
-                if (v.tenant_id, v.space_id, v.document_id) == doc_key
-            ]
-            latest = max((v.version for v in siblings), default=0)
-            if latest != command.expected_version:
-                raise self._fail(context, ErrorCode.VERSION_CONFLICT, "原件版本冲突")
-            if siblings:
-                self._require(context, space, "upload", max(siblings, key=lambda v: v.version))
-                if command.classification < max(v.classification for v in siblings):
-                    raise self._fail(context, ErrorCode.DATA_RESTRICTED, "原件分级不可自动降低")
+            previous = self._upload_base(state, context, space, command)
             blob_id = self._objects.put(context.tenant_id, content)
             self._require(context, space, "upload")
+            if self._upload_base(state, context, space, command) != previous:
+                raise self._fail(context, ErrorCode.VERSION_CONFLICT, "原件前版已变化")
+            limit = previous.retention_until if previous else space.retention_until
+            created_at = self._current_time(context, space.retention_until, limit)
+            if command.retention_until <= created_at:
+                raise self._fail(context, ErrorCode.DOC_LIMIT, "原件保留期限不合法")
             version = DocumentVersion(
                 id=uuid4(),
                 tenant_id=context.tenant_id,
                 space_id=space_id,
                 document_id=command.document_id,
-                version=latest + 1,
+                version=command.expected_version + 1,
                 blob_id=blob_id,
                 sha256=digest,
                 size=len(content),
@@ -245,7 +288,7 @@ class CatalogService:
                 owner_id=context.actor_id,
                 classification=command.classification,
                 retention_until=command.retention_until,
-                created_at=self._clock(),
+                created_at=created_at,
                 trace_id=context.trace_id,
             )
             state.versions[version.id] = version
@@ -265,30 +308,29 @@ class CatalogService:
             if version.state != State.QUARANTINED:
                 raise self._fail(context, ErrorCode.VERSION_CONFLICT, "该状态不可扫描")
             try:
-                receipt = self._objects.scan_result(version, self._clock())
-                revision = validate_result(version, receipt, self._clock())
+                receipt = self._objects.scan_result(version, self._current_time(context))
+                validate_result(version, receipt, self._current_time(context))
                 self._objects.get(version)
-                self._require(context, space, "scan", version)
-                validate_result(version, receipt, self._clock())
-                result = version.model_copy(
-                    update={
-                        "state": State.READY,
-                        "scanner_revision": revision,
-                        "row_version": version.row_version + 1,
-                    }
-                )
             except DomainError as exc:
-                if exc.code in {
-                    ErrorCode.SCAN_REQUIRED,
-                    ErrorCode.DEPENDENCY_UNAVAILABLE,
-                    ErrorCode.DEADLINE_EXCEEDED,
-                }:
+                if not isinstance(exc.__cause__, ContentRejected):
                     raise
-                failure = self._fail(context, exc.code, "隔离扫描失败")
+                self._require(context, space, "scan", version)
+                failure = self._fail(context, exc.code, "隔离扫描失败", retryable=exc.retryable)
                 result = version.model_copy(
                     update={
                         "state": State.FAILED,
                         "failure_code": exc.code.value,
+                        "row_version": version.row_version + 1,
+                    }
+                )
+            else:
+                self._require(context, space, "scan", version)
+                now = self._current_time(context, space.retention_until, version.retention_until)
+                revision = validate_result(version, receipt, now)
+                result = version.model_copy(
+                    update={
+                        "state": State.READY,
+                        "scanner_revision": revision,
                         "row_version": version.row_version + 1,
                     }
                 )
@@ -307,7 +349,7 @@ class CatalogService:
         try:
             generation = self._index.verified_generation(version)
         except DomainError as exc:
-            raise self._fail(context, exc.code, "索引核验不可用") from exc
+            raise self._fail(context, exc.code, "索引核验不可用", retryable=exc.retryable) from exc
         if (
             generation.tenant_id != version.tenant_id
             or generation.space_id != version.space_id
@@ -317,6 +359,17 @@ class CatalogService:
         ):
             raise self._fail(context, ErrorCode.INDEX_NOT_READY, "索引代次不匹配")
         return generation
+
+    def _confirm_generation(
+        self, context: Context, version: DocumentVersion, expected: GenerationRef
+    ) -> None:
+        """在原件读取和发布或检索授权之后复核代次。
+
+        约束：两次核验的完整记录必须一致，同摘要不能替代同代次。
+        边界：跨端口提交仍需权威适配器提供修订栅栏。
+        """
+        if self._generation(context, version) != expected:
+            raise self._fail(context, ErrorCode.INDEX_NOT_READY, "索引核验记录已变化")
 
     def publish(
         self, context: Context, version_id: UUID, expected_row_version: int
@@ -336,6 +389,8 @@ class CatalogService:
             self._objects.get(version)
             generation = self._generation(context, version)
             self._require(context, space, "publish", version)
+            self._confirm_generation(context, version, generation)
+            self._current_time(context, space.retention_until, version.retention_until)
             result = version.model_copy(
                 update={
                     "state": State.PUBLISHED,
@@ -348,7 +403,13 @@ class CatalogService:
             return result
 
     def _read(
-        self, state: CatalogState, context: Context, version_id: UUID, retrieval: bool
+        self,
+        state: CatalogState,
+        context: Context,
+        version_id: UUID,
+        retrieval: bool,
+        *,
+        link: tuple[KnowledgeSpace, Literal["bind", "read"]] | None = None,
     ) -> bytes:
         """读取前后活检当前状态和权限。
 
@@ -360,13 +421,25 @@ class CatalogService:
         if version.state not in {State.READY, State.PUBLISHED} or not version.scanner_revision:
             raise self._fail(context, ErrorCode.SCAN_REQUIRED, "资料不可读取")
         require_scanned_format(version)
+        generation = None
         if retrieval:
             if version.state != State.PUBLISHED:
                 raise self._fail(context, ErrorCode.INDEX_NOT_READY, "资料未发布")
-            if self._generation(context, version).id != version.generation_id:
+            generation = self._generation(context, version)
+            if generation.id != version.generation_id:
                 raise self._fail(context, ErrorCode.INDEX_NOT_READY, "索引代次已失效")
         content = self._objects.get(version)
         self._require(context, space, action, version)
+        if generation is not None:
+            self._confirm_generation(context, version, generation)
+        limits = [space.retention_until, version.retention_until]
+        if link is not None:
+            target, target_action = link
+            if target_action == "bind":
+                self._require(context, space, "share", version)
+            self._require(context, target, target_action)
+            limits.append(target.retention_until)
+        self._current_time(context, *limits)
         self._event(state, context, version_id, action)
         return content
 
@@ -418,7 +491,7 @@ class CatalogService:
             self._require(context, target, "bind")
             if version.state != State.PUBLISHED:
                 raise self._fail(context, ErrorCode.INDEX_NOT_READY, "只有发布原版可引用")
-            self._read(state, context, version_id, True)
+            self._read(state, context, version_id, True, link=(target, "bind"))
             for binding in state.bindings.values():
                 if binding.target_space_id == target_space_id and binding.version_id == version_id:
                     return binding
@@ -446,9 +519,7 @@ class CatalogService:
                 raise self._fail(context, ErrorCode.ACL_DENIED, "资源操作未授权")
             target = self._space(state, context, binding.target_space_id)
             self._require(context, target, "read")
-            content = self._read(state, context, binding.version_id, True)
-            self._require(context, target, "read")
-            return content
+            return self._read(state, context, binding.version_id, True, link=(target, "read"))
 
     def invalidate(self, context: Context, version_id: UUID, *, delete: bool = False) -> None:
         """撤销或删除文档全部版本并写入墓碑。
@@ -458,12 +529,18 @@ class CatalogService:
         """
         action = "delete" if delete else "revoke"
         with self._transaction(context) as state:
-            _, version = self._version(state, context, version_id, action)
+            space, version = self._version(state, context, version_id, action)
             key = (version.tenant_id, version.space_id, version.document_id)
-            state.tombstones.setdefault(key, self._clock())
-            for item in tuple(state.versions.values()):
-                if (item.tenant_id, item.space_id, item.document_id) != key:
-                    continue
+            affected = [
+                item
+                for item in state.versions.values()
+                if (item.tenant_id, item.space_id, item.document_id) == key
+            ]
+            for item in affected:
+                if item.id != version_id:
+                    self._require(context, space, action, item)
+            state.tombstones.setdefault(key, self._current_time(context))
+            for item in affected:
                 status = State.DELETED if delete or item.state == State.DELETED else State.REVOKED
                 if item.state == status:
                     continue

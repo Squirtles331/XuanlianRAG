@@ -181,7 +181,10 @@ class LocalIndexInventory(IndexPort):
             raise DomainError(ErrorCode.INDEX_NOT_READY, "local inventory unavailable") from exc
         if record != {"version_id": str(version.id), "sha256": version.sha256}:
             raise DomainError(ErrorCode.INDEX_NOT_READY, "local inventory mismatch")
-        return self.refs[version.id]
+        ref = self.refs.get(version.id)
+        if ref is None:
+            raise DomainError(ErrorCode.INDEX_NOT_READY, "local generation unavailable")
+        return ref
 
 
 @dataclass

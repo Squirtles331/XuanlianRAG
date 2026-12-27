@@ -4,6 +4,7 @@
 边界：域事件检查不代替 M01 拒绝审计或 PG outbox 持久化。
 """
 
+from copy import deepcopy
 from pathlib import Path
 from uuid import uuid4
 
@@ -86,11 +87,18 @@ def test_s9_replay_authority_audit_other_project_and_document_tombstone(tmp_path
     assert h.repository.state.versions[old.id] == old
     trail.record("old_acl_denial_no_success_event_latest_retrieval_trace_recorded", h)
 
+    denied = deepcopy(h.repository.state)
+    with pytest.raises(DomainError) as error:
+        h.service.invalidate(h.context, third.id)
+    assert error.value.code == ErrorCode.ACL_DENIED
+    assert h.repository.state == denied
+    trail.record("old_acl_denial_blocks_document_revoke_without_mutation", h)
+
+    h.authority.denied_versions.remove(old.id)
     h.service.invalidate(h.context, third.id)
     assert all(h.repository.state.versions[v.id].state == State.REVOKED for v in flow.versions)
     assert h.repository.state.versions[own_b.id] == own_b
     before = list(h.repository.state.events)
-    h.authority.denied_versions.remove(old.id)
     for operation in [
         lambda: h.service.read(h.context, old.id, retrieval=True),
         lambda: h.service.read(h.context, third.id, retrieval=True),
