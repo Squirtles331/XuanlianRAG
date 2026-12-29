@@ -1,30 +1,31 @@
-# 开发交接台账（S01 完成，S02 待开始）
-- Git HEAD: f93a7c6（S01 实现+证据+台账绑定）；历史：eecbc6c/6088c96/675bf48/b8c5723（S00）
-- 阶段状态：**S00+S01 全部 24 步 ENGINEERING_PASS；G-S00-E、G-S01-E 门禁均 PASS**
-- Case 状态：28 项 PASS（S00 13 + S01 15）；其余 340 项 NOT_RUN；集成轨 15 项全部真实执行
-- 缺陷状态：DEF-001/003/004 已关闭；DEF-002 非阻塞登记（冻结项待授权）
-- 关键决策：D-001~D-006（校验器整改/文件处置/Python3.14.5 基线/冻结哈希保护/本地真实服务替代容器/psycopg LGPL）
-- 工程底座事实：
-  - pyproject.toml + uv.lock 权威锁（95 包，--locked 可复现）
-  - src/industrial_ai 分层：bootstrap/contracts/domain/infrastructure/interfaces
-  - 11 张权威表 ORM + Alembic 0001/0002（真实 PG 演练可逆）
-  - UoW + RunStateCAS（状态机决策表对齐）、Outbox/Inbox/lease-fence/Redis 传输
-  - 三道质量门禁 + expand_docstrings 维护工具 + CI（quality/integration 双作业）
-  - 结构化日志脱敏 + OTel 指标基元 + compose 编排
-- 本机真实测试环境：PostgreSQL 16.4（localhost:54329，独立二进制安装）+ Redis 5.0.14（localhost:6399）；无 Docker（compose 文件供容器环境复现）
-- 复测命令（全部退出码 0）：
-  - `uv run pytest tests/unit -q`（38 passed）
-  - `uv run pytest tests/integration -q -m integration`（12 passed）
-  - `uv run ruff check src tests tools` / `uv run mypy`
-  - `python tools/check_comments.py` / `check_architecture.py` / `check_secrets.py`
-  - `python tools/validate_starter.py --self-test`
-- 下一可执行 STEP：STEP-025（S02/WP-013 治理模块实施：身份/权限/审计基座），E=G-S01-E 已 PASS
-- 外部阻塞 IN：IN01~IN13 全部 NOT_PROVIDED（阻塞映射见 evidence/step-009-test-baseline.md），不阻塞 S02 安全工程轨
-- S02 注意事项：
-  - 身份契约（IN01）缺失：M01 身份基座按 05 冻结语义实现"身份再校验/凭据引用"，真实 Java issuer 联调 BLOCKED
-  - 模型网关（M03）真实 provider 需 IN02：实现网关协议/预算/限流/降级工程轨，真实调用 BLOCKED
-  - ORM 模块禁用 future annotations；psycopg 用 conninfo_to_dict
-  - 冻结文件已由 ruff extend-exclude + .gitattributes 保护，格式化工具勿触碰
+# Python 开发交接（2026-12-29）
+
+## S02 工程通过，S03 的 STEP-037 开发中
+
+- 本轮复验基线为 `97d412a`，验证代码为 `a4fd64b`，证据提交为 `4ce1095`。详见[逐例报告](../evidence/20261229-s02-a4fd64b/report.md)和[实际命令、测试节点、失败记录与摘要](../evidence/20261229-s02-a4fd64b/results.json)。当前工作树另有 WP-019 在开发。
+- [执行台账](LEDGER.json) 中 STEP-001 至 STEP-036 均为 ENGINEERING_PASS，G-S00-E、G-S01-E、G-S02-E 通过。S01 工程必需 15/15，S02 工程必需 28/28。368 项 Case 中 56 项 PASS、3 项 BLOCKED、309 项 NOT_RUN。尚无正式技术准入、试点或生产批准。
+- 本轮重开调度、工程检查、测试环境、身份及联合发布相关用例。DEF-005 至 DEF-009 已复测关闭，历史 DEF-001、003、004 仍关闭。DEF-002 为冻结清单重复引用，保留原登记。见[缺陷与复测](DEFECTS.md)。
+- S02 含身份与委派、外发控制、预算结算、LLM、Embedding 与重排网关、配置和联合发布。M04 在运行版本固定后仍复核依赖与实时权限，审计随事务提交。模型真实调用未获授权。开发知识库仅在本机按开关启用，使用虚构原文抽取，未覆盖 S06/S07 正式知识加工与问答。
+
+## 接续与阻塞
+
+- 下一项为 S03/WP-019 的 STEP-037。STEP-036 已满足工程前置。完成 M05 定义、修订、发布关联、用途绑定和注册接口后，在 STEP-038 分别验证 TC-019-POS、TC-019-NEG、TC-019-INTEGRATION-1、M05-FUNC、M05-EDGE。开发中的 0007 迁移影响 WP-018 版本断言，须在新版本复验 0006 祖先、原表列、M04 与 M05 集成和回退路径。
+- IN01 至 IN13 仍为 NOT_PROVIDED。缺 IN01 使 TC-013-E2E-3 真实身份联调阻塞，缺 IN02 使 TC-016-MODEL-1 及 TC-017-MODEL-1 真实模型验证阻塞。只用虚构夹具，未经授权禁止客户资料、收费 API、外发和生产操作。
+- 远程 CI、实际外部漏洞库查询未运行。离线锁、许可证、92 个公开包的 SBOM 及 pip-audit dry-run 已执行。总体行覆盖 93.31%、分支 85.50%，授权、状态机、预算、对账和联合发布的分支覆盖仍低于建议值 90%。
+
+## 复测命令
+
+验证机使用 Windows、Python 3.14.5、PostgreSQL 16.14、Redis 5.0.14.1。以下命令在项目根目录的锁定虚拟环境运行。仅在独占可清空的本地测试库和专用 Redis 执行集成测试，先确认 `INDUSTRIAL_DATABASE_URL` 与 `INDUSTRIAL_TEST_PG_URL` 指向同一隔离测试库，`INDUSTRIAL_TEST_REDIS_URL` 使用专用实例的 0 号库。完整集成测试会回退迁移、清空 Redis 并断开测试连接。
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 tools/validate_starter.py --self-test
+.\.venv\Scripts\python.exe -X utf8 tools/check_evidence.py
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m pytest -o "addopts=-ra --strict-markers" tests/unit tests/security tests/contract tests/integration/kb_slice -q
+.\.venv\Scripts\python.exe -m pytest -o "addopts=-ra --strict-markers" tests/integration --ignore=tests/integration/kb_slice -q
+```
+
+在 `a4fd64b` 复验时，前一组 1033 项、后一组 146 项通过，失败与跳过均为 0。覆盖率、构建、静态门禁和 0006 往返迁移的实际命令与退出码见上方归档。ORM 模块继续使用 Python 3.14 原生注解，冻结规格和执行图不随代码格式化。
 
 ## README 文档更新（基于 f2b6a8d）
 - 补充系统架构、技术栈、Agent、Skill、RAG 和本地探针示例。仅更新 README 的冻结摘要并固定 LF。未修改规格、执行图和验收结论。
