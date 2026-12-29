@@ -123,16 +123,19 @@ class AgentJournal:
             raise DomainError(ErrorCode.ACL_DENIED, "会话不可见或已失效")
         return AgentSession.model_validate(dict(row))
 
-    def _detail(self, conn: Connection, run: UUID) -> dict[str, Any]:
-        """在运行所绑定的智能体范围核对固定版本与预算引用。
+    def _find(
+        self, conn: Connection, run: UUID
+    ) -> tuple[dict[str, Any], AgentSession | None] | None:
+        """仅锁定当前主体和项目登记的运行，并核对原会话版本。
 
-        不使用其他项目内的同名会话或跨主体记忆。
+        纯 M09 任务可能没有智能体登记。只允许重试回调把缺失当作无需复制，
+        读取、恢复和完成操作都必须由下方的详情入口拒绝缺失。
         """
         row = (
             conn.execute(
                 text(
                     "SELECT * FROM agent_run_detail WHERE tenant_id=:tenant "
-                    "AND run_id=:run FOR SHARE"
+                    "AND project_id=:project AND principal_id=:actor AND run_id=:run FOR SHARE"
                 ),
                 {**self._params, "run": run},
             )
@@ -140,12 +143,120 @@ class AgentJournal:
             .first()
         )
         if row is None:
-            raise DomainError(ErrorCode.ACL_DENIED, "无权访问运行详情")
+            return None
+        session = None
         if row["session_id"]:
             session = self._session(conn, row["session_id"], row["agent_id"])
             if session.version != row["session_version"]:
                 raise DomainError(ErrorCode.VERSION_CONFLICT, "会话版本已经变更")
-        return dict(row)
+        return dict(row), session
+
+    def _detail(self, conn: Connection, run: UUID) -> tuple[dict[str, Any], AgentSession | None]:
+        """在已授权的运行范围中取回固定登记和可选会话。
+
+        跨主体请求和未知运行对外保持相同错误。
+        """
+        detail = self._find(conn, run)
+        if detail is None:
+            raise DomainError(ErrorCode.ACL_DENIED, "无权访问运行详情")
+        return detail
+
+    def _authorize(self, conn: Connection, item: dict[str, Any]) -> None:
+        """以登记的固定发布、用途和对象摘要复查所有资源。
+
+        预算引用不产生新的可消费额度，剩余额度仍由 M02 在实际调用时核对。
+        """
+        self._registry.resolve_for_task(
+            conn, self._access, item["agent_id"], item["purpose"], item["release_id"]
+        )
+        self._access.authorize(conn, item["budget_ref"], Action.EXECUTE, "1")
+        self._access.authorize(conn, item["input_ref"], Action.READ, item["input_digest"])
+        if item["result_ref"] is not None:
+            self._access.authorize(conn, item["result_ref"], Action.READ, item["result_digest"])
+
+    def retry(self, conn: Connection, access: "PgAccess", prior: UUID, new_run: UUID) -> None:
+        """在 M09 的手动重试事务内为新根运行登记原有的固定调用范围。
+
+        仅对已有智能体详情的运行生效。不继承已提交结果，不重新分配预算，
+        任一授权或写入失败都交由 M09 回滚整次重试与投递。
+        """
+        if access is not self._access:
+            raise DomainError(ErrorCode.ACL_DENIED, "重试登记上下文不匹配")
+        access.assert_live(conn)
+        detail = self._find(conn, prior)
+        if detail is None:
+            return
+        item, _ = detail
+        access.authorize(conn, self._params["project"], Action.EXECUTE, "1")
+        self._authorize(conn, item)
+        if prior == new_run or item["result_ref"] is not None:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "不能重复登记或复制已有输出")
+        # 旧行及会话由同一连接持有共享锁。只替换运行标识和本次请求的追踪标识，
+        # 不使用原始调用方重新提供的参数，也不把结果或费用余额写到新运行。
+        conn.execute(
+            text(
+                "INSERT INTO agent_run_detail(tenant_id,project_id,principal_id,run_id,"
+                "agent_id,release_id,input_ref,input_digest,trace_id,budget_ref,"
+                "session_id,session_version,purpose) "
+                "SELECT tenant_id,project_id,principal_id,:new_run,agent_id,release_id,"
+                "input_ref,input_digest,:trace,budget_ref,session_id,session_version,purpose "
+                "FROM agent_run_detail WHERE tenant_id=:tenant AND project_id=:project "
+                "AND principal_id=:actor AND run_id=:prior AND result_ref IS NULL RETURNING run_id"
+            ),
+            {**self._params, "prior": prior, "new_run": new_run},
+        ).scalar_one()
+        access.audit(conn, "agent.retry", new_run, allowed=True, reason="ALLOW")
+
+    def context(self, run_id: UUID, deadline: datetime, trace_id: UUID) -> RunContext:
+        """从登记记录恢复已授权的单智能体根运行，不能用于构造子任务。
+
+        M09 传入实际截止时间和运行追踪标识。这里核对追踪标识及时间有效性，
+        不复制截止时间，不以恢复请求自身的追踪标识替换原运行标识。
+        """
+        try:
+            with self._engine.begin() as conn:
+                if (
+                    not isinstance(run_id, UUID)
+                    or not isinstance(trace_id, UUID)
+                    or not isinstance(deadline, datetime)
+                    or deadline.utcoffset() is None
+                ):
+                    raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "缺少有效的运行参数")
+                self._access.authorize(conn, self._params["project"], Action.EXECUTE, "1")
+                self._access.authorize(conn, self._params["project"], Action.READ, "1")
+                item, _ = self._detail(conn, run_id)
+                if trace_id != item["trace_id"]:
+                    raise DomainError(ErrorCode.ACL_DENIED, "运行追踪标识不一致")
+                self._authorize(conn, item)
+                ctx = RunContext(
+                    principal=self._access.principal,
+                    project_id=item["project_id"],
+                    agent_id=item["agent_id"],
+                    root_run_id=run_id,
+                    parent_run_id=None,
+                    run_id=run_id,
+                    release_id=item["release_id"],
+                    trace_id=trace_id,
+                    budget_ref=item["budget_ref"],
+                    deadline=deadline,
+                    purpose=item["purpose"],
+                    session_id=item["session_id"],
+                )
+                # 会话、资源或发布检查可能等待数据库锁，返回上下文前再次核对时效。
+                if ctx.deadline <= datetime.now(UTC):
+                    raise DomainError(ErrorCode.DEADLINE_EXCEEDED, "运行已超过截止时间")
+                self._access.assert_live(conn)
+                self._access.audit(conn, "agent.context", run_id, allowed=True, reason="ALLOW")
+                return ctx
+        except SQLAlchemyError:
+            code = ErrorCode.DEPENDENCY_UNAVAILABLE
+        except DomainError as exc:
+            code = exc.code
+        except (ValueError, TypeError, OverflowError):
+            code = ErrorCode.MODEL_SCHEMA_INVALID
+        resource = run_id if isinstance(run_id, UUID) else self._params["project"]
+        self._access.reject(self._engine, "agent.context", resource, code)
+        raise DomainError(code, "无法恢复智能体运行上下文") from None
 
     def load(self, ctx: RunContext) -> tuple[AgentRunDetail, AgentSession | None]:
         """恢复经 M09 传递的受控上下文，避免旧版本或他人的会话串入运行。
@@ -160,10 +271,7 @@ class AgentJournal:
                 ):
                     raise DomainError(ErrorCode.ACL_DENIED, "主体或项目不一致")
                 self._access.authorize(conn, ctx.project_id, Action.READ, "1")
-                self._registry.resolve_for_task(
-                    conn, self._access, ctx.agent_id, ctx.purpose, ctx.release_id
-                )
-                item = self._detail(conn, ctx.run_id)
+                item, session = self._detail(conn, ctx.run_id)
                 if (
                     item["agent_id"] != ctx.agent_id
                     or item["release_id"] != ctx.release_id
@@ -172,17 +280,10 @@ class AgentJournal:
                     or item["principal_id"] != ctx.principal.principal_id
                     or item["project_id"] != ctx.project_id
                     or item["purpose"] != ctx.purpose
+                    or item["trace_id"] != ctx.trace_id
                 ):
                     raise DomainError(ErrorCode.ACL_DENIED, "运行登记范围不一致")
-                self._access.authorize(conn, ctx.budget_ref, Action.EXECUTE, "1")
-                if item["result_ref"] is not None:
-                    self._access.authorize(
-                        conn, item["result_ref"], Action.READ, item["result_digest"]
-                    )
-                self._access.authorize(conn, item["input_ref"], Action.READ, item["input_digest"])
-                session = (
-                    self._session(conn, ctx.session_id, ctx.agent_id) if ctx.session_id else None
-                )
+                self._authorize(conn, item)
                 self._access.audit(conn, "agent.detail", ctx.run_id, allowed=True, reason="ALLOW")
                 return AgentRunDetail(
                     run_id=ctx.run_id,
@@ -211,7 +312,7 @@ class AgentJournal:
         同一结果不能由第二个尝试改写，最终栅栏失败时变更一并回滚。
         """
         self._access.assert_live(conn)
-        item = self._detail(conn, run)
+        item, _ = self._detail(conn, run)
         self._access.authorize(conn, item["budget_ref"], Action.EXECUTE, "1")
         changed = conn.execute(
             text(

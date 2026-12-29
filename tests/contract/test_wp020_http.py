@@ -106,6 +106,8 @@ def test_task_api_documents_read_and_control_only() -> None:
         "status",
         "attempts",
         "receipts",
+        "input_ref",
+        "output_ref",
     }
     assert set(models["RetryReceipt"]["properties"]) == {
         "task_id",

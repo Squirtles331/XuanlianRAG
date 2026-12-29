@@ -13,7 +13,7 @@ from fastapi import FastAPI, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from industrial_ai.bootstrap.agents import AgentAccess, install_agents
+from industrial_ai.bootstrap.agents import AgentAccess, RunFactory, install_agents
 from industrial_ai.bootstrap.settings import Settings, load_settings
 from industrial_ai.infrastructure.persistence.base import create_engine_from_settings
 
@@ -23,6 +23,7 @@ def create_app(
     *,
     agent_access: AgentAccess | None = None,
     registered_strategies: frozenset[str] = frozenset(),
+    agent_runs: RunFactory | None = None,
 ) -> FastAPI:
     """构建 FastAPI 应用实例。
 
@@ -30,6 +31,7 @@ def create_app(
         settings: 配置对象；None 时按环境变量加载（生产入口传 env="prod"）。
         agent_access: 服务器提供的凭据解析器；缺省时注册表和任务服务拒绝访问。
         registered_strategies: 服务端审核通过的策略键集合，不接受动态代码。
+        agent_runs: 服务端注入的独立运行工厂，未配置时提交请求将被拒绝。
     返回:
         FastAPI: 已注册探针、受保护智能体和任务路由的应用。
     """
@@ -71,7 +73,7 @@ def create_app(
         return {"status": "ready"}
 
     app.state.settings = settings
-    install_agents(app, engine, agent_access, registered_strategies)
+    install_agents(app, engine, agent_access, registered_strategies, agent_runs)
     from industrial_ai.kb_slice.api import install
 
     install(app, settings)

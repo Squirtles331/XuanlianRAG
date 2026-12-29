@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from sqlalchemy import Engine
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
+from industrial_ai.interfaces.agent_runs import Submitter, agent_run_router
 from industrial_ai.interfaces.agents import agent_router
 from industrial_ai.interfaces.human_actions import human_router
 from industrial_ai.interfaces.run_events import event_router
@@ -24,6 +25,7 @@ if TYPE_CHECKING:
     from industrial_ai.runtime.task_engine.service import TaskService
 
 type AgentAccess = Callable[[Engine, str, UUID], PgAccess]
+type RunFactory = Callable[[Engine, PgAccess, "AgentRegistry", "TaskService"], Submitter]
 
 
 def install_agents(
@@ -31,8 +33,9 @@ def install_agents(
     engine: Engine,
     agent_access: AgentAccess | None,
     registered_strategies: frozenset[str],
+    agent_runs: RunFactory | None = None,
 ) -> None:
-    """向已有应用注册 M05、M09 契约，缺失身份依赖时禁止访问。
+    """向已有应用注册 M05、M06、M09 契约，缺失身份依赖时禁止访问。
 
     入口只交给解析器当前引擎、一次性使用的令牌和服务端追踪号。
     注册表与 M04 共用同一个验签主体，杜绝跨请求复用旧主体。
@@ -60,17 +63,42 @@ def install_agents(
 
         return AgentRegistry(engine, access, strategies, releases=GovernedReleases(engine, access))
 
-    def _tasks(token: str, trace_id: UUID) -> "TaskService":
-        """为当前请求构建任务服务及其注册表端口。
+    def _task_service(access: PgAccess, registry: "AgentRegistry") -> "TaskService":
+        """将任务引擎和运行记录装配到同一主体及注册表。
 
-        仅进行一次凭据解析，维护任务、注册表和发布服务的审计关联。
+        重试时沿用可信登记端口，禁止新运行绕过原有发布和预算约束。
         """
-        access = _authenticate(token, trace_id)
+        from industrial_ai.runtime.agent_runtime.journal import AgentJournal
         from industrial_ai.runtime.task_engine.service import TaskService
 
-        return TaskService(engine, access, registry=_registry(access))
+        return TaskService(
+            engine,
+            access,
+            registry=registry,
+            retry_registration=AgentJournal(engine, access, registry).retry,
+        )
+
+    def _tasks(token: str, trace_id: UUID) -> "TaskService":
+        """为任务查询、控制和订阅装配当前请求的服务。
+
+        每批查询独立验签，避免跨请求缓存主体或授权结果。
+        """
+        access = _authenticate(token, trace_id)
+        return _task_service(access, _registry(access))
+
+    def _runs(token: str, trace_id: UUID) -> Submitter:
+        """为独立运行绑定同一组可信依赖。
+
+        凭据仅解析一次。缺少运行装配时禁止回退到直接创建任务。
+        """
+        access = _authenticate(token, trace_id)
+        if agent_runs is None:
+            raise DomainError(ErrorCode.DEPENDENCY_UNAVAILABLE, "运行服务尚未配置")
+        registry = _registry(access)
+        return agent_runs(engine, access, registry, _task_service(access, registry))
 
     app.include_router(agent_router(lambda token, trace: _registry(_authenticate(token, trace))))
+    app.include_router(agent_run_router(_runs))
     app.include_router(task_router(_tasks))
     app.include_router(event_router(_tasks))
     app.include_router(human_router(_tasks))

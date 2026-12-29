@@ -69,6 +69,8 @@ class StepDetail(BaseModel):
     status: StepStatus
     attempts: int = Field(ge=0)
     receipts: int = Field(ge=0)
+    input_ref: UUID | None = Field(description="已复核权限的输入引用")
+    output_ref: UUID | None = Field(description="已复核权限的输出引用")
 
 
 class StepPage(BaseModel):

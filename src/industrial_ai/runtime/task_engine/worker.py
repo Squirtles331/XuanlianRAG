@@ -162,7 +162,7 @@ class WorkerRuntime:
         先前的权限校验可能等待其他事务，最后一次条件更新必须再次取主库时钟。
         """
         check_attempt(AttemptStatus(last["status"]), target)
-        timely = target in {AttemptStatus.COMMITTED, AttemptStatus.RUNNING}
+        timely = target in {AttemptStatus.COMMITTED, AttemptStatus.RUNNING, AttemptStatus.FAILED}
         retry = target == AttemptStatus.EXPIRED
         changed = conn.execute(
             text(
@@ -308,6 +308,18 @@ class WorkerRuntime:
         )
         return run, step, last, cp
 
+    def is_current(self, lease: Lease) -> bool:
+        """在长操作边界探测取消、过期和权限改变。
+
+        检查期间不保留跨请求连接，依赖不可用时立即停止后续调用。
+        """
+        try:
+            with self._svc._transaction("worker.check", Action.EXECUTE, lease.run_id) as conn:
+                self._locked(conn, lease)
+            return True
+        except DomainError:
+            return False
+
     def renew(self, lease: Lease, seconds: int) -> Lease:
         """延长尚未过期的租约，不能刷新运行原始截止时间。
 
@@ -355,6 +367,8 @@ class WorkerRuntime:
         *,
         effect_key: str | None = None,
         record: Callable[[Connection, UUID, UUID, str], None] | None = None,
+        partial: bool = False,
+        budget_receipt_id: UUID | None = None,
     ) -> _Row:
         """以持有的尝试提交已验证的输出引用和恢复检查点。
 
@@ -369,7 +383,12 @@ class WorkerRuntime:
                 # 领域详情与检查点共享最终栅栏。晚到、撤权或过期时二者均回滚。
                 record(conn, run["id"], output.ref, output.digest)
             cp = Checkpoint.model_validate(
-                {**cp.model_dump(), "output_ref": output.ref, "output_digest": output.digest}
+                {
+                    **cp.model_dump(),
+                    "output_ref": output.ref,
+                    "output_digest": output.digest,
+                    "budget_receipt_id": budget_receipt_id or cp.budget_receipt_id,
+                }
             )
             conn.execute(
                 text(
@@ -386,8 +405,23 @@ class WorkerRuntime:
                 },
             )
             self._change(conn, run, step, StepStatus.SUCCEEDED, lease.attempt_id, output.ref)
-            result = self._svc._move(conn, run, run["row_version"], RunStatus.SUCCEEDED)
+            target = RunStatus.PARTIAL_SUCCEEDED if partial else RunStatus.SUCCEEDED
+            result = self._svc._move(conn, run, run["row_version"], target)
             self._finish_attempt(conn, last, AttemptStatus.COMMITTED)
+            return result
+
+    def fail(self, lease: Lease, code: ErrorCode) -> _Row:
+        """确认本地失败。已登记动作但结果未持久化时必须进入对账。
+
+        网关超时、写回失败或输出验证失败都不能推断外部动作未执行。
+        """
+        with self._svc._transaction("worker.fail", Action.EXECUTE, lease.run_id) as conn:
+            run, step, last, _ = self._locked(conn, lease)
+            if has_intent(conn, self._tenant, step["id"]):
+                return self.hold_unknown(conn, run)
+            self._change(conn, run, step, StepStatus.FAILED, lease.attempt_id)
+            result = self._svc._move(conn, run, run["row_version"], RunStatus.FAILED, code)
+            self._finish_attempt(conn, last, AttemptStatus.FAILED)
             return result
 
     def hold_unknown(self, conn: Connection, run: _Row) -> _Row:

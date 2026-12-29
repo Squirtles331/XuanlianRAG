@@ -178,9 +178,9 @@ def test_json_and_unknown_fields_are_rejected() -> None:
 
 
 def test_agent_openapi_and_nonmutating_revision_contract() -> None:
-    """M05-FUNC 检查请求模型、认证方式与四个写操作的幂等键声明。
+    """M05-FUNC 检查请求模型、认证方式与写操作的幂等键声明。
 
-    修订通过追加产生；尚未实现的运行和调试入口不得出现在可调用合同中。
+    修订通过追加产生。WP-024 只增加独立运行提交，尚未实现的调试入口仍不公开。
     """
     schema = _client().app.openapi()
     paths = {
@@ -196,6 +196,7 @@ def test_agent_openapi_and_nonmutating_revision_contract() -> None:
         "/{agent_id}/releases": {"get", "post"},
         "/{agent_id}/resolve": {"get"},
         "/{agent_id}/retire": {"post"},
+        "/{agent_id}/runs": {"post"},
     }
     assert {p["name"] for p in paths[""]["get"]["parameters"]} == {"cursor", "limit", "query"}
     fields = {
@@ -224,6 +225,7 @@ def test_agent_openapi_and_nonmutating_revision_contract() -> None:
         },
         "ReleaseHistory": {"items"},
         "ResolvedAgent": {"version", "digest", "definition"},
+        "RunReceipt": {"task_id", "run_id", "status_url", "events_url"},
     }
     success_models = set()
     for path, methods in paths.items():
@@ -235,6 +237,8 @@ def test_agent_openapi_and_nonmutating_revision_contract() -> None:
                 and path in {"", "/{agent_id}/revisions", "/{agent_id}/releases"}
                 else "200"
             )
+            if path == "/{agent_id}/runs":
+                status = "202"
             response = spec["responses"][status]["content"]["application/json"]["schema"]
             model = response["$ref"].split("/")[-1]
             success_models.add(model)

@@ -110,7 +110,14 @@ class TaskService:
     仅操作本租户、本项目且由当前主体发起的运行，权限来自实时查询。
     """
 
-    def __init__(self, engine: Engine, access: "PgAccess", *, registry: TaskRegistry) -> None:
+    def __init__(
+        self,
+        engine: Engine,
+        access: "PgAccess",
+        *,
+        registry: TaskRegistry,
+        retry_registration: Callable[[Connection, "PgAccess", UUID, UUID], None] | None = None,
+    ) -> None:
         """固定服务端传递的主体、项目和注册表端口。
 
         禁止从任务正文补充缺失的授权范围。
@@ -121,6 +128,7 @@ class TaskService:
         self._access = access
         self._project = access.project_id
         self._registry = registry
+        self._retry_registration = retry_registration
         self._scope = {
             "tenant": access.principal.tenant_id,
             "actor": access.principal.principal_id,
@@ -589,13 +597,16 @@ class TaskService:
         计数与当前步骤来自同一个数据库快照。
         """
         with self._transaction("task.steps", Action.READ, run_id) as conn:
-            self._snapshot(conn, self._load(conn, run_id))
+            cp = self._snapshot(conn, self._load(conn, run_id))
             if type(limit) is not int or not 1 <= limit <= 100:
                 raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "分页参数无效")
             rows = (
                 conn.execute(
                     text(
                         "SELECT CAST(s.id AS text) AS step_id,s.logical_node_id AS node_id,"
+                        "CASE WHEN s.input_ref=:input AND s.input_digest=:digest THEN "
+                        "s.input_ref END AS input_ref,CASE WHEN s.output_ref=:output THEN "
+                        "s.output_ref END AS output_ref,"
                         "s.occurrence,s.step_status AS status,(SELECT count(*) FROM step_attempt a "
                         "WHERE a.step_id=s.id AND a.tenant_id=:tenant) AS attempts,"
                         "(SELECT count(*) FROM execution_receipt e WHERE e.step_id=s.id "
@@ -604,7 +615,16 @@ class TaskService:
                         "(CAST(:cursor AS uuid) IS NULL OR s.id>:cursor) "
                         "ORDER BY s.id LIMIT :limit"
                     ),
-                    {**self._scope, "cursor": cursor, "limit": limit + 1, "run": run_id},
+                    # 历史行不能注入未授权的其他对象，只投影刚刚复核过的检查点引用。
+                    {
+                        **self._scope,
+                        "cursor": cursor,
+                        "limit": limit + 1,
+                        "run": run_id,
+                        "input": str(cp.input_ref),
+                        "digest": cp.input_digest,
+                        "output": str(cp.output_ref) if cp.output_ref else None,
+                    },
                 )
                 .mappings()
                 .all()
@@ -775,4 +795,7 @@ class TaskService:
             input_ref=cp.input_ref,
             input_digest=cp.input_digest,
         )
-        return self._start(conn, run["task_id"], run["deadline"], initial, run["id"])
+        accepted = self._start(conn, run["task_id"], run["deadline"], initial, run["id"])
+        if self._retry_registration is not None:
+            self._retry_registration(conn, self._access, run["id"], UUID(accepted["run_id"]))
+        return accepted
