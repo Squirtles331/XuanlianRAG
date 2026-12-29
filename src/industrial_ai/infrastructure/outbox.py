@@ -10,12 +10,18 @@
 import hashlib
 import json
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
+from uuid import UUID, uuid4
 
-from sqlalchemy import Engine, select, update
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy import Engine, and_, func, or_, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.orm import Session
 
+from industrial_ai.contracts.errors import DomainError, ErrorCode
+from industrial_ai.infrastructure.persistence.base import make_session_factory
 from industrial_ai.infrastructure.persistence.models import (
     InboxReceipt,
     OutboxDelivery,
@@ -27,7 +33,7 @@ from industrial_ai.infrastructure.persistence.models import (
 BACKOFF_BASE_S = 2
 MAX_ATTEMPTS_BEFORE_BACKOFF_CAP = 6
 
-SessionFn = Callable[..., Any]
+LEASE_SECONDS = 30
 
 
 class QueueTransport(Protocol):
@@ -56,7 +62,10 @@ class MemoryTransport:
     """
 
     def __init__(self) -> None:
-        """初始化投递记录列表（供测试断言投递次数）。"""
+        """初始化独立的离线投递记录。
+
+        用例通过记录次数检查是否重复发送，不在此保存原文。
+        """
         self.delivered: list[tuple[str, str]] = []
 
     def dispatch(self, event_id: str, target: str, payload_hash: str) -> None:
@@ -88,6 +97,46 @@ def payload_hash_of(payload: dict[str, Any]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+@dataclass(frozen=True)
+class _Lease:
+    """一次领取后跨事务传递的不可变凭据。
+
+    标识和摘要来自同租户的权威事件，网络往返期间不持有数据库锁。
+    """
+
+    delivery_id: int
+    event_id: str
+    target: str
+    payload_hash: str
+    owner: str
+    fence: int
+
+
+def _insert_once(session: Session, model: type[Any], keys: list[str], **values: Any) -> bool:
+    """借助数据库唯一键完成并发幂等插入。
+
+    只处理明确列出的唯一冲突，其他约束错误仍使业务事务失败。
+    """
+    insert = pg_insert if session.get_bind().dialect.name == "postgresql" else sqlite_insert
+    statement = (
+        insert(model)
+        .values(**values)
+        .on_conflict_do_nothing(index_elements=keys)
+        .returning(model.id)
+    )
+    return session.scalar(statement) is not None
+
+
+def _now(session: Session) -> datetime:
+    """以 PostgreSQL 当前时间裁决租约，避免不同调度进程时钟漂移。
+
+    离线 SQLite 事务使用本机 UTC，保留微秒精度。
+    """
+    if session.get_bind().dialect.name == "postgresql":
+        return session.execute(select(func.clock_timestamp())).scalar_one()
+    return datetime.now(UTC)
+
+
 class OutboxRelay:
     """Outbox 投递器：租约领取、投递、失败退避与幂等记录。
 
@@ -99,24 +148,20 @@ class OutboxRelay:
 
         参数:
             engine: 权威 PG/测试引擎。
-            transport: 队列传输；None 时使用内存传输（仅测试）。
+            transport: 队列传输；只有离线 SQLite 测试可省略。
         """
-        self._engine = engine
-        self.transport = transport or MemoryTransport()
-        self._lease_seq = 0
-
-    def _next_fence(self) -> int:
-        """生成单调递增 fence 值（内存实现；PG 权威实现随 M09 扩展）。"""
-        self._lease_seq += 1
-        return self._lease_seq
+        if transport is None and engine.dialect.name != "sqlite":
+            raise RuntimeError("持久化投递必须显式配置传输")
+        self._factory = make_session_factory(engine)
+        self.transport = transport if transport is not None else MemoryTransport()
 
     def enqueue(
         self,
         session: Session,
-        tenant_id: str,
+        tenant_id: UUID | str,
         event_id: str,
         aggregate_type: str,
-        aggregate_id: str,
+        aggregate_id: UUID | str,
         aggregate_version: int,
         operation: str,
         payload: dict[str, Any],
@@ -128,28 +173,29 @@ class OutboxRelay:
             session: 权威事务会话（调用方保证在同一业务事务内）。
             其余参数: 06 outbox_event/delivery 冻结字段。
         """
-        phash = payload_hash_of(payload)
-        session.add(
-            OutboxEvent(
-                tenant_id=tenant_id,
-                event_id=event_id,
-                aggregate_type=aggregate_type,
-                aggregate_id=aggregate_id,
-                aggregate_version=aggregate_version,
-                operation=operation,
-                payload_hash=phash,
-            )
+        tenant = UUID(str(tenant_id))
+        event = dict(
+            tenant_id=tenant,
+            event_id=event_id,
+            aggregate_type=aggregate_type,
+            aggregate_id=UUID(str(aggregate_id)),
+            aggregate_version=aggregate_version,
+            operation=operation,
+            payload_hash=payload_hash_of(payload),
         )
-        # 显式 flush：两表间无 ORM relationship，SQLAlchemy 无依赖排序依据
-        # （真实 PG FK 约束已实测暴露字母序插入违反），必须先落事件再落投递行。
-        session.flush()
-        session.add(
-            OutboxDelivery(
-                tenant_id=tenant_id,
-                event_id=event_id,
-                target=target,
-                status=OutboxStatus.PENDING,
-            )
+        # 事件只登记一次，多目标各自维护投递状态。只有全部不可变字段一致
+        # 才能复用事件，跨租户碰撞和内容变化统一报冲突，不能覆盖已有目标。
+        inserted = _insert_once(session, OutboxEvent, ["event_id"], **event)
+        if not inserted and session.scalar(select(OutboxEvent.id).filter_by(**event)) is None:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "事件标识与已登记内容冲突")
+        _insert_once(
+            session,
+            OutboxDelivery,
+            ["event_id", "target"],
+            tenant_id=tenant,
+            event_id=event_id,
+            target=target,
+            status=OutboxStatus.PENDING,
         )
 
     def deliver_batch(self, session_scope: Callable[..., Any], batch_size: int = 10) -> int:
@@ -161,116 +207,211 @@ class OutboxRelay:
         返回:
             int: 本批成功投递条数。
         """
-        now = datetime.now(UTC)
-        delivered = 0
-        with session_scope(self._session_factory()) as session:
-            rows = (
-                session.execute(
-                    select(OutboxDelivery)
-                    .where(OutboxDelivery.status.in_((OutboxStatus.PENDING, OutboxStatus.FAILED)))
-                    .where(
-                        (OutboxDelivery.next_retry_at.is_(None))
-                        | (OutboxDelivery.next_retry_at <= now)
-                    )
-                    .limit(batch_size)
-                )
-                .scalars()
-                .all()
-            )
-            for row in rows:
-                fence = self._next_fence()
-                session.execute(
-                    update(OutboxDelivery)
-                    .where(OutboxDelivery.id == row.id, OutboxDelivery.fence == row.fence)
-                    .values(
-                        status=OutboxStatus.LEASED,
-                        fence=fence,
-                        lease_owner="relay",
-                        lease_expires=now + timedelta(seconds=30),
-                    )
-                )
-                row.fence = fence
-            leased = [(row.id, row.event_id, row.target) for row in rows]
-        for delivery_id, event_id, target in leased:
-            delivered += self._deliver_one(session_scope, delivery_id, event_id, target)
-        return delivered
+        if batch_size <= 0:
+            raise ValueError("投递批次必须为正数")
+        with session_scope(self._factory) as session:
+            leases = self._claim(session, batch_size)
+        return sum(self._deliver_one(session_scope, lease) for lease in leases)
 
-    def _session_factory(self) -> sessionmaker[Session]:
-        """构建会话工厂（延迟导入避免循环依赖）。"""
-        from industrial_ai.infrastructure.persistence.base import make_session_factory
+    def _claim(self, session: Session, batch_size: int) -> list[_Lease]:
+        """领取新消息、退避到期的失败目标和失联进程遗留的过期租约。
 
-        return make_session_factory(self._engine)
-
-    def _deliver_one(
-        self,
-        session_scope: Callable[..., Any],
-        delivery_id: int,
-        event_id: str,
-        target: str,
-    ) -> int:
-        """投递单条并写回结果；失败按指数退避记录。
-
-        返回:
-            int: 成功计 1，失败计 0。
+        持久栅栏按投递行递增，只有成功更新的行才可进入发送列表。
         """
-        now = datetime.now(UTC)
-        try:
-            self.transport.dispatch(event_id, target, event_id)
-        except Exception as exc:
-            with session_scope(self._session_factory()) as session:
-                row = session.get(OutboxDelivery, delivery_id)
-                if row is not None:
-                    attempts = row.attempt_count + 1
-                    backoff = min(
-                        BACKOFF_BASE_S ** min(attempts, MAX_ATTEMPTS_BEFORE_BACKOFF_CAP), 300
+        now = _now(session)
+        owner = uuid4().hex
+        delivery = OutboxDelivery
+        due = or_(
+            and_(
+                delivery.status.in_((OutboxStatus.PENDING, OutboxStatus.FAILED)),
+                or_(delivery.next_retry_at.is_(None), delivery.next_retry_at <= now),
+            ),
+            and_(delivery.status == OutboxStatus.LEASED, delivery.lease_expires <= now),
+        )
+        # 只锁本次投递行，避免同事件多个目标因锁住事件行互相阻塞。
+        # SQLite 不支持跳过锁，故更新时仍须校验状态、旧栅栏和到期时间。
+        rows = session.execute(
+            select(delivery, OutboxEvent.payload_hash)
+            .join(
+                OutboxEvent,
+                and_(
+                    OutboxEvent.event_id == delivery.event_id,
+                    OutboxEvent.tenant_id == delivery.tenant_id,
+                ),
+            )
+            .where(due)
+            .order_by(delivery.id)
+            .limit(batch_size)
+            .with_for_update(of=delivery, skip_locked=True)
+        ).all()
+        leases = []
+        for row, digest in rows:
+            fence = session.scalar(
+                update(delivery)
+                .where(delivery.id == row.id, delivery.fence == row.fence, due)
+                .values(
+                    status=OutboxStatus.LEASED,
+                    fence=delivery.fence + 1,
+                    lease_owner=owner,
+                    lease_expires=now + timedelta(seconds=LEASE_SECONDS),
+                    next_retry_at=None,
+                )
+                .returning(delivery.fence)
+                .execution_options(synchronize_session=False)
+            )
+            if fence is not None:
+                leases.append(
+                    _Lease(
+                        row.id,
+                        row.event_id,
+                        row.target,
+                        digest,
+                        owner,
+                        fence,
                     )
-                    row.status = OutboxStatus.FAILED
-                    row.attempt_count = attempts
-                    row.next_retry_at = now + timedelta(seconds=backoff)
-                    row.last_error = f"{type(exc).__name__}"
-            return 0
-        with session_scope(self._session_factory()) as session:
-            row = session.get(OutboxDelivery, delivery_id)
-            if row is not None:
-                row.status = OutboxStatus.DELIVERED
-                row.attempt_count += 1
-                row.last_error = None
-        return 1
+                )
+        return leases
+
+    def _deliver_one(self, session_scope: Callable[..., Any], lease: _Lease) -> int:
+        """在事务外投递，回执只能写入仍由当前栅栏持有的有效租约。
+
+        迟到响应不计为成功，也不能覆盖接手者的投递状态或重试时间。
+        """
+        delivery = OutboxDelivery
+        owned = and_(
+            delivery.id == lease.delivery_id,
+            delivery.status == OutboxStatus.LEASED,
+            delivery.fence == lease.fence,
+            delivery.lease_owner == lease.owner,
+        )
+        # 前面目标的网络延迟可能耗尽本批后续行的租约，开始发送前重新核对。
+        # 尝试次数在发起前持久化，进程中途退出也能保留本次尝试的记录。
+        # 网络期间仍可能失去租约，故最终写回同样要校验，消费者还需幂等。
+        with session_scope(self._factory) as session:
+            if session.scalar(select(delivery.id).where(owned).with_for_update()) is None:
+                return 0
+            attempt = session.scalar(
+                update(delivery)
+                .where(owned, delivery.lease_expires > _now(session))
+                .values(attempt_count=delivery.attempt_count + 1)
+                .returning(delivery.attempt_count)
+                .execution_options(synchronize_session=False)
+            )
+            if attempt is None:
+                return 0
+        failure = None
+        try:
+            self.transport.dispatch(lease.event_id, lease.target, lease.payload_hash)
+        except Exception as exc:
+            # 错误原文可能含连接凭据或业务数据，只持久化错误类型。
+            failure = type(exc).__name__[:256]
+        with session_scope(self._factory) as session:
+            # 等待其他事务释放行锁也会消耗租期，须在取得锁之后读取数据库时间。
+            # 若其他投递器已接手，旧事务到此终止，不能把新一轮投递标为完成。
+            if session.scalar(select(delivery.id).where(owned).with_for_update()) is None:
+                return 0
+            now = _now(session)
+            retry = None
+            if failure:
+                delay = min(BACKOFF_BASE_S ** min(attempt, MAX_ATTEMPTS_BEFORE_BACKOFF_CAP), 300)
+                retry = now + timedelta(seconds=delay)
+            accepted = session.scalar(
+                update(delivery)
+                .where(owned, delivery.lease_expires > now)
+                .values(
+                    status=OutboxStatus.FAILED if failure else OutboxStatus.DELIVERED,
+                    next_retry_at=retry,
+                    lease_owner=None,
+                    lease_expires=None,
+                    last_error=failure,
+                )
+                .returning(delivery.id)
+                .execution_options(synchronize_session=False)
+            )
+        return int(accepted is not None and failure is None)
 
     def consume_dedup(
         self,
         session: Session,
-        tenant_id: str,
+        tenant_id: UUID | str,
         target: str,
         event_id: str,
         payload_hash: str,
     ) -> bool:
-        """目标侧幂等消费：首次记录回执返回 True，重复投递返回 False。
+        """目标侧幂等消费，投影成功后与回执一起提交。
 
         参数:
             session: 目标侧权威事务会话。
             tenant_id/target/event_id/payload_hash: 去重键与摘要。
         返回:
-            bool: True=首次（应执行业务投影），False=重复（no-op）。
+            bool: 新版本首次到达返回 True；重复或过旧版本返回 False。
+        异常:
+            DomainError: 投递不属于该租户或目标，或摘要与权威记录冲突。
         """
-        exists = session.execute(
-            select(InboxReceipt.id).where(
-                InboxReceipt.tenant_id == tenant_id,
-                InboxReceipt.target == target,
-                InboxReceipt.event_id == event_id,
-            )
-        ).first()
-        if exists:
-            return False
-        session.add(
-            InboxReceipt(
-                tenant_id=tenant_id,
-                target=target,
-                event_id=event_id,
-                payload_hash=payload_hash,
+        tenant = UUID(str(tenant_id))
+        event = session.scalar(
+            select(OutboxEvent)
+            .join(OutboxDelivery, OutboxDelivery.event_id == OutboxEvent.event_id)
+            .where(
+                OutboxEvent.event_id == event_id,
+                OutboxEvent.tenant_id == tenant,
+                OutboxDelivery.tenant_id == tenant,
+                OutboxDelivery.target == target,
             )
         )
-        # 立即 flush：保证同一权威事务内的重复消费也能命中唯一索引查询，
-        # 否则同事务第二次查询看不到未落库的回执（真实集成已暴露该缺陷）。
-        session.flush()
-        return True
+        if event is None:
+            # 仅离线 SQLite 允许用没有来源事件的独立回执演练。
+            # 只要存在来源，就不能把租户或目标不匹配降级成独立回执。
+            if (
+                session.get_bind().dialect.name != "sqlite"
+                or session.scalar(select(OutboxEvent.id).where(OutboxEvent.event_id == event_id))
+                is not None
+            ):
+                raise DomainError(ErrorCode.ACL_DENIED, "投递来源或目标无效")
+        elif event.payload_hash != payload_hash:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "消息摘要与已登记事件冲突")
+        elif not self._accept_version(session, event, target):
+            return False
+
+        # 回执与调用方业务投影使用同一事务。若投影失败，外层回滚使重投仍可执行。
+        # 冲突只表示已有同键回执，还要复核摘要才能判为幂等重放。
+        key = dict(tenant_id=tenant, target=target, event_id=event_id)
+        if _insert_once(session, InboxReceipt, list(key), **key, payload_hash=payload_hash):
+            return True
+        if session.scalar(select(InboxReceipt.payload_hash).filter_by(**key)) != payload_hash:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "回执摘要与已登记内容冲突")
+        return False
+
+    def _accept_version(self, session: Session, event: OutboxEvent, target: str) -> bool:
+        """对同一租户、目标和聚合串行裁决投影版本。
+
+        使用已提交回执关联不可变事件，旧版本和同版本同摘要不执行投影。
+        """
+        if session.get_bind().dialect.name == "postgresql":
+            # 不能只锁单个事件。相邻版本的事件号不同，首次投影也没有回执可锁。
+            # 事务级锁随提交或回滚自动释放，散列碰撞只会串行化不相干的聚合。
+            identity = [str(event.tenant_id), target, event.aggregate_type, str(event.aggregate_id)]
+            digest = hashlib.sha256(json.dumps(identity).encode()).digest()
+            lock_id = int.from_bytes(digest[:8], signed=True)
+            session.execute(select(func.pg_advisory_xact_lock(lock_id)))
+        latest = session.execute(
+            select(OutboxEvent.aggregate_version, InboxReceipt.payload_hash)
+            .join(InboxReceipt, InboxReceipt.event_id == OutboxEvent.event_id)
+            .where(
+                OutboxEvent.tenant_id == event.tenant_id,
+                InboxReceipt.tenant_id == event.tenant_id,
+                InboxReceipt.target == target,
+                OutboxEvent.aggregate_type == event.aggregate_type,
+                OutboxEvent.aggregate_id == event.aggregate_id,
+            )
+            .order_by(OutboxEvent.aggregate_version.desc())
+            .limit(1)
+        ).first()
+        if latest is None or latest.aggregate_version < event.aggregate_version:
+            return True
+        if (
+            latest.aggregate_version == event.aggregate_version
+            and latest.payload_hash != event.payload_hash
+        ):
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "同一聚合版本的消息摘要冲突")
+        return False

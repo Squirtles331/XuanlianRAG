@@ -8,13 +8,15 @@
 
 import logging
 import time
+from urllib.parse import urlsplit
 
-from industrial_ai.bootstrap.settings import Settings, load_settings
+from industrial_ai.bootstrap.settings import Environment, Settings, load_settings
 from industrial_ai.infrastructure.outbox import OutboxRelay
 from industrial_ai.infrastructure.persistence.base import (
     create_engine_from_settings,
     session_scope,
 )
+from industrial_ai.infrastructure.queue import RedisTransport
 
 logger = logging.getLogger(__name__)
 
@@ -34,14 +36,35 @@ def run_scheduler(settings: Settings | None = None, max_cycles: int | None = Non
         - scheduler 不承担业务状态写入，仅驱动 outbox→broker 传输。
     """
     settings = settings or load_settings()
-    relay = OutboxRelay(engine=create_engine_from_settings(settings))
-    cycles = 0
-    while max_cycles is None or cycles < max_cycles:
-        delivered = relay.deliver_batch(session_scope=session_scope)
-        if delivered:
-            logger.info("outbox_batch_delivered", extra={"count": delivered})
-        cycles += 1
-        time.sleep(OUTBOX_POLL_INTERVAL_S)
+    settings.validate_for_startup()
+    # 只有离线 SQLite 测试允许内存传输。配置缺失或错误必须在领取前失败，
+    # 否则进程退出时消息已丢失，数据库却会保留投递成功的记录。
+    broker = settings.broker_url
+    offline = settings.environment == Environment.TEST and broker == "memory://"
+    if not offline and (
+        not broker
+        or not broker.startswith(("redis://", "rediss://"))
+        or not urlsplit(broker).hostname
+    ):
+        raise RuntimeError("调度器需要显式的 Redis 传输配置")
+    engine = create_engine_from_settings(settings)
+    transport = None
+    try:
+        if not offline and broker:
+            transport = RedisTransport(broker)
+        relay = OutboxRelay(engine, transport)
+        cycles = 0
+        while max_cycles is None or cycles < max_cycles:
+            delivered = relay.deliver_batch(session_scope=session_scope)
+            if delivered:
+                logger.info("outbox_batch_delivered", extra={"count": delivered})
+            cycles += 1
+            if max_cycles is None or cycles < max_cycles:
+                time.sleep(OUTBOX_POLL_INTERVAL_S)
+    finally:
+        if transport is not None:
+            transport.close()
+        engine.dispose()
 
 
 def main() -> None:
