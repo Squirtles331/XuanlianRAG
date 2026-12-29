@@ -102,7 +102,7 @@ def test_tc018_integration_1_r1_pg_operational_error_maps_to_retryable_typed() -
     tenant = make_tenant()
     absent = f"a16_ds0058_absent_{uuid4().hex[:10]}"
     bad_engine = sa.create_engine(
-        f"postgresql+psycopg://postgres@localhost:5432/{absent}", pool_pre_ping=True
+        sa.engine.make_url(PG_URL).set(database=absent), pool_pre_ping=True
     )
     try:
         service = PgReleaseService(bad_engine, tenant_id=tenant, clock=FrozenClock(NOW))
