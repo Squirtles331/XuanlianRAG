@@ -113,11 +113,19 @@ def _published(
 
 
 def test_tc018_integration_1_real_pg_and_redis_environment_fingerprint() -> None:
-    """TC-018-INTEGRATION-1：确认真实 PostgreSQL 独占库（0006）与独占 Redis。
+    """TC-018-INTEGRATION-1：确认真实 PostgreSQL 独占库（0007 继承 0006）与独占 Redis。
 
     独立断言数据库方言/版本、当前库名、alembic 单 head、六张 WP-018 新表
     存在、Redis PING 成功且端点和库均与本次测试指定的隔离实例匹配。
     """
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    cfg = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
+    scripts = ScriptDirectory.from_config(cfg)
+    head = scripts.get_current_head()
+    assert head == "0007"
+    assert scripts.get_revision(head).down_revision == "0006"
     engine = _engine()
     try:
         assert engine.dialect.name == "postgresql"
@@ -132,7 +140,7 @@ def test_tc018_integration_1_real_pg_and_redis_environment_fingerprint() -> None
             alembic_version = conn.execute(
                 sa.text("SELECT version_num FROM alembic_version")
             ).scalar_one()
-            assert alembic_version == "0006"
+            assert alembic_version == head
             tables = {
                 row[0]
                 for row in conn.execute(

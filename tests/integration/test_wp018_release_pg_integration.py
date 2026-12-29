@@ -1,7 +1,7 @@
 """WP-018 集成轨测试：真实 PostgreSQL（隔离库 ds0042_wp018）+ 真实 Redis。
 
 覆盖 TC-018-INTEGRATION-1（独立轨证据，不以离线轨代替）：
-- 迁移 0006 单 head、真实 PG 上的 ConfigRevision/清单/绑定/灰度/运行固定；
+- 验证 0007 单 head 继承 0006，真实 PG 上的 ConfigRevision/清单/绑定/灰度/运行固定；
 - 跨 PgReleaseService 实例读取（持久化而非内存）；
 - 并发发布 CAS：两个事务同携 expected_row_version=1，只有一个成功、另一个
   STALE_FENCE 拒绝，数据库最终 row_version=2 且绑定只指向胜者；
@@ -18,6 +18,7 @@ import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
@@ -141,8 +142,8 @@ def _publish(service: PgReleaseService, manifest: ReleaseManifest, approver: UUI
     return service.get(approved.manifest_id)
 
 
-def test_wp018_schema_is_single_head_0006_with_new_tables() -> None:
-    """INTEGRATION：隔离库迁移到 0006 单 head，六张新表与 manifest 增补列存在。
+def test_wp018_schema_single_head_preserves_0006_tables() -> None:
+    """INTEGRATION：当前单 head 继承 0006，六张新表与 manifest 增补列存在。
 
     逐项断言独立执行；异常以 ReleaseError 冻结语义返回。
     """
@@ -150,9 +151,11 @@ def test_wp018_schema_is_single_head_0006_with_new_tables() -> None:
     from alembic.script import ScriptDirectory
 
     engine = _engine()
-    cfg = Config("alembic.ini")
-    head = ScriptDirectory.from_config(cfg).get_current_head()
-    assert head == "0006"
+    cfg = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
+    scripts = ScriptDirectory.from_config(cfg)
+    head = scripts.get_current_head()
+    assert head == "0007"
+    assert scripts.get_revision(head).down_revision == "0006"
     with engine.connect() as conn:
         version = conn.execute(sa.text("SELECT version_num FROM alembic_version")).scalar_one()
         tables = {

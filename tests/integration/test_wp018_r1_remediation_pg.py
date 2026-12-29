@@ -13,6 +13,7 @@
 
 import os
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
@@ -110,8 +111,11 @@ def test_r1_0006_has_tenant_scoped_schema_and_schema_digest_column() -> None:
     from alembic.script import ScriptDirectory
 
     engine = _engine()
-    head = ScriptDirectory.from_config(Config("alembic.ini")).get_current_head()
-    assert head == "0006"
+    cfg = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
+    scripts = ScriptDirectory.from_config(cfg)
+    head = scripts.get_current_head()
+    assert head == "0007"
+    assert scripts.get_revision(head).down_revision == "0006"
     with engine.connect() as conn:
         version = conn.execute(sa.text("SELECT version_num FROM alembic_version")).scalar_one()
         schema_cols = {
@@ -138,7 +142,7 @@ def test_r1_0006_has_tenant_scoped_schema_and_schema_digest_column() -> None:
                 " 'ux_config_schema_tenant_version'"
             )
         ).scalar_one_or_none()
-    assert version == head == "0006"
+    assert version == head
     assert {"tenant_id", "schema_id", "version"} <= schema_cols
     assert "schema_digest" in manifest_cols
     assert indexdef is not None and "tenant_id" in indexdef and "UNIQUE" in indexdef
