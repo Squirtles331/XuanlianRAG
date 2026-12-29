@@ -275,7 +275,11 @@ def test_unverified_context_and_revocation_cannot_reach_catalog(
     # 刻意注入返回普通字典的错误解析器，确保运行时不依赖静态类型放行。
     forged = cast(AgentAccess, lambda _engine, _token, trace: {"trace_id": trace})
     client = _client(forged)
-    _problem(client.get(_SPACES, headers=_AUTH), 401, "AUTH_INVALID")
+    # 两次请求的日志均须逐条核对，不能依赖上一个用例留下的全局日志级别。
+    logger = "industrial_ai.interfaces.knowledge"
+    with caplog.at_level(logging.INFO, logger=logger):
+        invalid = client.get(_SPACES, headers=_AUTH)
+    _problem(invalid, 401, "AUTH_INVALID")
     traces: list[UUID] = []
 
     def _reject(_engine: Engine, token: str, trace: UUID) -> Never:
@@ -287,7 +291,6 @@ def test_unverified_context_and_revocation_cannot_reach_catalog(
         raise DomainError(ErrorCode.REVOKED, token)
 
     supplied = str(uuid4())
-    logger = "industrial_ai.interfaces.knowledge"
     with caplog.at_level(logging.INFO, logger=logger):
         response = _client(_reject).post(
             _UPLOADS, headers={**_HEADERS, "X-Trace-Id": supplied}, json=_UPLOAD
@@ -295,7 +298,10 @@ def test_unverified_context_and_revocation_cannot_reach_catalog(
     _problem(response, 403, "REVOKED")
     assert traces == [UUID(response.json()["trace_id"])] and str(traces[0]) != supplied
     records = [r.getMessage() for r in caplog.records if r.name == logger]
-    assert records == [f"knowledge operation=upload status=403 trace_id={traces[0]}"]
+    assert records == [
+        f"knowledge operation=list_spaces status=401 trace_id={invalid.json()['trace_id']}",
+        f"knowledge operation=upload status=403 trace_id={traces[0]}",
+    ]
 
 
 def test_metadata_limit_headers_and_request_ambiguity() -> None:
