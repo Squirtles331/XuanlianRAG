@@ -557,35 +557,65 @@ class AgentRegistry:
         新任务只使用返回的发布标识。运行环节仍需在实际执行前复核授权。
         """
         with self._transaction("agent.resolve", agent_id) as conn:
-            agent = self._agent(conn, agent_id, Action.EXECUTE)
-            _active(agent)
-            # 此入口会返回完整定义，执行权限不能扩大为隐式查看权限。
-            self._access.authorize(conn, agent_id, Action.READ, str(agent["row_version"]))
-            if release_id is None:
-                manifest = self._releases.resolve_active("agent", agent["agent_key"], conn=conn)
-                release_id = manifest.manifest_id
-            else:
-                manifest = self._releases.resolve_published(release_id, conn=conn)
-            self._access.authorize(conn, release_id, Action.EXECUTE, manifest.version)
-            revision_id = conn.execute(
-                text(
-                    "SELECT r.revision_id FROM agent_release r "
-                    "JOIN agent_scope_binding s ON s.tenant_id=r.tenant_id AND "
-                    "s.agent_id=r.agent_id "
-                    "AND s.release_id=r.id WHERE r.tenant_id=:tenant AND s.project_id=:project "
-                    "AND r.agent_id=:agent AND s.purpose=:purpose AND r.id=:release FOR SHARE"
-                ),
-                {**self._scope, "agent": agent_id, "purpose": purpose, "release": release_id},
-            ).scalar_one_or_none()
-            if revision_id is None:
-                raise DomainError(ErrorCode.ACL_DENIED, "无权使用该发布")
-            row, spec = self._checked(conn, agent, revision_id, manifest)
-            return {
-                **self._binding(agent_id, revision_id, release_id, purpose),
-                "version": row["version"],
-                "digest": row["digest"],
-                "definition": spec.model_dump(mode="json"),
-            }
+            return self._resolve(conn, agent_id, purpose, release_id)
+
+    def resolve_for_task(
+        self, conn: Connection, access: "PgAccess", agent_id: UUID, purpose: str, release_id: UUID
+    ) -> _Object:
+        """供任务服务在创建事务中复核同一请求的固定发布。
+
+        禁止使用另一主体、另一个数据库连接池或浮动别名代替已确认版本。
+        拒绝由外层事务回滚后审计，保证 M04 的检查与 M09 创建之间没有提交间隙。
+        """
+        if access is not self._access or not isinstance(release_id, UUID):
+            raise DomainError(ErrorCode.ACL_DENIED, "未绑定当前请求和发布")
+        result = self._resolve(conn, agent_id, purpose, release_id)
+        access.audit(
+            conn,
+            "agent.resolve",
+            agent_id,
+            allowed=True,
+            reason="ALLOW",
+            version=str(result["version"]),
+        )
+        return result
+
+    def _resolve(
+        self, conn: Connection, agent_id: UUID, purpose: str, release_id: UUID | None
+    ) -> _Object:
+        """在上层已有事务中解析授权、发布和用途。
+
+        所有调用者共享同一条实时复核路径。
+        """
+        agent = self._agent(conn, agent_id, Action.EXECUTE)
+        _active(agent)
+        # 此入口会返回完整定义，执行权限不能扩大为隐式查看权限。
+        self._access.authorize(conn, agent_id, Action.READ, str(agent["row_version"]))
+        if release_id is None:
+            manifest = self._releases.resolve_active("agent", agent["agent_key"], conn=conn)
+            release_id = manifest.manifest_id
+        else:
+            manifest = self._releases.resolve_published(release_id, conn=conn)
+        self._access.authorize(conn, release_id, Action.EXECUTE, manifest.version)
+        revision_id = conn.execute(
+            text(
+                "SELECT r.revision_id FROM agent_release r "
+                "JOIN agent_scope_binding s ON s.tenant_id=r.tenant_id AND "
+                "s.agent_id=r.agent_id "
+                "AND s.release_id=r.id WHERE r.tenant_id=:tenant AND s.project_id=:project "
+                "AND r.agent_id=:agent AND s.purpose=:purpose AND r.id=:release FOR SHARE"
+            ),
+            {**self._scope, "agent": agent_id, "purpose": purpose, "release": release_id},
+        ).scalar_one_or_none()
+        if revision_id is None:
+            raise DomainError(ErrorCode.ACL_DENIED, "无权使用该发布")
+        row, spec = self._checked(conn, agent, revision_id, manifest)
+        return {
+            **self._binding(agent_id, revision_id, release_id, purpose),
+            "version": row["version"],
+            "digest": row["digest"],
+            "definition": spec.model_dump(mode="json"),
+        }
 
     def retire(self, agent_id: UUID, data: RetireAgent, key: str) -> _Object:
         """按定义行版本注销，阻止新运行，保留所有历史修订、引用与审计。

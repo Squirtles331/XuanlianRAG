@@ -4,10 +4,13 @@
 """
 
 import os
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
 import sqlalchemy as sa
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy.dialects.postgresql import JSONB
 
 pytestmark = pytest.mark.integration
@@ -148,9 +151,13 @@ def test_tc019_schema_storage_contract(database):
     """
     engine, tables = database
     with engine.connect() as conn:
-        assert (
-            conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == "0007"
-        )
+        cfg = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
+        scripts = ScriptDirectory.from_config(cfg)
+        head = scripts.get_current_head()
+        assert head is not None
+        assert "0007" in {node.revision for node in scripts.iterate_revisions(head, "base")}
+        assert scripts.get_revision("0007").down_revision == "0006"
+        assert conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == head
         assert sa.inspect(conn).has_table("agent_binding")
         indexes = sa.inspect(conn).get_indexes("agent_definition")
         assert any(index["column_names"] == ["tenant_id", "project_id", "id"] for index in indexes)

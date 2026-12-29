@@ -28,10 +28,10 @@ def create_app(
 
     参数:
         settings: 配置对象；None 时按环境变量加载（生产入口传 env="prod"）。
-        agent_access: 服务器提供的凭据解析器；缺省时注册表拒绝访问。
+        agent_access: 服务器提供的凭据解析器；缺省时注册表和任务服务拒绝访问。
         registered_strategies: 服务端审核通过的策略键集合，不接受动态代码。
     返回:
-        FastAPI: 已注册探针及受保护智能体路由的应用。
+        FastAPI: 已注册探针、受保护智能体和任务路由的应用。
     """
     settings = settings or load_settings()
     app = FastAPI(title="industrial-ai", version="0.1.0", docs_url=None, redoc_url=None)

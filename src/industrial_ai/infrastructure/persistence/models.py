@@ -162,6 +162,9 @@ class Task(Base, TenantMixin, TimestampMixin):
     payload_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     owner: Mapped[UUID] = mapped_column(Uuid(), nullable=False)
     request_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    project_id: Mapped[UUID | None] = mapped_column(Uuid())
+    agent_id: Mapped[UUID | None] = mapped_column(Uuid())
+    purpose: Mapped[str | None] = mapped_column(String(64))
     status: Mapped[TaskStatus] = mapped_column(String(16), default=TaskStatus.OPEN, nullable=False)
 
     __table_args__ = (
@@ -183,6 +186,9 @@ class TaskRun(Base, TenantMixin, TimestampMixin):
     root_run_id: Mapped[UUID] = mapped_column(Uuid(), nullable=False)
     parent_run_id: Mapped[UUID | None] = mapped_column(Uuid(), nullable=True)
     run_kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    row_version: Mapped[int] = mapped_column(BigInteger, default=1, server_default="1")
+    retry_of: Mapped[UUID | None] = mapped_column(Uuid())
+    trace_id: Mapped[UUID | None] = mapped_column(Uuid())
     release_id: Mapped[UUID | None] = mapped_column(Uuid(), nullable=True)
     status: Mapped[RunStatus] = mapped_column(String(32), default=RunStatus.CREATED, nullable=False)
     error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)

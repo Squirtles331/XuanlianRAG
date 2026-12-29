@@ -155,8 +155,8 @@ class OutboxRelay:
         self._factory = make_session_factory(engine)
         self.transport = transport if transport is not None else MemoryTransport()
 
+    @staticmethod
     def enqueue(
-        self,
         session: Session,
         tenant_id: UUID | str,
         event_id: str,

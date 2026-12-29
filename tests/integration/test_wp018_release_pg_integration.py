@@ -154,8 +154,9 @@ def test_wp018_schema_single_head_preserves_0006_tables() -> None:
     cfg = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
     scripts = ScriptDirectory.from_config(cfg)
     head = scripts.get_current_head()
-    assert head == "0007"
-    assert scripts.get_revision(head).down_revision == "0006"
+    assert head is not None
+    assert "0007" in {node.revision for node in scripts.iterate_revisions(head, "base")}
+    assert scripts.get_revision("0007").down_revision == "0006"
     with engine.connect() as conn:
         version = conn.execute(sa.text("SELECT version_num FROM alembic_version")).scalar_one()
         tables = {
