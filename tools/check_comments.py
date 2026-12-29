@@ -18,7 +18,9 @@ from __future__ import annotations
 
 import argparse
 import ast
+import io
 import re
+import tokenize
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -70,14 +72,34 @@ def check_file(path: Path) -> None:
     """
     rel = path.relative_to(ROOT).as_posix()
     try:
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=rel)
+        source = path.read_text(encoding="utf-8")
+        tree = ast.parse(source, filename=rel)
     except SyntaxError as exc:
         VIOLATIONS.append(f"{rel}: 语法错误无法解析（{exc.msg}）")
         return
 
-    # 规则1：模块 Docstring。
-    module_doc = ast.get_docstring(tree)
-    if not has_meaningful_multiline_cn(module_doc):
+    # AST 会把转义换行和相邻字符串折叠，补查实际词元，防止单行伪装。
+    # 以起始行聚合，避免中文列偏移在 AST 与 tokenize 中计数不同。
+    multiline = {
+        token.start[0]
+        for token in tokenize.generate_tokens(io.StringIO(source).readline)
+        if token.type == tokenize.STRING
+        and token.start[0] < token.end[0]
+        and CJK.search(token.string)
+    }
+
+    def documented(
+        scope: ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef,
+    ) -> bool:
+        """核查语义内容和物理行数。
+
+        空文件没有首个语句，先校验内容再取位置。
+        """
+        return has_meaningful_multiline_cn(ast.get_docstring(scope)) and (
+            scope.body[0].lineno in multiline
+        )
+
+    if not documented(tree):
         VIOLATIONS.append(f"{rel}:1: 模块缺少多行中文 Docstring")
 
     # 规则3：伪注释（非文档位置的裸字符串表达式）。
@@ -111,43 +133,37 @@ def check_file(path: Path) -> None:
     # 规则2/4：公开对象 Docstring 与空占位。
     # 范围口径：模块级定义与公开类成员（含嵌套类）；函数体内的闭包/局部类
     # 属内部实现，不纳入 Docstring 强制范围（由中文行注释覆盖关键流程）。
-    def iter_public_scopes(container, in_function: bool = False):
-        """按层级收集公开定义：函数体内不继续下探。
+    def inspect_public(container: ast.Module | ast.ClassDef) -> None:
+        """检查模块公开对象与类成员，排除协议声明和抽象方法的实现要求。
 
-        参数:
-            container: AST 节点（模块或类）。
-            in_function: 当前是否处于函数体内部。
-        返回:
-            迭代器: (节点, 是否位于函数体内)。
+        仅声明接口的对象仍须有文档。普通方法只有常量、空语句或省略号时拒绝。
         """
-        for child in getattr(container, "body", []):
-            if isinstance(child, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
-                yield child, in_function
-                if isinstance(child, ast.ClassDef):
-                    yield from iter_public_scopes(child, in_function=False)
-            elif isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                yield child, True
-
-    for node, nested in iter_public_scopes(tree):
-        if nested or not is_public(node.name):
-            continue
-        doc = ast.get_docstring(node)
-        if not has_meaningful_multiline_cn(doc):
-            VIOLATIONS.append(f"{rel}:{node.lineno}: 公开对象 {node.name} 缺少多行中文 Docstring")
-        body = [
-            s
-            for s in node.body
-            if not isinstance(s, ast.Expr) or not isinstance(s.value, ast.Constant)
-        ]
-        if isinstance(node, ast.FunctionDef) and len(body) == 1:
-            if isinstance(body[0], ast.Pass):
-                VIOLATIONS.append(f"{rel}:{node.lineno}: 函数 {node.name} 仅有占位实现（pass）")
-            if (
-                isinstance(body[0], ast.Expr)
-                and isinstance(body[0].value, ast.Constant)
-                and body[0].value.value is ...
+        protocol = isinstance(container, ast.ClassDef) and any(
+            ast.unparse(base).split(".")[-1] == "Protocol" for base in container.bases
+        )
+        for node in container.body:
+            if not isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            if isinstance(node, ast.ClassDef):
+                inspect_public(node)
+            if not is_public(node.name):
+                continue
+            if not documented(node):
+                VIOLATIONS.append(
+                    f"{rel}:{node.lineno}: 公开对象 {node.name} 缺少多行中文 Docstring"
+                )
+            if isinstance(node, ast.ClassDef) or protocol:
+                continue
+            if any(ast.unparse(d).split(".")[-1] == "abstractmethod" for d in node.decorator_list):
+                continue
+            if all(
+                isinstance(part, ast.Pass)
+                or (isinstance(part, ast.Expr) and isinstance(part.value, ast.Constant))
+                for part in node.body
             ):
-                VIOLATIONS.append(f"{rel}:{node.lineno}: 函数 {node.name} 仅有占位实现（...）")
+                VIOLATIONS.append(f"{rel}:{node.lineno}: 函数 {node.name} 仅有占位实现")
+
+    inspect_public(tree)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -168,7 +184,7 @@ def main(argv: list[str] | None = None) -> int:
         if not base.exists():
             VIOLATIONS.append(f"{target}: 检查目标不存在")
             continue
-        for py in sorted(base.rglob("*.py")):
+        for py in [base] if base.is_file() else sorted(base.rglob("*.py")):
             if not explicit_fixture and (
                 any(part in EXCLUDED_PARTS for part in py.parts) or py.name in FROZEN_FILES
             ):

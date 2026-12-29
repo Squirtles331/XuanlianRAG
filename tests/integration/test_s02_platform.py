@@ -198,10 +198,11 @@ class _EmbeddingHandler(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
     def log_message(self, *args) -> None:
-        """静默访问日志（测试输出清洁）。
+        """禁用回环夹具的 HTTP 访问日志。
 
-        异常与事务/幂等约束见模块级说明与冻结契约。
+        不向标准错误输出原始路径、请求头或身份材料。
         """
+        return None
 
 
 def test_embedding_real_http_dimension_and_cost() -> None:
