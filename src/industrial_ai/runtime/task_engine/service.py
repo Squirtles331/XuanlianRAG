@@ -281,6 +281,8 @@ class TaskService:
         step: UUID | None = None,
         state: StepStatus | None = None,
         attempt: UUID | None = None,
+        action_id: UUID | None = None,
+        decision: str | None = None,
     ) -> None:
         """根运行锁串行化事件序号，事件与本次状态处于同一个提交边界。
 
@@ -300,6 +302,12 @@ class TaskService:
             "row_version": run["row_version"],
             "error_code": run["error_code"],
         }
+        kind = "step.state" if step else "run.state"
+        if action_id is not None:
+            if decision not in {None, "approve", "reject", "expired"}:
+                raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "人工操作类型无效")
+            kind = "human.waiting" if decision is None else "human.decision"
+            data.update(action_id=action_id, decision=decision)
         conn.execute(
             text(
                 "INSERT INTO task_event(tenant_id,root_run_id,seq,event_type,"
@@ -310,7 +318,7 @@ class TaskService:
             {
                 **args,
                 "trace": str(self._access.trace_id),
-                "kind": "step.state" if step else "run.state",
+                "kind": kind,
                 "data": json.dumps(data, default=str),
             },
         )
@@ -438,7 +446,14 @@ class TaskService:
         self._move(conn, run, 1, RunStatus.QUEUED)
         return _accepted(task, run_id)
 
-    def create(self, data: CreateTask, key: str) -> _Data:
+    def create(
+        self,
+        data: CreateTask,
+        key: str,
+        *,
+        registration: Callable[[Connection, "PgAccess", UUID, CreateTask], None] | None = None,
+        registration_digest: str | None = None,
+    ) -> _Data:
         """供已通过上游输入检查的服务创建任务，不直接开放给 HTTP 调用方。
 
         对象内容留在受控存储，任务只保存输入引用和摘要。
@@ -446,6 +461,13 @@ class TaskService:
         with self._transaction("task.create", Action.EXECUTE) as conn:
             data = CreateTask.model_validate(data)
             digest = self._verify(conn, data)
+            payload = data.model_dump(mode="json")
+            if registration is not None:
+                if not registration_digest or not re.fullmatch(
+                    r"[0-9a-f]{64}", registration_digest
+                ):
+                    raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "登记范围摘要无效")
+                payload["registration_digest"] = registration_digest
 
             def _insert(token: str, fingerprint: str) -> _Data:
                 """只在本键没有成功回执时执行一次创建。
@@ -474,9 +496,13 @@ class TaskService:
                     input_ref=data.input_ref,
                     input_digest=data.input_digest,
                 )
-                return self._start(conn, task, data.deadline, cp)
+                accepted = self._start(conn, task, data.deadline, cp)
+                # 下游登记使用同一事务，失败时不得留下可投递却没有运行范围的任务。
+                if registration is not None:
+                    registration(conn, self._access, UUID(accepted["run_id"]), data)
+                return accepted
 
-            return self._command(conn, "create", key, data.model_dump(mode="json"), _insert)
+            return self._command(conn, "create", key, payload, _insert)
 
     def get_run(self, run_id: UUID) -> _Data:
         """返回当前可见运行的权威状态。
@@ -705,6 +731,17 @@ class TaskService:
                     target = RunStatus.CANCELLED
                 else:
                     target = RunStatus.CANCEL_REQUESTED
+                    if current == RunStatus.WAITING_HUMAN:
+                        # 运行锁与决定入口共用。取消时原待办的 nonce 同步失效，
+                        # 后续任何迟到的审批都不得唤醒已经停止的工作。
+                        conn.execute(
+                            text(
+                                "UPDATE human_action_request SET state='cancelled',"
+                                "updated_at=now() WHERE tenant_id=:tenant AND run_id=:run "
+                                "AND state='pending'"
+                            ),
+                            {**self._scope, "run": run_id},
+                        )
                 return self._move(conn, run, version, target)
 
             return self._command(

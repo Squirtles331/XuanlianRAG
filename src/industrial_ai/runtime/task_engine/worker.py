@@ -348,7 +348,14 @@ class WorkerRuntime:
                 raise _stale()
             return key
 
-    def complete(self, lease: Lease, output: Output, *, effect_key: str | None = None) -> _Row:
+    def complete(
+        self,
+        lease: Lease,
+        output: Output,
+        *,
+        effect_key: str | None = None,
+        record: Callable[[Connection, UUID, UUID, str], None] | None = None,
+    ) -> _Row:
         """以持有的尝试提交已验证的输出引用和恢复检查点。
 
         最后再用数据库时间校验租约。任何失败都撤销回执和终态，旧尝试不得覆盖。
@@ -358,6 +365,9 @@ class WorkerRuntime:
             output = Output.model_validate(output)
             self._svc._access.authorize(conn, output.ref, Action.READ, output.digest)
             commit_effect(conn, self._tenant, step["id"], effect_key, output)
+            if record is not None:
+                # 领域详情与检查点共享最终栅栏。晚到、撤权或过期时二者均回滚。
+                record(conn, run["id"], output.ref, output.digest)
             cp = Checkpoint.model_validate(
                 {**cp.model_dump(), "output_ref": output.ref, "output_digest": output.digest}
             )
