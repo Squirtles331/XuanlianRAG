@@ -192,6 +192,19 @@ class AgentRegistry:
         self._access.authorize(conn, ref, action, str(row["row_version"]))
         return row
 
+    def active_version(self, conn: Connection, ref: UUID, access: "PgAccess") -> int:
+        """为已授权的资源绑定核验智能体真实类型、当前版本及启用状态。
+
+        与调用方共用连接和验签主体，在外层事务结束前保留定义行的共享锁。
+        缺少、停用与不可访问的智能体均不允许挂接。
+        """
+        if access is not self._access:
+            raise DomainError(ErrorCode.ACL_DENIED, "绑定主体不一致")
+        agent = self._agent(conn, ref, Action.READ)
+        if agent["status"] != "active":
+            raise DomainError(ErrorCode.ACL_DENIED, "无法绑定该智能体")
+        return int(agent["row_version"])
+
     def _revision(self, conn: Connection, agent: UUID, revision: UUID) -> tuple[_Row, RevisionSpec]:
         """从指定智能体读取不可变修订并重算内容摘要。
 

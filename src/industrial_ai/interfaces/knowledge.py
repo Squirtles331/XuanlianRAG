@@ -1,0 +1,274 @@
+"""知识空间、隔离上传与原版访问的受保护 HTTP 合同。
+
+请求体采用有限长的 UTF-8 JSON。上传字节随命令以 Base64 编码，
+下载只经过每次重新授权的原件代理，客户端不可指定存储位置。
+"""
+
+import logging
+import re
+from collections.abc import Callable, Coroutine
+from typing import TYPE_CHECKING, Annotated, Any
+from uuid import UUID
+
+from fastapi import APIRouter, HTTPException, Query, Request, Response
+
+from industrial_ai.contracts.errors import DomainError, ErrorCode
+from industrial_ai.interfaces.http import Credential, IdempotencyKey, ProtectedRoute
+from industrial_ai.knowledge.catalog.contracts import (
+    AddVersion,
+    Binding,
+    CreateSpace,
+    DocumentVersion,
+    KnowledgeSpace,
+    ShareSpace,
+    SpacePage,
+    Upload,
+    VersionCommand,
+)
+
+if TYPE_CHECKING:
+    from industrial_ai.knowledge.catalog.service import Catalog
+
+
+class _BoundedRequest(Request):
+    """限制原始消息的字节数，保护 JSON 解析和命令校验阶段。
+
+    通过同一份作用域传递请求追踪号。首次读取后复用已验证的字节，
+    防止公共路由和 FastAPI 分别消费底层请求流。
+    """
+
+    def __init__(self, request: Request, limit: int) -> None:
+        """绑定当前请求的接收通道及对应操作的上限。
+
+        构造时不读取正文，保留公共路由先检查认证头的顺序。
+        """
+        super().__init__(request.scope, request.receive)
+        self._limit = limit
+        self._payload: bytes | None = None
+
+    async def body(self) -> bytes:
+        """预检声明长度并对流的实际字节数和声明值进行双重约束。
+
+        对分块或没有长度的请求同样生效，超限即停止读取。
+        """
+        if self._payload is not None:
+            return self._payload
+        lengths = self.headers.getlist("content-length")
+        transfers = self.headers.getlist("transfer-encoding")
+        if (
+            len(lengths) > 1
+            or (lengths and not re.fullmatch(r"[0-9]{1,19}", lengths[0]))
+            or (transfers and (lengths or [v.lower() for v in transfers] != ["chunked"]))
+            or "content-encoding" in self.headers
+        ):
+            raise HTTPException(status_code=400)
+        declared = int(lengths[0]) if lengths else None
+        if declared is not None and declared > self._limit:
+            raise DomainError(ErrorCode.DOC_LIMIT, "请求内容过大")
+
+        # 先计算再拷贝，避免超限时产生第二份大对象。连续缓冲区还避免
+        # 为大量极小的分块永久保留单独的对象、列表项和拼接开销。
+        data = bytearray()
+        async for chunk in self.stream():
+            if len(chunk) + len(data) > self._limit:
+                raise DomainError(ErrorCode.DOC_LIMIT, "请求内容过大")
+            data.extend(chunk)
+        if declared is not None and len(data) != declared:
+            raise HTTPException(status_code=400)
+        self._payload = bytes(data)
+        return self._payload
+
+
+class _KnowledgeRoute(ProtectedRoute):
+    """沿用公共鉴权、幂等、脱敏和错误协议。
+
+    仅原件上传与新增版本需要容纳 Base64 字节，其余操作收紧为元数据请求。
+    """
+
+    logger = logging.getLogger(__name__)
+    label = "knowledge"
+
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        """在公共路由读取请求前装配大小限制。
+
+        路由声明的命令类型决定限额，不能由请求头或查询参数扩大。
+        """
+        dispatch = super().get_route_handler()
+        model = self.body_field.field_info.annotation if self.body_field else None
+        limit = 12 * 1024 * 1024 if model in (Upload, AddVersion) else 64 * 1024
+
+        async def _bounded(request: Request) -> Response:
+            """将有限长的请求交给原路由。
+
+            大小和格式错误同样使用服务端追踪号及固定错误文案。
+            """
+            return await dispatch(_BoundedRequest(request, limit))
+
+        return _bounded
+
+
+def knowledge_router(factory: Callable[[str, UUID], "Catalog"]) -> APIRouter:
+    """公开知识目录的同步操作。
+
+    服务按请求创建。授权、幂等、版本控制、扫描和发布检查由目录服务执行。
+    """
+    router = APIRouter(
+        prefix="/api/v1",
+        tags=["knowledge"],
+        route_class=_KnowledgeRoute,
+        responses=_KnowledgeRoute.error_responses(),
+    )
+
+    @router.get("/knowledge-spaces")
+    def list_spaces(
+        request: Request,
+        auth: Credential,
+        cursor: UUID | None = None,
+        limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    ) -> SpacePage:
+        """列出当前主体可见的资料空间。
+
+        下一页使用服务端游标，每次查询重新核对权限。
+        """
+        return factory(auth.credentials, request.state.http_trace).list_spaces(cursor, limit)
+
+    @router.post("/knowledge-spaces", status_code=201)
+    def create_space(
+        request: Request, auth: Credential, data: CreateSpace, key: IdempotencyKey
+    ) -> KnowledgeSpace:
+        """在当前授权范围创建资料空间。
+
+        租户与所有者由服务端身份确定。
+        """
+        return factory(auth.credentials, request.state.http_trace).create(data, key)
+
+    @router.post("/knowledge-spaces/{space_id}/bindings")
+    def bind_space(
+        request: Request, auth: Credential, space_id: UUID, data: ShareSpace, key: IdempotencyKey
+    ) -> Binding:
+        """维护空间的显式共享关系。
+
+        共享范围仍受访问时的实时权限约束。
+        """
+        return factory(auth.credentials, request.state.http_trace).bind(space_id, data, key)
+
+    @router.post("/documents/uploads", status_code=201)
+    def upload(
+        request: Request, auth: Credential, data: Upload, key: IdempotencyKey
+    ) -> DocumentVersion:
+        """将新文档原件上传至隔离区。
+
+        JSON 请求体最大 12 MiB。登记版本后仍需安全扫描。
+        """
+        return factory(auth.credentials, request.state.http_trace).upload(data, key)
+
+    @router.post("/documents/{document_id}/versions", status_code=201)
+    def add_version(
+        request: Request, auth: Credential, document_id: UUID, data: AddVersion, key: IdempotencyKey
+    ) -> DocumentVersion:
+        """为指定文档登记新版本。
+
+        JSON 请求体最大 12 MiB。旧版内容不因本次上传被覆盖。
+        """
+        return factory(auth.credentials, request.state.http_trace).add_version(
+            document_id, data, key
+        )
+
+    @router.post("/documents/{document_id}/process")
+    def process(
+        request: Request,
+        auth: Credential,
+        document_id: UUID,
+        data: VersionCommand,
+        key: IdempotencyKey,
+    ) -> DocumentVersion:
+        """同步执行原件安全扫描和分类检查。
+
+        此操作不创建索引，也不返回异步入库任务。
+        """
+        return factory(auth.credentials, request.state.http_trace).process(document_id, data, key)
+
+    @router.post("/documents/{document_id}/publish")
+    def publish(
+        request: Request,
+        auth: Credential,
+        document_id: UUID,
+        data: VersionCommand,
+        key: IdempotencyKey,
+    ) -> DocumentVersion:
+        """发布已通过索引核验的版本。
+
+        未完成索引、核验失败或权限不足时拒绝发布。
+        """
+        return factory(auth.credentials, request.state.http_trace).publish(document_id, data, key)
+
+    @router.post("/documents/{document_id}/revoke")
+    def revoke(
+        request: Request,
+        auth: Credential,
+        document_id: UUID,
+        data: VersionCommand,
+        key: IdempotencyKey,
+    ) -> DocumentVersion:
+        """撤销指定版本的可见性。
+
+        后续原件访问须依据权威状态重新判断。
+        """
+        return factory(auth.credentials, request.state.http_trace).revoke(document_id, data, key)
+
+    @router.delete("/documents/{document_id}")
+    def delete(
+        request: Request,
+        auth: Credential,
+        document_id: UUID,
+        data: VersionCommand,
+        key: IdempotencyKey,
+    ) -> DocumentVersion:
+        """提交带版本约束的文档删除命令。
+
+        客户端没有直接清理存储路径的权限。
+        """
+        return factory(auth.credentials, request.state.http_trace).delete(document_id, data, key)
+
+    @router.get("/documents/{document_id}/versions/{version_id}")
+    def describe(
+        request: Request, auth: Credential, document_id: UUID, version_id: UUID
+    ) -> DocumentVersion:
+        """查看指定版本的元数据和处理状态。
+
+        请求必须同时绑定文档及版本。
+        """
+        return factory(auth.credentials, request.state.http_trace).describe(document_id, version_id)
+
+    @router.get(
+        "/documents/{document_id}/versions/{version_id}/content",
+        response_class=Response,
+        responses={
+            200: {
+                "content": {
+                    "application/octet-stream": {"schema": {"type": "string", "format": "binary"}}
+                }
+            }
+        },
+    )
+    def download(
+        request: Request, auth: Credential, document_id: UUID, version_id: UUID
+    ) -> Response:
+        """经实时授权代理下载指定版本原件。
+
+        服务端直接返回已核验的字节，不签发可重复使用的存储地址。
+        """
+        data = factory(auth.credentials, request.state.http_trace).read(document_id, version_id)
+        # 固定附件名和媒体类型，避免不可信文件名进入响应头。
+        # 要求客户端禁止 MIME 嗅探，阻止以同源页面方式打开文档。
+        return Response(
+            content=data,
+            media_type="application/octet-stream",
+            headers={
+                "Content-Disposition": 'attachment; filename="document.bin"',
+                "X-Content-Type-Options": "nosniff",
+                "Content-Security-Policy": "sandbox",
+            },
+        )
+
+    return router
