@@ -1,5 +1,16 @@
 # Python 开发交接（2026-12-29）
 
+## S06 知识目录及隔离上传已通过工程验收
+
+- STEP-073、STEP-074 已工程通过。实现 1d477cc，最终复测 ce98192，归档 76e4f90。见[WP-037 报告](../evidence/20261229-s06-ce98192/report.md)、[测试及缺陷复测](../evidence/20261229-s06-ce98192/results.json)、[OpenAPI](../evidence/20261229-s06-ce98192/openapi.json)、[实际表结构](../evidence/20261229-s06-ce98192/schema.json)。
+- 6 个唯一验收用例通过。数据库 0011。本机 1584 项离线、286 项集成测试通过，零失败、零跳过。新增 147 项。行覆盖 94.08%，分支 86.62%。DEF-014 至 DEF-020 已复测关闭。M05、迁移、鉴权、任务中心、开发切片均在全量复验中。全项目 368 个验收用例中 90 个通过，5 个阻塞，273 个未执行。
+- 用户要求暂缓 Docker，本次未启动容器。STEP-048、G-S03-E 和 TC-024-E2E-1 保持 BLOCKED，STEP-049 依赖未满足。S06 仅 WP-037 通过，下一项可独立实施 STEP-075，开发保留出处的 PDF、DOCX、XLSX、CSV、TXT、MD 多格式解析。真实金样本评审仍需 IN03。IN01、IN02 仍缺，未调用线上模型或接触真实资料。
+- 资料 API 需可信 agent_access、catalog_factory、M01 显式授权和受控私有目录。上传仅隔离登记，不自动批准扫描或发布。process 执行扫描分级，发布还需核验索引与批准。企业扫描、实际索引、审批、常驻调度及存储保留策略仍需单独装配和验证，本次用虚构端口回执。单文件暂限 8 MiB。
+- 复测沿用下方命令，仅在新建独占回环测试库和专用 Redis 运行。测试库名须含 test，INDUSTRIAL_DATABASE_URL 和 INDUSTRIAL_TEST_PG_URL 指向同一库。迁移到 0011 后可加跑 `python -m pytest -o "addopts=-ra --strict-markers" -q tests/integration/test_wp037_catalog.py`。历史阶段的用例数量和数据库版本仅供复盘。
+
+## S03 历史交接
+
+
 ## S03 运行纵向实现完成，容器验收阻塞
 
 - 当前代码 2f1e869，证据提交 81415e2。详见 [WP-024 与 M09 补充证据](../evidence/20261229-s03-2f1e869/report.md)、[逐项记录](../evidence/20261229-s03-2f1e869/results.json)和 [WP-022/023 专项报告](../evidence/20261229-s03-c8ec168/report.md)。本机 1723 项通过、失败和跳过均为 0。行覆盖 93.89%，分支 85.93%。已复验注册、任务、恢复、会话、事件、人工待办。数据库版本 0010。

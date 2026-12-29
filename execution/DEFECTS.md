@@ -15,3 +15,10 @@
 |DEF-011|低|STEP-040/TC-020-INTEGRATION-1|测试准备时缺少 task_event.run_id，另有追踪断言读取不存在的 fx.trace|夹具使用错误字段|6e3139e tests/integration/test_wp020_schema.py、test_wp020_tasks.py|补齐运行标识并按 PgAccess.trace_id 断言|evidence/20261229-s03-6e3139e/results.json|已关闭|
 |DEF-012|高|STEP-046/TC-023-SECURITY-2|旧人工事件对象撤权后仍返回 200|漏检历史待办关联对象读取权限|2941477 task_engine/events.py|重放逐条检查关联对象权限、角色和版本|evidence/20261229-s03-c8ec168/results.json|已关闭|
 |DEF-013|中|STEP-018/TC-009-INTEGRATION-1|0010 有会话后拒绝整库降级，首轮 PG 一项失败|旧用例复用业务命名空间并清理公共表|c8ec168 tests/integration/test_pg_persistence.py|独立新建 schema，显式校验降级后表已移除，保留正式保护|evidence/20261229-s03-c8ec168/results.json|已关闭|
+|DEF-014|高|STEP-074/M11-EDGE|最新版本限定的管理权可删除整份资料|只验证最新原版|1d477cc service.py|持锁逐版核对 ADMIN 权限|[test_latest_only_admin_cannot_delete_whole_document](../evidence/20261229-s06-ce98192/results.json)|已关闭|
+|DEF-015|高|STEP-074/TC-037-SECURITY-1|可在扫描后覆盖登记的摘要及大小|引用表缺少不可改约束|1d477cc 0011_knowledge_catalog.py|禁止改写原件引用、命令和共享历史|[test_immutable_blob_hash](../evidence/20261229-s06-ce98192/results.json)|已关闭|
+|DEF-016|高|STEP-074/M11-FUNC|将已授权的项目号当作智能体绑定|只核对通用 ACL|1d477cc spaces.py 和 agent_registry/service.py|同主体同事务查 M05 类型、状态和当前版本|[test_agent_binding_refuses_non_agent_resource](../evidence/20261229-s06-ce98192/results.json)|已关闭|
+|DEF-017|高|STEP-074/M11-EDGE|重放可以对已丢失或撤权的原件返回成功|回执只复查写权|1d477cc service.py|重放重新验证状态、权限、保留和实际字节|[test_replay_missing_blob_and_revoked_version](../evidence/20261229-s06-ce98192/results.json)|已关闭|
+|DEF-018|高|STEP-074/TC-037-SECURITY-1|索引复核期间发生策略撤销仍可返回字节|行锁不能阻止插入更高策略修订|1d477cc service.py|耗时操作返回后再次复核 M01 和保留期|[test_policy_revision_changes_while_checking_generation](../evidence/20261229-s06-ce98192/results.json)|已关闭|
+|DEF-019|低|STEP-074/TC-037-NEG|首轮离线回归多出一条 401 日志|原断言依赖前序日志级别|ce98192 test_wp037_http.py|显式捕获并逐条核对两次拒绝日志|[test_unverified_context_and_revocation_cannot_reach_catalog](../evidence/20261229-s06-ce98192/results.json)|已关闭|
+|DEF-020|中|STEP-074/TC-018-INTEGRATION-1、TC-021-RECOVERY-1|首轮全量集成 1 项失败、4 项准备错误|临时隔离库名未含 test|ce98192 本机执行环境|改用全新 wp037_regression_test，不改安全检查|[reg-pg 失败与 final-pg 286 项通过](../evidence/20261229-s06-ce98192/results.json)|已关闭|
