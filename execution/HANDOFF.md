@@ -1,21 +1,18 @@
 # Python 开发交接（2026-12-29）
 
-## S03 运行、事件和待办完成专项验证
+## S03 运行纵向实现完成，容器验收阻塞
 
-- 代码 c8ec168，证据提交 570fdb7。[WP-022 和 023 报告](../evidence/20261229-s03-c8ec168/report.md)和[逐项记录](../evidence/20261229-s03-c8ec168/results.json)包含完整复测，1663 项全部通过，DEF-012、013 关闭。包含 0010 会话、运行详情和审批字段。迁移回退验证隔离到专用 schema。
-- STEP-001 至 STEP-046 工程通过。76 项 Case 通过，3 项阻塞，289 项未运行。下一项 STEP-047（WP-024）已满足前置，验证纵向调用，需重测注册、任务、运行和 SSE。容器实测待恢复本机 WSL 主机计算服务。应用连接真人身份、模型、预算与审批均需实际凭证。
-- IN01 缺失阻塞 TC-013-E2E-3，IN02 缺失阻塞 TC-016-MODEL-1 及 TC-017-MODEL-1。尚无客户数据、外发、试点或生产授权。远程 CI 与在线漏洞查询未执行。
-
-## 前一轮 S02 记录
-
-- 本轮复验基线为 `97d412a`，验证代码为 `a4fd64b`，证据提交为 `4ce1095`。详见[逐例报告](../evidence/20261229-s02-a4fd64b/report.md)和[实际命令、测试节点、失败记录与摘要](../evidence/20261229-s02-a4fd64b/results.json)。
-- [执行台账](LEDGER.json) 中 STEP-001 至 STEP-036 均为 ENGINEERING_PASS，G-S00-E、G-S01-E、G-S02-E 通过。S01 工程必需 15/15，S02 工程必需 28/28。368 项 Case 中 56 项 PASS、3 项 BLOCKED、309 项 NOT_RUN。尚无正式技术准入、试点或生产批准。
-- 本轮重开调度、工程检查、测试环境、身份及联合发布相关用例。DEF-005 至 DEF-009 已复测关闭，历史 DEF-001、003、004 仍关闭。DEF-002 为冻结清单重复引用，保留原登记。见[缺陷与复测](DEFECTS.md)。
-- S02 含身份与委派、外发控制、预算结算、LLM、Embedding 与重排网关、配置和联合发布。M04 在运行版本固定后仍复核依赖与实时权限，审计随事务提交。模型真实调用未获授权。开发知识库仅在本机按开关启用，使用虚构原文抽取，未覆盖 S06/S07 正式知识加工与问答。
+- 当前代码 2f1e869，证据提交 81415e2。详见 [WP-024 与 M09 补充证据](../evidence/20261229-s03-2f1e869/report.md)、[逐项记录](../evidence/20261229-s03-2f1e869/results.json)和 [WP-022/023 专项报告](../evidence/20261229-s03-c8ec168/report.md)。本机 1723 项通过、失败和跳过均为 0。行覆盖 93.89%，分支 85.93%。已复验注册、任务、恢复、会话、事件、人工待办。数据库版本 0010。
+- [当前台账](LEDGER.json) 显示 STEP-001 至 046 工程通过，STEP-047 已实现，STEP-048 和 G-S03-E 阻塞，S03 工程必需 28/29。368 个验收用例中 84 项 PASS、5 项 BLOCKED、279 项 NOT_RUN。上次交接统计少计了 M09-FUNC、M09-EDGE 和 X-SSE-REVOKE，本次按唯一 Case ID 修正并补充分轨证据。
+- 异步提交新增 POST /api/v1/agents/{agent_id}/runs，必须指定精确发布、用途、输入引用与摘要和截止时间。凭据解析、对象存储、动作准入、预算和模型网关通过服务端组合根装配。缺失依赖时拒绝运行。默认入口不使用测试身份、虚构模型或自动批准。生产常驻工作进程、真实身份与计费服务尚未联调。
+- 当前最早待补为 STEP-048。Docker Desktop 在本机启动超时，Docker API 返回 500，WSL 报 HCS_E_SERVICE_NOT_AVAILABLE。未改系统配置，Docker Desktop 已恢复原停止状态。先在有可用容器引擎的隔离测试环境执行 docker version 和 docker info，再按 TC-024-E2E-1 验证容器内双智能体、慢请求、取消、幂等和进程重启。已有进程中断和本机 ASGI 证据不能代替该轨。STEP-049 依赖 STEP-048，尚不能开始。
+- 按执行图，其他可独立推进的步骤为 STEP-073 知识空间及隔离上传、STEP-097 技能、STEP-099 工具注册。kb_slice 仅为本机开发切片。正式工作流、协同、知识索引、RAG/记忆、工业业务审核、评测、试点和生产不在本次通过范围。
+- IN01 未提供阻塞 TC-013-E2E-3，IN02 未提供阻塞 TC-016-MODEL-1、TC-017-MODEL-1、TC-024-MODEL-2。真实客户资料、试点、外发、生产与收费模型均未经批准。远程 CI、在线漏洞库查询未运行。旧 CAS、授权、预算、对账和联合发布专项分支覆盖仍低于建议值。见[缺陷与复测](DEFECTS.md)。
+- [S01 与 S02 复验](../evidence/20261229-s02-a4fd64b/report.md)、[智能体注册](../evidence/20261229-s03-36442f3/report.md)、[任务中心](../evidence/20261229-s03-6e3139e/report.md)和[故障恢复](../evidence/20261229-s03-28c00f5/report.md)保留历史命令与结果。
 
 ## 复测命令
 
-验证机使用 Windows、Python 3.14.5、PostgreSQL 16.14、Redis 5.0.14.1。以下命令在项目根目录的锁定虚拟环境运行。仅在独占可清空的本地测试库和专用 Redis 执行集成测试，先确认 `INDUSTRIAL_DATABASE_URL` 与 `INDUSTRIAL_TEST_PG_URL` 指向同一隔离测试库，`INDUSTRIAL_TEST_REDIS_URL` 使用专用实例的 0 号库。完整集成测试会回退迁移、清空 Redis 并断开测试连接。
+验证机使用 Windows、Python 3.14.5、PostgreSQL 16.14、Redis 5.0.14.1。以下命令在项目根目录的锁定虚拟环境运行。仅在独占可清空的本地测试库和专用 Redis 执行集成测试，先确认 `INDUSTRIAL_DATABASE_URL` 与 `INDUSTRIAL_TEST_PG_URL` 指向同一隔离测试库，`INDUSTRIAL_TEST_REDIS_URL` 使用专用实例的 0 号库。迁移回退在新建的独立 schema 内验证。完整集成测试仍会清空 Redis、终止自建测试进程并断开测试连接。
 
 ```powershell
 .\.venv\Scripts\python.exe -X utf8 tools/validate_starter.py --self-test
@@ -25,7 +22,7 @@
 .\.venv\Scripts\python.exe -m pytest -o "addopts=-ra --strict-markers" tests/integration --ignore=tests/integration/kb_slice -q
 ```
 
-在 `a4fd64b` 复验时，前一组 1033 项、后一组 146 项通过，失败与跳过均为 0。覆盖率、构建、静态门禁和 0006 往返迁移的实际命令与退出码见上方归档。ORM 模块继续使用 Python 3.14 原生注解，冻结规格和执行图不随代码格式化。
+在 `2f1e869` 复验时，前一组 1462 项、后一组 261 项通过，失败与跳过均为 0。额外执行 python -m pytest -m e2e tests/integration/test_wp024_agent_runs.py 可单独复测本机任务中心六项。覆盖、构建、静态门禁和迁移证据见上述归档。ORM 模块继续使用 Python 3.14 原生注解，冻结规格和执行图不随代码格式化。
 
 ## README 文档更新（基于 f2b6a8d）
 - 补充系统架构、技术栈、Agent、Skill、RAG 和本地探针示例。仅更新 README 的冻结摘要并固定 LF。未修改规格、执行图和验收结论。
