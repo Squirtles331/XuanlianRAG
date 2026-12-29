@@ -29,10 +29,9 @@ def check_junit(path: Path) -> None:
     count = sum(int(suite.attrib["tests"]) for suite in root.iter("testsuite"))
     if not cases or count != len(cases):
         raise ValueError("JUnit 用例为空或计数不一致")
-    for status in ("skipped", "failure", "error"):
-        if any(True for _ in root.iter(status)) or any(
-            int(suite.get(status if status == "skipped" else status + "s", "0"))
-            for suite in root.iter("testsuite")
+    for status, counter in (("skipped", "skipped"), ("failure", "failures"), ("error", "errors")):
+        if root.find(f".//{status}") is not None or any(
+            int(suite.get(counter, "0")) for suite in root.iter("testsuite")
         ):
             raise ValueError(f"JUnit 存在 {status}，请检查测试报告")
     print(f"JUnit 实际通过 {count} 项，无跳过")
@@ -56,7 +55,11 @@ def _show(label: str, rows: list[dict], kind: str, target: int) -> None:
     if not total:
         raise ValueError(f"{label} 未收集到覆盖率分母")
     rate = 100 * covered / total
-    print(f"{label} {covered}/{total} ({rate:.2f}%)，未命中 {missing}，建议 ≥{target}%")
+    gap = max(0, target - rate)
+    print(
+        f"{label} {covered}/{total} ({rate:.2f}%)，未命中 {missing}，"
+        f"建议 ≥{target}%，差 {gap:.2f} 个百分点"
+    )
 
 
 def check_coverage(path: Path) -> None:
@@ -71,13 +74,24 @@ def check_coverage(path: Path) -> None:
     expected = {item.relative_to(ROOT).as_posix() for item in SOURCE.rglob("*.py")}
     if files.keys() != expected or len(files) != len(report["files"]):
         raise ValueError("覆盖率报告源文件清单与实际项目不一致")
+    # 合并两台机器的覆盖记录时应按代码位置去重，不能直接相加两份百分比。
+    # 总行数和分支数须与逐文件的汇总一致，按组计算时同样核验每一项的分母。
+    for field in ("num_statements", "num_branches", "covered_lines", "covered_branches"):
+        if sum(row[field] for row in files.values()) != report["totals"][field]:
+            raise ValueError(f"覆盖率明细和汇总不一致 {field}")
     print("以下覆盖率建议值尚未获企业批准，仅报告差距")
     _show("整体行", list(files.values()), "lines", 85)
     _show("整体分支", list(files.values()), "branches", 75)
     for label, scope in CORE.items():
         rows = [row for name, row in files.items() if name.startswith("src/industrial_ai/" + scope)]
         _show(label + "分支", rows, "branches", 90)
-    print("正式成果发布 M25 尚无独立覆盖率，不能以联合发布 M04 的数据替代")
+    artifact = [
+        row for name, row in files.items() if name.startswith("src/industrial_ai/engines/artifact/")
+    ]
+    if artifact:
+        _show("正式成果发布分支", artifact, "branches", 90)
+    else:
+        print("正式成果发布 M25 尚无独立覆盖率，不能以联合发布 M04 的数据替代")
 
 
 def main() -> int:
