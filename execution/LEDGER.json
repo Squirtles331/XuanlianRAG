@@ -326,9 +326,11 @@
         "evidence/step-035-wp-018-remediation-r2.md",
         "evidence/step-035-wp-018-remediation-r3.md",
         "evidence/20261229-s02-a4fd64b/report.md",
-        "evidence/20261229-s02-a4fd64b/results.json"
+        "evidence/20261229-s02-a4fd64b/results.json",
+        "evidence/20261229-s03-36442f3/report.md",
+        "evidence/20261229-s03-36442f3/results.json"
       ],
-      "commit": "a4fd64b8eb3d5437a719d179fbb2aefa385db62d",
+      "commit": "36442f3bd0ca0429ae1df3a30634aba662f5d9f2",
       "notes": "2026-12-29 复核。WP-018 在 0006 联合发布与配置基础上补齐正则边界、M01 实时权限和依赖检查、审批有效期、撤权及同事务审计。STEP-026、018、032、034 工程通过。命令、环境和退出码见 results.json。",
       "defect_refs": [
         "DEF-008",
@@ -343,9 +345,11 @@
         "evidence/step-036-wp-018-verification-r2.md",
         "evidence/step-036-wp-018-verification-r3.md",
         "evidence/20261229-s02-a4fd64b/report.md",
-        "evidence/20261229-s02-a4fd64b/results.json"
+        "evidence/20261229-s02-a4fd64b/results.json",
+        "evidence/20261229-s03-36442f3/report.md",
+        "evidence/20261229-s03-36442f3/results.json"
       ],
-      "commit": "a4fd64b8eb3d5437a719d179fbb2aefa385db62d",
+      "commit": "36442f3bd0ca0429ae1df3a30634aba662f5d9f2",
       "notes": "2026-12-29 复核。WP-018 六项必需 Case 全部通过。保留早期整改记录，复验覆盖 73 项可空量词、13 项治理 PG 检查和 0006→0005→0006。审批仅为虚构夹具。命令、环境和退出码见 results.json。",
       "defect_refs": [
         "DEF-008",
@@ -353,22 +357,34 @@
       ]
     },
     "STEP-037": {
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261229-s03-36442f3/report.md",
+        "evidence/20261229-s03-36442f3/results.json"
+      ],
+      "commit": "36442f3bd0ca0429ae1df3a30634aba662f5d9f2",
+      "notes": "M05 采用项目授权、不可变修订和 M04 联合发布。0007 升降级与原有 0006 继承、授权、并发和注销已复测，1275 项通过。 各轨实际命令、环境和退出码见 results.json。",
+      "defect_refs": [
+        "DEF-010"
+      ]
+    },
+    "STEP-038": {
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261229-s03-36442f3/report.md",
+        "evidence/20261229-s03-36442f3/results.json"
+      ],
+      "commit": "36442f3bd0ca0429ae1df3a30634aba662f5d9f2",
+      "notes": "M05 采用项目授权、不可变修订和 M04 联合发布。0007 升降级与原有 0006 继承、授权、并发和注销已复测，1275 项通过。 各轨实际命令、环境和退出码见 results.json。",
+      "defect_refs": [
+        "DEF-010"
+      ]
+    },
+    "STEP-039": {
       "state": "IN_PROGRESS",
       "evidence": [],
       "commit": null,
-      "notes": "M05 智能体注册开发中。工程前置 STEP-036 已通过。实施及 0007 迁移证据待归档，STEP-038 尚未验收。"
-    },
-    "STEP-038": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
-    },
-    "STEP-039": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "notes": "WP-020 前置 018、020、026、030、036 满足。任务持久化及状态转换开发中。"
     },
     "STEP-040": {
       "state": "NOT_STARTED",
@@ -1557,9 +1573,11 @@
       "state": "PASS",
       "evidence": [
         "evidence/20261229-s02-a4fd64b/report.md",
-        "evidence/20261229-s02-a4fd64b/results.json"
+        "evidence/20261229-s02-a4fd64b/results.json",
+        "evidence/20261229-s03-36442f3/report.md",
+        "evidence/20261229-s03-36442f3/results.json"
       ],
-      "commit": "a4fd64b8eb3d5437a719d179fbb2aefa385db62d",
+      "commit": "36442f3bd0ca0429ae1df3a30634aba662f5d9f2",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-008"
@@ -1569,9 +1587,11 @@
       "state": "PASS",
       "evidence": [
         "evidence/20261229-s02-a4fd64b/report.md",
-        "evidence/20261229-s02-a4fd64b/results.json"
+        "evidence/20261229-s02-a4fd64b/results.json",
+        "evidence/20261229-s03-36442f3/report.md",
+        "evidence/20261229-s03-36442f3/results.json"
       ],
-      "commit": "a4fd64b8eb3d5437a719d179fbb2aefa385db62d",
+      "commit": "36442f3bd0ca0429ae1df3a30634aba662f5d9f2",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-008"
@@ -1581,9 +1601,11 @@
       "state": "PASS",
       "evidence": [
         "evidence/20261229-s02-a4fd64b/report.md",
-        "evidence/20261229-s02-a4fd64b/results.json"
+        "evidence/20261229-s02-a4fd64b/results.json",
+        "evidence/20261229-s03-36442f3/report.md",
+        "evidence/20261229-s03-36442f3/results.json"
       ],
-      "commit": "a4fd64b8eb3d5437a719d179fbb2aefa385db62d",
+      "commit": "36442f3bd0ca0429ae1df3a30634aba662f5d9f2",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-008",
@@ -1594,34 +1616,51 @@
       "state": "PASS",
       "evidence": [
         "evidence/20261229-s02-a4fd64b/report.md",
-        "evidence/20261229-s02-a4fd64b/results.json"
+        "evidence/20261229-s02-a4fd64b/results.json",
+        "evidence/20261229-s03-36442f3/report.md",
+        "evidence/20261229-s03-36442f3/results.json"
       ],
-      "commit": "a4fd64b8eb3d5437a719d179fbb2aefa385db62d",
+      "commit": "36442f3bd0ca0429ae1df3a30634aba662f5d9f2",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-008"
       ]
     },
     "TC-019-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261229-s03-36442f3/report.md",
+        "evidence/20261229-s03-36442f3/results.json"
+      ],
+      "commit": "36442f3bd0ca0429ae1df3a30634aba662f5d9f2",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-010"
+      ]
     },
     "TC-019-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261229-s03-36442f3/report.md",
+        "evidence/20261229-s03-36442f3/results.json"
+      ],
+      "commit": "36442f3bd0ca0429ae1df3a30634aba662f5d9f2",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-010"
+      ]
     },
     "TC-019-INTEGRATION-1": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261229-s03-36442f3/report.md",
+        "evidence/20261229-s03-36442f3/results.json"
+      ],
+      "commit": "36442f3bd0ca0429ae1df3a30634aba662f5d9f2",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-010"
+      ]
     },
     "TC-020-POS": {
       "state": "NOT_RUN",
@@ -3123,9 +3162,11 @@
       "state": "PASS",
       "evidence": [
         "evidence/20261229-s02-a4fd64b/report.md",
-        "evidence/20261229-s02-a4fd64b/results.json"
+        "evidence/20261229-s02-a4fd64b/results.json",
+        "evidence/20261229-s03-36442f3/report.md",
+        "evidence/20261229-s03-36442f3/results.json"
       ],
-      "commit": "a4fd64b8eb3d5437a719d179fbb2aefa385db62d",
+      "commit": "36442f3bd0ca0429ae1df3a30634aba662f5d9f2",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-008"
@@ -3135,27 +3176,39 @@
       "state": "PASS",
       "evidence": [
         "evidence/20261229-s02-a4fd64b/report.md",
-        "evidence/20261229-s02-a4fd64b/results.json"
+        "evidence/20261229-s02-a4fd64b/results.json",
+        "evidence/20261229-s03-36442f3/report.md",
+        "evidence/20261229-s03-36442f3/results.json"
       ],
-      "commit": "a4fd64b8eb3d5437a719d179fbb2aefa385db62d",
+      "commit": "36442f3bd0ca0429ae1df3a30634aba662f5d9f2",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-008"
       ]
     },
     "M05-FUNC": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261229-s03-36442f3/report.md",
+        "evidence/20261229-s03-36442f3/results.json"
+      ],
+      "commit": "36442f3bd0ca0429ae1df3a30634aba662f5d9f2",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-010"
+      ]
     },
     "M05-EDGE": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261229-s03-36442f3/report.md",
+        "evidence/20261229-s03-36442f3/results.json"
+      ],
+      "commit": "36442f3bd0ca0429ae1df3a30634aba662f5d9f2",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-010"
+      ]
     },
     "M06-FUNC": {
       "state": "NOT_RUN",
