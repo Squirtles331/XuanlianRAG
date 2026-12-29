@@ -239,6 +239,7 @@ class StepAttempt(Base, TenantMixin, TimestampMixin):
     attempt_no: Mapped[int] = mapped_column(Integer, nullable=False)
     lease_owner: Mapped[str | None] = mapped_column(String(128), nullable=True)
     lease_expires: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     fence: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False)
 
@@ -335,6 +336,7 @@ class ExecutionReceipt(Base, TenantMixin):
     response_ref: Mapped[str | None] = mapped_column(Text, nullable=True)
     external_idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
     effect_status: Mapped[str] = mapped_column(String(32), nullable=False)
+    committed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (Index("uq_effect_key", "tenant_id", "effect_key", unique=True),)
 

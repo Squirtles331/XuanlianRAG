@@ -280,6 +280,7 @@ class TaskService:
         *,
         step: UUID | None = None,
         state: StepStatus | None = None,
+        attempt: UUID | None = None,
     ) -> None:
         """根运行锁串行化事件序号，事件与本次状态处于同一个提交边界。
 
@@ -294,7 +295,7 @@ class TaskService:
             "parent_run_id": run["parent_run_id"],
             "agent_release_id": run["release_id"],
             "step_id": step,
-            "attempt_id": None,
+            "attempt_id": attempt,
             "status": state or run["status"],
             "row_version": run["row_version"],
             "error_code": run["error_code"],
@@ -328,7 +329,12 @@ class TaskService:
         """
         current = RunStatus(run["status"])
         check_run(current, target)
-        if run["row_version"] != version or (target == RunStatus.FAILED) != (error is not None):
+        if target == RunStatus.WAITING_RECONCILIATION:
+            error = ErrorCode.EFFECT_UNKNOWN
+        requires_error = target in {RunStatus.FAILED, RunStatus.WAITING_RECONCILIATION}
+        if target == RunStatus.CANCELLED and error == ErrorCode.DEADLINE_EXCEEDED:
+            requires_error = True
+        if run["row_version"] != version or requires_error != (error is not None):
             raise _conflict()
         if target in {RunStatus.QUEUED, RunStatus.RUNNING} and run["deadline"] <= datetime.now(UTC):
             raise DomainError(ErrorCode.DEADLINE_EXCEEDED, "任务已超时")
@@ -662,6 +668,23 @@ class TaskService:
                     if current != RunStatus.PAUSED:
                         raise _conflict()
                     target = RunStatus.QUEUED
+                elif (
+                    current == RunStatus.RUNNING
+                    and conn.execute(
+                        text(
+                            "SELECT 1 FROM execution_receipt e JOIN step_run s ON e.step_id=s.id "
+                            "AND s.tenant_id=e.tenant_id WHERE s.run_id=:run "
+                            "AND s.tenant_id=:tenant "
+                            "AND e.effect_status IN ('intent','unknown') LIMIT 1"
+                        ),
+                        {**self._scope, "run": run_id},
+                    ).first()
+                ):
+                    # 一旦进入 CANCEL_REQUESTED 就没有通往对账的合法边。先在运行锁内
+                    # 止住在途尝试，保留真实未知结果，不能把取消当作外部操作已撤回。
+                    from industrial_ai.runtime.task_engine.worker import WorkerRuntime
+
+                    return WorkerRuntime(self).hold_unknown(conn, run)
                 elif current == RunStatus.QUEUED and self._idle(conn, run):
                     # 仅尚未领取的排队任务允许直接取消，已发出的动作不能假定已撤回。
                     check_step(StepStatus.READY, StepStatus.CANCELLED)
