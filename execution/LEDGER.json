@@ -134,9 +134,11 @@
       "evidence": [
         "evidence/step-013-s01-foundation.md",
         "evidence/20261229-s03-6e3139e/report.md",
-        "evidence/20261229-s03-6e3139e/results.json"
+        "evidence/20261229-s03-6e3139e/results.json",
+        "evidence/20261229-s03-28c00f5/report.md",
+        "evidence/20261229-s03-28c00f5/results.json"
       ],
-      "commit": "6e3139eac8b6378faa475c6ff2b7ba983804da7f",
+      "commit": "28c00f53436bb7507e0638af4a1c8963c9b0ddd5",
       "notes": "WP-009 实施完成：11 张权威表 ORM/UoW CAS/Alembic 0001+0002"
     },
     "STEP-018": {
@@ -144,9 +146,11 @@
       "evidence": [
         "evidence/step-013-s01-foundation.md",
         "evidence/20261229-s03-6e3139e/report.md",
-        "evidence/20261229-s03-6e3139e/results.json"
+        "evidence/20261229-s03-6e3139e/results.json",
+        "evidence/20261229-s03-28c00f5/report.md",
+        "evidence/20261229-s03-28c00f5/results.json"
       ],
-      "commit": "6e3139eac8b6378faa475c6ff2b7ba983804da7f",
+      "commit": "28c00f53436bb7507e0638af4a1c8963c9b0ddd5",
       "notes": "WP-009 验证通过：真实 PG 16.4 迁移演练+并发 CAS+租户隔离（INTEGRATION PASS）"
     },
     "STEP-019": {
@@ -156,9 +160,11 @@
         "evidence/20261229-s02-a4fd64b/report.md",
         "evidence/20261229-s02-a4fd64b/results.json",
         "evidence/20261229-s03-6e3139e/report.md",
-        "evidence/20261229-s03-6e3139e/results.json"
+        "evidence/20261229-s03-6e3139e/results.json",
+        "evidence/20261229-s03-28c00f5/report.md",
+        "evidence/20261229-s03-28c00f5/results.json"
       ],
-      "commit": "6e3139eac8b6378faa475c6ff2b7ba983804da7f",
+      "commit": "28c00f53436bb7507e0638af4a1c8963c9b0ddd5",
       "notes": "2026-12-29 复核。75c42a1 修复调度入口的 Redis 装配、按目标投递、摘要与租约回收。命令、环境和退出码见 results.json。重开并复测原 f93a7c6 记录。原记录为「WP-010 实施完成：Outbox/Inbox/lease-fence/Redis 传输」",
       "defect_refs": [
         "DEF-005"
@@ -171,9 +177,11 @@
         "evidence/20261229-s02-a4fd64b/report.md",
         "evidence/20261229-s02-a4fd64b/results.json",
         "evidence/20261229-s03-6e3139e/report.md",
-        "evidence/20261229-s03-6e3139e/results.json"
+        "evidence/20261229-s03-6e3139e/results.json",
+        "evidence/20261229-s03-28c00f5/report.md",
+        "evidence/20261229-s03-28c00f5/results.json"
       ],
-      "commit": "6e3139eac8b6378faa475c6ff2b7ba983804da7f",
+      "commit": "28c00f53436bb7507e0638af4a1c8963c9b0ddd5",
       "notes": "2026-12-29 复核。9 个离线和 3 个集成反例先失败。复测含真实 Redis、过期接管、重复乱序、投影回滚及迟到回执。命令、环境和退出码见 results.json。重开并复测原 f93a7c6 记录。原记录为「WP-010 验证通过：真实 Redis 投递/去重/退避/Celery 消息（INTEGRATION PASS）」",
       "defect_refs": [
         "DEF-005"
@@ -400,9 +408,11 @@
       "state": "ENGINEERING_PASS",
       "evidence": [
         "evidence/20261229-s03-6e3139e/report.md",
-        "evidence/20261229-s03-6e3139e/results.json"
+        "evidence/20261229-s03-6e3139e/results.json",
+        "evidence/20261229-s03-28c00f5/report.md",
+        "evidence/20261229-s03-28c00f5/results.json"
       ],
-      "commit": "6e3139eac8b6378faa475c6ff2b7ba983804da7f",
+      "commit": "28c00f53436bb7507e0638af4a1c8963c9b0ddd5",
       "notes": "M09 任务状态机、受权查询、控制与同事务投递。0008 迁移、故障回滚、并发、权限和前置已复测，共 1387 项。 各轨实际命令、环境和退出码见 results.json。",
       "defect_refs": [
         "DEF-011"
@@ -412,25 +422,35 @@
       "state": "ENGINEERING_PASS",
       "evidence": [
         "evidence/20261229-s03-6e3139e/report.md",
-        "evidence/20261229-s03-6e3139e/results.json"
+        "evidence/20261229-s03-6e3139e/results.json",
+        "evidence/20261229-s03-28c00f5/report.md",
+        "evidence/20261229-s03-28c00f5/results.json"
       ],
-      "commit": "6e3139eac8b6378faa475c6ff2b7ba983804da7f",
+      "commit": "28c00f53436bb7507e0638af4a1c8963c9b0ddd5",
       "notes": "M09 任务状态机、受权查询、控制与同事务投递。0008 迁移、故障回滚、并发、权限和前置已复测，共 1387 项。 各轨实际命令、环境和退出码见 results.json。",
       "defect_refs": [
         "DEF-011"
       ]
     },
     "STEP-041": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261229-s03-28c00f5/report.md",
+        "evidence/20261229-s03-28c00f5/results.json"
+      ],
+      "commit": "28c00f53436bb7507e0638af4a1c8963c9b0ddd5",
+      "notes": "真实 PG 和 Redis 执行恢复、取消、续约和迟到提交。杀停专用子进程、断开专用数据库连接、确认未知动作不重试。0009 升降级及 1469 项全量复验通过。 各轨实际命令、环境和退出码见 results.json。",
+      "defect_refs": []
     },
     "STEP-042": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261229-s03-28c00f5/report.md",
+        "evidence/20261229-s03-28c00f5/results.json"
+      ],
+      "commit": "28c00f53436bb7507e0638af4a1c8963c9b0ddd5",
+      "notes": "真实 PG 和 Redis 执行恢复、取消、续约和迟到提交。杀停专用子进程、断开专用数据库连接、确认未知动作不重试。0009 升降级及 1469 项全量复验通过。 各轨实际命令、环境和退出码见 results.json。",
+      "defect_refs": []
     },
     "STEP-043": {
       "state": "NOT_STARTED",
@@ -1280,9 +1300,11 @@
       "evidence": [
         "evidence/step-013-s01-foundation.md",
         "evidence/20261229-s03-6e3139e/report.md",
-        "evidence/20261229-s03-6e3139e/results.json"
+        "evidence/20261229-s03-6e3139e/results.json",
+        "evidence/20261229-s03-28c00f5/report.md",
+        "evidence/20261229-s03-28c00f5/results.json"
       ],
-      "commit": "6e3139eac8b6378faa475c6ff2b7ba983804da7f",
+      "commit": "28c00f53436bb7507e0638af4a1c8963c9b0ddd5",
       "manifest_digest": null,
       "defect_refs": []
     },
@@ -1291,9 +1313,11 @@
       "evidence": [
         "evidence/step-013-s01-foundation.md",
         "evidence/20261229-s03-6e3139e/report.md",
-        "evidence/20261229-s03-6e3139e/results.json"
+        "evidence/20261229-s03-6e3139e/results.json",
+        "evidence/20261229-s03-28c00f5/report.md",
+        "evidence/20261229-s03-28c00f5/results.json"
       ],
-      "commit": "6e3139eac8b6378faa475c6ff2b7ba983804da7f",
+      "commit": "28c00f53436bb7507e0638af4a1c8963c9b0ddd5",
       "manifest_digest": null,
       "defect_refs": []
     },
@@ -1302,9 +1326,11 @@
       "evidence": [
         "evidence/step-013-s01-foundation.md",
         "evidence/20261229-s03-6e3139e/report.md",
-        "evidence/20261229-s03-6e3139e/results.json"
+        "evidence/20261229-s03-6e3139e/results.json",
+        "evidence/20261229-s03-28c00f5/report.md",
+        "evidence/20261229-s03-28c00f5/results.json"
       ],
-      "commit": "6e3139eac8b6378faa475c6ff2b7ba983804da7f",
+      "commit": "28c00f53436bb7507e0638af4a1c8963c9b0ddd5",
       "manifest_digest": null,
       "defect_refs": []
     },
@@ -1315,9 +1341,11 @@
         "evidence/20261229-s02-a4fd64b/report.md",
         "evidence/20261229-s02-a4fd64b/results.json",
         "evidence/20261229-s03-6e3139e/report.md",
-        "evidence/20261229-s03-6e3139e/results.json"
+        "evidence/20261229-s03-6e3139e/results.json",
+        "evidence/20261229-s03-28c00f5/report.md",
+        "evidence/20261229-s03-28c00f5/results.json"
       ],
-      "commit": "6e3139eac8b6378faa475c6ff2b7ba983804da7f",
+      "commit": "28c00f53436bb7507e0638af4a1c8963c9b0ddd5",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-005"
@@ -1330,9 +1358,11 @@
         "evidence/20261229-s02-a4fd64b/report.md",
         "evidence/20261229-s02-a4fd64b/results.json",
         "evidence/20261229-s03-6e3139e/report.md",
-        "evidence/20261229-s03-6e3139e/results.json"
+        "evidence/20261229-s03-6e3139e/results.json",
+        "evidence/20261229-s03-28c00f5/report.md",
+        "evidence/20261229-s03-28c00f5/results.json"
       ],
-      "commit": "6e3139eac8b6378faa475c6ff2b7ba983804da7f",
+      "commit": "28c00f53436bb7507e0638af4a1c8963c9b0ddd5",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-005"
@@ -1345,9 +1375,11 @@
         "evidence/20261229-s02-a4fd64b/report.md",
         "evidence/20261229-s02-a4fd64b/results.json",
         "evidence/20261229-s03-6e3139e/report.md",
-        "evidence/20261229-s03-6e3139e/results.json"
+        "evidence/20261229-s03-6e3139e/results.json",
+        "evidence/20261229-s03-28c00f5/report.md",
+        "evidence/20261229-s03-28c00f5/results.json"
       ],
-      "commit": "6e3139eac8b6378faa475c6ff2b7ba983804da7f",
+      "commit": "28c00f53436bb7507e0638af4a1c8963c9b0ddd5",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-005"
@@ -1720,9 +1752,11 @@
       "state": "PASS",
       "evidence": [
         "evidence/20261229-s03-6e3139e/report.md",
-        "evidence/20261229-s03-6e3139e/results.json"
+        "evidence/20261229-s03-6e3139e/results.json",
+        "evidence/20261229-s03-28c00f5/report.md",
+        "evidence/20261229-s03-28c00f5/results.json"
       ],
-      "commit": "6e3139eac8b6378faa475c6ff2b7ba983804da7f",
+      "commit": "28c00f53436bb7507e0638af4a1c8963c9b0ddd5",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-011"
@@ -1732,9 +1766,11 @@
       "state": "PASS",
       "evidence": [
         "evidence/20261229-s03-6e3139e/report.md",
-        "evidence/20261229-s03-6e3139e/results.json"
+        "evidence/20261229-s03-6e3139e/results.json",
+        "evidence/20261229-s03-28c00f5/report.md",
+        "evidence/20261229-s03-28c00f5/results.json"
       ],
-      "commit": "6e3139eac8b6378faa475c6ff2b7ba983804da7f",
+      "commit": "28c00f53436bb7507e0638af4a1c8963c9b0ddd5",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-011"
@@ -1744,32 +1780,43 @@
       "state": "PASS",
       "evidence": [
         "evidence/20261229-s03-6e3139e/report.md",
-        "evidence/20261229-s03-6e3139e/results.json"
+        "evidence/20261229-s03-6e3139e/results.json",
+        "evidence/20261229-s03-28c00f5/report.md",
+        "evidence/20261229-s03-28c00f5/results.json"
       ],
-      "commit": "6e3139eac8b6378faa475c6ff2b7ba983804da7f",
+      "commit": "28c00f53436bb7507e0638af4a1c8963c9b0ddd5",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-011"
       ]
     },
     "TC-021-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261229-s03-28c00f5/report.md",
+        "evidence/20261229-s03-28c00f5/results.json"
+      ],
+      "commit": "28c00f53436bb7507e0638af4a1c8963c9b0ddd5",
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-021-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261229-s03-28c00f5/report.md",
+        "evidence/20261229-s03-28c00f5/results.json"
+      ],
+      "commit": "28c00f53436bb7507e0638af4a1c8963c9b0ddd5",
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-021-RECOVERY-1": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261229-s03-28c00f5/report.md",
+        "evidence/20261229-s03-28c00f5/results.json"
+      ],
+      "commit": "28c00f53436bb7507e0638af4a1c8963c9b0ddd5",
       "manifest_digest": null,
       "defect_refs": []
     },
@@ -3883,16 +3930,22 @@
       "defect_refs": []
     },
     "X-FENCE-LATE": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261229-s03-28c00f5/report.md",
+        "evidence/20261229-s03-28c00f5/results.json"
+      ],
+      "commit": "28c00f53436bb7507e0638af4a1c8963c9b0ddd5",
       "manifest_digest": null,
       "defect_refs": []
     },
     "X-EFFECT-UNKNOWN": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261229-s03-28c00f5/report.md",
+        "evidence/20261229-s03-28c00f5/results.json"
+      ],
+      "commit": "28c00f53436bb7507e0638af4a1c8963c9b0ddd5",
       "manifest_digest": null,
       "defect_refs": []
     },
