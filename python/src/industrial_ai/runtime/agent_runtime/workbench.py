@@ -200,19 +200,27 @@ class Workbench:
 
         输入引用、知识绑定、会话、模型配额及截止时间仍由 M06/M09 复核。
         """
+        self.require_scene("summary", data)
+        return self.submit_question(session, data, key)
+
+    def require_scene(
+        self, scene: Literal["summary", "analysis", "diagnosis", "planning"], data: CreateTask
+    ) -> None:
+        """要求固定用途和发布唯一指向所请求的业务场景。
+
+        仍须由 M06 及 M09 在创建任务时复核输入和真实权限。
+        """
         chosen = [
             x
             for x in self.entries
-            if x.scene == "summary"
-            and x.agent_id == data.agent_id
+            if x.agent_id == data.agent_id
             and x.release_id == data.release_id
             and x.purpose == data.purpose
         ]
-        if len(chosen) != 1:
-            raise DomainError(ErrorCode.ACL_DENIED, "提要入口不可用")
-        with self.transaction("workbench.summary", self.project, Action.EXECUTE) as conn:
+        if len(chosen) != 1 or chosen[0].scene != scene:
+            raise DomainError(ErrorCode.ACL_DENIED, "业务入口不可用")
+        with self.transaction("workbench.entry", self.project, Action.EXECUTE) as conn:
             self._check(conn, chosen[0])
-        return self.submit_question(session, data, key)
 
     def feedback(self, data: Feedback, key: str) -> FeedbackId:
         """按主体和命令键幂等记录反馈。
