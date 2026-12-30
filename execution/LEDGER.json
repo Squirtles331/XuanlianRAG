@@ -893,10 +893,15 @@
       "notes": ""
     },
     "STEP-083": {
-      "state": "NOT_STARTED",
+      "state": "IMPLEMENTED",
       "evidence": [],
-      "commit": null,
-      "notes": ""
+      "commit": "6671d33580e844f4283a12af194666b62cc2d142",
+      "notes": "按用户指示仅实施代码。python/ 下的 knowledge/indexing、knowledge/catalog、bootstrap/indexing.py、infrastructure/outbox.py 与迁移 0016、0017 实现对账续扫、幂等修复、墓碑及受控对象清理。STEP-082 未验收，未进入 STEP-084。未运行测试、门禁、迁移、Docker 或实际清理。源码审阅问题待复测，环境与恢复次序见 HANDOFF.md。",
+      "defect_refs": [
+        "DEF-045",
+        "DEF-046",
+        "DEF-047"
+      ]
     },
     "STEP-084": {
       "state": "NOT_STARTED",

@@ -1,5 +1,13 @@
 # Python 开发交接（2026-12-30）
 
+## STEP-083 索引修复与删除已实施，尚未验收
+
+- 本地 `python` 分支基线 `6e16483`，代码 `6671d33`。Windows PowerShell 下使用独立 Git 工作树，`python/.venv/Scripts/ruff.exe format --config python/pyproject.toml` 限本次 16 个 Python 文件，随后对修改的三个文件再次排版。格式化、Git 暂存和代码提交均退出 0。按用户要求未执行测试、门禁、迁移、Docker、外部模型、远端投影或实际删除，无新增通过证据。
+- [调用说明](../python/README.md#索引修复与删除)和[维护服务](../python/src/industrial_ai/knowledge/indexing/maintenance.py)包含按代际续扫、独立分页、差异清单、延迟复核孤儿、回源修复、条件删除及写后复查。持久化每页游标、首轮与复查报告、逐点批准和完成回执。既有发件箱增加可选的最早投递时间，默认即时领取方式不变。检查点、授权策略、真实批准和周期调度由受信运行时提供。维护使用会话级串行锁，需要保持会话的 PostgreSQL 连接及充足的独立事务连接。
+- [0016](../python/migrations/versions/0016_projection_tombstone.py) 会锁定目录和原版，补录历史撤销和删除墓碑。上线前评估锁等待、历史数量和原件保留条件。[0017](../python/migrations/versions/0017_index_repair.py) 保存对账游标与逐点明细，两次扫描均占用存储。已有记录时不允许直接降级。历史墓碑没有伪造的事件，恢复时以最新墓碑和新的清扫请求号复核。原件仅在整份删除、保留到期、引用和保全核查及真实处置批准均满足后可清理。本机存储保留空标记，备份另行核查。
+- [DEF-045 至 DEF-047](DEFECTS.md) 来自源码审阅，均待复测。WP-042 的九个唯一工程用例全部为 `NOT_RUN`。已重开的 WP-037、B03-E2E 及待验的 WP-040、WP-041 还需覆盖墓碑、消息重投和代际互斥。发件箱既往证据未覆盖新增的延迟领取路径。STEP-082 前置未通过，STEP-083 只登记 `IMPLEMENTED`，未启动 STEP-084，G-S06-E 未通过。
+- 恢复验证后先按下节从 STEP-073 目录重审及 STEP-074 复验开始，按依赖恢复至 STEP-082。补查从 `python/` 执行 `uv run --locked pytest tests/unit/test_outbox.py tests/unit/test_wp010_recovery.py tests/wp037 tests/contract/test_wp037_http.py`，专用库环境要求见[开发验证](../python/README.md#开发验证)。前置通过后再审查 STEP-083，STEP-084 需覆盖三页以上错位、跨页中断、并发换版、等待期撤权、事件冲突、写后丢回执、延迟落点、处置意图恢复及原件缺失。真实 Qdrant 容器联调和 IN02 模型轨仍按原阻塞处理。
+
 ## STEP-081 向量索引与对账已实施，尚未验收
 
 - 在本地 `python` 分支的 `e55961f` 基线上提交代码 `ce21c9a`，共 17 个文件。共享目录仍由并行工作使用，未切换分支。Windows PowerShell 下在独立工作树执行 Git 暂存和提交，改动的 Python 文件使用 `python/.venv/Scripts/ruff.exe format --config python/pyproject.toml` 排版，退出码均为 0。按本轮要求未运行测试、门禁、数据库迁移、容器或外部模型，没有新的验收证据。
