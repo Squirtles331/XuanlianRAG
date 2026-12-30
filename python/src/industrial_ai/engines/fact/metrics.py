@@ -46,6 +46,7 @@ class Formula(Data):
     precision: int = Field(strict=True, ge=0, le=18)
     percentage: bool = Field(default=False, strict=True)
     allow_estimates: bool = Field(default=False, strict=True)
+    denominator_rule: Literal["positive", "nonzero", "none"] | None = None
 
     @model_validator(mode="after")
     def dimensions(self) -> Self:
@@ -57,6 +58,11 @@ class Formula(Data):
             raise ValueError("指标输入重复")
         if self.operation in ("difference", "ratio") and len(self.inputs) != 2:
             raise ValueError("操作数数量不符")
+        # 既有比率未显式指定时仍要求非零，禁止通过 none 关闭分母检查。
+        if (self.operation == "ratio" and self.denominator_rule == "none") or (
+            self.operation != "ratio" and self.denominator_rule in ("positive", "nonzero")
+        ):
+            raise ValueError("公式分母规则与操作不一致")
         if self.operation in ("difference", "sum") and any(
             x.unit != self.unit for x in self.inputs
         ):
@@ -75,6 +81,16 @@ class FactSnapshot(Data):
     snapshot_id: UUID
     digest: Digest
     facts: tuple[FactRevision, ...] = Field(min_length=1, max_length=256)
+
+    @model_validator(mode="after")
+    def distinct(self) -> Self:
+        """固定和读取快照都不得重复计入同一事实。
+
+        重算摘要无法证明操作数对应不同的事实身份。
+        """
+        if len({item.fact_id for item in self.facts}) != len(self.facts):
+            raise ValueError("快照事实编号重复")
+        return self
 
 
 class Metric(Data):
@@ -96,6 +112,7 @@ class Metric(Data):
             "basis",
             "unit",
             "zero_denominator",
+            "nonpositive_denominator",
             "range",
             "ambiguous",
         ]
@@ -177,6 +194,8 @@ def calculate(snapshot: FactSnapshot, formula: Formula) -> Metric:
                     case "ratio":
                         if operand.is_zero():
                             return missing("zero_denominator")
+                        if formula.denominator_rule == "positive" and operand < 0:
+                            return missing("nonpositive_denominator")
                         value /= operand
             if formula.percentage:
                 value *= 100

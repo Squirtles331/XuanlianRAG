@@ -7,6 +7,8 @@ from datetime import UTC, datetime
 from decimal import localcontext
 from uuid import uuid4
 
+import pytest
+from pydantic import ValidationError
 from tests.unit.test_wp055_facts import sample
 
 from industrial_ai.engines.fact.contracts import FactRevision
@@ -19,7 +21,18 @@ from industrial_ai.engines.fact.metrics import (
 )
 
 
-def _metric(values, operation, *, missing=False, unknown=False, wrong=False):
+def _metric(
+    values,
+    operation,
+    *,
+    missing=False,
+    unknown=False,
+    wrong=False,
+    rule=None,
+    duplicate=False,
+    estimate=False,
+    changed_period=False,
+):
     """为相同主体、期间构造独立属性。
 
     保留快照摘要并按需要模拟单位错配或未知值。
@@ -29,7 +42,11 @@ def _metric(values, operation, *, missing=False, unknown=False, wrong=False):
     inputs = []
     for i, value in enumerate(values):
         key = base.key.model_copy(update={"attribute_key": f"factor{i}"})
+        if i == 1 and changed_period:
+            key = key.model_copy(update={"period_start": key.period_end})
         item = base.model_copy(update={"key": key, "value": value})
+        if i == 0 and estimate:
+            item = item.model_copy(update={"nature": "estimate"})
         if i == 0 and unknown:
             item = item.model_copy(update={"nature": "unknown", "value": None})
         inputs.append(
@@ -53,6 +70,8 @@ def _metric(values, operation, *, missing=False, unknown=False, wrong=False):
                 decision_id=uuid4(),
             )
         )
+    if duplicate:
+        facts[1] = facts[1].model_copy(update={"fact_id": facts[0].fact_id})
     snapshot = FactSnapshot(
         snapshot_id=uuid4(), digest=snapshot_digest(tuple(facts)), facts=tuple(facts)
     )
@@ -64,6 +83,7 @@ def _metric(values, operation, *, missing=False, unknown=False, wrong=False):
         unit="%",
         precision=4,
         percentage=True,
+        **({"denominator_rule": rule} if rule is not None else {}),
     )
     return calculate(snapshot, formula)
 
@@ -90,3 +110,36 @@ def test_unknown_and_zero_denominator_are_not_zero():
     assert _metric(("1", "2"), "ratio", unknown=True).unavailable == "unknown"
     assert _metric(("1", "2"), "ratio", wrong=True).unavailable == "unit"
     assert _metric(("1", "2"), "ratio", missing=True).unavailable == "missing"
+
+
+def test_approved_denominator_policy() -> None:
+    """分母为负的处理须来自受审公式，而非调用方自行猜测。
+
+    正数与非零规则分开，无分母操作不能声明分母限制。
+    """
+    blocked = _metric(("1", "-2"), "ratio", rule="positive")
+    assert blocked.value is None and blocked.unavailable == "nonpositive_denominator"
+    assert _metric(("1", "-2"), "ratio", rule="nonzero").value == "-50.0000"
+    assert _metric(("1", "0"), "ratio", rule="positive").unavailable == "zero_denominator"
+    with pytest.raises(ValidationError):
+        _metric(("1", "2"), "ratio", rule="none")
+    with pytest.raises(ValidationError):
+        _metric(("1", "2"), "product", rule="positive")
+
+
+def test_snapshot_cannot_alias_one_fact_as_two_operands() -> None:
+    """重算摘要不能让同一事实编号代表两个操作数。
+
+    快照读回也要执行固定快照时的唯一性约束。
+    """
+    with pytest.raises(ValidationError):
+        _metric(("1", "2"), "ratio", duplicate=True)
+
+
+def test_estimate_and_inconsistent_period() -> None:
+    """未授权的估算及不同统计期间不能产生指标值。
+
+    缺口原因应分别可诊断。
+    """
+    assert _metric(("1", "2"), "ratio", estimate=True).unavailable == "estimate"
+    assert _metric(("1", "2"), "ratio", changed_period=True).unavailable == "basis"
