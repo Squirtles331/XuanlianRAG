@@ -3,7 +3,6 @@
 仅使用合成引用测试，不接触事实原文。
 """
 
-from types import SimpleNamespace
 from unittest.mock import Mock
 from uuid import UUID, uuid4
 
@@ -11,6 +10,7 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy import Connection
 from tests.unit.test_wp031_plans import fixture
+from tests.unit.test_wp032_delegate import assignment_row
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.runtime.collaboration.aggregate import Finding, Outcome, aggregate
@@ -151,7 +151,7 @@ def test_blackboard_write_rechecks_expiry_and_existing_grant(changed):
         if "clock_timestamp" in query:
             return clock
         if "FROM assignment" in query:
-            return [SimpleNamespace(body=binding.model_dump(mode="json"))]
+            return [assignment_row(binding)]
         result = Mock()
         result.one_or_none.return_value = None
         result.one.return_value = (1, 1)

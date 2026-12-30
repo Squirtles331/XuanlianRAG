@@ -9,7 +9,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import create_engine, text
 
-from industrial_ai.contracts.errors import DomainError
+from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.runtime.collaboration.board import Blackboard, BlackboardEntry
 from industrial_ai.runtime.collaboration.delegation import Delegator
 from industrial_ai.runtime.collaboration.plans import compile_plan
@@ -64,6 +64,52 @@ def test_issued_once_and_rechecked(collab):
     live[0] = auth.scope.model_copy(update={"objects": frozenset()})
     with pytest.raises(DomainError), db.begin() as c:
         service.assign(c, auth, rev, item.item_id)
+
+
+@pytest.mark.parametrize("field", ["child_run", "budget_ref", "budget"])
+def test_replay_refuses_inconsistent_assignment_without_new_charge(collab, field):
+    """在隔离事务破坏委派快照，拒绝错配重放且不重复扣费。
+
+    异常回滚后应能读到原始登记，确保可恢复并保留原有子账。
+    """
+    db, auth, rev, plans, _ = collab
+    charges = []
+    service = Delegator(
+        plans,
+        lambda *_: auth.scope,
+        lambda *_: charges.append(uuid4()) or charges[-1],
+        lambda *_: uuid4(),
+    )
+    key = rev.plan.items[0].item_id
+    with db.begin() as conn:
+        original = service.assign(conn, auth, rev, key)
+    if field == "budget":
+        broken = original.model_copy(
+            update={"item": original.item.model_copy(update={"budget": 0})}
+        )
+    else:
+        broken = original.model_copy(update={field: uuid4()})
+    with pytest.raises(DomainError) as error, db.begin() as conn:
+        changed = conn.execute(
+            text("""
+            UPDATE assignment SET body=CAST(:body AS jsonb)
+            WHERE tenant_id=:tenant AND project_id=:project AND plan_id=:plan AND item_id=:item
+            RETURNING item_id
+        """),
+            dict(
+                body=broken.model_dump_json(),
+                tenant=auth.scope.tenant_id,
+                project=auth.scope.project_id,
+                plan=rev.plan.plan_id,
+                item=key,
+            ),
+        )
+        assert changed.scalar_one() == key
+        service.assign(conn, auth, rev, key)
+    assert error.value.code == ErrorCode.VERSION_CONFLICT
+    with db.begin() as conn:
+        assert service.assign(conn, auth, rev, key) == original
+    assert charges == [original.budget_ref]
 
 
 def test_conflict_preserved_and_read_isolated(collab):
