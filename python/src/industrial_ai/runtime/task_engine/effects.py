@@ -151,7 +151,11 @@ def mark_unknown(conn: Connection, tenant: UUID, step: UUID) -> None:
 
 
 def _confirmed_intent(
-    tenant: UUID, root: UUID, step: UUID, receipt: Mapping[str, object], key: str | None
+    tenant: UUID,
+    root: UUID,
+    step: UUID,
+    receipt: RowMapping | Mapping[str, object],
+    key: str | None,
 ) -> Effect:
     """用已登记的原始范围和参数复算动作键。
 

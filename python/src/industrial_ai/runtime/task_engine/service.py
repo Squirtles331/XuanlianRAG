@@ -295,7 +295,9 @@ class TaskService:
         if old is not None:
             if old["request_hash"] != fingerprint:
                 raise _conflict()
-            if old["response"].get("run_id") != str(old["run_id"]):
+            if not isinstance(old["response"], dict) or old["response"].get("run_id") != str(
+                old["run_id"]
+            ):
                 raise DomainError(ErrorCode.RECOVERY_REQUIRED, "命令回执与运行不一致")
             if replay is not None:
                 replay(old["run_id"])
