@@ -3,6 +3,12 @@ import { useAdmin } from '@/stores/admin'
 import { pages, visiblePages } from './pages'
 
 function pageComponent(key: string) {
+  if (['plans','tenants'].includes(key)) return () => import('@/views/Tenancy.vue')
+  if (['mail','sms'].includes(key)) return () => import('@/views/Channels.vue')
+  if (key === 'smsLogs') return () => import('@/views/SmsLogs.vue')
+  if (key === 'analytics') return () => import('@/views/Analytics.vue')
+  if (key === 'clients') return () => import('@/views/Clients.vue')
+  if (key === 'accountPolicy') return () => import('@/views/AccountPolicy.vue')
   if (key === 'home') return () => import('@/views/Dashboard.vue')
   if (['settings','security'].includes(key)) return () => import('@/views/Configuration.vue')
   if (['online','logs'].includes(key)) return () => import('@/views/Monitor.vue')

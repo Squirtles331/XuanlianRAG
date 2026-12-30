@@ -111,13 +111,42 @@ class TenantIsolationTest {
         assertThat(store.read()).isEqualTo(original);
         put(EAST, "storage", null, SystemState.DEFAULT_STORAGE);
         var disk = JSON.readTree(store.read());
-        assertThat(disk.path("schema").asInt()).isEqualTo(5);
+        assertThat(disk.path("schema").asInt()).isEqualTo(SystemState.SCHEMA);
         for (var child : disk.at("/tenancy/spaces")) {
-            assertThat(child.path("schema").asInt()).isEqualTo(5);
+            assertThat(child.path("schema").asInt()).isEqualTo(SystemState.SCHEMA);
             assertThat(child.path("accounts").path("entries").isEmpty()).isTrue();
         }
         reopen();
         assertThat(service.read(WEST).account().configured()).isFalse();
+    }
+
+    @Test
+    void versionFiveKeepsPasswordsWithoutSilentlyEnablingAccountLogin() throws IOException {
+        String password = UUID.randomUUID() + "A9";
+        put(EAST, "password", null, new AccountGuard.Password("", password));
+        var previous = (ObjectNode) JSON.readTree(store.read());
+        for (String path : List.of("", "/tenancy/spaces/east", "/tenancy/spaces/west")) {
+            var space = (ObjectNode) previous.at(path);
+            space.put("schema", 5);
+            ((ObjectNode) space.path("accounts")).remove("usernames");
+        }
+        var forged = previous.deepCopy();
+        ((ObjectNode) forged.at("/tenancy/spaces/east/accounts")).putObject("usernames")
+                .put(EAST.toString(), "admin");
+        assertThatThrownBy(() -> SystemChanges.upgrade(forged, PLATFORM.toString())).isInstanceOf(SystemFailure.class);
+        store.write(JSON.writeValueAsBytes(previous));
+        reopen();
+        assertThat(service.read(EAST).account().configured()).isTrue();
+        assertThat(service.read(EAST).account().username()).isEmpty();
+        assertThat(service.read(WEST).account().configured()).isFalse();
+        assertThat(JSON.readTree(store.read()).equals(previous)).isTrue();
+        var update = JSON.createObjectNode().put("username", "admin").put("current", password)
+                .put("replacement", UUID.randomUUID() + "Z8");
+        put(EAST, "password", null, update);
+        reopen();
+        assertThat(service.read(EAST).account().username()).isEqualTo("admin");
+        assertThat(service.read(PLATFORM).account().username()).isEmpty();
+        assertThat(JSON.readTree(store.read()).at("/tenancy/spaces/west/accounts/usernames").isObject()).isTrue();
     }
 
     private void reopen() {

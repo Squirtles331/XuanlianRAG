@@ -1,27 +1,46 @@
 # 玄链知库管理后台验收记录
 
+## 当前入口与复验范围
+
+管理后台仅使用 `/admin/`，首次启动、登录步骤及依赖见[后台说明](README.md#启动)。[浏览器复验脚本](qa/browser.mjs)覆盖下方 27 个页面。平台和租户可使用相同的管理员用户名，租户账号登录时需额外填写租户编码。已设置密码后，本机凭据模式也需同时提供密码。
+
+- `auth` 专项验证桌面入口、图形验证码切换和失败后重新获取、首次设密、平台账号登录、会话轮换及退出。
+- `tenant` 通过新版表单新增套餐、开通虚构租户并续期，检查受限路由、会话策略，设置本租户的 `admin` 密码并用租户编码重新登录。
+- `channels` 验证短信和邮件配置模板下载、非法引用拒绝、导入编辑、离线预览、启停及删除。另验证短信日志脱敏导入、筛选、查看、CSV 导出和批量删除。
+- `storage` 检查两种 S3 地址预览、保存、导出与清除，确认下载文件不含凭据引用。
+- [接口文档复验](qa/docs.mjs) 验证旧地址返回 404、新版登录页可用、Swagger 可获取验证码且知识库操作仅供查看。
+- `images`、`files`、`dashboard` 分别复验个人和站点图片、分片上传与预览、分析页和客户端设置。每次使用新编号启动隔离的虚构实例。
+
 ## 对照原则
 
 采用 [ContiNew Admin UI v4.2.0](https://github.com/continew-org/continew-admin-ui/tree/v4.2.0) 的混合导航、分组菜单、多页签和明亮主题。登录参考左右分栏，工作台采用信息面板和快捷入口，用户管理采用部门树加数据表。保留玄链知库图形和本机开发凭据。对照的是布局与交互，未声明与外部演示站像素一致。
 
 ## 业务路径和接口
 
-登录页为 `/admin/#/login`。使用 `POST /api/v1/system/login` 登录、`DELETE /api/v1/system/logout` 退出。其余页面在切换和刷新时通过 `GET /api/v1/system` 读取当前可见快照。表中的相对接口均位于该前缀下。增改删分别使用集合 POST、单项 PUT 和单项 DELETE。查询、过滤和分页仅针对当前获准读取的数据。
+登录页为 `/admin/#/login`，通过无凭据的 `GET /api/v1/system/captcha` 读取图形校验配置，并提供同源 `/swagger-ui/index.html` 入口。使用 `POST /api/v1/system/login` 登录、`DELETE /api/v1/system/logout` 退出。其余页面在切换和刷新时通过 `GET /api/v1/system` 读取当前可见快照。表中的相对接口均位于该前缀下。增改删分别使用集合 POST、单项 PUT 和单项 DELETE。查询、过滤和分页仅针对当前获准读取的数据。
 
 | 页面 | Hash 路径 | 对照项目 | 数据来源与操作 |
 | --- | --- | --- | --- |
 | 工作台 | `#/home` | 欢迎区、指标卡、最近消息和快捷方式 | 读取快照中的消息、文件、用户、会话、日志统计 |
+| 分析页 | `#/analytics` | 请求趋势、任务和资源统计 | 读取当前空间快照 |
+| 租户管理 | `#/tenants` | 套餐分配、租户续期、启停 | tenants 增改删 |
+| 租户套餐 | `#/plans` | 模块选择、人数限制 | plans 增改删 |
 | 消息中心 | `#/inbox` | 消息分类、正文抽屉、已读状态 | PUT inbox、PUT / DELETE inbox/{id} |
-| 文件管理 | `#/files` | 文件夹、列表与网格、预览、回收站 | POST files、PUT / DELETE files/{id}、GET files/{id}/content |
-| 个人中心 | `#/profile` | 资料编辑、角色与部门信息 | PUT profile |
-| 用户管理 | `#/users` | 左部门树、右筛选表、详情与用户编辑、导入导出 | users 增改删、POST imports/users |
+| 文件管理 | `#/files` | 文件夹、列表与网格、预览、回收站 | POST files、PUT / DELETE files/{id}、GET files/{id}/content、分片 uploads |
+| 个人中心 | `#/profile` | 账号密码、头像、资料、角色与部门信息 | PUT profile、PUT password、PUT / DELETE avatar、POST refresh |
+| 用户管理 | `#/users` | 左部门树、右筛选表、详情与用户编辑、导入导出 | users 增改删、POST imports/users、PUT resets/{id} |
 | 角色管理 | `#/roles` | 授权菜单树、查看与编辑范围、批量授权 | roles 增改删、POST grants/{roleId} |
 | 部门管理 | `#/departments` | 层级折叠、移动、排序、启停、导入导出 | departments 增改删、POST imports/departments |
 | 菜单管理 | `#/menus` | 目录树、关联的页面目标、排序与启停 | menus 增改删 |
 | 字典管理 | `#/dictionaries` | 字典列表、字典项、颜色及生效预览 | dictionaries 增改删、GET dictionaries/{id}/options |
-| 系统配置 | `#/settings` | 基础参数和站点外观分栏、主题与标志 | PUT / DELETE settings、PUT branding |
+| 系统配置 | `#/settings` | 基础参数和站点外观分栏、主题与标志 | PUT / DELETE settings、PUT branding、PUT / DELETE brandImages/{logo或favicon} |
 | 通知公告 | `#/notices` | 收件人、草稿、定时、发布、撤回 | notices 增改删 |
-| 存储配置 | `#/storage` | 上传开关、文件大小、个人配额 | PUT storage |
+| 存储配置 | `#/storage` | 上传开关、文件大小、个人配额、S3 参数 | PUT storage、PUT / DELETE objectStore |
+| 短信配置 | `#/sms` | 签名、厂商、模板、默认项、离线预览 | sms 增改删及启停 |
+| 邮件配置 | `#/mail` | SMTP、TLS、发件人、默认项、离线预览 | mail 增改删及启停 |
+| 短信日志 | `#/smsLogs` | 脱敏导入、详情、筛选、CSV、删除 | POST smsLogs、DELETE smsLogs/{id} |
+| 密码与登录配置 | `#/accountPolicy` | 密码策略、失败锁定、图形校验 | PUT / DELETE accountPolicy |
+| 客户端配置 | `#/clients` | 客户端启停及会话时限 | PUT / DELETE clients/{id} |
 | 在线用户 | `#/online` | 用户别名、会话起止、强制下线 | 读取 monitor.sessions、DELETE online/{publicId} |
 | 系统日志 | `#/logs` | 登录与操作分栏、条件筛选、详情、CSV 导出 | 读取 monitor.logs，本地生成 CSV |
 | 登录安全 | `#/security` | 登录策略、并发限制、失败保护 | PUT / DELETE security |
@@ -30,7 +49,11 @@
 | 任务日志 | `#/taskLogs` | 执行摘要、筛选、待执行批次停止与重试 | 读取 tasks.logs、PUT tasks/{id} 的 stop、retry |
 | 代码生成 | `#/generator` | 同步表结构、字段绑定、预览、ZIP 下载 | generator 增改删、GET generator/{id}/preview 或 archive |
 
-工作台、个人中心面向已登记且有访问权的用户。消息、文件和相关快捷入口只在服务端快照提供对应模块时显示。普通成员可进入服务端授权的组织管理页面，编辑权限由服务端的可写清单决定。开发、监控、公告管理及存储配置仅向获授权的管理员开放。租户登录策略只包含空闲时限、会话总时长和并发会话数，登录失败保护由平台统一管理。身份失效时立即清理客户端数据，收回页面权限在下一次换页、刷新或请求时生效。
+工作台、个人中心面向已登记且有访问权的用户。消息、文件和相关快捷入口只在服务端快照提供对应模块时显示。普通成员可进入服务端授权的组织管理页面，编辑权限由服务端的可写清单决定。开发、监控、公告管理及存储配置仅向获授权的管理员开放。租户可调整密码策略和会话期限。平台负责图形验证码开关和全局凭据失败保护。身份失效时立即清理客户端数据，收回页面权限在下一次换页、刷新或请求时生效。
+
+## 历史记录说明
+
+以下结果对应各节列出的旧提交及当时的测试脚本。已移除的管理台及脚本仅作历史说明。当前版本复验请使用上方入口与专项命令。
 
 ## 2026-12-30 同步主分支后的租户兼容验证
 
@@ -81,8 +104,8 @@
 
 本次安装提示 ESLint 9.39.2 已停止支持。当前保留与前台相同的锁定版本。以上为本机工程验证，未运行生产部署或真实客户验收。
 
-## 验收方式
+## 当前验收方式
 
-使用[启动和验证说明](README.md)中的测试实例。完整运行输出一个新的私有目录，包含 `summary.json`、登录图和与 Hash 对应的 19 张页面截图。上述截图在虚构实例执行业务变更前采集。另存的 `columns.png` 展示添加虚构成员后的列设置，截图遮盖账号标识。Java 测试实例目录不纳入 Git，凭据、应用密钥、用户原始数据和完整服务日志不进入报告。
+使用[启动和验证说明](README.md)中的测试实例。完整运行输出一个新的私有目录，包含 `summary.json`、登录图和与 Hash 对应的 27 张页面截图。上述截图在虚构实例执行业务变更前采集。另存的 `columns.png` 展示添加虚构成员后的列设置，截图遮盖账号标识。Java 测试实例目录不纳入 Git，凭据、应用密钥、用户原始数据和完整服务日志不进入报告。
 
 浏览器检查覆盖菜单、页签、响应式页面、授权与撤权、文件读写、消息、调度、生成方案、策略、冲突和退出。矩阵列出页面已实现的能力，未逐一穷举每个字段、所有操作组合和浏览器。生产身份、外部服务、生产环境的租户隔离与正式部署仍需单独验收。

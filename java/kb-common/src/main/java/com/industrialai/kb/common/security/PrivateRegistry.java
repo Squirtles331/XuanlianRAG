@@ -47,6 +47,7 @@ final class PrivateRegistry implements AutoCloseable {
     private final ReentrantLock channel = new ReentrantLock(true);
     private Process worker;
     private boolean closed;
+    private boolean firstRead = true;
 
     PrivateRegistry(Path directory, Path file) {
         this.directory = requireLocalSyntax(directory);
@@ -101,6 +102,12 @@ final class PrivateRegistry implements AutoCloseable {
             try {
                 if (closed) {
                     throw new IOException("本地凭据检查已关闭");
+                }
+                // DevAccess 构造期间第一次读取要启动 Windows PowerShell 并编译句柄检查器。
+                // 只为这一次冷启动额外预留六秒。此后即使助手崩溃重建，认证仍受两秒总时限约束。
+                if (firstRead) {
+                    firstRead = false;
+                    deadline += TimeUnit.SECONDS.toNanos(6);
                 }
                 if (worker == null || !worker.isAlive()) {
                     worker = startWorker();

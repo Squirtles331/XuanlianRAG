@@ -1,19 +1,19 @@
 # Java 本机系统管理台
 
-本页介绍原有 `/system/`。新版 Vue 管理台使用同一组接口和权限，需先[构建 web/admin](../../web/admin/README.md)，再执行 Maven 打包。启动后可通过 `/admin/` 访问。
+[Vue 管理台](../../web/admin/README.md) 由 Java 在 `/admin/` 同源提供。旧页面及专用脚本已移除。管理接口继续使用 `/api/v1/system`，知识库接口保持独立。
 
 ## 启动与试用
 
-环境为 Windows、NTFS、JDK 17、PowerShell 7.2 及以上。在 `java/` 构建后启动 [Start-KbSystem.ps1](../scripts/Start-KbSystem.ps1)。
+环境为 Windows、NTFS、Node.js 22.12+、JDK 17、Maven 3.9、PowerShell 7.2 及以上。在 `java/` 构建后启动 [Start-KbSystem.ps1](../scripts/Start-KbSystem.ps1)。
 
 ```powershell
-mvn -B -ntp clean verify
+pwsh -NoProfile -File ./scripts/Build-KbSystem.ps1
 pwsh -NoProfile -File ./scripts/Start-KbSystem.ps1 -Port 8080 -Instance system
 ```
 
-1. 打开 [系统管理](http://127.0.0.1:8080/system/)。若调整端口，请使用终端显示的地址，保留末尾斜线。直接访问 Java 同源页面。无需启动 Python、Vite、数据库或 Docker。
-2. 在当前用户的本机受限目录打开脚本提示的登记文件。只取第一名用户的 `browser.token` 登录管理员，保留第二名用户的 `subject` 用于下一步。请勿复制整个文件或使用 `delegation.token` 登录。
-3. 在「部门管理」建立部门。在「角色管理」新增字典维护角色，勾选「字典管理」及右侧「允许编辑」。在「用户管理」以第二名用户的 `subject` 为用户标识，填写姓名，选择部门和刚建的角色。
+1. 打开 [系统管理](http://127.0.0.1:8080/admin/)。若调整端口，请使用终端显示的地址，保留末尾斜线。直接访问 Java 同源页面。无需启动 Python、Vite、数据库或 Docker。
+2. 首次选择「凭据登录」，在脚本提示的私有文件内取 `users[0].browser.token` 登录平台管理员。进入「个人中心」设置登录账号和密码，保存后会退出。重新选择「平台账号」登录。管理员默认建议用户名为 `admin`，没有初始密码。请勿使用 `delegation.token`。
+3. 在「部门管理」建立部门。在「角色管理」新增字典维护角色，勾选「字典管理」及右侧「允许编辑」。在「用户管理」以 `users[1].subject` 为用户标识，填写姓名，选择部门和刚建的角色。
 4. 新开标签页，用 `users[1].browser.token` 登录。这名用户有工作台、消息、个人文件和资料入口，以及角色获准的管理菜单。创建字典并添加选项，管理员刷新即可查看。停用上级部门或用户后，再次刷新会退出管理台。
 5. 在「系统配置」修改系统名称、版权文字、每页条数、标志和主题。保存后侧栏和列表使用新值，可恢复默认。配置只影响管理台，知识库个人检索设置保持原有流程。
 
@@ -23,9 +23,9 @@ Ctrl+C 停止服务。每次启动生成新凭据，有效期 8 小时。脚本�
 
 ## 试用两个租户
 
-1. 使用 `users[0].browser.token` 登录平台。先在「租户套餐」新增套餐，勾选组织与权限、字典、短信和邮件，人数上限填 2。
+1. 以管理员身份登录平台。先在「租户套餐」新增套餐，勾选组织与权限、字典、短信和邮件，人数上限填 2。
 2. 在「租户管理」新增租户，选择已启用的套餐和未来的到期时间。管理员标识填本次私有登记里的 `systemUsers[0].subject`。再用 `systemUsers[1].subject` 创建另一个租户。
-3. 分别在新标签页用对应记录的 `browser.token` 登录。可以创建编码相同、内容不同的字典，或分别设置默认短信配置。平台只管理租户资料、套餐和成员用量，不能打开租户的内部快照。
+3. 分别在新标签页用对应记录的 `browser.token` 首次登录并设置账号密码。之后选择「租户账号」，填写该租户的编码、账号和密码。可以创建编码相同、内容不同的字典，或分别设置默认短信配置。平台只管理租户资料、套餐和成员用量，不能打开租户的内部快照。
 4. 切回平台，试用续期、变更套餐和停用。重新读取时按最新套餐与角色授权取交集。撤销某项功能会保留数据，同时拒绝访问并停止对应的任务调度。停用套餐、停用租户或到期后，管理和应用接口都停止访问。恢复后需重新登录。
 
 租户和套餐各最多 32 条。每个套餐可选组织、字典、系统配置、公告、文件、应用、任务、代码生成、短信、邮件十项能力，人数 1 至 256，包含管理员和停用账号。每个主体只属于一个空间，禁用期间仍保留归属。管理员创建后不能替换。服务端根据已认证主体或应用访问标识确定空间，不接受自报租户头。平台与各租户独立校验写入版本，套餐或租户资料变更会使关联租户旧版本失效。
@@ -35,7 +35,7 @@ Ctrl+C 停止服务。每次启动生成新凭据，有效期 8 小时。脚本�
 ## 密码、角色和外观
 
 - 在「密码与登录配置」设置最短长度（10 至 64）、有效天数（1 至 365）、禁止重复次数（1 至 5，包含当前密码）、连续错误上限（3 至 10）和锁定时间（10 至 900 秒）。各空间分别管理密码策略。图形验证码开关由平台管理，五位数字、两分钟有效、一次尝试后作废。
-- 在「个人中心」设置或修改本机管理密码，仍需本轮有效登记凭据。修改成功会退出该账号全部会话。管理员在「用户管理」重置成员密码后，成员首次登录需同时输入临时密码和新密码。过期密码也须更换。密码使用独立随机盐和 PBKDF2-HMAC-SHA256（600,000 次）派生。管理员请妥善保管自己的密码，脚本重启只轮换登记凭据。
+- 在「个人中心」设置账号及本机管理密码。账号须在当前空间内唯一，使用 3 至 32 个小写字母、数字、点、下划线或短横线，以字母开头。`admin` 留给本空间管理员。登录依赖仍有效的本机 Web 主体登记。修改成功会退出该账号全部会话。管理员在「用户管理」重置成员密码后，成员首次登录需同时输入临时密码和新密码。过期密码也须更换。密码使用独立随机盐和 PBKDF2-HMAC-SHA256（600,000 次）派生。管理员请妥善保管自己的密码，脚本重启只轮换登记凭据。
 - 在「个人中心」刷新会话可同时轮换两个令牌。刷新后旧令牌立即失效，首次登录的总时长上限保持不变。管理员强制下线、客户端停用、租户停用及到期均不能通过刷新恢复。
 - 在「角色管理」授权页面后，可设置全部、本人、本部门、本部门及下级、自定义部门五种数据范围。自定义部门不自动包含下级。用户和部门页面分别计算有效角色的并集，隐藏无权查看的上级与关联编号。字典可单独授权新增、编辑和删除，站点参数及外观可分别授权编辑和恢复。每次请求重新核对授权。
 - 在「个人中心」裁剪头像，在「系统配置」裁剪站点标志和浏览器图标。选择不超过 4 MiB、宽高各不超过 4096 的 PNG。浏览器仅上传 96 × 96 或 48 × 48 的裁剪结果。服务端再次校验 PNG 格式与尺寸，限制为 40 KiB。删除后恢复内置样式。
@@ -122,16 +122,20 @@ Ctrl+C 停止服务。每次启动生成新凭据，有效期 8 小时。脚本�
 
 ## 管理接口
 
-[SystemController](src/main/java/com/industrialai/kb/system/SystemController.java) 在 `/api/v1/system` 下提供以下接口。除登录图形验证码与上述两个应用只读端点外，管理请求均携带 `Authorization: Bearer <本轮客户端凭据>`，使用 Java 自身的环回 Host 和同源 Origin，不接受查询串和自报身份头。请求正文使用 UTF-8 JSON，默认最多 65,536 字节，创建文件和批量导入上限 512 KiB。响应统一为 `code/message/data/traceId`，禁止缓存。入口和资源不属于冻结的[知识库接口](../openapi.yaml)。
+[SystemController](src/main/java/com/industrialai/kb/system/SystemController.java) 在 `/api/v1/system` 下提供以下接口。管理请求使用 Java 自身的环回 Host 和同源 Origin，不接受查询串和自报身份头。请求正文使用 UTF-8 JSON，默认最多 65,536 字节，创建文件和批量导入上限 512 KiB。响应统一为 `code/message/data/traceId`，禁止缓存。入口和资源不属于冻结的[知识库接口](../openapi.yaml)。
 
-**原管理接口调用方需要先登录。** 登录时用 Bearer 及下表要求的登录信息。后续请求（刷新会话除外）需同时携带相同的 Bearer 和最新响应头返回的 `X-System-Session`，服务端逐次复核登记、主体、会话与权限。页面已自动处理。请勿把凭据放入 URL 或日志。
+参考 ContiNew Admin 4.2.0 的[账号登录](https://github.com/continew-org/continew-admin/blob/v4.2.0/continew-system/src/main/java/top/continew/admin/auth/model/req/AccountLoginReq.java)和[验证码](https://github.com/continew-org/continew-admin/blob/v4.2.0/continew-server/src/main/java/top/continew/admin/controller/CaptchaController.java)，本项目保留本机路由和会话头。先调用 `GET /captcha`，启用时将返回的 `id` 作为 `captchaId`，连同图中数字 `captcha` 一起登录。
+
+- 账号模式提交 `tenantId`、`username`、`password` 三个字符串。平台的 `tenantId` 为空字符串，租户填写编码。无需在浏览器提交登记凭据。成功后，后续请求携带响应头中的 `X-System-Session`。刷新只发送 `X-System-Refresh`。
+- 凭据模式在登录和后续请求中额外携带同一 `Authorization: Bearer <本轮客户端凭据>`，不填用户名或租户编码。已设置密码时仍须填写密码。两种模式禁止混用。服务端逐次复核登记、主体、会话和空间权限。
+- 本机 [Swagger UI](http://127.0.0.1:8080/swagger-ui/index.html) 使用打包的 WebJar 静态资源，读取 [管理接口定义](http://127.0.0.1:8080/v3/api-docs)。可用页面的图形验证码按钮获取图片和编号。调试请求会实际读写当前实例，请用单独的虚构实例。调试后清除授权并关闭页面，避免分享请求或响应。另有[只读知识库文档](http://127.0.0.1:8080/swagger-ui/knowledge.html)。
 
 | 方法和相对路径 | 行为 |
 | --- | --- |
 | `GET /captcha` | 返回 `enabled`、`id` 和 Base64 图像 `png`。不携带任何令牌或应用凭据 |
-| `POST /login` | 未设置密码及验证码时提交 `{}`。按需提交字符串 `password`、`replacement`（临时或过期时的新密码）、`captchaId` 和 `captcha` |
-| `POST /refresh` | 正文 `{}`，携带原 Bearer 及 `X-System-Refresh`，不带会话头。返回最新快照和一对新令牌 |
-| `PUT /password`、`PUT /resets/{用户标识}` | 本人提交 `current` 与 `replacement`（首次设置的 current 为空串），管理员重置成员只提交 `replacement` |
+| `POST /login` | 凭据模式未设置密码及验证码时提交 `{}`。账号模式使用上述三个字段。按需提交字符串 `password`、`replacement`（临时或过期时的新密码）、`captchaId` 和 `captcha` |
+| `POST /refresh` | 正文 `{}`，携带 `X-System-Refresh`，凭据模式还需原 Bearer，不带会话头。返回最新快照和一对新令牌 |
+| `PUT /password`、`PUT /resets/{用户标识}` | 本人提交 `current` 与 `replacement`（首次设置的 current 为空串），管理员重置成员提交 `replacement`。增加 `username` 可设置登录名，省略则保留原绑定 |
 | `PUT` 或 `DELETE /accountPolicy` | 保存或重置密码与登录策略。租户提交的 `captcha` 必须为 false |
 | `PUT` 或 `DELETE /avatar`、`/brandImages/logo`、`/brandImages/favicon` | 提交 `{"content":"<PNG 的 Base64>"}` 或移除自定义图片 |
 | `DELETE /logout`、`DELETE /online/{publicId}` | 退出当前会话，或管理员指定其他会话下线。公开编号不能用于认证 |
@@ -194,7 +198,7 @@ Ctrl+C 停止服务。每次启动生成新凭据，有效期 8 小时。脚本�
 - 角色可追加 `"access":{"scope":"CUSTOM","departments":["plant"],"actions":["dictionaries.create"]}`。范围为 `ALL`、`SELF`、`DEPARTMENT`、`TREE`、`CUSTOM`，仅最后一项填写非空部门数组。操作可填 `dictionaries.create/edit/delete`、`settings.edit/reset`、`branding.edit/reset` 中的单个完整名称，仍需相应写菜单。新增时省略 access 沿用原来可写菜单的全部操作，修改时省略保留原限制。管理员在快照的 `roleAccess` 中读取显式规则。
 - 部门、菜单、角色、字典的 `id` 和字典项 `value` 使用 `[a-z][a-z0-9_-]{0,31}`。名称和标签 1 至 48 个码点，版权最多 100 个码点，排序 0 至 9999，默认分页可选 10、20、50。每集合上限 256 条，每个字典最多 100 项，树深度最多 12 层。
 - `parentId` 为空表示根节点。菜单 `target` 为空表示目录，页面的值限定为上表五个集合名或 `settings`。这六个基础页面可用于角色授权。管理员还可访问公告、存储、安全与监控、应用、调度和生成方案。普通用户的导航由已启用角色、菜单和所有父目录共同决定。分配给角色的菜单需先解除授权才能换绑页面。
-- 用户管理维护本地资料。登录需使用当前私有登记中的有效客户端凭据，创建用户不会签发身份。资料停用只限制本管理台。普通用户读取角色授权的管理数据，可在明确授予写权限时编辑字典或站点，站点展示参数随视图返回。用户、角色、菜单和部门的写入权限仅归当前空间的管理员。任何管理权限均不能授予知识库访问权。
+- 用户管理维护本地资料。登录主体须在当前私有登记中有效，创建用户不会签发身份。资料停用只限制本管理台。普通用户读取角色授权的管理数据，可在明确授予写权限时编辑字典或站点，站点展示参数随视图返回。用户、角色、菜单和部门的写入权限仅归当前空间的管理员。任何管理权限均不能授予知识库访问权。
 
 ## 存储与运行边界
 
@@ -202,8 +206,13 @@ Ctrl+C 停止服务。每次启动生成新凭据，有效期 8 小时。脚本�
 
 本地虚构实例使用 `java/.run/<实例名>/` 保存 `subjects.txt`、`management-subjects.txt`、`system-state.json` 和 `system-state.lock`。同一实例只允许一个写进程，平台与所有租户共用 4 MiB 快照上限。文件按原始字节限制，单个最多 320 KiB，个人最多 512 KiB，每个空间最多 1 MiB，回收站也占容量。调低上限不会删除旧文件。每次写入校验完整关系及版本后，以同目录临时文件原子替换快照。重启时重新校验管理员绑定和数据格式。运行中检测到外部修改会拒绝继续读写。请保留原主体及快照，不要手改文件。切换到新的 `-Instance` 可独立试用。此方式只用于本机虚构数据，未建立生产数据库或企业授权真源。
 
-旧版快照通过校验后在内存中升级，第一次成功保存才写入新版格式。会话、登录失败计数和最近 500 条管理请求记录只在进程内，重启清空。连续凭据失败会暂停整个实例的新登录，已有会话继续按有效期检查。日志只记别名、时间、方法、资源分类、结果、耗时、追踪号和 HTTP 摘要（状态码、是否 JSON、是否携带版本、缓存和类型嗅探策略），不记录请求正文、凭据或真实姓名。
+第 5 版快照中的已有密码保留，仅配合登记凭据使用。显式设置登录名后才能独立进行账号密码登录。旧版快照通过校验后在内存中升级，第一次成功保存才写入新版格式。会话、登录失败计数和最近 500 条管理请求记录只在进程内，重启清空。连续凭据失败会暂停整个实例的新登录，已有会话继续按有效期检查。日志只记别名、时间、方法、资源分类、结果、耗时、追踪号和 HTTP 摘要（状态码、是否 JSON、是否携带版本、缓存和类型嗅探策略），不记录请求正文、凭据或真实姓名。
 
 ## 浏览器复验
 
-可选的 [Test-KbSystem.cjs](../scripts/Test-KbSystem.cjs) 复用仓库现有 Playwright 和已安装的 Chromium。仅对单独的虚构测试实例执行。选用尚未占用的编号，例如在 `java/` 目录启动 `pwsh -NoProfile -File ./scripts/Start-KbSystem.ps1 -Instance check-admin-4 -Port 18576`，在另一终端运行 `node ./scripts/Test-KbSystem.cjs 4 main`。停止并重启同一实例，再运行 `node ./scripts/Test-KbSystem.cjs 4 reopen` 验证持久化。测试会调用 [Test-KbOperations.cjs](../scripts/Test-KbOperations.cjs)，检查应用授权、实际定时执行、批次停止与重试、表结构同步、源码预览和 ZIP 下载。另由 [Test-KbTenancy.cjs](../scripts/Test-KbTenancy.cjs) 和 [Test-KbChannels.cjs](../scripts/Test-KbChannels.cjs) 验证租户隔离、套餐切换、配置与离线预览。主脚本还复验客户端配置、分析页、角色范围、独立按钮、密码、令牌轮换、验证码刷新、图片裁剪、对象存储配置、短信日志、分片中断与续传、下载字节一致性、Office 文本、WAV 元数据以及 PDF 翻页像素。结果、下载文件和截图在该实例的私有 `checks-*` 子目录。
+在独立的虚构实例上按[新版验收说明](../../web/admin/ACCEPTANCE.md)运行。先在 `java/` 执行 `pwsh -NoProfile -File ./scripts/Start-KbSystem.ps1 -Instance check-vue-4 -Port 18680`，在另一终端的仓库根目录依次执行下列命令。完整用例会创建虚构用户和租户并配置密码，下一轮请换用空实例。
+
+```powershell
+node web/admin/qa/docs.mjs 4 18680
+node web/admin/qa/browser.mjs 4 18680 full
+```

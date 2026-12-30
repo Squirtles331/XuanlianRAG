@@ -380,6 +380,7 @@ final class SystemPolicy {
                         : actions.contains(action)).toList(),
                 ImageCenter.view(state.images(), subject), sms ? state.smsLogs() : null,
                 AccountGuard.view(state.accounts(), subject, admin, now),
+                admin && readable.contains("users") ? state.accounts().usernames() : Map.of(),
                 admin && files && !state.objectStores().isEmpty() ? state.objectStores().get(0) : null);
     }
 
@@ -391,6 +392,6 @@ final class SystemPolicy {
             TaskCenter.State tasks, CodeGenerator.State generator, TenantScope tenant, TenantCenter.View tenancy,
             ChannelCenter.View channels, List<ClientPolicy> clients,
             Map<String, RoleAccess.Rule> roleAccess, List<String> actions, ImageCenter.View images,
-            SmsLogCenter.State smsLogs, AccountGuard.View account, ObjectStoreProfile objectStore) {
+            SmsLogCenter.State smsLogs, AccountGuard.View account, Map<String, String> usernames, ObjectStoreProfile objectStore) {
     }
 }

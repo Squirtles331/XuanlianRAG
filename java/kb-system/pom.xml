@@ -43,5 +43,12 @@
             <version>6.5.438</version>
             <scope>runtime</scope>
         </dependency>
+        <!-- 只通过同源文档入口提供浏览器所需的脚本和样式，关闭远程校验器。 -->
+        <dependency>
+            <groupId>org.webjars</groupId>
+            <artifactId>swagger-ui</artifactId>
+            <version>5.36.0</version>
+            <scope>runtime</scope>
+        </dependency>
     </dependencies>
 </project>

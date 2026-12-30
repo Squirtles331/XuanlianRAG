@@ -106,7 +106,7 @@ class SystemExtensionsTest {
         var updated = put(ADMIN, "branding", BRAND);
         assertThat(updated.revision()).isEqualTo(18);
         JsonNode disk = JSON.readTree(store.read());
-        assertThat(disk.path("schema").intValue()).isEqualTo(5);
+        assertThat(disk.path("schema").intValue()).isEqualTo(SystemState.SCHEMA);
         assertThat(disk.at("/applications/items").isArray()).isTrue();
         assertThat(disk.at("/tasks/jobs").isArray()).isTrue();
         assertThat(disk.at("/generator/plans").isArray()).isTrue();
@@ -125,7 +125,7 @@ class SystemExtensionsTest {
         ObjectNode newField = (ObjectNode) JSON.readTree(LEGACY);
         ((ObjectNode) newField.at("/dictionaries/0/items/0")).put("color", "purple");
         ObjectNode future = (ObjectNode) JSON.readTree(LEGACY);
-        future.put("schema", 6);
+        future.put("schema", SystemState.SCHEMA + 1);
         for (ObjectNode malformed : List.of(extra, missing, newField, future)) {
             byte[] bytes = JSON.writeValueAsBytes(malformed);
             store.write(bytes);
@@ -158,7 +158,7 @@ class SystemExtensionsTest {
         reject(403, () -> change(FIRST, "POST", "mail", null, JSON.createObjectNode()));
         assertThat(store.read()).isEqualTo(bytes);
         var updated = put(ADMIN, "branding", BRAND);
-        assertThat(JSON.readTree(store.read()).path("schema").intValue()).isEqualTo(5);
+        assertThat(JSON.readTree(store.read()).path("schema").intValue()).isEqualTo(SystemState.SCHEMA);
         reopen();
         assertThat(service.read(ADMIN)).isEqualTo(updated);
     }
@@ -188,7 +188,7 @@ class SystemExtensionsTest {
         assertThat(store.read()).isEqualTo(original);
         var admin = put(ADMIN, "branding", BRAND);
         assertThat(admin.revision()).isEqualTo(legacy.get("revision").intValue() + 1);
-        assertThat(JSON.readTree(store.read()).path("schema").intValue()).isEqualTo(5);
+        assertThat(JSON.readTree(store.read()).path("schema").intValue()).isEqualTo(SystemState.SCHEMA);
         reopen();
         assertThat(service.read(ADMIN)).isEqualTo(admin);
     }

@@ -87,6 +87,10 @@ final class WorkspaceDirectory {
         return spaces.values();
     }
 
+    Space space(String tenantId) {
+        return spaces.get(tenantId);
+    }
+
     Space platform() {
         return spaces.get("");
     }

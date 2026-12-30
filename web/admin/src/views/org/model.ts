@@ -94,12 +94,26 @@ export function payload(section: Section, row: ReturnType<typeof draft>, menus: 
     }
     case 'departments': return { ...base, parentId: row.parentId, sort: row.sort }
     case 'menus': return { ...base, parentId: row.parentId, sort: row.sort, target: row.target }
-    case 'dictionaries': return { ...base, items: row.items }
+    case 'dictionaries': return { ...base, items: row.items.map(item => ({ ...item, label: item.label.trim() })) }
   }
 }
 
 export function checkSort(sort: number) {
   return Number.isInteger(sort) && sort >= 0 && sort <= 9999
+}
+
+export const maxOptions = 100
+export function newOption(count: number): Option {
+  return { label: '', value: '', sort: (count + 1) * 10, enabled: true, color: 'blue' }
+}
+
+export function checkInitialOptions(items: Option[]) {
+  if (items.length > maxOptions) return '单个字典最多 ' + maxOptions + ' 项。'
+  for (const [index, item] of items.entries()) {
+    const problem = checkOption(item, items.slice(0, index))
+    if (problem) return '第 ' + (index + 1) + ' 项，' + problem
+  }
+  return ''
 }
 
 export function checkOption(option: Option, items: Option[], previous?: string) {

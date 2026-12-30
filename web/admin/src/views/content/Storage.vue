@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import ObjectStorage from './ObjectStorage.vue'
 import { useAdmin } from '@/stores/admin'
 import { validStorage, type StorageSettings } from './model'
 
@@ -61,6 +62,7 @@ function submit() {
       :on-before-ok="save">
       此操作将影响所有用户的后续上传，已保存的文件会保留。确认生效吗？
     </a-modal>
+    <ObjectStorage />
   </section>
 </template>
 <style scoped>

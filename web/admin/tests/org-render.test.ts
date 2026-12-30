@@ -8,14 +8,16 @@ import Organization from '../src/views/org/index.vue'
 import type { Directory } from '../src/views/org/model'
 
 const admin = vi.hoisted(() => ({
-  view: {} as Directory & { settings: { pageSize: number }; admin: boolean; writable: string[] },
+  view: {} as Directory & { settings: { pageSize: number }; admin: boolean; writable: string[]; actions: string[]; usernames: Record<string,string>; roleAccess: object },
   canEdit: (key: string): boolean => admin.view.writable.includes(key),
   busy: false, stale: false,
 }))
 vi.mock('@/stores/admin', () => ({ useAdmin: () => admin }))
 
-async function render(page: string, writable: boolean, hasDepartments = true) {
+async function render(page: string, writable: boolean, hasDepartments = true,
+  actions = ['dictionaries.create', 'dictionaries.edit', 'dictionaries.delete']) {
   admin.view = {
+    actions: writable ? actions : [], usernames: {}, roleAccess: {},
     admin: writable, writable: writable ? [page] : [], settings: { pageSize: 10 },
     departments: hasDepartments ? [{ id: 'rd', name: '技术研发部', enabled: true, parentId: '', sort: 10 }] : [],
     users: [{ id: '00000000-0000-4000-a000-000000000001', name: '测试员工', departmentId: 'rd', enabled: true, roleIds: ['editor'] }],
@@ -45,6 +47,32 @@ describe('组织页面渲染和权限', () => {
     expect(html).not.toContain('部门列表')
     expect(html).not.toContain('搜索部门')
     expect(await render('dictionaries', false)).toContain('aria-label="收起字典列表"')
+  })
+
+  it('按授权分别控制新增、编辑与删除字典入口，字典项随编辑授权', async () => {
+    const onlyCreate = await render('dictionaries', true, true, ['dictionaries.create'])
+    expect(onlyCreate).toContain('新增字典')
+    expect(onlyCreate).not.toContain('新增字典项')
+    expect(onlyCreate).not.toContain('编辑字典')
+    expect(onlyCreate).not.toContain('删除字典')
+    const onlyEdit = await render('dictionaries', true, true, ['dictionaries.edit'])
+    expect(onlyEdit).toContain('编辑字典')
+    expect(onlyEdit).toContain('新增字典项')
+    expect(onlyEdit).not.toContain('删除字典')
+    const onlyRemove = await render('dictionaries', true, true, ['dictionaries.delete'])
+    expect(onlyRemove).toContain('删除字典')
+    expect(onlyRemove).not.toContain('新增字典')
+    expect(onlyRemove).not.toContain('编辑字典')
+  })
+
+  it('用户页面仅允许管理员重置密码', async () => {
+    const full = await render('users', true)
+    expect(full).toContain('重置密码')
+    expect(full).toContain('登录账号')
+    expect(full.indexOf('所属部门')).toBeLessThan(full.indexOf('登录账号'))
+    const member = await render('users', false)
+    expect(member).not.toContain('重置密码')
+    expect(member).not.toContain('登录账号')
   })
 
   it.each([

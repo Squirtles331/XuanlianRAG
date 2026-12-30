@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>接口文档 · 工业知识库</title>
+  <link rel="icon" href="/swagger-ui/favicon-32x32.png">
+  <link rel="stylesheet" href="/swagger-ui/swagger-ui.css">
+  <link rel="stylesheet" href="/swagger-ui/docs.css">
+  <script defer src="/swagger-ui/swagger-ui-bundle.js"></script>
+  <script defer src="/swagger-ui/init.js"></script>
+</head>
+<body>
+  <header id="docs-bar">
+    <strong>工业知识库 · 接口文档</strong>
+    <nav aria-label="接口分组">
+      <a id="system-docs" href="/swagger-ui/index.html">管理后台</a>
+      <a id="knowledge-docs" href="/swagger-ui/knowledge.html">知识库</a>
+    </nav>
+    <a id="source" href="/v3/api-docs">OpenAPI 原文</a>
+    <a href="/admin/">返回后台</a>
+  </header>
+  <section id="challenge" hidden aria-label="登录图形校验">
+    <button type="button" id="load-code">获取图形验证码</button>
+    <img id="code-image" alt="本次登录验证码" width="144" hidden>
+    <span role="status" id="code-status">启用时，请将编号和图中数字分别填入登录请求的 captchaId 和 captcha。</span>
+  </section>
+  <main id="swagger-ui"></main>
+  <noscript>请启用 JavaScript，或打开上方的 OpenAPI 原文。</noscript>
+</body>
+</html>

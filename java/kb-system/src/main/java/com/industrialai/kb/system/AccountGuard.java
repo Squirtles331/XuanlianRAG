@@ -15,6 +15,7 @@ import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.industrialai.kb.common.util.ProtocolJson;
 
 /**
@@ -46,13 +47,14 @@ final class AccountGuard {
         }
     }
 
-    record State(Policy policy, Map<String, Entry> entries) {
+    record State(Policy policy, Map<String, Entry> entries, Map<String, String> usernames) {
         State {
             entries = Map.copyOf(entries);
+            usernames = Map.copyOf(usernames);
         }
 
         static State empty() {
-            return new State(DEFAULTS, Map.of());
+            return new State(DEFAULTS, Map.of(), Map.of());
         }
 
         @Override
@@ -61,7 +63,7 @@ final class AccountGuard {
         }
     }
 
-    record View(boolean configured, String expiresAt, int minLength, int history, Policy policy) {
+    record View(String username, boolean configured, String expiresAt, int minLength, int history, Policy policy) {
     }
 
     record Password(String current, String replacement) {
@@ -83,7 +85,7 @@ final class AccountGuard {
         Policy policy = state.policy();
         String expires = entry == null ? "" : Instant.parse(entry.changedAt())
                 .plusSeconds(policy.validityDays() * 86400L).toString();
-        return new View(entry != null, expires, policy.minLength(), policy.history(), admin ? policy : null);
+        return new View(state.usernames().getOrDefault(actor, ""), entry != null, expires, policy.minLength(), policy.history(), admin ? policy : null);
     }
 
     static void validate(SystemState space) {
@@ -94,6 +96,12 @@ final class AccountGuard {
                 || policy.lockSeconds() < 10 || policy.lockSeconds() > 900) {
             throw SystemFailure.invalid("请核对密码长度、有效期、历史次数和临时锁定策略");
         }
+        var names = space.accounts().usernames();
+        if (!space.accounts().entries().keySet().containsAll(names.keySet())
+                || names.values().stream().distinct().count() != names.size()) {
+            throw SystemFailure.conflict("同一空间的账号须唯一且已设置密码");
+        }
+        names.forEach((actor, name) -> validateName(space, actor, name));
         for (var pair : space.accounts().entries().entrySet()) {
             var entry = pair.getValue();
             String actor = pair.getKey();
@@ -113,7 +121,9 @@ final class AccountGuard {
     static State remove(State state, String id) {
         var entries = new HashMap<>(state.entries());
         entries.remove(id);
-        return new State(state.policy(), entries);
+        var names = new HashMap<>(state.usernames());
+        names.remove(id);
+        return new State(state.policy(), entries, names);
     }
 
     static State change(SystemState space, String actor, String method, String section,
@@ -121,10 +131,21 @@ final class AccountGuard {
         State state = space.accounts();
         if ("accountPolicy".equals(section) && id == null && ("PUT".equals(method) || "DELETE".equals(method))) {
             Policy policy = "DELETE".equals(method) ? DEFAULTS : SystemService.parse(input, Policy.class);
-            return new State(policy, state.entries());
+            return new State(policy, state.entries(), state.usernames());
         }
         if (!"PUT".equals(method)) {
             throw SystemFailure.missing();
+        }
+        // 原凭据登录的密码只作附加验证。明确提交用户名才开通独立的账号登录。
+        if (input instanceof ObjectNode object && object.has("username")) {
+            var copy = object.deepCopy();
+            String username = copy.remove("username").textValue();
+            String target = "resets".equals(section) ? id : actor;
+            validateName(space, target, username);
+            var names = new HashMap<>(state.usernames());
+            names.put(target, username);
+            state = new State(state.policy(), state.entries(), names);
+            input = copy;
         }
         if ("resets".equals(section) && id != null) {
             if (!space.owner().equals(actor) || space.users().stream().noneMatch(user -> user.id().equals(id))) {
@@ -138,6 +159,19 @@ final class AccountGuard {
         var password = SystemService.parse(input, Password.class);
         verify(state, actor, password.current());
         return set(state, actor, password.replacement(), false, now);
+    }
+
+    private static void validateName(SystemState space, String actor, String username) {
+        if (actor == null || username == null || !username.matches("[a-z][a-z0-9._-]{2,31}")
+                || username.equals("admin") && !space.owner().equals(actor)) {
+            throw SystemFailure.invalid("账号为 3 至 32 位小写字母、数字、点、下划线或短横线，以字母开头，admin 仅限管理员");
+        }
+    }
+
+    /** 未命中账号也进行一次有界的口令派生，避免快速返回直接暴露租户和账号是否存在。 */
+    static void unknown(String password) {
+        byte[] proof = derive(password, new byte[16]);
+        Arrays.fill(proof, (byte) 0);
     }
 
     static void verify(State state, String actor, String password) {
@@ -168,7 +202,7 @@ final class AccountGuard {
         recent.addAll(hashes.subList(0, Math.min(4, hashes.size())));
         var entries = new HashMap<>(state.entries());
         entries.put(actor, new Entry(recent, now.toString(), temporary));
-        return new State(policy, entries);
+        return new State(policy, entries, state.usernames());
     }
 
     private static boolean matches(String password, Hash hash) {

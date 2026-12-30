@@ -62,28 +62,16 @@ final class SystemController {
 
     private static final String PDF_BUILD = "/META-INF/resources/webjars/pdfjs-dist/6.5.438/build/";
     private static final Map<String, String> PDF_MODULES = Map.of(
-            "/system/pdf.mjs", PDF_BUILD + "pdf.min.mjs",
-            "/system/pdf.worker.mjs", PDF_BUILD + "pdf.worker.min.mjs");
+            "/admin/pdf.mjs", PDF_BUILD + "pdf.min.mjs",
+            "/admin/pdf.worker.mjs", PDF_BUILD + "pdf.worker.min.mjs");
 
-    @GetMapping({"/system/", "/system/pdf.mjs", "/system/pdf.worker.mjs", "/system/console.css", "/system/console.js",
-            "/system/applications.js", "/system/applications.css", "/system/tasks.js", "/system/tasks.css",
-            "/system/generator.js", "/system/generator.css", "/system/tenancy.js", "/system/tenancy.css",
-            "/system/channels.js", "/system/channels.css", "/system/clients.js", "/system/clients.css",
-            "/system/analytics.js", "/system/analytics.css", "/system/sms-logs.js", "/system/sms-logs.css",
-            "/system/access.js", "/system/access.css", "/system/object-store.js", "/system/object-store.css",
-            "/system/notices.js", "/system/notices.css", "/system/files.js", "/system/files.css",
-            "/system/monitor.js", "/system/monitor.css", "/system/workbench.js", "/system/workbench.css"})
-    ResponseEntity<ClassPathResource> asset(HttpServletRequest request) {
+    @GetMapping({"/admin/pdf.mjs", "/admin/pdf.worker.mjs"})
+    ResponseEntity<ClassPathResource> pdfModule(HttpServletRequest request) {
         if (!sameOrigin(request) || request.getQueryString() != null) {
             return ResponseEntity.status(403).build();
         }
-        String path = request.getRequestURI();
-        boolean pdf = PDF_MODULES.containsKey(path);
-        if (!pdf && !path.equals("/system/") && !path.matches(
-                "/system/(console|notices|files|monitor|workbench|applications|tasks|generator|tenancy|channels|clients|analytics|sms-logs|access|object-store)\\.(js|css)")) {
-            return ResponseEntity.notFound().build();
-        }
-        return staticFile(path.equals("/system/") ? "/system/console.html" : PDF_MODULES.getOrDefault(path, path));
+        String path = PDF_MODULES.get(request.getRequestURI());
+        return path == null ? ResponseEntity.notFound().build() : staticFile(path);
     }
 
     @GetMapping({"/admin/", "/admin/assets/{file}"})
@@ -230,11 +218,23 @@ final class SystemController {
                 if (login) {
                     service.monitor().beforeLogin();
                 }
-                var identity = access.systemIdentity(headers(request, "Authorization"));
-                subject = identity.subject();
-                // 读取网络数据和登记均在锁外。会话、权限校验与变更在同一临界区，
-                // 保证管理员撤权成功后，排队的旧会话不能再读写。
+                List<String> auth = headers(request, "Authorization");
+                boolean account = auth.isEmpty();
+                var identity = account ? null : access.systemIdentity(auth);
+                // 登录名只在初次登录时参与解析。后续操作必须命中服务端发放的同一会话，
+                // 并重新核对登记、所属空间以及权限。两种会话不能混用或降级。
                 synchronized (service) {
+                    String presented = refreshing ? refreshHeaders.get(0) : sessions.size() == 1 ? sessions.get(0) : null;
+                    var binding = login ? account ? service.identify(input, access) : null
+                            : service.accountSession(presented, refreshing);
+                    if (account != (binding != null)) {
+                        throw new SystemFailure(401, "SESSION_EXPIRED", "会话已失效，请重新登录");
+                    }
+                    if (binding != null && !login) {
+                        binding.verify(access);
+                    }
+                    subject = account ? binding.subject() : identity.subject();
+                    String client = account ? "web" : identity.client();
                     monitor = service.monitor(subject);
                     if (!service.accessible(subject)) {
                         monitor.revoke(subject.toString());
@@ -247,14 +247,14 @@ final class SystemController {
                     }
                     if (refreshing) {
                         data = service.read(subject);
-                        issued = monitor.refresh(subject.toString(), identity.client(), refreshHeaders.get(0));
+                        issued = monitor.refresh(subject.toString(), client, refreshHeaders.get(0));
                         secret = issued.access();
                     } else if (login) {
                         // 核验登记期间其他请求可能触发全局锁定。发放租户会话时也要重新检查。
                         SessionMonitor platform = service.monitor();
                         platform.beforeLogin();
-                        View current = service.authenticate(subject, identity.client(), input);
-                        issued = monitor.issue(subject.toString(), current.displayName(), identity.client());
+                        View current = service.authenticate(subject, client, input, account);
+                        issued = monitor.issue(subject.toString(), current.displayName(), client, binding);
                         if (monitor != platform) {
                             platform.loginSucceeded();
                         }
@@ -262,7 +262,7 @@ final class SystemController {
                         data = current;
                     } else {
                         secret = sessions.size() == 1 ? sessions.get(0) : null;
-                        monitor.require(subject.toString(), secret, identity.client());
+                        monitor.require(subject.toString(), secret, client);
                         data = dispatch(request, subject, secret, section, id, input);
                     }
                     if (data instanceof SystemService.Change change) {
@@ -277,6 +277,9 @@ final class SystemController {
             }
             status = 200;
         } catch (SystemFailure failure) {
+            if (login && failure.code.equals("UNAUTHENTICATED")) {
+                service.monitor().loginFailed();
+            }
             status = failure.status;
             result = new Envelope(failure.code, failure.getMessage(), null, trace);
         } catch (AccessFailure failure) {
@@ -404,7 +407,7 @@ final class SystemController {
         return Collections.list(request.getHeaders(name));
     }
 
-    private static boolean sameOrigin(HttpServletRequest request) {
+    static boolean sameOrigin(HttpServletRequest request) {
         String host = "127.0.0.1" + (request.getLocalPort() == 80 ? "" : ":" + request.getLocalPort());
         List<String> origins = headers(request, "Origin");
         return headers(request, "Host").equals(List.of(host))

@@ -3,6 +3,7 @@ defineOptions({ name: 'AdminConfiguration' })
 import { computed, ref } from 'vue'
 import { useAdmin } from '@/stores/admin'
 import BrandIcon from '@/components/BrandIcon.vue'
+import ImageControls from '@/components/ImageControls.vue'
 
 defineProps<{ page:string }>()
 const admin = useAdmin()
@@ -21,11 +22,15 @@ const fields = [
 ]
 const valid = computed(() => policy.value.idleMinutes <= policy.value.sessionMinutes && fields.every(({id,min,max}) =>
   Number.isInteger(policy.value[id]) && policy.value[id] >= min && policy.value[id] <= max))
-const disabled = computed(() => !admin.canEdit('settings') || admin.stale || admin.busy)
+const disabled = computed(() => admin.stale || admin.busy)
+const allowed = (action: string) => admin.canEdit('settings') && admin.view.actions.includes(action)
+const pictures = [{ kind: 'logo', title: '站点标志' }, { kind: 'favicon', title: '浏览器图标' }] as const
 const tab = ref('base')
-async function restore(section:string) {
+async function restore(section: 'security' | 'branding' | 'settings') {
+  if (disabled.value || (section === 'security' ? !admin.view.admin : !allowed(section + '.reset'))) return
   if (!await admin.write('/'+section,'DELETE',undefined,'已恢复默认配置')) return
   if (section === 'settings') settings.value = { ...admin.view.settings }
+  else if (section === 'branding') branding.value = { ...admin.view.branding }
   else policy.value = { ...admin.view.security }
 }
 </script>
@@ -52,18 +57,18 @@ async function restore(section:string) {
       <h2 class="panel-title">系统配置</h2>
       <a-tabs v-model:active-key="tab" class="setting-tabs">
         <a-tab-pane key="base" title="基本配置">
-          <a-form :model="settings" class="settings" layout="vertical" :disabled="disabled">
+          <a-form :model="settings" class="settings" layout="vertical" :disabled="disabled || !allowed('settings.edit')">
             <a-form-item label="系统名称" required><a-input v-model="settings.title" :max-length="48" show-word-limit/></a-form-item>
             <a-form-item label="版权信息"><a-input v-model="settings.copyright" :max-length="100" show-word-limit/></a-form-item>
             <a-form-item label="默认每页条数"><a-radio-group v-model="settings.pageSize" :options="[10,20,50].map(value=>({value,label:value+' 条'}))"/></a-form-item>
-            <div v-if="admin.canEdit('settings')" class="toolbar">
-              <a-button type="primary" :disabled="disabled || !settings.title.trim()" @click="admin.write('/settings','PUT',{ ...settings,title:settings.title.trim(),copyright:settings.copyright.trim() },'已保存系统配置')">保存配置</a-button>
-              <a-popconfirm content="确认恢复默认站点配置？" @ok="restore('settings')"><a-button :disabled="disabled">恢复默认</a-button></a-popconfirm>
-            </div>
           </a-form>
+          <div class="toolbar">
+              <a-button v-if="allowed('settings.edit')" type="primary" :disabled="disabled || !settings.title.trim()" @click="admin.write('/settings','PUT',{ ...settings,title:settings.title.trim(),copyright:settings.copyright.trim() },'已保存系统配置')">保存配置</a-button>
+              <a-popconfirm v-if="allowed('settings.reset')" content="确认恢复默认站点配置？" @ok="restore('settings')"><a-button :disabled="disabled">恢复默认</a-button></a-popconfirm>
+          </div>
         </a-tab-pane>
         <a-tab-pane key="theme" title="站点外观">
-          <a-form :model="branding" class="settings" layout="vertical" :disabled="disabled">
+          <a-form :model="branding" class="settings" layout="vertical" :disabled="disabled || !allowed('branding.edit')">
             <a-form-item label="站点标志">
               <a-radio-group v-model="branding.logo">
                 <a-radio v-for="(label,id) in {layers:'层叠',book:'书本',cube:'方块'}" :key="id" :value="id"><BrandIcon :logo="id"/>{{ label }}</a-radio>
@@ -72,15 +77,36 @@ async function restore(section:string) {
             <a-form-item label="主题颜色">
               <a-radio-group v-model="branding.theme" :options="[{value:'blue',label:'科技蓝'},{value:'green',label:'松石绿'},{value:'purple',label:'星云紫'}]"/>
             </a-form-item>
-            <a-button v-if="admin.canEdit('settings')" type="primary" :disabled="disabled" @click="admin.write('/branding','PUT',branding,'已保存外观')">保存外观</a-button>
           </a-form>
+          <div class="toolbar">
+            <a-button v-if="allowed('branding.edit')" type="primary" :disabled="disabled" @click="admin.write('/branding','PUT',branding,'已保存外观')">保存外观</a-button>
+            <a-popconfirm v-if="allowed('branding.reset')" content="恢复内置标志和主题颜色？自定义图片仍保留。" @ok="restore('branding')">
+              <a-button :disabled="disabled">恢复默认外观</a-button>
+            </a-popconfirm>
+          </div>
+          <a-divider />
+          <h3>自定义图片</h3>
+          <p class="muted">上传后优先显示自定义图片。移除后，使用当前内置标志。</p>
+          <div v-for="{ kind, title } in pictures" :key="kind" class="picture">
+            <img v-if="admin.view.images[kind]" :src="'data:image/png;base64,' + admin.view.images[kind]" :alt="title" />
+            <BrandIcon v-else :logo="admin.view.branding.logo" />
+            <div>
+              <strong>{{ title }}</strong>
+              <div class="muted">{{ admin.view.images[kind] ? '自定义' : '内置图标' }}</div>
+            </div>
+            <ImageControls :kind="kind" />
+          </div>
         </a-tab-pane>
       </a-tabs>
     </template>
   </section>
 </template>
 <style scoped>
-.settings{width:min(460px,100%);margin:20px 0 32px 0}
+.settings{width:min(460px,100%);margin:20px 0 10px 0}
+.picture{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;padding-block:14px;max-width:650px}
+.picture+.picture{border-top:1px solid var(--color-border-2)}
+.picture>div:first-of-type{margin-right:auto}
+.picture img,.picture .brand-icon{width:44px;height:44px;margin:0;object-fit:contain}
 .setting-tabs{margin-top:13px}
 .arco-input-number{width:220px}
 h3{font-size:15px;margin:0 0 20px}

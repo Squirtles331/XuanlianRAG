@@ -13,6 +13,9 @@ import java.util.UUID;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.industrialai.kb.common.exception.AccessFailure;
+import com.industrialai.kb.common.security.DevAccess;
+import com.industrialai.kb.common.security.DevAccess.WebBinding;
 import com.industrialai.kb.common.util.ProtocolJson;
 import com.industrialai.kb.system.SystemPolicy.View;
 import com.industrialai.kb.system.SystemState.Item;
@@ -73,8 +76,72 @@ public final class SystemService {
         return challenges.create(state.accounts().policy().captcha(), clock.instant());
     }
 
+    /** 仅在登录时按租户编码与登录名定位主体，不从后续请求接受自报的租户或身份。 */
+    synchronized WebBinding identify(JsonNode input, DevAccess access) {
+        checkStorage();
+        var platform = monitor();
+        platform.beforeLogin();
+        if (!input.has("username") && !input.has("tenantId")) {
+            throw new AccessFailure(AccessFailure.Reason.UNAUTHENTICATED);
+        }
+        validateLogin(input, true);
+        Instant now = clock.instant();
+        verifyCaptcha(input, now);
+        String tenant = input.path("tenantId").textValue();
+        String username = input.path("username").textValue();
+        String password = input.path("password").textValue();
+        if (tenant == null || username == null || password == null || password.isEmpty()) {
+            throw new SystemFailure(400, "BAD_REQUEST", "请输入账号、密码与所属空间");
+        }
+        Space space = directory.space(tenant);
+        if (space != null && space.active(now)) {
+            for (var item : space.state().accounts().usernames().entrySet()) {
+                if (item.getValue().equals(username) && space.policy().accessible(item.getKey())) {
+                    return access.webBinding(UUID.fromString(item.getKey()));
+                }
+            }
+        }
+        AccountGuard.unknown(password);
+        throw invalidLogin();
+    }
+
+    private static void validateLogin(JsonNode input, boolean account) {
+        for (var field : input.properties()) {
+            String name = field.getKey();
+            boolean identifier = account && (name.equals("username") || name.equals("tenantId"));
+            if (!identifier && !List.of("password", "replacement", "captchaId", "captcha").contains(name)
+                    || !field.getValue().isTextual() || field.getValue().textValue().length() > 128) {
+                throw new SystemFailure(400, "BAD_REQUEST", "登录字段无效");
+            }
+        }
+    }
+
+    private void verifyCaptcha(JsonNode input, Instant now) {
+        if (state.accounts().policy().captcha()) {
+            challenges.verify(input.path("captchaId").asText(), input.path("captcha").asText(), now);
+        }
+    }
+
+    static SystemFailure invalidLogin() {
+        return new SystemFailure(401, "UNAUTHENTICATED", "请检查所属空间、登录账号和密码");
+    }
+
+    synchronized WebBinding accountSession(String secret, boolean refreshing) {
+        for (Space space : directory.all()) {
+            WebBinding binding = space.monitor().binding(secret, refreshing);
+            if (binding != null) {
+                return binding;
+            }
+        }
+        return null;
+    }
+
     /** 图形校验在平台层生效。只有完成主体鉴权之后才检查本空间的附加密码。 */
     synchronized View authenticate(UUID subject, String client, JsonNode input) {
+        return authenticate(subject, client, input, false);
+    }
+
+    synchronized View authenticate(UUID subject, String client, JsonNode input, boolean account) {
         checkStorage();
         String actor = subject.toString();
         Instant now = clock.instant();
@@ -82,14 +149,9 @@ public final class SystemService {
         if (!ClientPolicy.find(space.state().clients(), client).enabled()) {
             throw SystemFailure.denied();
         }
-        for (var field : input.properties()) {
-            if (!List.of("password", "replacement", "captchaId", "captcha").contains(field.getKey())
-                    || !field.getValue().isTextual() || field.getValue().textValue().length() > 128) {
-                throw new SystemFailure(400, "BAD_REQUEST", "登录字段无效");
-            }
-        }
-        if (state.accounts().policy().captcha()) {
-            challenges.verify(input.path("captchaId").asText(), input.path("captcha").asText(), now);
+        if (!account) {
+            validateLogin(input, false);
+            verifyCaptcha(input, now);
         }
         var accounts = space.state().accounts();
         var entry = accounts.entries().get(actor);
@@ -102,7 +164,7 @@ public final class SystemService {
             if (!password.isEmpty()) {
                 guard.failure(actor, accounts.policy(), now);
             }
-            throw failed;
+            throw account ? invalidLogin() : failed;
         }
         guard.clear(actor);
         if (entry != null && entry.expired(accounts.policy(), now)) {

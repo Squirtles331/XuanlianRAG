@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Message } from '@arco-design/web-vue'
+import FilePreview from './FilePreview.vue'
+import { categories, category, digest, directLimit, folderStats, type Preview, type Progress } from './fileTools'
 import GiPageLayout from '@/components/GiPageLayout/index.vue'
 import { useAdmin } from '@/stores/admin'
 import {
   decodeFile, encodeFile, formatSize, formatTime, listItems, uploadError, validName,
-  type Attachment, type FileItem, type FileView,
+  type FileItem, type FileView,
 } from './model'
 
 defineOptions({ name: 'ContentFiles' })
@@ -16,6 +18,7 @@ const blocked = computed(() => admin.busy || admin.stale)
 const folderId = ref('')
 const trash = ref(false)
 const keyword = ref('')
+const kind = ref('全部类型')
 const mode = ref('list')
 const current = ref(1)
 const pageSize = computed(() => Number(admin.view.settings.pageSize))
@@ -30,23 +33,24 @@ const trail = computed(() => {
   }
   return path
 })
-const matches = computed(() => listItems(files.value.items, folderId.value, trash.value, keyword.value))
+const matches = computed(() => listItems(files.value.items, folderId.value, trash.value, keyword.value)
+  .filter(row => kind.value === '全部类型' || category(row) === kind.value))
 const page = computed(() => matches.value.slice((current.value - 1) * pageSize.value, current.value * pageSize.value))
-watch(keyword, () => { current.value = 1 })
+watch([keyword, kind], () => { current.value = 1 })
 watch(matches, list => { current.value = Math.max(1, Math.min(current.value, Math.ceil(list.length / pageSize.value))) })
 
 const selected = ref<FileItem>()
-const dialog = ref<'上传文件' | '新建文件夹' | '重命名' | '移入回收站' | '彻底删除' | '文件预览' | ''>('')
+const dialog = ref<'上传文件' | '新建文件夹' | '重命名' | '移入回收站' | '彻底删除' | '文件预览' | '文件夹统计' | ''>('')
 const file = shallowRef<File>()
 const name = ref('')
 const error = ref('')
 const reading = ref(false)
-const preview = ref<Attachment>()
-const text = computed(() => preview.value?.preview === 'text'
-  ? new TextDecoder().decode(decodeFile(preview.value.content)) : '')
+const preview = ref<Preview>()
+const stats = computed(() => selected.value ? folderStats(files.value.items, selected.value.id) : [])
 const okLabel = computed(() => {
   switch (dialog.value) {
-    case '上传文件': return '上传'
+    case '上传文件': return transfer.value ? '继续上传' : '上传'
+    case '文件夹统计': return '打开文件夹'
     case '文件预览': return '下载文件'
     case '彻底删除': return '彻底删除'
     case '移入回收站': return '确认移入'
@@ -57,7 +61,9 @@ const okLabel = computed(() => {
 let epoch = 0
 function closeDialog() {
   epoch++
-  reading.value = false
+  reading.value = paused.value = false
+  transfer.value = undefined
+  intent.value = ''
   dialog.value = ''
   selected.value = preview.value = file.value = undefined
   error.value = name.value = ''
@@ -69,6 +75,7 @@ function navigate(folder = '', deleted = false) {
   folderId.value = folder
   current.value = 1
   keyword.value = ''
+  kind.value = '全部类型'
 }
 watch(() => admin.view.revision, () => {
   closeDialog()
@@ -84,6 +91,72 @@ function pick(event: Event) {
   file.value = (event.target as HTMLInputElement).files?.[0]
   error.value = file.value ? uploadError(file.value, files.value) : ''
 }
+const transfer = ref<Progress>()
+const paused = ref(false)
+const intent = ref<'pause' | 'cancel' | 'final' | ''>('')
+const status = computed(() => {
+  if (!reading.value) return paused.value ? '已暂停' : '上传中断，请核对进度'
+  switch (intent.value) {
+    case 'pause': return '当前分片完成后暂停'
+    case 'cancel': return '正在取消上传'
+    case 'final': return '正在校验并保存'
+    default: return '正在分片上传'
+  }
+})
+
+async function discard(active: number) {
+  if (!transfer.value || active !== epoch) return false
+  const path = '/uploads/' + transfer.value.id
+  const removed = await admin.transfer<{cancelled: boolean}>(path, 'DELETE')
+  if (active !== epoch) return false
+  if (removed?.cancelled) {
+    closeDialog()
+    Message.success('已取消上传并清除暂存')
+  } else {
+    error.value = '取消结果未知，请先核对暂存进度'
+    intent.value = ''
+  }
+  return false
+}
+
+function cancelTransfer() {
+  intent.value = 'cancel'
+  if (!reading.value) void discard(epoch)
+}
+
+// 批量发送时始终等待上一片回执。暂停、取消均在片边界生效，续传按服务端已收序号跳过。
+async function chunked(active: number, input: File, bytes: Uint8Array<ArrayBuffer>) {
+  intent.value = ''
+  paused.value = false
+  const previous = transfer.value
+  const sha256 = previous ? '' : await digest(bytes)
+  if (active !== epoch || blocked.value) return false
+  let state = previous
+    ? await admin.read<Progress>('/uploads/' + previous.id)
+    : await admin.transfer<Progress>('/uploads', 'POST', {
+      parentId: folderId.value, name: input.name, size: input.size, sha256,
+    })
+  if (!state || active !== epoch) return false
+  transfer.value = state
+  const path = '/uploads/' + state.id
+  for (let index = 0; index < state.totalParts; index++) {
+    if (intent.value) break
+    if (state.received.includes(index)) continue
+    const offset = index * state.partSize
+    const content = encodeFile(bytes.subarray(offset, offset + state.partSize))
+    state = await admin.transfer<Progress>(path, 'PUT', { action: 'part', index, content })
+    if (!state || active !== epoch) return false
+    transfer.value = state
+  }
+  if (String(intent.value) === 'cancel') return discard(active)
+  if (String(intent.value) === 'pause') {
+    paused.value = true
+    return false
+  }
+  intent.value = 'final'
+  return admin.write(path, 'PUT', { action: 'complete' }, '已校验并保存文件')
+}
+
 async function upload() {
   const input = file.value
   if (!input) {
@@ -97,6 +170,7 @@ async function upload() {
   try {
     const bytes = new Uint8Array(await input.arrayBuffer())
     if (active !== epoch || blocked.value) return false
+    if (bytes.length > directLimit) return await chunked(active, input, bytes)
     return await admin.write('/files', 'POST', {
       name: input.name, parentId: folderId.value, folder: false, content: encodeFile(bytes),
     }, '文件已上传')
@@ -113,7 +187,7 @@ async function load(row: FileItem, download = false) {
     return false
   }
   const active = epoch
-  const data = await admin.read<Attachment>('/files/' + row.id + '/content')
+  const data = await admin.read<Preview>('/files/' + row.id + '/content')
   if (!data || active !== epoch) return false
   if (!download) {
     openDialog('文件预览', row)
@@ -133,6 +207,9 @@ async function confirm() {
   const path = '/files/' + row?.id
   switch (dialog.value) {
     case '上传文件': return upload()
+    case '文件夹统计':
+      if (row) navigate(row.id)
+      return true
     case '新建文件夹':
     case '重命名': {
       const title = name.value.trim()
@@ -196,6 +273,7 @@ function openFile(item: FileItem) {
         </template>
         <span v-else class="muted">回收站中的文件仍占用存储空间</span>
         <div class="spacer" />
+        <a-select v-model="kind" class="file-filter" aria-label="筛选文件类型" :options="['全部类型', ...categories]" />
         <a-input v-model="keyword" class="search" allow-clear :placeholder="trash ? '搜索回收站' : '搜索当前目录'">
           <template #prefix><icon-search /></template>
         </a-input>
@@ -245,13 +323,14 @@ function openFile(item: FileItem) {
                 <a-link :disabled="admin.busy" @click="openFile(item)">预览</a-link>
                 <a-link :disabled="admin.busy" @click="load(item, true)">下载</a-link>
               </template>
+              <a-link v-else @click="openDialog('文件夹统计', item)">统计</a-link>
               <a-link :disabled="blocked" @click="openDialog('重命名', item)">重命名</a-link>
               <a-link :disabled="blocked" status="danger" @click="openDialog('移入回收站', item)">删除</a-link>
             </template>
           </div>
         </article>
       </div>
-      <a-empty v-else :description="keyword ? '没有匹配的文件' : trash ? '回收站为空' : '当前目录为空'">
+      <a-empty v-else :description="keyword || kind !== '全部类型' ? '没有匹配的文件' : trash ? '回收站为空' : '当前目录为空'">
         <template #image><icon-folder class="empty-folder" /></template>
       </a-empty>
       <a-pagination v-if="matches.length > pageSize" v-model:current="current" :total="matches.length"
@@ -259,23 +338,36 @@ function openFile(item: FileItem) {
     </section>
 
     <a-modal :visible="!!dialog" :title="dialog" :ok-text="okLabel" :on-before-ok="confirm" unmount-on-close
+      :cancel-text="transfer ? '关闭并保留' : '取消'" :mask-closable="!reading" :closable="!reading"
+      :cancel-button-props="{ disabled: reading || admin.busy }" :esc-to-close="!reading"
       :ok-loading="reading || admin.busy" :ok-button-props="{ disabled: blocked, status: dialog === '彻底删除' ? 'danger' : 'normal' }"
       :width="dialog === '文件预览' ? 'min(720px, 94vw)' : 'min(470px, 94vw)'" @cancel="closeDialog">
       <div class="stack dialog">
         <template v-if="dialog === '上传文件'">
-          <input type="file" aria-label="选择文件" :disabled="reading || admin.busy" @change="pick" />
-          <span class="muted">上限 {{ formatSize(files.maxFileBytes) }}，可用 {{ formatSize(remaining) }}。仅上传获授权的文件。</span>
+          <input type="file" aria-label="选择文件" :disabled="reading || admin.busy || !!transfer" @change="pick" />
+          <span class="muted">上限 {{ formatSize(files.maxFileBytes) }}，可用 {{ formatSize(remaining) }}。仅上传获授权的文件。超过 12 KiB 自动分片，可在同一会话重选原文件续传。</span>
+          <template v-if="transfer && file">
+            <progress aria-label="上传进度" :value="transfer.receivedBytes" :max="file.size" />
+            <div role="status">{{ status }} · {{ formatSize(transfer.receivedBytes) }} / {{ formatSize(file.size) }} · 已收 {{ transfer.received.length }} / {{ transfer.totalParts }} 片</div>
+            <span class="muted">暂存至 {{ formatTime(transfer.expiresAt) }}。取消上传会清除暂存。</span>
+            <div class="operations">
+              <a-button :disabled="!reading || !!intent" @click="intent = 'pause'">暂停上传</a-button>
+              <a-button status="danger" :disabled="(reading && ['cancel', 'final'].includes(intent)) || (!reading && blocked)" @click="cancelTransfer">取消上传</a-button>
+            </div>
+          </template>
+        </template>
+        <template v-else-if="dialog === '文件夹统计' && selected">
+          <strong>{{ selected.name }}</strong>
+          <div v-for="row in stats" :key="row.label" class="stats">
+            <span>{{ row.label }}</span><span>{{ row.count }} 项</span><span>{{ formatSize(row.bytes) }}</span>
+          </div>
+          <span class="muted">包含全部下级目录，不含已移入回收站的文件。</span>
         </template>
         <template v-else-if="dialog === '新建文件夹' || dialog === '重命名'">
           <a-input v-model="name" :max-length="120" :placeholder="dialog === '重命名' ? '新名称' : '文件夹名称'" allow-clear />
           <span class="muted">同一目录不能重名，请勿输入路径。</span>
         </template>
-        <template v-else-if="dialog === '文件预览' && preview">
-          <strong>{{ preview.name }}</strong>
-          <pre v-if="preview.preview === 'text'">{{ text }}</pre>
-          <img v-else-if="preview.preview === 'png'" :alt="preview.name" :src="'data:image/png;base64,' + preview.content" />
-          <a-alert v-else>此文件仅支持下载。可预览 UTF-8 纯文本和宽高不超过 1024 像素的 PNG 图片。</a-alert>
-        </template>
+        <FilePreview v-else-if="dialog === '文件预览' && preview" :data="preview" />
         <template v-else-if="selected">
           <span>将{{ dialog === '彻底删除' ? '永久删除' : '移入回收站' }}“{{ selected.name }}”{{ selected.folder ? '及其全部内容' : '' }}。</span>
           <template v-if="dialog === '彻底删除'">
@@ -321,8 +413,10 @@ function openFile(item: FileItem) {
 .grid .file .filename button { max-width: 100%; }
 .pager { align-self: end; }
 .dialog { overflow-wrap: anywhere; }
-.dialog pre { max-height: 50vh; overflow: auto; white-space: pre-wrap; line-height: 1.6; font: inherit; }
-.dialog img { display: block; max-width: 100%; max-height: 55vh; object-fit: contain; }
+.dialog progress { width: 100%; accent-color: rgb(var(--primary-6)); }
+.stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.stats span:last-child { text-align: right; }
+.file-filter { width: min(126px, 100%); }
 @media (max-width: 1180px) {
   .drive { min-height: 0; }
   .drive-nav { flex-flow: row wrap; align-items: center; }

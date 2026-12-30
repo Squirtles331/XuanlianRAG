@@ -57,8 +57,19 @@ function New-KbCredential([string]$Audience) {
 }
 
 Assert-KbLocalPath $root
-if (!(Test-Path -LiteralPath $jar -PathType Leaf)) { throw '请先在 java 目录运行 mvn -B -ntp clean verify。' }
+$buildHint = '请先在 java 目录运行 pwsh -NoProfile -File ./scripts/Build-KbSystem.ps1。'
+if (!(Test-Path -LiteralPath $jar -PathType Leaf)) { throw $buildHint }
 Assert-KbLocalPath $jar
+# 单独构建 Java 后端可以不含网页。启动管理台前检查实际打包结果，避免为缺页的实例创建登记。
+$archive = [IO.Compression.ZipFile]::OpenRead($jar)
+try {
+    $module = $archive.GetEntry('BOOT-INF/lib/kb-system-1.0.0.jar')
+    if (!$module) { throw $buildHint }
+    $bundle = [IO.Compression.ZipArchive]::new($module.Open(), [IO.Compression.ZipArchiveMode]::Read)
+    try {
+        if (!$bundle.GetEntry('admin-ui/index.html')) { throw $buildHint }
+    } finally { $bundle.Dispose() }
+} finally { $archive.Dispose() }
 $candidates = @(
     if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin/java.exe' }
     (Get-Command -All java.exe -CommandType Application -ErrorAction SilentlyContinue).Source
@@ -200,10 +211,11 @@ try {
     if ($listeners.Count -ne 1 -or $listeners[0].Address.ToString() -ne '127.0.0.1' -or !$matchesOwner -or $child.HasExited) {
         throw '监听地址或进程不符合本机开发要求。'
     }
-    Write-Host "管理后台 http://127.0.0.1:$Port/system/"
+    Write-Host "管理后台 http://127.0.0.1:$Port/admin/"
+    Write-Host "接口文档 http://127.0.0.1:$Port/swagger-ui/index.html"
     Write-Host "请在本机打开私有登记文件 $registry"
-    Write-Host '仅取 users[0].browser.token 登录管理员。用 users[1].subject 创建并授权普通用户后，可用 users[1].browser.token 练习。'
-    Write-Host '租户管理员可绑定 systemUsers[0].subject，使用同一项下的 browser.token 登录。'
+    Write-Host '首次用「凭据登录」输入 users[0].browser.token。在个人中心设置账号密码后，可直接用平台账号登录。'
+    Write-Host '租户管理员可绑定 systemUsers[0].subject，首次用对应的 browser.token 开通，之后使用租户编码和账号密码登录。'
     Write-Host '本轮凭据有效期 8 小时。请勿分享登记文件或使用委派凭据。按 Ctrl+C 停止。'
     while (!$child.WaitForExit(500)) { }
 } finally {
