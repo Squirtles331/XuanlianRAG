@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import GiPageLayout from '@/components/GiPageLayout/index.vue'
 import { useAdmin } from '@/stores/admin'
 import {
-  decodeFile, encodeFile, formatSize, formatTime, listItems, uploadError, validName,
+  decodeFile, formatSize, formatTime, listItems, validName,
   type Attachment, type FileItem, type FileView,
 } from './model'
+import { categories, fileType, folderStats } from './fileTools'
+import FileUpload from './FileUpload.vue'
+import MediaPreview from './MediaPreview.vue'
+import PdfPreview from './PdfPreview.vue'
 
 defineOptions({ name: 'ContentFiles' })
 const admin = useAdmin()
@@ -30,23 +34,26 @@ const trail = computed(() => {
   }
   return path
 })
-const matches = computed(() => listItems(files.value.items, folderId.value, trash.value, keyword.value))
+const category = ref('全部类型')
+const filtered = computed(() => keyword.value.trim() || category.value !== '全部类型')
+const matches = computed(() => listItems(files.value.items, folderId.value, trash.value, keyword.value)
+  .filter(row => category.value === '全部类型' || category.value === fileType(row)))
 const page = computed(() => matches.value.slice((current.value - 1) * pageSize.value, current.value * pageSize.value))
-watch(keyword, () => { current.value = 1 })
+watch([keyword, category], () => { current.value = 1 })
 watch(matches, list => { current.value = Math.max(1, Math.min(current.value, Math.ceil(list.length / pageSize.value))) })
 
 const selected = ref<FileItem>()
-const dialog = ref<'上传文件' | '新建文件夹' | '重命名' | '移入回收站' | '彻底删除' | '文件预览' | ''>('')
-const file = shallowRef<File>()
+const dialog = ref<'上传文件' | '新建文件夹' | '文件夹统计' | '重命名' | '移入回收站' | '彻底删除' | '文件预览' | ''>('')
+const stats = computed(() => selected.value && dialog.value === '文件夹统计'
+  ? folderStats(files.value.items, selected.value.id) : [])
 const name = ref('')
 const error = ref('')
-const reading = ref(false)
 const preview = ref<Attachment>()
 const text = computed(() => preview.value?.preview === 'text'
   ? new TextDecoder().decode(decodeFile(preview.value.content)) : '')
 const okLabel = computed(() => {
   switch (dialog.value) {
-    case '上传文件': return '上传'
+    case '文件夹统计': return '打开文件夹'
     case '文件预览': return '下载文件'
     case '彻底删除': return '彻底删除'
     case '移入回收站': return '确认移入'
@@ -57,9 +64,8 @@ const okLabel = computed(() => {
 let epoch = 0
 function closeDialog() {
   epoch++
-  reading.value = false
   dialog.value = ''
-  selected.value = preview.value = file.value = undefined
+  selected.value = preview.value = undefined
   error.value = name.value = ''
 }
 onBeforeUnmount(() => { epoch++ })
@@ -69,6 +75,7 @@ function navigate(folder = '', deleted = false) {
   folderId.value = folder
   current.value = 1
   keyword.value = ''
+  category.value = '全部类型'
 }
 watch(() => admin.view.revision, () => {
   closeDialog()
@@ -79,33 +86,6 @@ function openDialog(action: typeof dialog.value, row?: FileItem) {
   selected.value = row
   dialog.value = action
   if (action === '重命名' && row) name.value = row.name
-}
-function pick(event: Event) {
-  file.value = (event.target as HTMLInputElement).files?.[0]
-  error.value = file.value ? uploadError(file.value, files.value) : ''
-}
-async function upload() {
-  const input = file.value
-  if (!input) {
-    error.value = '请选择文件'
-    return false
-  }
-  error.value = uploadError(input, files.value)
-  if (error.value) return false
-  const active = epoch
-  reading.value = true
-  try {
-    const bytes = new Uint8Array(await input.arrayBuffer())
-    if (active !== epoch || blocked.value) return false
-    return await admin.write('/files', 'POST', {
-      name: input.name, parentId: folderId.value, folder: false, content: encodeFile(bytes),
-    }, '文件已上传')
-  } catch {
-    if (active === epoch) error.value = '本机读取失败，请重新选择文件'
-    return false
-  } finally {
-    if (active === epoch) reading.value = false
-  }
 }
 async function load(row: FileItem, download = false) {
   if (row.folder) {
@@ -128,11 +108,14 @@ async function load(row: FileItem, download = false) {
   return true
 }
 async function confirm() {
-  if (blocked.value || reading.value) return false
+  if (blocked.value) return false
   const row = selected.value
   const path = '/files/' + row?.id
   switch (dialog.value) {
-    case '上传文件': return upload()
+    case '文件夹统计':
+      if (!row?.folder) return false
+      navigate(row.id)
+      return true
     case '新建文件夹':
     case '重命名': {
       const title = name.value.trim()
@@ -199,6 +182,7 @@ function openFile(item: FileItem) {
         <a-input v-model="keyword" class="search" allow-clear :placeholder="trash ? '搜索回收站' : '搜索当前目录'">
           <template #prefix><icon-search /></template>
         </a-input>
+        <a-select v-model="category" class="filter" aria-label="筛选文件类型" :options="['全部类型', ...categories]" />
         <a-radio-group v-model="mode" type="button">
           <a-radio value="list" aria-label="列表" title="列表"><icon-list /></a-radio>
           <a-radio value="grid" aria-label="网格" title="网格"><icon-apps /></a-radio>
@@ -219,7 +203,7 @@ function openFile(item: FileItem) {
       </nav>
       <div v-if="page.length" :class="mode">
         <div v-if="mode === 'list'" class="entry columns">
-          <span>文件名称</span><span>大小</span><span>修改时间</span><span>操作</span>
+          <span>文件名称</span><span>类型及大小</span><span>修改时间</span><span>操作</span>
         </div>
         <article v-for="item in page" :key="item.id" class="entry">
           <div class="file">
@@ -233,7 +217,7 @@ function openFile(item: FileItem) {
               <button v-else :title="item.name" @click="openFile(item)">{{ item.name }}</button>
             </div>
           </div>
-          <span class="muted">{{ formatSize(item.size) }}</span>
+          <span class="muted">{{ fileType(item) }} · {{ formatSize(item.size) }}</span>
           <time class="muted">{{ formatTime(item.updatedAt) }}</time>
           <div class="operations">
             <template v-if="trash">
@@ -245,26 +229,37 @@ function openFile(item: FileItem) {
                 <a-link :disabled="admin.busy" @click="openFile(item)">预览</a-link>
                 <a-link :disabled="admin.busy" @click="load(item, true)">下载</a-link>
               </template>
+              <a-link v-else @click="openDialog('文件夹统计', item)">统计</a-link>
               <a-link :disabled="blocked" @click="openDialog('重命名', item)">重命名</a-link>
               <a-link :disabled="blocked" status="danger" @click="openDialog('移入回收站', item)">删除</a-link>
             </template>
           </div>
         </article>
       </div>
-      <a-empty v-else :description="keyword ? '没有匹配的文件' : trash ? '回收站为空' : '当前目录为空'">
+      <a-empty v-else :description="filtered ? '没有匹配的文件' : trash ? '回收站为空' : '当前目录为空'">
         <template #image><icon-folder class="empty-folder" /></template>
+        <template v-if="filtered" #default>
+          没有匹配的文件
+          <a-button type="text" @click="navigate(folderId, trash)">清空筛选</a-button>
+        </template>
       </a-empty>
       <a-pagination v-if="matches.length > pageSize" v-model:current="current" :total="matches.length"
         :page-size="pageSize" class="pager" simple />
     </section>
 
-    <a-modal :visible="!!dialog" :title="dialog" :ok-text="okLabel" :on-before-ok="confirm" unmount-on-close
-      :ok-loading="reading || admin.busy" :ok-button-props="{ disabled: blocked, status: dialog === '彻底删除' ? 'danger' : 'normal' }"
+    <FileUpload v-if="dialog === '上传文件'" :files="files" :parent-id="folderId" @close="closeDialog" />
+    <a-modal v-else :visible="!!dialog" :title="dialog" :ok-text="okLabel" :on-before-ok="confirm" unmount-on-close
+      :ok-loading="admin.busy" :ok-button-props="{ disabled: blocked, status: dialog === '彻底删除' ? 'danger' : 'normal' }"
       :width="dialog === '文件预览' ? 'min(720px, 94vw)' : 'min(470px, 94vw)'" @cancel="closeDialog">
       <div class="stack dialog">
-        <template v-if="dialog === '上传文件'">
-          <input type="file" aria-label="选择文件" :disabled="reading || admin.busy" @change="pick" />
-          <span class="muted">上限 {{ formatSize(files.maxFileBytes) }}，可用 {{ formatSize(remaining) }}。仅上传获授权的文件。</span>
+        <template v-if="dialog === '文件夹统计' && selected">
+          <strong>{{ selected.name }}</strong>
+          <span class="muted">共占用 {{ formatSize(selected.size) }}，包含下级目录，不含回收站。</span>
+          <a-descriptions :column="1" bordered>
+            <a-descriptions-item v-for="group in stats" :key="group.label" :label="group.label">
+              {{ group.count }} 项{{ group.label === '文件夹' ? '' : ' · ' + formatSize(group.bytes) }}
+            </a-descriptions-item>
+          </a-descriptions>
         </template>
         <template v-else-if="dialog === '新建文件夹' || dialog === '重命名'">
           <a-input v-model="name" :max-length="120" :placeholder="dialog === '重命名' ? '新名称' : '文件夹名称'" allow-clear />
@@ -273,8 +268,15 @@ function openFile(item: FileItem) {
         <template v-else-if="dialog === '文件预览' && preview">
           <strong>{{ preview.name }}</strong>
           <pre v-if="preview.preview === 'text'">{{ text }}</pre>
-          <img v-else-if="preview.preview === 'png'" :alt="preview.name" :src="'data:image/png;base64,' + preview.content" />
-          <a-alert v-else>此文件仅支持下载。可预览 UTF-8 纯文本和宽高不超过 1024 像素的 PNG 图片。</a-alert>
+          <template v-else-if="preview.preview === 'office'">
+            <span class="muted">仅提取正文和已保存的单元格值，不计算公式或还原版式，请下载原件核对。</span>
+            <pre>{{ preview.officeText }}</pre>
+          </template>
+          <PdfPreview v-else-if="preview.preview === 'pdf'" :content="preview.content" />
+          <MediaPreview v-else-if="preview.preview === 'wav' || preview.preview === 'mp4'" :content="preview.content" :type="preview.preview" />
+          <img v-else-if="preview.preview === 'png' || preview.preview === 'jpeg'" :alt="preview.name"
+            :src="'data:image/' + preview.preview + ';base64,' + preview.content" />
+          <a-alert v-else>此文件仅支持下载。可预览 UTF-8 纯文本、50 页以内的 PDF、小型 DOCX / XLSX / PPTX 文本、宽高不超过 1024 像素的 PNG 或 JPEG 图片、标准 PCM WAV 音频及自包含 MP4 视频。</a-alert>
         </template>
         <template v-else-if="selected">
           <span>将{{ dialog === '彻底删除' ? '永久删除' : '移入回收站' }}“{{ selected.name }}”{{ selected.folder ? '及其全部内容' : '' }}。</span>
@@ -300,10 +302,11 @@ function openFile(item: FileItem) {
 .drive-nav .arco-icon { font-size: 18px; }
 .quota { margin-top: auto; padding: 14px 0 0; font-size: 13px; }
 .quota .arco-progress { display: block; margin: 8px 0; }
+.filter { width: 116px; }
 .search { width: min(230px, 100%); }
 .path, .operations, .file { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .path .arco-link { overflow-wrap: anywhere; white-space: normal; }
-.entry { display: grid; gap: 12px; grid-template-columns: minmax(130px,1fr) 78px 150px 196px; padding: 15px 12px; align-items: center; border-bottom: 1px solid var(--color-border-2); }
+.entry { display: grid; gap: 12px; grid-template-columns: minmax(130px,1fr) 125px 150px 196px; padding: 15px 12px; align-items: center; border-bottom: 1px solid var(--color-border-2); }
 .entry:hover, .columns { background: var(--color-fill-1); }
 .columns { font-weight: 500; padding-block: 12px; }
 .file { flex-wrap: nowrap; }

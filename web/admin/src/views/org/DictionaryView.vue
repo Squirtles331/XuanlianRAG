@@ -11,7 +11,9 @@ const props = defineProps<{ dictionaries: Dictionary[] }>()
 const admin = useAdmin()
 const selectedId = ref('')
 const selected = computed(() => props.dictionaries.find(row => row.id === selectedId.value) ?? props.dictionaries[0])
-const writable = computed(() => admin.canEdit('dictionaries'))
+const writable = computed(() => admin.canAction('dictionaries.edit'))
+const creatable = computed(() => admin.canAction('dictionaries.create'))
+const deletable = computed(() => admin.canAction('dictionaries.delete'))
 const disabled = computed(() => admin.stale || admin.busy)
 const editor = ref<{ record?: Dictionary }>()
 const keyword = ref('')
@@ -28,7 +30,7 @@ async function previewOptions() {
   const result = await admin.read<NonNullable<typeof effective.value>>('/dictionaries/' + id + '/options')
   if (result && id === selected.value?.id) effective.value = result
 }
-const stale = computed(() => !writable.value || admin.stale || revision.value !== admin.view.revision)
+const stale = computed(() => admin.stale || revision.value !== admin.view.revision)
 const matches = computed(() => props.dictionaries.filter(row =>
   (row.name + ' ' + row.id).toLowerCase().includes(keyword.value.trim().toLowerCase())))
 const options = computed(() => (selected.value?.items ?? []).filter(item =>
@@ -61,7 +63,7 @@ function updateOptions(items: Option[]) {
   return admin.write('/dictionaries/' + dict.id, 'PUT', { ...dict, items }, '字典项已更新')
 }
 async function saveOption() {
-  if (stale.value || admin.busy || !editing.value || !selected.value) return false
+  if (!writable.value || stale.value || admin.busy || !editing.value || !selected.value) return false
   const { items } = selected.value
   const item = { ...editing.value, label: editing.value.label.trim() }
   error.value = checkOption(item, items, previous.value)
@@ -79,8 +81,8 @@ async function confirmRemoval() {
   if (stale.value || admin.busy || !removal.value || !selected.value) return false
   const { id, items } = selected.value
   const value = removal.value.item
-  if (value !== undefined) return updateOptions(items.filter(item => item.value !== value))
-  return admin.write('/dictionaries/' + id, 'DELETE', undefined, '已删除字典')
+  if (value !== undefined) return writable.value && updateOptions(items.filter(item => item.value !== value))
+  return deletable.value && admin.write('/dictionaries/' + id, 'DELETE', undefined, '已删除字典')
 }
 </script>
 
@@ -90,7 +92,7 @@ async function confirmRemoval() {
       <aside class="panel stack">
         <div class="toolbar">
           <strong class="panel-title">字典列表</strong><span class="spacer" />
-          <a-button v-if="writable" type="primary" size="small" :disabled="disabled" @click="editor = {}">
+          <a-button v-if="creatable" type="primary" size="small" :disabled="disabled" @click="editor = {}">
             <template #icon><icon-plus /></template>新增字典
           </a-button>
           <a-tag v-else>只读</a-tag>
@@ -115,10 +117,8 @@ async function confirmRemoval() {
         <a-tag>{{ selected.id }}</a-tag><a-tag v-if="!selected.enabled">已停用</a-tag>
         <span class="spacer" />
         <a-link :disabled="!selected.enabled || disabled" @click="previewOptions">查看生效选项</a-link>
-        <template v-if="writable">
-          <a-link :disabled="disabled" @click="editor = { record: selected }">编辑字典</a-link>
-          <a-link status="danger" :disabled="disabled" @click="remove(selected.name)">删除字典</a-link>
-        </template>
+        <a-link v-if="writable" :disabled="disabled" @click="editor = { record: selected }">编辑字典</a-link>
+        <a-link v-if="deletable" status="danger" :disabled="disabled" @click="remove(selected.name)">删除字典</a-link>
       </div>
       <PanelTable :columns="columns" row-key="value" :rows="options">
         <template #toolbar>
@@ -140,7 +140,7 @@ async function confirmRemoval() {
       </PanelTable>
     </section>
     <section v-else class="panel stack">
-      <a-empty :description="writable ? '先新增字典，再添加选项' : '暂无可见的字典项'" />
+      <a-empty :description="creatable ? '先新增字典，再添加选项' : '暂无可见的字典项'" />
     </section>
     <a-modal v-if="effective" visible title="生效选项" :footer="false" @cancel="effective=undefined">
       <div class="stack">

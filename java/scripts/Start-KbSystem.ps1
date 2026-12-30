@@ -57,7 +57,7 @@ function New-KbCredential([string]$Audience) {
 }
 
 Assert-KbLocalPath $root
-if (!(Test-Path -LiteralPath $jar -PathType Leaf)) { throw '请先在 java 目录运行 mvn -B -ntp clean verify。' }
+if (!(Test-Path -LiteralPath $jar -PathType Leaf)) { throw '请先在 web/admin 运行 npm ci 和 npm run build，再在 java 运行 mvn -B -ntp clean verify。' }
 Assert-KbLocalPath $jar
 $candidates = @(
     if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin/java.exe' }
@@ -200,7 +200,7 @@ try {
     if ($listeners.Count -ne 1 -or $listeners[0].Address.ToString() -ne '127.0.0.1' -or !$matchesOwner -or $child.HasExited) {
         throw '监听地址或进程不符合本机开发要求。'
     }
-    Write-Host "管理后台 http://127.0.0.1:$Port/system/"
+    Write-Host "管理后台 http://127.0.0.1:$Port/admin/"
     Write-Host "请在本机打开私有登记文件 $registry"
     Write-Host '仅取 users[0].browser.token 登录管理员。用 users[1].subject 创建并授权普通用户后，可用 users[1].browser.token 练习。'
     Write-Host '租户管理员可绑定 systemUsers[0].subject，使用同一项下的 browser.token 登录。'

@@ -6,6 +6,12 @@ import { join } from 'node:path'
 import { testTenant } from './tenancy.mjs'
 import { testOrg } from './org.mjs'
 import { testContent } from './content.mjs'
+import { testAccess } from './access.mjs'
+import { testImages } from './images.mjs'
+import { testObjectStore } from './objectStore.mjs'
+import { testFileTools } from './fileTools.mjs'
+import { testChannels } from './channels.mjs'
+import { testInsights } from './insights.mjs'
 import { testDev } from './dev.mjs'
 
 delete process.env.DEBUG
@@ -14,7 +20,7 @@ const { chromium, expect } = await import('@playwright/test')
 const [id, port, mode='full'] = process.argv.slice(2)
 assert.match(id || '', /^[1-9]\d{0,6}$/)
 assert.match(port || '', /^\d{4,5}$/)
-assert.ok(['full','visual','content','dev','org','tenant'].includes(mode))
+assert.ok(['full','visual','content','dev','org','reopen','tenant','channels','insights','access','images','objectStore','fileTools'].includes(mode))
 const origin = 'http://127.0.0.1:' + Number(port)
 const dir = fileURLToPath(new URL('../../../java/.run/check-vue-' + id + '/',import.meta.url))
 assert.ok((await lstat(dir)).isDirectory())
@@ -25,9 +31,9 @@ assert.ok((await lstat(path)).isFile())
 const { users, systemUsers } = JSON.parse(await readFile(path,'utf8'))
 const output = join(dir,'admin-check-'+Date.now())
 await mkdir(output)
-const pages = ['home','inbox','files','profile','users','roles','departments','menus','dictionaries','settings','notices','storage','online','logs','security','applications','tasks','taskLogs','generator']
+const pages = ['home','analytics','inbox','files','profile','users','roles','departments','menus','dictionaries','settings','tenants','plans','notices','storage','sms','mail','online','logs','security','accountPolicy','clients','smsLogs','applications','tasks','taskLogs','generator']
 // 字典页选择字典后才有右侧表格，单独在组织用例中验证。
-const queryPages = ['users','roles','departments','menus','notices','online','logs','applications','tasks','taskLogs','generator']
+const queryPages = ['users','roles','departments','menus','plans','tenants','sms','mail','smsLogs','notices','online','logs','applications','tasks','taskLogs','generator']
 const report = { mode, checked:[], stages:[], violations:[], errors:[], passed:false }
 const browser = await chromium.launch({executablePath:chromium.executablePath(),headless:true,args:['--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']})
 const stage = name => { report.stages.push(name); console.log(name) }
@@ -47,11 +53,11 @@ async function open() {
     return route.abort()
   })
   await page.goto(origin+'/admin/')
-  await expect(page.locator('.login input')).toBeVisible()
+  await expect(page.getByPlaceholder('请输入浏览器凭据')).toBeVisible()
   return page
 }
 async function login(page,member) {
-  await page.locator('.login input').fill(member.browser.token)
+  await page.getByPlaceholder('请输入浏览器凭据').fill(member.browser.token)
   await page.locator('.login button[type=submit]').click()
   await expect(page.locator('main[data-page=home]')).toBeVisible()
 }
@@ -65,13 +71,13 @@ async function visit(page,key,target=key) {
 async function logout(page) {
   await page.getByRole('button',{name:'账号菜单'}).click()
   await page.getByText('退出登录',{exact:true}).click()
-  await expect(page.locator('.login input')).toHaveValue('')
+  await expect(page.getByPlaceholder('请输入浏览器凭据')).toHaveValue('')
   await expect(page.locator('main[data-page]')).toHaveCount(0)
 }
 async function render(page,key,width) {
   current=key
   if (queryPages.includes(key)) await expect(page.locator('main .gi-table')).toBeVisible()
-  if (queryPages.includes(key) || key === 'profile') await expect(page.locator('main .gi-form')).toBeVisible()
+  if (queryPages.includes(key) || key === 'profile' || key === 'accountPolicy') await expect(page.locator('main .gi-form').first()).toBeVisible()
   if (['users','dictionaries','files'].includes(key)) await expect(page.locator('main .gi-page-layout__left')).toBeVisible()
   await page.evaluate(()=>document.fonts.ready)
   await page.waitForTimeout(130)
@@ -91,6 +97,23 @@ async function run() {
   const context={page,go,expect,subject:users[1].subject}
   await page.screenshot({path:join(output,'login.png'),animations:'disabled'})
   await login(page,users[0])
+  if (mode==='reopen') {
+    stage('重启后核对组织、字典、租户、套餐与独立登录策略')
+    for (const [key,label] of [['users','验证成员'],['departments','验证部门'],['roles','字典观察员'],
+      ['dictionaries','试制中'],['tenants','受限测试租户'],['plans','仅字典测试套餐']]) {
+      await go(key)
+      await expect(page.locator('main')).toContainText(label)
+    }
+    const tenant = await open()
+    await login(tenant,systemUsers[0])
+    await visit(tenant,'security')
+    await expect(tenant.locator('main .arco-input-number input').first()).toHaveValue('21')
+    await visit(tenant,'accountPolicy')
+    await expect(tenant.locator('main .arco-switch')).toHaveCount(0)
+    await visit(tenant,'plans','home')
+    await logout(tenant)
+    await tenant.close()
+  }
   if (['full','visual'].includes(mode)) {
     for (const width of [1440,1920,1366,768,375]) {
       stage('布局 '+width)
@@ -186,11 +209,16 @@ async function run() {
     await expect(member.locator('main[data-page=home]')).toBeVisible()
     await expect(member.getByText('试制中',{exact:true})).toHaveCount(0)
     await visit(member,'users','home')
+    for (const key of ['analytics','tenants','plans','sms','mail','smsLogs','clients','accountPolicy']) {
+      await visit(member,'profile')
+      await visit(member,key,'home')
+      await expect(member).toHaveURL(/#\/home$/)
+    }
     await go('online')
     await page.getByText('强制下线',{exact:true}).first().click()
     await page.locator('.arco-popconfirm button.arco-btn-primary').click()
     await member.getByRole('button',{name:'刷新当前页面'}).click()
-    await expect(member.locator('.login input')).toBeVisible()
+    await expect(member.getByPlaceholder('请输入浏览器凭据')).toBeVisible()
     await member.close()
   }
   if (['full','content'].includes(mode)) {
@@ -233,9 +261,34 @@ async function run() {
     await expect(page.locator('.conflict')).toHaveCount(0)
     await logout(other)
   }
+  if (['full','access'].includes(mode)) {
+    stage('密码策略、验证码、管理密码与会话轮换')
+    if (mode==='access') await testOrg(context)
+    await testAccess({...context,open,logout,memberUser: users[1]})
+  }
+  if (['full','images'].includes(mode)) {
+    stage('头像、站点标志与浏览器图标')
+    await testImages(context)
+  }
+  if (['full','fileTools'].includes(mode)) {
+    stage('分片上传、暂停、取消、文件分类与预览')
+    await testFileTools(context)
+  }
+  if (['full','objectStore'].includes(mode)) {
+    stage('对象存储档案')
+    await testObjectStore(context)
+  }
+  if (['full','channels'].includes(mode)) {
+    stage('短信、邮件与短信日志')
+    await testChannels(context)
+  }
+  if (['full','insights'].includes(mode)) {
+    stage('客户端策略与数据分析')
+    await testInsights(context)
+  }
   if (['full','tenant'].includes(mode)) {
     stage('受限套餐的工作台、菜单、路由和会话策略')
-    await testTenant({...context,login,open,logout,visit,platformUser:users[0],tenantUser:systemUsers[0]})
+    await testTenant({...context,login,open,logout,visit,tenantUser:systemUsers[0]})
   }
   stage('退出与清空')
   await logout(page)

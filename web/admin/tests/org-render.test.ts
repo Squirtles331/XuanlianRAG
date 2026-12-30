@@ -9,6 +9,7 @@ import type { Directory } from '../src/views/org/model'
 
 const admin = vi.hoisted(() => ({
   view: {} as Directory & { settings: { pageSize: number }; admin: boolean; writable: string[] },
+  canAction: (action: string): boolean => admin.view.writable.includes(action.split('.')[0]),
   canEdit: (key: string): boolean => admin.view.writable.includes(key),
   busy: false, stale: false,
 }))

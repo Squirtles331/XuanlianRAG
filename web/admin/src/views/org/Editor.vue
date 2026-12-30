@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
+import { actionGroups, editableActions, hiddenActions, roleAccess, scopes, type RoleRule } from '../access/model'
 import { useAdmin } from '@/stores/admin'
 import {
   assignable, checkIdentity, checkSort, draft, flatten, keyHint, labels, payload, targets, tree, userHint,
@@ -17,6 +18,17 @@ if (!props.record && props.parent) {
   if (props.section === 'users') entry.departmentId = props.parent
   else entry.parentId = props.parent
 }
+const originalRole = props.section === 'roles' && props.record
+  ? source.value.roles.find(role => role.id === props.record?.id) : undefined
+const previousRule = originalRole ? admin.view.roleAccess?.[originalRole.id] : undefined
+const retained = originalRole && admin.view.tenant
+  ? hiddenActions(originalRole.writeMenuIds, source.value.menus, admin.view.tenant.features, previousRule) : []
+const rule = reactive<RoleRule>({
+  scope: previousRule?.scope ?? 'ALL',
+  departments: [...(previousRule?.departments ?? [])],
+  actions: previousRule ? [...previousRule.actions] : actionGroups.flatMap(group => group.choices.map(([key]) => key)),
+})
+const actionSections = computed(() => editableActions(admin.view.menus, entry))
 const title = labels[props.section]
 const isMenu = props.section === 'menus'
 const error = ref('')
@@ -51,9 +63,12 @@ async function save() {
     error.value = title + '标识已存在，请更换。'
   }
   if ((isMenu || props.section === 'departments') && !checkSort(entry.sort)) error.value = '排序须为 0 到 9999 的整数。'
+  if (props.section === 'roles' && rule.scope === 'CUSTOM' && !rule.departments.length) error.value = '自定义范围须至少选择一个部门'
   if (error.value) return
   const path = '/' + props.section + (props.record ? '/' + encodeURIComponent(entry.id) : '')
-  const ok = await admin.write(path, props.record ? 'PUT' : 'POST', payload(props.section, entry, source.value.menus), title + '已保存')
+  const body = payload(props.section, entry, source.value.menus, originalRole)
+  const ok = await admin.write(path, props.record ? 'PUT' : 'POST',
+    props.section === 'roles' ? { ...body, access: roleAccess(rule, actionSections.value, retained) } : body, title + '已保存')
   if (ok) emit('saved', entry.id)
 }
 </script>
@@ -106,6 +121,9 @@ async function save() {
       </a-form-item>
       <template v-if="section === 'roles'">
         <a-divider orientation="left">菜单权限</a-divider>
+        <a-alert v-if="originalRole?.menuIds.some(id => !source.menus.some(menu => menu.id === id))">
+          当前套餐隐藏了部分菜单，保存时会保留这些菜单的原有权限。
+        </a-alert>
         <div v-if="source.menus.some(menu => menu.target)" class="permissions">
           <div v-for="menu in nodes" :key="menu.id" class="permission" :style="{ paddingLeft: (10 + menu.depth * 12) + 'px' }">
             <button v-if="!menu.target" type="button" :disabled="!menu.children.length"
@@ -124,6 +142,23 @@ async function save() {
         </div>
         <a-empty v-else description="请先在菜单管理中添加页面" />
         <p class="muted">勾选页面授予查看权限。字典和系统配置可单独授权编辑。</p>
+        <template v-if="admin.view.admin">
+          <a-form-item v-for="group in actionSections" :key="group.target" :label="group.label">
+            <a-checkbox-group v-model="rule.actions">
+              <a-checkbox v-for="[key, label] in group.choices" :key="key" :value="key">{{ label }}</a-checkbox>
+            </a-checkbox-group>
+          </a-form-item>
+          <a-form-item label="数据范围" extra="限制该角色能查看的用户和部门。自定义部门不含下级。">
+            <a-select v-model="rule.scope" aria-label="数据范围">
+              <a-option v-for="(label, key) in scopes" :key="key" :value="key">{{ label }}</a-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item v-if="rule.scope === 'CUSTOM'" label="自定义部门" required>
+            <a-select v-model="rule.departments" multiple allow-search placeholder="请选择部门">
+              <a-option v-for="dept in source.departments" :key="dept.id" :value="dept.id">{{ dept.name }} · {{ dept.id }}</a-option>
+            </a-select>
+          </a-form-item>
+        </template>
         <template v-if="record && admin.view.admin">
           <a-divider orientation="left">角色成员（{{ members.length }}）</a-divider>
           <a-space wrap>

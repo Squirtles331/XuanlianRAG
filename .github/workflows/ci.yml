@@ -255,6 +255,23 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "22.23.4"
+          cache: npm
+          cache-dependency-path: web/admin/package-lock.json
+      - name: Install admin dependencies
+        working-directory: web/admin
+        run: npm ci
+      - name: Lint admin
+        working-directory: web/admin
+        run: npm run lint
+      - name: Test admin
+        working-directory: web/admin
+        run: npm test
+      - name: Build admin for Java
+        working-directory: web/admin
+        run: npm run build
       - name: Warm up the Windows helper with a synthetic invalid path
         env:
           KB_PRIVATE_DIRECTORY: ${{ runner.temp }}\probe
@@ -267,6 +284,7 @@ jobs:
           if ($process.ExitCode -ne 64) { throw "Unexpected probe result: $($process.ExitCode)" }
       - name: Verify including tests
         env:
+          KB_REQUIRE_ADMIN_UI: "true"
           # 在 JVM 启动前提供完整路径，避免 Windows 8.3 短路径与真实文件句柄不符。
           TMP: ${{ runner.temp }}
           TEMP: ${{ runner.temp }}

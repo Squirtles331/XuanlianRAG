@@ -1,17 +1,23 @@
 # 工业知识库本地 Java BFF
 
-本机开发服务使用 Java 17、Spring Boot 3.5.16 和 Maven 3.9。浏览器经同源代理调用 [八项知识库操作](openapi.yaml)。Python 负责知识库授权复核、检索、历史和设置版本。Java 的[系统管理台](kb-system/README.md)独立保存本机管理资料，默认关闭，使用时无需启动 Python 或 Vue。
+本机开发服务使用 Java 17、Spring Boot 3.5.16 和 Maven 3.9。浏览器经同源代理调用 [八项知识库操作](openapi.yaml)。Python 负责知识库授权复核、检索、历史和设置版本。Java 的[系统管理台](kb-system/README.md)独立保存本机管理资料，默认关闭，由同一服务托管 [Vue 管理后台](../web/admin/README.md)。
 
 ## 运行系统管理台
 
-在 Windows 的 `java/` 目录运行以下命令。已有本轮 JAR 时只需第二条。
+在 Windows 的 NTFS 工作区使用 Node.js 22.12 及以上、PowerShell 7.2 及以上、JDK 17 和 Maven 3.9。从仓库根目录先构建后台，再打包并启动 Java。已有本轮完整 JAR 时，进入 `java/` 只运行启动命令。
 
 ```powershell
+Set-Location web/admin
+npm ci
+npm run build
+Set-Location ../../java
 mvn -B -ntp clean verify
 pwsh -NoProfile -File ./scripts/Start-KbSystem.ps1
 ```
 
-打开 [本机管理台](http://127.0.0.1:8080/system/)，在脚本提示的私有文件内取 `users[0].browser.token` 登录。脚本每次生成新的限时虚构凭据，按 Ctrl+C 停止。管理员可进入工作台、组织与权限、公告、个人文件、登录安全、客户端配置、在线用户、系统日志和分析页等 27 个页面。可在角色中设置用户与部门数据范围、细分字典和站点操作，在个人中心设置管理密码、裁剪头像及刷新会话。文件管理支持分片续传、PDF 翻页和 Office 文本预览。在「租户中心」创建套餐，再用登记中的 `systemUsers[0].subject` 绑定租户管理员，另开标签页用对应的 `browser.token` 登录。短信与邮件可按租户导入配置文件并离线预览。短信日志支持导入脱敏记录。对象存储可配置 S3 参数。本机实例不外发消息或上传对象。在「开发与调度」可管理应用密钥、配置固定频率或 Cron 任务、查看批次日志，以及按表结构生成 Java 和 Vue 源码。同一实例重启后保留资料、配置、公告、阅读状态、文件、应用授权、调度批次及生成方案，会话和近期管理请求日志重新开始。管理接口调用方需先用 `POST /api/v1/system/login` 建立会话。详见[授权流程、接口和功能对照](kb-system/README.md)。
+打开 [玄链知库管理后台](http://127.0.0.1:8080/admin/)，在脚本提示的私有文件内取 `users[0].browser.token` 登录。脚本每次生成新的限时虚构凭据，按 Ctrl+C 停止。只使用管理后台时无需另起 Python 或 Vite。前端更新后请重新构建后台和 Java，再重启服务。
+
+管理员可进入工作台、组织与权限、公告、个人文件、登录安全、客户端管理、在线用户、系统日志和数据分析等 27 个页面。可在角色中设置用户与部门数据范围、细分字典和站点操作，在个人中心设置管理密码、裁剪头像及刷新会话。文件管理支持分片续传、PDF 翻页和 Office 文本预览。在「租户中心」创建套餐，再用登记中的 `systemUsers[0].subject` 绑定租户管理员，另开标签页用对应的 `browser.token` 登录。短信与邮件可按租户导入配置文件并离线预览。短信日志支持导入脱敏记录。对象存储可配置 S3 参数。本机实例不外发消息或上传对象。在「开发管理」可管理应用密钥、配置固定频率或 Cron 任务、查看批次日志，以及按表结构生成 Java 和 Vue 源码。同一实例重启后保留资料、配置、公告、阅读状态、文件、应用授权、调度批次及生成方案，会话和近期管理请求日志重新开始。管理接口调用方需先用 `POST /api/v1/system/login` 建立会话。详见[授权流程、接口和功能对照](kb-system/README.md)。
 
 ## 工程目录与依赖
 
@@ -30,16 +36,22 @@ pwsh -NoProfile -File ./scripts/Start-KbSystem.ps1
 
 ## 构建和自测
 
-从仓库根目录进入 `java/` 再运行以下命令。跨端兼容性测试直接读取相邻 Python 工程中的[虚构语料](../python/src/industrial_ai/kb_slice/sample_corpus.json)，请保留两个工程的相对位置。运行这些测试无需启动 Python 服务。
+从仓库根目录按顺序执行前端检查和 Java 测试。管理后台的[浏览器复验](kb-system/README.md#浏览器复验)单独使用本机虚构实例。跨端兼容性测试直接读取相邻 Python 工程中的[虚构语料](../python/src/industrial_ai/kb_slice/sample_corpus.json)，请保留两个工程的相对位置。运行这些测试无需启动 Python 服务。
 
 ```powershell
+Set-Location web/admin
+npm ci
+npm run lint
+npm test
+npm run build
+Set-Location ../../java
 mvn -B -ntp clean verify
 mvn -B -ntp dependency:tree
 ```
 
-在本目录运行。Enforcer 在 `validate` 阶段检查 Java 17、Maven 3.6.3 及以上版本与依赖收敛。完整测试需要 Windows、NTFS 和 Windows PowerShell 5.1，GitHub Java 作业采用 Windows 运行器。使用 HTTPS Maven Central 解析依赖。编译开启 `-Xlint:all` 和 `-Werror`。HTTP 测试通过真实本机端口进入 Java，测试中的上游协议夹具只验证转发行为。检索联调另行接入本机 Python 开发切片。
+Enforcer 在 `validate` 阶段检查 Java 17、Maven 3.6.3 及以上版本与依赖收敛。完整测试需要 Windows、NTFS 和 Windows PowerShell 5.1，GitHub Java 作业采用 Windows 运行器。使用 HTTPS Maven Central 解析依赖。编译开启 `-Xlint:all` 和 `-Werror`。HTTP 测试通过真实本机端口进入 Java，测试中的上游协议夹具只验证转发行为。检索联调另行接入本机 Python 开发切片。
 
-只有 `kb-server` 生成可执行制品。聚合根目录的 `target/kb-bff-1.0.0.jar` 包含唯一的 `openapi.yaml`、私有登记校验脚本和配置资源。默认启动可用 `java -jar target/kb-bff-1.0.0.jar`，检查 `GET /actuator/health` 返回 200，并确认知识库业务路径返回 404。
+只有 `kb-server` 生成可执行制品。聚合根目录的 `target/kb-bff-1.0.0.jar` 包含唯一的 `openapi.yaml`、私有登记校验脚本和配置资源，以及从 `web/admin/dist/` 打包的管理后台。默认启动可用 `java -jar target/kb-bff-1.0.0.jar`，检查 `GET /actuator/health` 返回 200，并确认知识库业务路径返回 404。
 
 ### 定向自测和健康探针
 

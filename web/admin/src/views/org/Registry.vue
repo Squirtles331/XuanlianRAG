@@ -8,6 +8,7 @@ import GiCellTags from '@/components/GiCell/GiCellTags.vue'
 import { GiForm, type ColumnItem } from '@/components/GiForm'
 import GiPageLayout from '@/components/GiPageLayout/index.vue'
 import { useAdmin } from '@/stores/admin'
+import PasswordDialog from '../access/PasswordDialog.vue'
 import Editor from './Editor.vue'
 import Batch from './Batch.vue'
 import { filterTree, flatten, labels, targets, tree, type Entry, type Directory } from './model'
@@ -23,6 +24,7 @@ const hierarchy = section === 'departments' || section === 'menus'
 const title = labels[section]
 const writable = computed(() => admin.canEdit(section))
 const disabled = computed(() => admin.busy || admin.stale)
+const resetUser = ref<Entry>()
 const editor = ref<{ record?: Entry; parent?: string; readonly?: boolean }>()
 const batch = ref<{ action: 'import' | 'export' | 'grant'; roleId?: string }>()
 const deleting = ref<Entry>()
@@ -95,7 +97,7 @@ const columns = computed<TableColumnData[]>(() => {
     { title: users ? '用户姓名' : title + '名称', dataIndex: 'name', slotName: 'name', width: hierarchy ? 315 : 230 },
     ...details,
     { title: '状态', dataIndex: 'enabled', slotName: 'state', width: 100 },
-    ...(writable.value ? [{ title: '操作', dataIndex: 'actions', slotName: 'actions', width: users ? 130 : 192, fixed: 'right' as const }] : []),
+    ...(writable.value ? [{ title: '操作', dataIndex: 'actions', slotName: 'actions', width: users ? 208 : 192, fixed: 'right' as const }] : []),
   ]
 })
 function reset() {
@@ -189,6 +191,7 @@ async function confirmRemoval() {
         <template #actions="{ record }">
           <a-space>
             <a-link :disabled="disabled" @click="edit(record.id)">编辑</a-link>
+            <a-link v-if="users && admin.view.admin" :disabled="disabled" @click="resetUser = record">重置密码</a-link>
             <a-link v-if="roles" :disabled="disabled || !source.users.length" @click="batch = { action: 'grant', roleId: record.id }">分配</a-link>
             <a-link v-if="hierarchy && record.directory" :disabled="disabled || record.depth >= 11" @click="edit(undefined, false, record.id)">新增下级</a-link>
             <a-link status="danger" :disabled="disabled" @click="remove(record.id)">删除</a-link>
@@ -196,6 +199,7 @@ async function confirmRemoval() {
         </template>
       </PanelTable>
     </section>
+    <PasswordDialog v-if="resetUser" :user="resetUser" @close="resetUser = undefined" />
     <Editor v-if="editor" :section="section" v-bind="editor" @close="editor = undefined" @saved="editor = undefined" />
     <Batch v-if="batch && section !== 'menus'" :section="section" v-bind="batch" @close="batch = undefined" />
     <a-modal v-if="deleting" visible :title="'删除' + title" ok-text="确认删除" :ok-button-props="{ status: 'danger' }"

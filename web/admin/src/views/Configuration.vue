@@ -2,6 +2,7 @@
 defineOptions({ name: 'AdminConfiguration' })
 import { computed, ref } from 'vue'
 import { useAdmin } from '@/stores/admin'
+import ImageEditor from './content/ImageEditor.vue'
 import BrandIcon from '@/components/BrandIcon.vue'
 
 defineProps<{ page:string }>()
@@ -26,6 +27,7 @@ const tab = ref('base')
 async function restore(section:string) {
   if (!await admin.write('/'+section,'DELETE',undefined,'已恢复默认配置')) return
   if (section === 'settings') settings.value = { ...admin.view.settings }
+  else if (section === 'branding') branding.value = { ...admin.view.branding }
   else policy.value = { ...admin.view.security }
 }
 </script>
@@ -52,18 +54,18 @@ async function restore(section:string) {
       <h2 class="panel-title">系统配置</h2>
       <a-tabs v-model:active-key="tab" class="setting-tabs">
         <a-tab-pane key="base" title="基本配置">
-          <a-form :model="settings" class="settings" layout="vertical" :disabled="disabled">
+          <a-form :model="settings" class="settings" layout="vertical" :disabled="disabled || !admin.canAction('settings.edit')">
             <a-form-item label="系统名称" required><a-input v-model="settings.title" :max-length="48" show-word-limit/></a-form-item>
             <a-form-item label="版权信息"><a-input v-model="settings.copyright" :max-length="100" show-word-limit/></a-form-item>
             <a-form-item label="默认每页条数"><a-radio-group v-model="settings.pageSize" :options="[10,20,50].map(value=>({value,label:value+' 条'}))"/></a-form-item>
-            <div v-if="admin.canEdit('settings')" class="toolbar">
-              <a-button type="primary" :disabled="disabled || !settings.title.trim()" @click="admin.write('/settings','PUT',{ ...settings,title:settings.title.trim(),copyright:settings.copyright.trim() },'已保存系统配置')">保存配置</a-button>
-              <a-popconfirm content="确认恢复默认站点配置？" @ok="restore('settings')"><a-button :disabled="disabled">恢复默认</a-button></a-popconfirm>
-            </div>
           </a-form>
+          <div class="toolbar">
+              <a-button v-if="admin.canAction('settings.edit')" type="primary" :disabled="disabled || !settings.title.trim()" @click="admin.write('/settings','PUT',{ ...settings,title:settings.title.trim(),copyright:settings.copyright.trim() },'已保存系统配置')">保存配置</a-button>
+              <a-popconfirm v-if="admin.canAction('settings.reset')" content="确认恢复默认站点配置？" @ok="restore('settings')"><a-button :disabled="disabled">恢复默认</a-button></a-popconfirm>
+          </div>
         </a-tab-pane>
         <a-tab-pane key="theme" title="站点外观">
-          <a-form :model="branding" class="settings" layout="vertical" :disabled="disabled">
+          <a-form :model="branding" class="settings" layout="vertical" :disabled="disabled || !admin.canAction('branding.edit')">
             <a-form-item label="站点标志">
               <a-radio-group v-model="branding.logo">
                 <a-radio v-for="(label,id) in {layers:'层叠',book:'书本',cube:'方块'}" :key="id" :value="id"><BrandIcon :logo="id"/>{{ label }}</a-radio>
@@ -72,8 +74,15 @@ async function restore(section:string) {
             <a-form-item label="主题颜色">
               <a-radio-group v-model="branding.theme" :options="[{value:'blue',label:'科技蓝'},{value:'green',label:'松石绿'},{value:'purple',label:'星云紫'}]"/>
             </a-form-item>
-            <a-button v-if="admin.canEdit('settings')" type="primary" :disabled="disabled" @click="admin.write('/branding','PUT',branding,'已保存外观')">保存外观</a-button>
-          </a-form>
+            </a-form>
+          <div class="toolbar">
+            <a-button v-if="admin.canAction('branding.edit')" type="primary" :disabled="disabled" @click="admin.write('/branding','PUT',branding,'已保存外观')">保存外观</a-button>
+            <a-popconfirm v-if="admin.canAction('branding.reset')" content="确认恢复默认外观？" @ok="restore('branding')"><a-button :disabled="disabled">恢复默认外观</a-button></a-popconfirm>
+          </div>
+          <a-divider />
+          <h3>自定义图片</h3>
+          <ImageEditor kind="logo" />
+          <ImageEditor kind="favicon" />
         </a-tab-pane>
       </a-tabs>
     </template>

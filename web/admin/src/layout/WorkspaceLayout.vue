@@ -56,7 +56,7 @@ watch([current, allowed], () => {
   document.title = pageName(current.value) + ' · ' + title.value
   void nextTick(() => document.querySelector('.tabs .active')?.scrollIntoView({block:'nearest',inline:'nearest'}))
 }, { immediate: true })
-watch([dark, () => admin.view.branding], () => {
+watch([dark, () => admin.view.branding, () => admin.view.images?.favicon], () => {
   document.body.setAttribute('arco-theme', dark.value ? 'dark' : 'light')
   document.body.dataset.palette = admin.view.branding.theme
   void nextTick(() => {
@@ -68,7 +68,8 @@ watch([dark, () => admin.view.branding], () => {
     const copy = svg.cloneNode(true) as SVGElement
     copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
     copy.setAttribute('color', getComputedStyle(svg).color)
-    link.href = 'data:image/svg+xml,' + encodeURIComponent(copy.outerHTML)
+    const custom = admin.view?.images?.favicon
+    link.href = custom ? 'data:image/png;base64,' + custom : 'data:image/svg+xml,' + encodeURIComponent(copy.outerHTML)
     document.head.append(link)
   })
 }, {immediate: true})
@@ -83,7 +84,7 @@ async function fullscreen() {
   <div class="shell" :class="{mini:collapsed && !compact}">
     <div v-if="compact && drawer" class="mask" @click="drawer=false" />
     <aside v-show="!compact || drawer" :class="{mobile:compact}" @keydown.esc="drawer=false">
-      <div class="brand"><BrandIcon class="brand-mark" :logo="admin.view.branding.logo"/><b :title="title">{{ title }}</b></div>
+      <div class="brand"><img v-if="admin.view.images?.logo" class="custom-mark" :src="'data:image/png;base64,' + admin.view.images.logo" alt="站点标志" /><BrandIcon v-show="!admin.view.images?.logo" class="brand-mark" :logo="admin.view.branding.logo"/><b :title="title">{{ title }}</b></div>
       <nav aria-label="页面导航">
         <template v-for="group in compact ? sections : [section]" :key="group.label">
           <div class="group-title">{{ group.label }}</div>
@@ -111,7 +112,7 @@ async function fullscreen() {
         <button v-if="admin.view.notices" title="消息中心" aria-label="消息中心" @click="go('inbox')"><a-badge :count="admin.view.notices.unread" dot><icon-notification /></a-badge></button>
         <a-dropdown trigger="click" position="br">
           <button class="account" aria-label="账号菜单">
-            <a-avatar :size="30" :class="'avatar-'+admin.view.profile.avatar">{{ Array.from(display)[0] }}</a-avatar>
+            <a-avatar :size="30" :class="'avatar-'+admin.view.profile.avatar"><img v-if="admin.view.images?.avatar" :src="'data:image/png;base64,' + admin.view.images.avatar" alt="我的头像" /><template v-else>{{ Array.from(display)[0] }}</template></a-avatar>
             <span v-if="!compact" class="username">{{ display }}</span><icon-down v-if="!compact" />
           </button>
           <template #content>
@@ -150,6 +151,7 @@ button:disabled{cursor:wait}
 aside{display:flex;flex-direction:column;width:var(--rail);flex:none;background:var(--color-bg-1);border-right:1px solid var(--color-border-2)}
 aside.mobile{position:fixed;inset:0 auto 0 0;z-index:21}
 .mask{position:fixed;inset:0;z-index:20;background:#09193366}
+.custom-mark{height:30px;width:30px;flex:none}
 .brand,.role{display:flex;align-items:center;gap:10px;padding:0 19px;height:56px;flex:none}
 .brand b,.username,.mobile-title,nav span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .brand b{font-size:19px;color:var(--color-text-1)}
@@ -182,6 +184,6 @@ main{flex:1;overflow:auto;padding:14px}
 .conflict{margin-bottom:14px}
 footer{font-size:12px;color:var(--color-text-3);margin-top:22px;text-align:center}
 .announcement{white-space:pre-wrap;overflow-wrap:anywhere}
-@media(max-width:1250px){.categories button{padding:0 9px}.categories .arco-icon,.username{display:none}header{padding:0 9px;gap:0}}
+@media(max-width:1390px){.categories button{padding:0 9px}.categories .arco-icon,.username{display:none}header{padding:0 9px;gap:0}}
 @media(max-width:700px){main{padding:10px}header button{padding:0 7px}.mobile-title{margin-left:6px}}
 </style>

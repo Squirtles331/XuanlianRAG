@@ -120,6 +120,7 @@ class KbExposedSurfaceTest {
         for (String path : List.of("/actuator", "/actuator/env", "/actuator/configprops", "/actuator/beans",
                 "/actuator/mappings", "/actuator/health/liveness", "/actuator/health/readiness",
                 "/v3/api-docs", "/swagger-ui/index.html", "/doc.html", "/api/v1/kb/debug",
+                "/admin/", "/admin/assets/index.js", "/admin/pdf.mjs", "/admin/pdf.worker.mjs",
                 "/system/", "/system/console.js", "/system/console.css", "/api/v1/system",
                 "/system/pdf.mjs", "/system/pdf.worker.mjs", "/webjars/pdfjs-dist/6.5.438/build/pdf.min.mjs")) {
             mvc.perform(get(path)).andExpect(status().isNotFound()).andExpect(content().string(""));

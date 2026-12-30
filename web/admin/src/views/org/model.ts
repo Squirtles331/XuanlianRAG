@@ -81,15 +81,21 @@ export function draft(entry?: Entry) {
 }
 
 // 只提交各类型在 Java 合同中声明的字段，剔除树表、筛选和展示用数据。
-export function payload(section: Section, row: ReturnType<typeof draft>, menus: Branch[]) {
+export function payload(section: Section, row: ReturnType<typeof draft>, menus: Branch[], originalRole?: Role) {
   const base = { id: row.id, name: row.name.trim(), enabled: row.enabled }
   switch (section) {
     case 'users': return { ...base, departmentId: row.departmentId, roleIds: row.roleIds }
     case 'roles': {
+      // 套餐变更可暂时隐藏菜单。只保留角色原有的隐藏授权，不接受草稿新增的未知标识。
+      const hidden = originalRole?.menuIds.filter(id => !menus.some(menu => menu.id === id)) ?? []
       const selected = menus.filter(item => item.target && row.menuIds.includes(item.id))
       return {
-        ...base, menuIds: selected.map(item => item.id),
-        writeMenuIds: selected.filter(item => assignable(item) && row.writeMenuIds.includes(item.id)).map(item => item.id),
+        ...base,
+        menuIds: [...selected.map(item => item.id), ...hidden],
+        writeMenuIds: [
+          ...selected.filter(item => assignable(item) && row.writeMenuIds.includes(item.id)).map(item => item.id),
+          ...hidden.filter(id => originalRole?.writeMenuIds.includes(id)),
+        ],
       }
     }
     case 'departments': return { ...base, parentId: row.parentId, sort: row.sort }

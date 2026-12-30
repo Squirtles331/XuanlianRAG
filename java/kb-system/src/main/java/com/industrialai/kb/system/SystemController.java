@@ -62,31 +62,10 @@ final class SystemController {
 
     private static final String PDF_BUILD = "/META-INF/resources/webjars/pdfjs-dist/6.5.438/build/";
     private static final Map<String, String> PDF_MODULES = Map.of(
-            "/system/pdf.mjs", PDF_BUILD + "pdf.min.mjs",
-            "/system/pdf.worker.mjs", PDF_BUILD + "pdf.worker.min.mjs");
+            "/admin/pdf.mjs", PDF_BUILD + "pdf.min.mjs",
+            "/admin/pdf.worker.mjs", PDF_BUILD + "pdf.worker.min.mjs");
 
-    @GetMapping({"/system/", "/system/pdf.mjs", "/system/pdf.worker.mjs", "/system/console.css", "/system/console.js",
-            "/system/applications.js", "/system/applications.css", "/system/tasks.js", "/system/tasks.css",
-            "/system/generator.js", "/system/generator.css", "/system/tenancy.js", "/system/tenancy.css",
-            "/system/channels.js", "/system/channels.css", "/system/clients.js", "/system/clients.css",
-            "/system/analytics.js", "/system/analytics.css", "/system/sms-logs.js", "/system/sms-logs.css",
-            "/system/access.js", "/system/access.css", "/system/object-store.js", "/system/object-store.css",
-            "/system/notices.js", "/system/notices.css", "/system/files.js", "/system/files.css",
-            "/system/monitor.js", "/system/monitor.css", "/system/workbench.js", "/system/workbench.css"})
-    ResponseEntity<ClassPathResource> asset(HttpServletRequest request) {
-        if (!sameOrigin(request) || request.getQueryString() != null) {
-            return ResponseEntity.status(403).build();
-        }
-        String path = request.getRequestURI();
-        boolean pdf = PDF_MODULES.containsKey(path);
-        if (!pdf && !path.equals("/system/") && !path.matches(
-                "/system/(console|notices|files|monitor|workbench|applications|tasks|generator|tenancy|channels|clients|analytics|sms-logs|access|object-store)\\.(js|css)")) {
-            return ResponseEntity.notFound().build();
-        }
-        return staticFile(path.equals("/system/") ? "/system/console.html" : PDF_MODULES.getOrDefault(path, path));
-    }
-
-    @GetMapping({"/admin/", "/admin/assets/{file}"})
+    @GetMapping({"/admin/", "/admin/assets/{file}", "/admin/pdf.mjs", "/admin/pdf.worker.mjs"})
     ResponseEntity<ClassPathResource> adminAsset(HttpServletRequest request) {
         if (!sameOrigin(request) || request.getQueryString() != null) {
             return ResponseEntity.status(403).build();
@@ -94,6 +73,9 @@ final class SystemController {
         String path = request.getRequestURI();
         if (path.equals("/admin/")) {
             return staticFile("/admin-ui/index.html");
+        }
+        if (PDF_MODULES.containsKey(path)) {
+            return staticFile(PDF_MODULES.get(path));
         }
         if (!path.matches("/admin/assets/[a-zA-Z0-9_-]+\\.(js|css)")) {
             return ResponseEntity.notFound().build();

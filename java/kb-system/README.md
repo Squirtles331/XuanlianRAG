@@ -1,19 +1,23 @@
 # Java 本机系统管理台
 
-本页介绍原有 `/system/`。新版 Vue 管理台使用同一组接口和权限，需先[构建 web/admin](../../web/admin/README.md)，再执行 Maven 打包。启动后可通过 `/admin/` 访问。
+[玄链知库管理后台](../../web/admin/README.md)由 Vue 3 实现。Java 从 `/admin/` 提供构建后的页面和静态资源，从 `/api/v1/system` 提供管理接口，两者共用同一环回地址和端口。
 
 ## 启动与试用
 
-环境为 Windows、NTFS、JDK 17、PowerShell 7.2 及以上。在 `java/` 构建后启动 [Start-KbSystem.ps1](../scripts/Start-KbSystem.ps1)。
+在 Windows 的 NTFS 工作区使用 Node.js 22.12 及以上、JDK 17、Maven 3.9 和 PowerShell 7.2 及以上。从仓库根目录先构建 Vue 后台，再将静态资源打入 Java 制品并运行 [Start-KbSystem.ps1](../scripts/Start-KbSystem.ps1)。更新前端后需重新构建、打包并重启。
 
 ```powershell
+Set-Location web/admin
+npm ci
+npm run build
+Set-Location ../../java
 mvn -B -ntp clean verify
 pwsh -NoProfile -File ./scripts/Start-KbSystem.ps1 -Port 8080 -Instance system
 ```
 
-1. 打开 [系统管理](http://127.0.0.1:8080/system/)。若调整端口，请使用终端显示的地址，保留末尾斜线。直接访问 Java 同源页面。无需启动 Python、Vite、数据库或 Docker。
+1. 打开 [系统管理](http://127.0.0.1:8080/admin/)。若调整端口，请使用终端显示的地址，保留末尾斜线。直接访问 Java 同源页面。无需启动 Python、Vite、数据库或 Docker。
 2. 在当前用户的本机受限目录打开脚本提示的登记文件。只取第一名用户的 `browser.token` 登录管理员，保留第二名用户的 `subject` 用于下一步。请勿复制整个文件或使用 `delegation.token` 登录。
-3. 在「部门管理」建立部门。在「角色管理」新增字典维护角色，勾选「字典管理」及右侧「允许编辑」。在「用户管理」以第二名用户的 `subject` 为用户标识，填写姓名，选择部门和刚建的角色。
+3. 在「部门管理」建立部门。在「角色管理」新增字典维护角色，勾选「字典管理」及「允许编辑」。在「用户管理」以第二名用户的 `subject` 为用户标识，填写姓名，选择部门和刚建的角色。
 4. 新开标签页，用 `users[1].browser.token` 登录。这名用户有工作台、消息、个人文件和资料入口，以及角色获准的管理菜单。创建字典并添加选项，管理员刷新即可查看。停用上级部门或用户后，再次刷新会退出管理台。
 5. 在「系统配置」修改系统名称、版权文字、每页条数、标志和主题。保存后侧栏和列表使用新值，可恢复默认。配置只影响管理台，知识库个人检索设置保持原有流程。
 
@@ -124,7 +128,7 @@ Ctrl+C 停止服务。每次启动生成新凭据，有效期 8 小时。脚本�
 
 [SystemController](src/main/java/com/industrialai/kb/system/SystemController.java) 在 `/api/v1/system` 下提供以下接口。除登录图形验证码与上述两个应用只读端点外，管理请求均携带 `Authorization: Bearer <本轮客户端凭据>`，使用 Java 自身的环回 Host 和同源 Origin，不接受查询串和自报身份头。请求正文使用 UTF-8 JSON，默认最多 65,536 字节，创建文件和批量导入上限 512 KiB。响应统一为 `code/message/data/traceId`，禁止缓存。入口和资源不属于冻结的[知识库接口](../openapi.yaml)。
 
-**原管理接口调用方需要先登录。** 登录时用 Bearer 及下表要求的登录信息。后续请求（刷新会话除外）需同时携带相同的 Bearer 和最新响应头返回的 `X-System-Session`，服务端逐次复核登记、主体、会话与权限。页面已自动处理。请勿把凭据放入 URL 或日志。
+**管理接口调用方需要先登录。** 登录时用 Bearer 及下表要求的登录信息。后续请求（刷新会话除外）需同时携带相同的 Bearer 和最新响应头返回的 `X-System-Session`，服务端逐次复核登记、主体、会话与权限。页面已自动处理。请勿把凭据放入 URL 或日志。
 
 | 方法和相对路径 | 行为 |
 | --- | --- |
@@ -206,4 +210,18 @@ Ctrl+C 停止服务。每次启动生成新凭据，有效期 8 小时。脚本�
 
 ## 浏览器复验
 
-可选的 [Test-KbSystem.cjs](../scripts/Test-KbSystem.cjs) 复用仓库现有 Playwright 和已安装的 Chromium。仅对单独的虚构测试实例执行。选用尚未占用的编号，例如在 `java/` 目录启动 `pwsh -NoProfile -File ./scripts/Start-KbSystem.ps1 -Instance check-admin-4 -Port 18576`，在另一终端运行 `node ./scripts/Test-KbSystem.cjs 4 main`。停止并重启同一实例，再运行 `node ./scripts/Test-KbSystem.cjs 4 reopen` 验证持久化。测试会调用 [Test-KbOperations.cjs](../scripts/Test-KbOperations.cjs)，检查应用授权、实际定时执行、批次停止与重试、表结构同步、源码预览和 ZIP 下载。另由 [Test-KbTenancy.cjs](../scripts/Test-KbTenancy.cjs) 和 [Test-KbChannels.cjs](../scripts/Test-KbChannels.cjs) 验证租户隔离、套餐切换、配置与离线预览。主脚本还复验客户端配置、分析页、角色范围、独立按钮、密码、令牌轮换、验证码刷新、图片裁剪、对象存储配置、短信日志、分片中断与续传、下载字节一致性、Office 文本、WAV 元数据以及 PDF 翻页像素。结果、下载文件和截图在该实例的私有 `checks-*` 子目录。
+[浏览器用例](../../web/admin/qa/browser.mjs)使用后台工程中的 Playwright 和配套 Chromium。完成上述构建后，选择未使用过的编号和空闲端口。测试会写入虚构数据，请使用单独的本机测试实例。以下两个终端都从仓库根目录开始。
+
+第一个终端启动 Java，等待脚本打印后台地址。
+
+```powershell
+pwsh -NoProfile -File ./java/scripts/Start-KbSystem.ps1 -Instance check-vue-31811 -Port 18811
+```
+
+第二个终端运行完整浏览器测试。若未安装 Chromium，先在 `web/admin/` 运行 `npx playwright install chromium`。
+
+```powershell
+node ./web/admin/qa/browser.mjs 31811 18811 full
+```
+
+脚本只从对应实例的受限目录读取本轮登记，验证后台页面、授权、租户与套餐、内容和配置管理等流程。结果保存在 `java/.run/check-vue-31811/admin-check-<时间戳>/summary.json`，截图位于同一目录。测试完成后在第一个终端按 Ctrl+C 停止服务。再次完整复验时，请同步更换启动与测试命令中的实例编号。

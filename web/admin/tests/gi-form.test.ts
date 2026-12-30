@@ -10,6 +10,7 @@ const admin = vi.hoisted(() => ({
   view: {
     admin: true, displayName: '试用成员', department: '工程部', grantedRoles: [],
     profile: { nickname: '试制员', avatar: 'blue', email: 'demo@example.org', phone: '1234567' },
+    account: { configured: false }, images: { avatar: '' },
     monitor: { logs: [], sessions: [] },
   },
   busy: false, stale: false,

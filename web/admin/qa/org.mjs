@@ -23,6 +23,21 @@ export async function testOrg({ page, go, expect, subject }) {
   await go('departments')
   await create('部门', 'ui_dept', '验证部门')
   await save('验证部门')
+  await text(page.locator('main'), '导入').click()
+  const rows = [{ id: 'extra_dept', name: '虚构导入部门', enabled: true, parentId: '', sort: 20 }]
+  await modal.locator('input[type=file]').setInputFiles({
+    name: 'departments.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({rows})),
+  })
+  await expect(modal).toContainText('虚构导入部门')
+  await text(modal, '确认追加').click()
+  await expect(modal).toHaveCount(0)
+  await expect(page.locator('main')).toContainText('虚构导入部门')
+  await text(page.locator('main'), '导出').click()
+  const exporting = page.waitForEvent('download')
+  await text(modal, '下载 JSON').click()
+  const exported = await exporting
+  expect(exported.suggestedFilename()).toMatch(/^departments-.*\.json$/)
+  await exported.delete()
 
   await go('dictionaries')
   await create('字典', 'ui_dict', '验证字典')
@@ -51,6 +66,7 @@ export async function testOrg({ page, go, expect, subject }) {
   await text(permission, '验证字典页').click()
   await expect(permission.locator('input[type=checkbox]').first()).toBeChecked()
   await expect(permission.locator('input[type=checkbox]').last()).not.toBeChecked()
+  await select('数据范围', '本部门及下级')
   await save('字典观察员')
 
   await go('users')
@@ -60,5 +76,22 @@ export async function testOrg({ page, go, expect, subject }) {
   await save('验证成员')
   const member = page.locator('tr').filter({ hasText: '验证成员' })
   await expect(member).toContainText('验证部门')
+  await expect(member).toContainText('字典观察员')
+  await go('roles')
+  const role = page.locator('tr').filter({ hasText: '字典观察员' })
+  await text(role, '编辑').click()
+  await expect(drawer).toContainText('本部门及下级')
+  await text(drawer, '取消').click()
+  await expect(drawer).toHaveCount(0)
+  for (const action of ['移除角色','分配角色']) {
+    await text(role,'分配').click()
+    await text(modal,action).click()
+    await modal.locator('.arco-select').last().click()
+    await page.locator('.arco-select-option:visible').filter({hasText:'验证成员'}).click()
+    await modal.locator('.arco-modal-title').click()
+    await text(modal,'应用更改').click()
+    await expect(modal).toHaveCount(0)
+  }
+  await go('users')
   await expect(member).toContainText('字典观察员')
 }
