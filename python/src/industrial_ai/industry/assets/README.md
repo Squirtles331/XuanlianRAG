@@ -1,5 +1,11 @@
 # 工业资产目录
 
+## STEP-125 受审问卷与评分候选
+
+`Diagnosis.candidate(scope)` 只在目录复核已批准的 I07 和受信 M09、M22 适配器核实企业、工厂、车间、基准期、问卷、方法与快照后运行。场景键为 diagnosis。回答和问题清单绑定证据，缺失、证据不足、冲突均停止汇总。实际计分和等级下限只从授权方法加载。均值保留分子和分母，不做未授权的精度处理。调用 `confirmed(scope,expected,decision)` 必须复算全部结果并消费真实人工确认记录，只接受可信读取端返回的确认人。
+
+2026-12-30 查阅 [CPython 3.14.5 decimal](https://github.com/python/cpython/blob/v3.14.5/Lib/decimal.py) 和[对应测试](https://github.com/python/cpython/blob/v3.14.5/Lib/test/test_decimal.py)，复用标准库十进制和现有 I07 合同。五个离线算例通过，均为合成口径。专家依据、业务案例与人工审批未验证。
+
 ## STEP-107 显式升级与兼容节点
 
 迁移 0027 接在 0024 后，新增按项目和智能体保留历史的 strategy_binding。组合根用 `StrategyService(catalog, review, regression)` 绑定 M05 固定发布复核、M26 独立回归凭证。先 `analyze(Subscription)` 获取影响摘要和变更清单，按摘要取得受信回归证据，再 `subscribe(OptIn, key)`。只影响选中订阅者。回退同样重新审批并追加版本。运行时用 `resolve(conn,agent,revision)` 实时复核，M09 仍管理运行。没有受审服务时禁止装配。离线用例覆盖层级隔离和执行器撤权，PG 用例另行执行。
