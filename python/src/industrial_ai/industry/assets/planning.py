@@ -189,6 +189,9 @@ class Planning:
             if not isinstance(card, Template):
                 raise DomainError(ErrorCode.APPROVAL_REQUIRED, "缺少批准模板")
             chapters = self.authorize(conn, c.access, data, card.model_copy(deep=True), sequence)
+            # 章节授权和依赖核对可能跨越资产撤签。不能凭初次读取的模板继续起草。
+            if load_card(conn, c, data.template_revision, self.read) != card:
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "章节授权期间模板发生变化")
             return _outline(data, card, tuple(Blueprint.model_validate(x) for x in chapters))
 
 
@@ -216,9 +219,21 @@ class Materials[O: BaseModel, F, M: BaseModel, R: BaseModel, T]:
         put 绑定内容摘要、命令与完整规划依据，重放只允许同一内容。
         M23 在本次提交事务中复核所有来源，撤销后即使对象已存也不能生效。
         """
+        data = WritingRequest.model_validate(data)
         actor = self.planning.catalog.access.principal.principal_id
         outline = self.outline(self.planning.plan(data))
         document = self.draft(data.material_id, actor, outline, lambda key: self.resolve(data, key))
+        # M23 为独立版本权威。对象写入具有外部副作用，先拒绝错绑的材料和
+        # 已失效的模板快照，避免产生永久无法提交的草稿对象。
+        fields = document.model_dump()
+        if (
+            fields.get("material_id") != data.material_id
+            or type(fields.get("revision")) is not int
+            or fields.get("revision") != 1
+            or fields.get("outline") != outline.model_dump()
+            or outline != self.outline(self.planning.plan(data))
+        ):
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "初稿或规划依据已变化")
         ref = self.put(data, document, command_id)
         return self.create(ref, command_id)
 

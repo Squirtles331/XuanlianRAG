@@ -127,13 +127,15 @@ class Analysis[C: BaseModel, E: Evidence, P, D, R]:
             raise DomainError(ErrorCode.ACL_DENIED, "资料或运行不可见")
         return source, ir
 
-    def _require_current(self, original: Source) -> None:
+    def _require_current(self, original: Source, document: DocumentIR) -> None:
         """重读本次运行的原件、字典、输出摘要和已授权证据。
 
         端口调用可能耗时，旧授权无法证明现在可写。M22 写事务仍需锁定依据。
         """
-        latest, _ = self._source(original.run_id)
-        if latest != original:
+        # 解析编号和原始字节摘要没有绑定资料空间、分级或原件引用。
+        # 比对完整的冻结解析记录，防止发布端错用同号异域或已重分级的对象。
+        latest, current = self._source(original.run_id)
+        if latest != original or current != document:
             raise DomainError(ErrorCode.VERSION_CONFLICT, "分析来源或运行依据已变更")
 
     def overview(self, run_id: UUID) -> Overview:
@@ -158,7 +160,7 @@ class Analysis[C: BaseModel, E: Evidence, P, D, R]:
         执行端必须使同一次提取重试继续使用原幂等键。已提交的部分不因
         后续其他字段失败而再次生成，也不能将不相关证据混入该版本。
         """
-        source, _ = self._source(run_id)
+        source, document = self._source(run_id)
         if type(index) is not int or not 0 <= index < 512:
             raise DomainError(ErrorCode.PLAN_LIMIT, "提取序号越界")
         result = self.selected(source, index)
@@ -183,7 +185,7 @@ class Analysis[C: BaseModel, E: Evidence, P, D, R]:
             ):
                 raise DomainError(ErrorCode.CITATION_INVALID, "候选来源越界")
         proposal = self.extract(result.claim, refs, {ref: result.registered[ref] for ref in refs})
-        self._require_current(source)
+        self._require_current(source, document)
         return self.propose(proposal, key)
 
     def review(self, run_id: UUID, candidate_id: UUID, decision: D, key: str) -> R:
@@ -191,10 +193,10 @@ class Analysis[C: BaseModel, E: Evidence, P, D, R]:
 
         冲突集合、CAS、权限和签核仍由事实服务于提交事务内最终复核。
         """
-        source, _ = self._source(run_id)
+        source, document = self._source(run_id)
         if self.linked(source, candidate_id, decision) is not True:
             raise DomainError(ErrorCode.ACL_DENIED, "候选不属于本次资料分析")
-        self._require_current(source)
+        self._require_current(source, document)
         return self.decide(candidate_id, decision, key)
 
 
