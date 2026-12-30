@@ -3,6 +3,7 @@
 测试使用临时主体和合成来源，独立审批与资产端只验证合同，不代表业务签核。
 """
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -26,7 +27,7 @@ from tests.unit.test_wp066_experience import proposal, score
 pytestmark = pytest.mark.integration
 
 
-@pytest.mark.parametrize("change", ["source", "evaluation", "revoked", "expired"])
+@pytest.mark.parametrize("change", ["source", "evaluation", "revoked", "expired", "rollback"])
 def test_experience_atomicity(fx: _RegistryFixture, change: str) -> None:
     """验证重放、独立审批、错绑回滚、重新提交和撤销反馈来源。
 
@@ -96,6 +97,26 @@ def test_experience_atomicity(fx: _RegistryFixture, change: str) -> None:
         review.apply(identifier, cmd, "approve")
     assert review.get(identifier) == evaluated
     adopted = adopted.model_copy(update={"decision_digest": proof.fingerprint()})
+    if change == "rollback":
+        original = outcome
+
+        def revoke_during_adoption(*_):
+            """模拟 I10 登记结束时另一个事务撤销评测依据。
+
+            登记返回的引用没有变化，必须通过实时复查发现撤回。
+            """
+            nonlocal outcome
+            outcome = outcome.model_copy(update={"safety": "fail"})
+            return adopted
+
+        blocked = Experiences(
+            access, replace(ports, transaction=second.transaction, adopt=revoke_during_adoption)
+        )
+        with pytest.raises(DomainError) as denied:
+            blocked.apply(identifier, cmd, "approve")
+        assert denied.value.code == ErrorCode.EVIDENCE_REVOKED
+        outcome = original
+        assert review.get(identifier) == evaluated
     accepted = review.apply(identifier, cmd, "approve")
     assert accepted.state == "accepted" and accepted.asset_revision_id == adopted.revision_id
     assert review.apply(identifier, cmd, "approve") == accepted
