@@ -33,3 +33,23 @@ def test_replan_cas_and_replay(collab):
         plans.head(c, auth, rev)
     with pytest.raises(DomainError), db.begin() as c:
         service.append(c, auth, rev, change(rev.plan, 1))
+
+
+def test_decision_from_first_revision_cannot_approve_third(collab):
+    """第三版不能重新使用首版决定，第二版仍应保持活动。
+
+    先提交成功修订，再尝试跨一版重放决定，检查未产生新的失效副作用。
+    """
+    db, auth, first, plans, compiler = collab
+    invalidations = []
+    service = Replanner(
+        plans, lambda *_: frozenset(), lambda *args: invalidations.append(args[-1]), compiler
+    )
+    with db.begin() as c:
+        second = service.append(c, auth, first, change(first.plan, 0))
+    proposal = change(second.plan, 1).model_copy(update={"decision_ref": first.plan.decision_ref})
+    with pytest.raises(DomainError), db.begin() as c:
+        service.append(c, auth, second, proposal)
+    with db.begin() as c:
+        plans.head(c, auth, second)
+    assert len(invalidations) == 1

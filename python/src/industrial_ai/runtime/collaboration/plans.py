@@ -104,6 +104,17 @@ class Authority(Contract):
                 return candidate
         raise DomainError(ErrorCode.DELEGATION_DENIED, "未授权候选")
 
+    def allows_path(self, candidate: Candidate) -> bool:
+        """检查候选的完整调用闭包是否符合祖先和硬深度约束。
+
+        首次编译和异常处置选取备选项必须使用相同判定。
+        """
+        for tail in candidate.child_paths or ((),):
+            chain = (*self.ancestry, candidate.agent_id, *tail)
+            if len(chain) > self.max_depth or len(set(chain)) != len(chain):
+                return False
+        return True
+
     def fingerprint(self) -> str:
         """稳定序列化授权集合，不将单次 HTTP 追踪号作为运行身份。
 
@@ -216,10 +227,8 @@ def stages(
             raise DomainError(ErrorCode.PLAN_LIMIT, "子预算超出授权")
         if not now < item.deadline <= min(limits.deadline, c.deadline):
             raise DomainError(ErrorCode.DEADLINE_EXCEEDED, "委派期限无效")
-        for tail in c.child_paths or ((),):
-            chain = (*limits.ancestry, c.agent_id, *tail)
-            if len(chain) > limits.max_depth or len(set(chain)) != len(chain):
-                raise DomainError(ErrorCode.DELEGATION_DENIED, "调用深度或递归不合法")
+        if not limits.allows_path(c):
+            raise DomainError(ErrorCode.DELEGATION_DENIED, "调用深度或递归不合法")
         if (
             c.schema_hash != item.schema_hash
             or item.input_ref not in limits.scope.objects & c.scope.objects

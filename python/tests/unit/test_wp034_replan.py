@@ -63,3 +63,98 @@ def test_limited_recovery():
         )
         == "replace"
     )
+
+
+@pytest.mark.parametrize("reason", ["ancestor", "recursive", "deep"])
+def test_recovery_does_not_recommend_forbidden_candidate(reason):
+    """备选项即使已经发布、拥有相同权限，也不能引入递归或增加调用深度。
+
+    主计划不含该备选项，因此必须在处置失败时单独核对其完整闭包。
+    """
+    now, auth, plan, compiler = fixture()
+    candidate = auth.candidates[0].model_copy(update={"release_id": uuid4(), "agent_id": uuid4()})
+    tails = {
+        "ancestor": auth.ancestry,
+        "recursive": (candidate.agent_id,),
+        "deep": (uuid4(), uuid4()),
+    }
+    candidate = candidate.model_copy(update={"child_paths": (tails[reason],)})
+    auth = auth.model_copy(update={"candidates": (*auth.candidates, candidate)})
+    rev = compile_plan(plan, auth, now, compiler)
+    assert (
+        recovery(
+            auth,
+            rev,
+            plan.items[0].item_id,
+            now,
+            "unavailable",
+            attempts=1,
+            remaining_budget=auth.budget,
+            alternative=candidate.release_id,
+        )
+        == "human"
+    )
+
+
+@pytest.mark.parametrize("attempts,budget", [(True, 30), (1.5, 30), (1, 31), (1, 10.5), (1, -1)])
+def test_recovery_rejects_invalid_runtime_counters(attempts, budget):
+    """运行时计数和预算必须符合原始整数合同。
+
+    调度器的损坏投影不应生成新的重试或额度建议。
+    """
+    now, auth, plan, compiler = fixture()
+    rev = compile_plan(plan, auth, now, compiler)
+    assert (
+        recovery(
+            auth,
+            rev,
+            plan.items[0].item_id,
+            now,
+            "transient",
+            attempts=attempts,
+            remaining_budget=budget,
+        )
+        == "fail"
+    )
+
+
+def test_final_replan_cannot_reset_plan_or_cost_limit():
+    """使用完两次调整额度后只可上提。
+
+    第三版仍复用原始父预算，不得因完成第一波而重置成本。
+    """
+    now, auth, plan, compiler = fixture()
+    first = compile_plan(plan, auth, now, compiler)
+    prefix = frozenset(first.waves[0])
+    second, _ = recompile(auth, first, change(plan, 2), prefix, now, compiler)
+    third, _ = recompile(
+        auth,
+        second,
+        plan.model_copy(update={"revision": 3, "decision_ref": uuid4()}),
+        prefix,
+        now,
+        compiler,
+    )
+    assert (
+        recovery(
+            auth,
+            third,
+            plan.items[-1].item_id,
+            now,
+            "unavailable",
+            attempts=1,
+            remaining_budget=auth.budget,
+            alternative=auth.candidates[1].release_id,
+        )
+        == "human"
+    )
+    raised = plan.items[-1].model_copy(update={"budget": 11})
+    with pytest.raises(DomainError):
+        recompile(
+            auth,
+            second,
+            third.plan.model_copy(update={"items": (*plan.items[:2], raised)}),
+            prefix,
+            now,
+            compiler,
+        )
