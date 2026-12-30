@@ -31,7 +31,15 @@ class Source(BaseModel):
     output_digest: Digest
     dictionary_id: UUID
     dictionary_revision: int = Field(strict=True, ge=1)
-    evidence_ids: tuple[UUID, ...] = Field(min_length=1, max_length=512)
+    evidence_ids: tuple[UUID, ...] = Field(max_length=512)
+
+    def require_evidence(self) -> None:
+        """仅允许有已登记证据的运行继续提取和处理候选。
+
+        已发布的解析结果即使没有可用证据，也可用于受权的资料概览。
+        """
+        if not self.evidence_ids:
+            raise DomainError(ErrorCode.CITATION_INVALID, "资料分析未登记可用证据")
 
 
 class Overview(BaseModel):
@@ -164,6 +172,7 @@ class Analysis[C: BaseModel, E: Evidence, P, D, R]:
         source, document = self._source(run_id)
         if type(index) is not int or not 0 <= index < 512:
             raise DomainError(ErrorCode.PLAN_LIMIT, "提取序号越界")
+        source.require_evidence()
         result = self.selected(source, index)
         fields = result.claim.model_dump()
         if (
@@ -206,6 +215,7 @@ class Analysis[C: BaseModel, E: Evidence, P, D, R]:
         冲突集合、CAS、权限和签核仍由事实服务于提交事务内最终复核。
         """
         source, document = self._source(run_id)
+        source.require_evidence()
         if self.linked(source, candidate_id, decision) is not True:
             raise DomainError(ErrorCode.ACL_DENIED, "候选不属于本次资料分析")
         self._require_current(source, document)
