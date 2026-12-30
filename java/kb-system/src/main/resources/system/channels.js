@@ -64,17 +64,93 @@
     });
   }
 
-  function edit(ctx, rows, row) {
+  const samples = {
+    sms: { name: '巡检提醒', provider: 'ALIYUN', signature: '示例工厂', templateId: 'SMS_10001', appId: '',
+      accessKeyRef: 'KB_SMS_DEVICE_ID', secretRef: 'KB_SMS_DEVICE_SECRET', enabled: false, primary: false },
+    mail: { name: '通知邮箱', host: 'smtp.example.invalid', port: 465, tls: 'SSL', from: 'notify@example.invalid',
+      sender: '示例工厂', usernameRef: 'KB_MAIL_USER', passwordRef: 'KB_MAIL_PASSWORD', enabled: false, primary: false },
+  };
+
+  function template(active) {
+    const file = new Blob([JSON.stringify(samples[active], null, 2)], { type: 'application/json' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(file);
+    link.href = url;
+    link.download = active + '-template.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  // 只接受一个扁平配置对象，解析后逐项确认类型。单独数键，拒绝 JSON.parse 会折叠的重名字段。
+  function parseConfig(active, raw) {
+    const data = JSON.parse(raw);
+    const fields = Object.keys(samples[active]);
+    const keys = [...raw.matchAll(/"(?:[^"\\]|\\.)*"\s*(:)?/g)].filter(match => match[1]);
+    if (!data || Array.isArray(data) || Object.keys(data).length !== fields.length || keys.length !== fields.length
+        || fields.some(key => !Object.hasOwn(data, key) || typeof data[key] !== typeof samples[active][key])
+        || Object.values(data).some(value => typeof value === 'string' && /[\p{Cc}\p{Cf}\u2028\u2029]/u.test(value))
+        || (!data.enabled && data.primary)) throw new Error();
+    const sms = active === 'sms';
+    const refs = sms ? [data.accessKeyRef, data.secretRef] : [data.usernameRef, data.passwordRef];
+    const pattern = sms ? /^KB_SMS_[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/ : /^KB_MAIL_[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/;
+    if (refs[0] === refs[1] || refs.some(value => value.length > 64 || !pattern.test(value))) throw new Error();
+    if (sms) {
+      if (!Object.hasOwn(vendors, data.provider) || (data.provider === 'ALIYUN' && data.appId !== '')) throw new Error();
+    } else if (!Object.hasOwn(modes, data.tls) || !Number.isInteger(data.port)) throw new Error();
+    return data;
+  }
+
+  function importConfig(ctx, rows) {
+    const { el, active } = ctx;
+    const fields = ctx.dialogStart('导入' + titles[active], '预览并编辑');
+    const picker = el('input');
+    Object.assign(picker, { type: 'file', accept: '.json,application/json', required: true });
+    ctx.labeled(fields, '选择配置文件', picker, '仅支持单条 UTF-8 JSON 配置，最大 16 KiB。');
+    const help = el('p', 'channel-note', '请按模板填写，不含标识或其他额外字段。凭据只能填写两个不同的 KB_'
+      + active.toUpperCase() + '_ 环境变量名。请勿导入真实密钥、账号和授权码。');
+    const feedback = el('p', 'hint');
+    feedback.setAttribute('role', 'status');
+    fields.append(help, ctx.button('下载 JSON 模板', () => template(active), 'link'), feedback);
+    let candidate = null;
+    picker.onchange = async () => {
+      candidate = null;
+      feedback.className = 'hint';
+      const file = picker.files[0];
+      feedback.textContent = file ? '正在本机检查文件…' : '';
+      if (!file) return;
+      // 关闭弹窗、切换文件或退出登录后，迟到的读取结果不能更改新表单，更不能发出保存请求。
+      const current = () => picker.isConnected && picker.closest('dialog')?.open && file === picker.files[0];
+      try {
+        if (!file.size || file.size > 16 * 1024) throw new Error();
+        const bytes = await file.arrayBuffer();
+        if (!current()) return;
+        candidate = parseConfig(active, new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+        feedback.textContent = '已读取 1 条配置。请预览并确认后再保存。';
+      } catch {
+        if (!current()) return;
+        feedback.className = 'error';
+        feedback.textContent = '无法导入，请检查文件大小、模板字段和凭据引用。';
+      }
+    };
+    ctx.openDialog(() => {
+      if (candidate && picker.isConnected && !ctx.stale) edit(ctx, rows, null, candidate);
+    });
+  }
+
+  function edit(ctx, rows, row, imported = null) {
     const { active, el, field, check } = ctx;
     const prefix = active === 'sms' ? 'KB_SMS_' : 'KB_MAIL_';
-    const fields = ctx.dialogStart((row ? '编辑' : '新增') + titles[active], '保存');
+    const initial = imported || row;
+    const fields = ctx.dialogStart((imported ? '导入预览 · ' : row ? '编辑' : '新增') + titles[active],
+      imported ? '确认保存' : '保存');
+    if (imported) fields.append(el('p', 'hint', '可在此修改导入值，确认保存后将新增一条配置。'));
     fields.append(el('p', 'channel-note', '凭据只填写以 ' + prefix + ' 开头的环境变量名。请勿填写真实账号、密钥或授权码。'));
     const grid = el('div', 'channel-grid');
-    const name = field(grid, '配置名称', row?.name, { placeholder: '填写便于识别的名称' });
-    const read = active === 'sms' ? smsForm(ctx, grid, row) : mailForm(ctx, grid, row);
+    const name = field(grid, '配置名称', initial?.name, { placeholder: '填写便于识别的名称' });
+    const read = active === 'sms' ? smsForm(ctx, grid, initial) : mailForm(ctx, grid, initial);
     const checks = el('div', 'channel-checks');
-    const enabled = check(checks, '启用配置', row?.enabled ?? true);
-    const primary = check(checks, '设为默认', row?.primary ?? false);
+    const enabled = check(checks, '启用配置', initial?.enabled ?? true);
+    const primary = check(checks, '设为默认', initial?.primary ?? false);
     const forced = !rows.some(item => item.primary && item.id !== row?.id);
     function setDefault() {
       primary.disabled = !enabled.checked || forced;
@@ -182,9 +258,10 @@
     wrap.append(ctx.icon('search'), search);
     const state = select([['', '全部状态'], ['enabled', '已启用'], ['disabled', '已停用'], ['default', '默认配置']],
       filter.status, '筛选配置状态');
-    const add = button('新增' + titles[active], () => edit(ctx, rows), 'primary end', 'plus');
-    add.disabled = ctx.stale || rows.length >= 32;
-    if (rows.length >= 32) add.title = '已达到 32 条上限';
+    const load = button('导入配置', () => importConfig(ctx, rows), 'end');
+    const add = button('新增' + titles[active], () => edit(ctx, rows), 'primary', 'plus');
+    add.disabled = load.disabled = ctx.stale || rows.length >= 32;
+    if (rows.length >= 32) add.title = load.title = '已达到 32 条上限';
     const toolbar = el('div', 'toolbar');
     const results = el('div', 'channel-results');
     function apply() {
@@ -195,7 +272,7 @@
     }
     search.oninput = state.onchange = apply;
     toolbar.append(wrap, state, button('重置', () => { state.value = search.value = ''; apply(); }),
-      button('', ctx.refresh, '', 'refresh', '刷新' + titles[active]), add);
+      button('', ctx.refresh, '', 'refresh', '刷新' + titles[active]), load, add);
     ctx.panel.append(toolbar, el('p', 'channel-hint hint', '本机仅保存参数和凭据引用名。启用配置不会连接外部服务或发送消息。'), results);
     const size = view.settings.pageSize;
     function update() {

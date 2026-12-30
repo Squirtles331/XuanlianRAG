@@ -5,6 +5,7 @@
     BAD_REQUEST: '请求格式错误', UNAUTHENTICATED: '身份验证失败', FORBIDDEN: '无访问权限', NOT_FOUND: '资源不存在',
     CONFLICT: '数据冲突', REVISION_REQUIRED: '缺少版本号', REVISION_CONFLICT: '版本已变更', PARAM_INVALID: '参数无效',
     UNAVAILABLE: '服务不可用', SESSION_EXPIRED: '会话失效', RATE_LIMITED: '触发限流', CAPACITY_LIMIT: '容量不足',
+    PASSWORD_INVALID: '管理密码错误', PASSWORD_EXPIRED: '管理密码待更新', CAPTCHA_REQUIRED: '图形校验未通过',
     TOO_LARGE: '请求过大', INTERNAL_ERROR: '内部错误',
   };
   const periods = [['today', '今天'], ['7', '近 7 天'], ['30', '近 30 天'], ['all', '全部保留记录'], ['custom', '自定义日期']];

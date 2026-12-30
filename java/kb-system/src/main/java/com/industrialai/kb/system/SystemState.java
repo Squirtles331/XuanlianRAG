@@ -12,9 +12,11 @@ record SystemState(int schema, String owner, int revision, Settings settings, Li
         Map<String, Profile> profiles, Branding branding, Storage storage, SessionMonitor.Policy security,
         NoticeCenter.State notices, FileCenter.State files, ApplicationCenter.State applications,
         TaskCenter.State tasks, CodeGenerator.State generator,
-        TenantCenter.State tenancy, ChannelCenter.State channels, List<ClientPolicy> clients) {
+        TenantCenter.State tenancy, ChannelCenter.State channels, List<ClientPolicy> clients,
+        Map<String, RoleAccess.Rule> roleAccess, ImageCenter.State images, SmsLogCenter.State smsLogs,
+        AccountGuard.State accounts, List<ObjectStoreProfile> objectStores) {
 
-    static final int SCHEMA = 4;
+    static final int SCHEMA = 5;
     static final List<String> SECTIONS =
             List.of("users", "roles", "departments", "menus", "dictionaries", "settings");
     static final Settings DEFAULTS = new Settings("工业知识库", "", 10);
@@ -30,6 +32,8 @@ record SystemState(int schema, String owner, int revision, Settings settings, Li
         dictionaries = List.copyOf(dictionaries);
         profiles = Map.copyOf(profiles);
         clients = List.copyOf(clients);
+        roleAccess = Map.copyOf(roleAccess);
+        objectStores = List.copyOf(objectStores);
     }
 
     static SystemState initial(String owner) {
@@ -43,7 +47,8 @@ record SystemState(int schema, String owner, int revision, Settings settings, Li
                 DEFAULT_BRANDING, DEFAULT_STORAGE, SessionMonitor.Policy.defaults(),
                 NoticeCenter.initial(), FileCenter.initial(), ApplicationCenter.State.empty(),
                 TaskCenter.State.empty(), CodeGenerator.State.empty(), TenantCenter.State.empty(),
-                ChannelCenter.State.empty(), ClientPolicy.DEFAULTS);
+                ChannelCenter.State.empty(), ClientPolicy.DEFAULTS, Map.of(),
+                ImageCenter.State.empty(), SmsLogCenter.State.empty(), AccountGuard.State.empty(), List.of());
     }
 
     /** 后台只更新任务运行记录与下次执行时间，用户配置版本保持不变。 */
@@ -61,7 +66,8 @@ record SystemState(int schema, String owner, int revision, Settings settings, Li
 
     private SystemState copy(int version, TaskCenter.State progress, TenantCenter.State updated) {
         return new SystemState(schema, owner, version, settings, users, roles, departments, menus, dictionaries,
-                profiles, branding, storage, security, notices, files, applications, progress, generator, updated, channels, clients);
+                profiles, branding, storage, security, notices, files, applications, progress, generator, updated, channels, clients,
+                roleAccess, images, smsLogs, accounts, objectStores);
     }
 
     interface Entry {

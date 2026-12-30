@@ -67,6 +67,59 @@ class TenantIsolationTest {
                 "", "", START.plusSeconds(3600).toString(), true));
     }
 
+    @Test
+    void objectStoreProfilesAreIsolatedAndNeverActivateStorage() {
+        var config = new ObjectStoreProfile("https://s3.example.com", "cn-test-1", "data-store", "qa/docs",
+                "KB_S3_TEST_ID", "KB_S3_TEST_SECRET", false);
+        var saved = put(EAST, "objectStore", null, config);
+        assertThat(saved.objectStore()).isEqualTo(config);
+        assertThat(saved.storage()).isEqualTo(SystemState.DEFAULT_STORAGE);
+        assertThat(service.read(WEST).objectStore()).isNull();
+        assertThat(service.read(PLATFORM).objectStore()).isNull();
+        reopen();
+        assertThat(service.read(EAST).objectStore()).isEqualTo(config);
+        for (String key : List.of("endpoint", "region", "bucket", "prefix", "accessKeyRef", "secretRef", "password")) {
+            ObjectNode invalid = JSON.valueToTree(config);
+            invalid.put(key, "../invalid");
+            reject(422, () -> put(EAST, "objectStore", null, invalid));
+        }
+        put(PLATFORM, "plans", "first", plan("first", List.of("settings")));
+        assertThat(service.read(EAST).objectStore()).isNull();
+        reject(403, () -> change(EAST, "DELETE", "objectStore", null, null));
+        put(PLATFORM, "plans", "first", plan("first", FEATURES));
+        assertThat(change(EAST, "DELETE", "objectStore", null, null).objectStore()).isNull();
+    }
+
+    @Test
+    void versionFourUpgradeHandlesTheEntireDirectoryAtomically() throws IOException {
+        ObjectNode legacy = (ObjectNode) JSON.readTree(store.read());
+        var fields = List.of("accounts", "images", "roleAccess", "smsLogs", "objectStores");
+        legacy.put("schema", 4).remove(fields);
+        for (var child : legacy.at("/tenancy/spaces")) {
+            ((ObjectNode) child).put("schema", 4).remove(fields);
+        }
+        for (var key : fields) {
+            var forged = legacy.deepCopy();
+            ((ObjectNode) forged.at("/tenancy/spaces/east")).putObject(key);
+            assertThatThrownBy(() -> SystemChanges.upgrade(forged, PLATFORM.toString())).isInstanceOf(SystemFailure.class);
+        }
+        byte[] original = JSON.writeValueAsBytes(legacy);
+        store.write(original);
+        reopen();
+        assertThat(service.read(EAST).tenant().id()).isEqualTo("east");
+        assertThat(service.read(WEST).tenant().id()).isEqualTo("west");
+        assertThat(store.read()).isEqualTo(original);
+        put(EAST, "storage", null, SystemState.DEFAULT_STORAGE);
+        var disk = JSON.readTree(store.read());
+        assertThat(disk.path("schema").asInt()).isEqualTo(5);
+        for (var child : disk.at("/tenancy/spaces")) {
+            assertThat(child.path("schema").asInt()).isEqualTo(5);
+            assertThat(child.path("accounts").path("entries").isEmpty()).isTrue();
+        }
+        reopen();
+        assertThat(service.read(WEST).account().configured()).isFalse();
+    }
+
     private void reopen() {
         release();
         store = new LocalSystemStore(registry.getParent(), registry);

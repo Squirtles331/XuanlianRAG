@@ -19,5 +19,12 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
+        <!-- 仅为本机管理台提供固定版本的 PDF 绘制模块，不依赖 CDN 或 Node 原生组件。 -->
+        <dependency>
+            <groupId>org.webjars.npm</groupId>
+            <artifactId>pdfjs-dist</artifactId>
+            <version>6.5.438</version>
+            <scope>runtime</scope>
+        </dependency>
     </dependencies>
 </project>

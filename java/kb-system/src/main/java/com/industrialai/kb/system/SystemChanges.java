@@ -20,16 +20,16 @@ import com.industrialai.kb.system.SystemState.User;
 final class SystemChanges {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final Set<String> PERSONAL = Set.of("profile", "inbox", "files");
+    private static final Set<String> PERSONAL = Set.of("profile", "inbox", "files", "avatar", "password");
     private static final Set<String> ADMIN = Set.of("security", "storage", "notices", "imports", "grants",
-            "applications", "tasks", "generator", "tenants", "plans", "sms", "mail", "clients");
+            "applications", "tasks", "generator", "tenants", "plans", "sms", "mail", "clients", "smsLogs", "accountPolicy", "resets", "objectStore");
 
     private SystemChanges() {
     }
 
     static boolean known(String section) {
         return SystemState.SECTIONS.contains(section) || ADMIN.contains(section)
-                || PERSONAL.contains(section) || "branding".equals(section);
+                || PERSONAL.contains(section) || "branding".equals(section) || "brandImages".equals(section);
     }
 
     static void authorize(View current, String section) {
@@ -40,7 +40,7 @@ final class SystemChanges {
             throw SystemFailure.denied();
         }
         if (!current.admin() && !PERSONAL.contains(section)
-                && !current.writable().contains(section.equals("branding") ? "settings" : section)) {
+                && !current.writable().contains(Set.of("branding", "brandImages").contains(section) ? "settings" : section)) {
             throw SystemFailure.denied();
         }
     }
@@ -57,6 +57,24 @@ final class SystemChanges {
         ObjectNode next = JSON.valueToTree(state);
         ApplicationCenter.Issued issued = null;
         switch (section) {
+            case "objectStore" -> next.set("objectStores", JSON.valueToTree(ObjectStoreProfile.change(method, id, input)));
+            case "avatar", "brandImages" -> next.set("images",
+                    JSON.valueToTree(ImageCenter.change(state.images(), actor, method, section, id, input)));
+            case "smsLogs" -> next.set("smsLogs", JSON.valueToTree(SmsLogCenter.change(state.smsLogs(), method, id, input)));
+            case "accountPolicy", "password", "resets" -> next.set("accounts",
+                    JSON.valueToTree(AccountGuard.change(state, actor, method, section, id, input, now)));
+            case "roles" -> {
+                ObjectNode access = (ObjectNode) next.get("roleAccess");
+                if (input instanceof ObjectNode row && row.has("access")) {
+                    ObjectNode copy = row.deepCopy();
+                    access.set(row.path("id").asText(), copy.remove("access"));
+                    input = copy;
+                }
+                edit((ArrayNode) next.get(section), method, id, input);
+                if (method.equals("DELETE")) {
+                    access.remove(id);
+                }
+            }
             case "clients" -> next.set(section, JSON.valueToTree(
                     ClientPolicy.change(state.clients(), method, id, input)));
             case "tenants", "plans" -> next.set("tenancy",
@@ -92,6 +110,8 @@ final class SystemChanges {
                 if (section.equals("users") && method.equals("DELETE")) {
                     // 防止同一 UUID 再次建档后获得此前的私有资料或定向消息。
                     ((ObjectNode) next.get("profiles")).remove(id);
+                    next.set("images", JSON.valueToTree(ImageCenter.removeUser(state.images(), id)));
+                    next.set("accounts", JSON.valueToTree(AccountGuard.remove(state.accounts(), id)));
                     next.set("notices", JSON.valueToTree(NoticeCenter.removeUser(state.notices(), id)));
                     next.set("files", JSON.valueToTree(FileCenter.removeUser(state.files(), id)));
                 }
@@ -187,6 +207,19 @@ final class SystemChanges {
             return tree;
         }
         int schema = tree.get("schema").intValue();
+        if (schema == 4) {
+            ObjectNode updated = previous.deepCopy();
+            // 快照只能有一层租户，按原版本逐个升级子空间，不允许旧结构携带新版授权或凭据。
+            for (JsonNode node : updated.path("tenancy").path("spaces")) {
+                if (!(node instanceof ObjectNode child) || !child.path("schema").isInt()
+                        || child.path("schema").intValue() != 4 || !child.path("tenancy").path("spaces").isEmpty()) {
+                    throw SystemFailure.invalid("租户快照版本或嵌套层级无效");
+                }
+                upgradeFour(child);
+            }
+            upgradeFour(updated);
+            return updated;
+        }
         if (schema == 2 || schema == 3) {
             if (previous.has("tenancy") || previous.has("channels") || previous.has("clients")) {
                 throw SystemFailure.invalid("旧版快照中不能包含租户或通信配置");
@@ -195,7 +228,7 @@ final class SystemChanges {
             updated.set("tenancy", JSON.valueToTree(TenantCenter.State.empty()));
             updated.set("clients", JSON.valueToTree(ClientPolicy.DEFAULTS));
             updated.set("channels", JSON.valueToTree(ChannelCenter.State.empty()));
-            updated.put("schema", SystemState.SCHEMA);
+            upgradeFour(updated);
             if (schema == 3) {
                 return updated;
             }
@@ -228,6 +261,19 @@ final class SystemChanges {
         updated.put("schema", SystemState.SCHEMA);
         addColors(updated);
         return updated;
+    }
+
+    private static void upgradeFour(ObjectNode updated) {
+        if (updated.has("roleAccess") || updated.has("images") || updated.has("smsLogs") || updated.has("accounts")
+                || updated.has("objectStores")) {
+            throw SystemFailure.invalid("旧版快照中不能出现新版字段");
+        }
+        updated.putObject("roleAccess");
+        updated.putArray("objectStores");
+        updated.set("images", JSON.valueToTree(ImageCenter.State.empty()));
+        updated.set("smsLogs", JSON.valueToTree(SmsLogCenter.State.empty()));
+        updated.set("accounts", JSON.valueToTree(AccountGuard.State.empty()));
+        updated.put("schema", SystemState.SCHEMA);
     }
 
     private static void addColors(ObjectNode next) {

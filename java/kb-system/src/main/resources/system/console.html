@@ -17,6 +17,12 @@
   <link rel="stylesheet" href="/system/channels.css">
   <link rel="stylesheet" href="/system/clients.css">
   <link rel="stylesheet" href="/system/analytics.css">
+  <link rel="stylesheet" href="/system/access.css">
+  <link rel="stylesheet" href="/system/object-store.css">
+  <script src="/system/object-store.js" defer></script>
+  <link rel="stylesheet" href="/system/sms-logs.css">
+  <script src="/system/access.js" defer></script>
+  <script src="/system/sms-logs.js" defer></script>
   <script src="/system/analytics.js" defer></script>
   <script src="/system/clients.js" defer></script>
   <script src="/system/tenancy.js" defer></script>
@@ -38,6 +44,8 @@
     <symbol id="files" viewBox="0 0 24 24"><path d="M2 19V5a1 1 0 0 1 1-1h6l3 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1ZM2 10h20"/></symbol>
     <symbol id="notices" viewBox="0 0 24 24"><path d="M4 9h4l12-5v15L8 14H4a2 2 0 0 1-2-2v-1a2 2 0 0 1 2-2ZM5 14l2 6h3l-2-6M8 9v5"/></symbol>
     <symbol id="online" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4M5 10h4l2-4 3 8 2-4h3"/></symbol>
+    <symbol id="smsLogs" viewBox="0 0 24 24"><path d="M3 5h18v13H9l-6 4ZM7 10h10m-10 4h6"/></symbol>
+    <symbol id="accountPolicy" viewBox="0 0 24 24"><path d="M12 2 3 6v6q1 7 9 10 8-3 9-10V6ZM8 11l3 3 5-5"/></symbol>
     <symbol id="logs" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5ZM9 9h3m-3 4h6m-6 4h6"/></symbol>
     <symbol id="security" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 4v3"/></symbol>
     <symbol id="storage" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0"/></symbol>
@@ -125,6 +133,20 @@
         <div class="input-icon">
           <svg class="icon" aria-hidden="true"><use href="#key"/></svg>
           <input id="token" type="password" required autocomplete="off" spellcheck="false" placeholder="输入 Bearer 凭据" aria-describedby="login-tip">
+        </div>
+        <div id="guard-login">
+          <label for="guard-password">管理密码 <span class="hint">已设置时填写</span></label>
+          <input type="password" autocomplete="off" id="guard-password" maxlength="128" placeholder="可选的本机管理密码">
+          <div id="guard-renew" hidden>
+            <label for="guard-replacement">新管理密码</label>
+            <input type="password" autocomplete="new-password" id="guard-replacement" maxlength="128">
+          </div>
+          <div id="guard-challenge" hidden>
+            <label for="guard-answer">图形验证码</label>
+            <div class="ac-captcha"><input id="guard-answer" autocomplete="off" inputmode="numeric" maxlength="5" placeholder="5 位数字">
+              <button id="guard-reload" type="button" aria-label="更换验证码"><img id="guard-png" alt="点击更换验证码"></button>
+            </div>
+          </div>
         </div>
         <p id="login-tip" class="hint">凭据仅在当前页面有效，刷新后需重新登录。</p>
         <button class="primary" id="login-button" type="submit">登录<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>

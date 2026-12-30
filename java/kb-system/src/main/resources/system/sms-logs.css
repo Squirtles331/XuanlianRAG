@@ -1,0 +1,58 @@
+.sl-note { margin: 0 20px 16px }
+.sl-controls, .sl-dates { display: flex; align-items: center; flex-wrap: wrap; gap: 10px }
+.sl-dates { gap: 7px; max-width: 100% }
+.sl-dates input[type="date"] { width: 153px; padding-inline: 9px }
+.sl-controls { padding: 13px 20px; border-top: 1px solid var(--border); background: #f7f9fc }
+.sl-count { margin-right: auto }
+.sl-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  padding: 14px 20px;
+  gap: 15px;
+  border-top: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.sl-row:hover { background: #fafcff }
+.sl-failed { color: #9e2f23; background: #fff1ec }
+.sl-detail { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 20px; margin: 4px 0 }
+.sl-detail dd { margin: 0; overflow-wrap: anywhere }
+.sl-preview:not(:empty) {
+  padding: 12px;
+  background: #f6f8fc;
+  border-radius: 7px;
+  max-height: 170px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.sl-help { overflow-wrap: anywhere }
+.sl-help summary { cursor: pointer; color: var(--blue) }
+.sl-help p, .sl-preview p { margin-top: 6px }
+@media (max-width: 985px) {
+  .sl-row { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px 12px }
+  .sl-row .actions { grid-column: 2 / -1; justify-content: flex-start }
+}
+@media (max-width: 705px) {
+  .sl-note { margin: 0 12px 12px }
+  .sl-tools { gap: 8px }
+  .sl-tools .input-icon { flex-basis: 100% }
+  .sl-tools select { flex: 1 1 94px }
+  .sl-dates { order: 1; flex: 1 0 100%; display: grid; grid-template-columns: auto 1fr auto 1fr }
+  .sl-dates input[type="date"] { width: 100%; padding-inline: 4px; font-size: 13px }
+  .sl-row { padding: 13px 12px 8px; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 10px }
+  .sl-row > div:nth-child(3) { grid-column: 2 / -1; font-size: 13px }
+  .sl-row > div:nth-child(3) .subtext { display: inline; margin-left: 6px }
+  .sl-row > div:nth-child(4) { grid-row: 1; grid-column: 3 }
+  .sl-row .actions { justify-content: flex-end }
+  .sl-controls { gap: 8px; padding-inline: 12px }
+  .sl-controls button { padding-inline: 8px }
+  .sl-count { order: 1; flex-basis: 100% }
+  .sl-controls .check { margin-right: auto }
+}
+@media (max-width: 400px) {
+  .sl-dates { grid-template-columns: 29px minmax(0, 1fr) }
+  .sl-controls { display: grid; grid-template-columns: 1fr 1fr }
+  .sl-count { grid-row: 1; grid-column: 2 / -1 }
+  .sl-controls .primary { grid-column: 1 / -1; grid-row: 2 }
+}

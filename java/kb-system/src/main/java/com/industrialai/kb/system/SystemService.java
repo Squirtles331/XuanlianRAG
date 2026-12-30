@@ -33,6 +33,9 @@ public final class SystemService {
     private final String owner;
     private SystemState state;
     private final Clock clock;
+    private final AccountGuard guard = new AccountGuard();
+    private final LoginChallenge challenges = new LoginChallenge();
+    private final UploadCenter uploads;
     private WorkspaceDirectory directory;
     private byte[] persisted;
 
@@ -42,6 +45,7 @@ public final class SystemService {
 
     SystemService(LocalSystemStore store, UUID administrator, Clock clock) {
         this.clock = clock;
+        uploads = new UploadCenter(clock);
         this.store = store;
         owner = administrator.toString();
         try {
@@ -58,6 +62,71 @@ public final class SystemService {
             directory.activate(null, clock.instant());
         } catch (IOException | RuntimeException invalid) {
             throw new IllegalStateException("本机管理数据无法初始化，请核对文件、权限和管理主体");
+        }
+    }
+
+    synchronized UploadCenter uploads() {
+        return uploads;
+    }
+
+    synchronized LoginChallenge.View captcha() {
+        return challenges.create(state.accounts().policy().captcha(), clock.instant());
+    }
+
+    /** 图形校验在平台层生效。只有完成主体鉴权之后才检查本空间的附加密码。 */
+    synchronized View authenticate(UUID subject, String client, JsonNode input) {
+        checkStorage();
+        String actor = subject.toString();
+        Instant now = clock.instant();
+        Space space = directory.require(actor, now);
+        if (!ClientPolicy.find(space.state().clients(), client).enabled()) {
+            throw SystemFailure.denied();
+        }
+        for (var field : input.properties()) {
+            if (!List.of("password", "replacement", "captchaId", "captcha").contains(field.getKey())
+                    || !field.getValue().isTextual() || field.getValue().textValue().length() > 128) {
+                throw new SystemFailure(400, "BAD_REQUEST", "登录字段无效");
+            }
+        }
+        if (state.accounts().policy().captcha()) {
+            challenges.verify(input.path("captchaId").asText(), input.path("captcha").asText(), now);
+        }
+        var accounts = space.state().accounts();
+        var entry = accounts.entries().get(actor);
+        String password = input.path("password").asText("");
+        String replacement = input.path("replacement").asText("");
+        guard.check(actor, now);
+        try {
+            AccountGuard.verify(accounts, actor, password);
+        } catch (SystemFailure failed) {
+            if (!password.isEmpty()) {
+                guard.failure(actor, accounts.policy(), now);
+            }
+            throw failed;
+        }
+        guard.clear(actor);
+        if (entry != null && entry.expired(accounts.policy(), now)) {
+            if (replacement.isEmpty()) {
+                throw new SystemFailure(422, "PASSWORD_EXPIRED", "临时密码或密码已到期，请同时填写新密码");
+            }
+            return change(subject, space.state().revision(), "PUT", "password", null,
+                    JSON.valueToTree(new AccountGuard.Password(password, replacement)));
+        }
+        if (!replacement.isEmpty()) {
+            throw SystemFailure.invalid("请登录后在个人中心修改密码");
+        }
+        return space.view(actor, now);
+    }
+
+    synchronized void checkPasswordExpiry(UUID subject) {
+        String actor = subject.toString();
+        Instant now = clock.instant();
+        Space space = directory.require(actor, now);
+        var accounts = space.state().accounts();
+        var entry = accounts.entries().get(actor);
+        if (entry != null && entry.expired(accounts.policy(), now)) {
+            space.monitor().revoke(actor);
+            throw new SystemFailure(401, "PASSWORD_EXPIRED", "本机密码已到期，请重新登录并修改");
         }
     }
 
@@ -164,6 +233,10 @@ public final class SystemService {
         Space space = directory.require(actor, now);
         View current = space.view(actor, now);
         SystemChanges.authorize(current, section);
+        String action = RoleAccess.action(section, method);
+        if (!current.admin() && !action.isEmpty() && !current.actions().contains(action)) {
+            throw SystemFailure.denied();
+        }
         if (current.revision() != expected) {
             throw new SystemFailure(412, "REVISION_CONFLICT", "数据已更新，请刷新后重新核对");
         }
@@ -172,8 +245,22 @@ public final class SystemService {
             // 租户请求严格限制为三项会话设置，不能提交平台的失败阈值和锁定时长。
             input = JSON.valueToTree(parse(input, SessionMonitor.TenantSettings.class).policy());
         }
-        var candidate = SystemChanges.apply(space.state(), actor, method, section, id, input, now);
+        if ("password".equals(section)) {
+            guard.check(actor, now);
+        }
+        SystemChanges.Candidate candidate;
+        try {
+            candidate = SystemChanges.apply(space.state(), actor, method, section, id, input, now);
+        } catch (SystemFailure failure) {
+            if ("PASSWORD_INVALID".equals(failure.code)) {
+                guard.failure(actor, space.state().accounts().policy(), now);
+            }
+            throw failure;
+        }
         SystemState local = parse(candidate.tree(), SystemState.class);
+        if (space.tenant() != null && local.accounts().policy().captcha()) {
+            throw SystemFailure.denied();
+        }
         space.policy().checkTargets(local);
         SystemState next = local;
         if (space.tenant() != null) {
@@ -186,12 +273,22 @@ public final class SystemService {
         WorkspaceDirectory checked = new WorkspaceDirectory(next, owner, clock, directory);
         View view = checked.require(actor, now).view(actor, now);
         persist(next, checked);
+        if ("password".equals(section) || "resets".equals(section)) {
+            String target = "password".equals(section) ? actor : id;
+            space.monitor().revoke(target);
+            guard.clear(target);
+        } else if ("users".equals(section) && "DELETE".equals(method)) {
+            guard.clear(id);
+        } else if ("accountPolicy".equals(section) && space.tenant() == null) {
+            challenges.clear();
+        }
         // 一次性密钥仅随写入成功的这次响应交付，快照和普通读取都不持有明文。
         return new Change(view, candidate.issued());
     }
 
     /** 任务只在同一事务内读取当前状态并计算统计，整批进度与日志原子落盘。 */
     synchronized void tick(Instant now) {
+        uploads.evict(now);
         SystemState next = state;
         for (Space space : directory.all()) {
             var local = space.state();

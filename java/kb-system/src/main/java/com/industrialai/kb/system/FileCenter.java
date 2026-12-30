@@ -26,6 +26,7 @@ import java.util.regex.Pattern;
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.industrialai.kb.common.util.ProtocolJson;
 
@@ -81,7 +82,11 @@ final class FileCenter {
     record Item(String id, String name, String parentId, boolean folder, int size, String updatedAt, boolean deleted) {
     }
 
-    record Download(String name, String content, String preview) {
+    record Download(String name, String content, String preview, @JsonInclude(JsonInclude.Include.NON_NULL) String officeText) {
+        Download(String name, String content, String preview) {
+            this(name, content, preview, null);
+        }
+
         @Override
         public String toString() {
             return "Download[redacted]";
@@ -193,6 +198,31 @@ final class FileCenter {
             throw invalid("名称须为 1 至 120 个字符，不能包含路径、设备名或特殊控制字符");
         }
         return key;
+    }
+
+    /** 用本人可见的目录预检暂存请求，合并时仍须按最新快照执行完整的创建与容量校验。 */
+    static void checkUpload(View view, String parentId, String name, int size) {
+        if (!view.uploadEnabled()) {
+            throw conflict("管理员已暂停文件上传");
+        }
+        if (size < 1 || size > MAX_FILE || size > view.maxFileBytes() || size > view.quotaBytes() - view.usedBytes()) {
+            throw invalid("文件超过单文件上限或个人剩余容量");
+        }
+        String key = checkedName(name);
+        boolean found = parentId.isEmpty();
+        for (Item row : view.items()) {
+            if (!row.deleted()) {
+                if (row.folder() && row.id().equals(parentId)) {
+                    found = true;
+                }
+                if (row.parentId().equals(parentId) && checkedName(row.name()).equals(key)) {
+                    throw conflict("当前目录已存在同名文件或文件夹");
+                }
+            }
+        }
+        if (!found) {
+            throw missing();
+        }
     }
 
     private static int checkedSize(boolean folder, String content) {
@@ -347,8 +377,21 @@ final class FileCenter {
         byte[] bytes = Base64.getDecoder().decode(item.content);
         String extension = item.name.substring(item.name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
         String preview = "none";
-        if (extension.equals("png") && validPng(bytes)) {
+        if (extension.equals("png") && validImage(bytes, "png")) {
             preview = "png";
+        } else if ((extension.equals("jpeg") || extension.equals("jpg")) && validImage(bytes, "jpeg")) {
+            preview = "jpeg";
+        } else if (extension.equals("wav") && pcmWave(bytes)) {
+            preview = "wav";
+        } else if (extension.equals("mp4") && localVideo(bytes)) {
+            preview = "mp4";
+        } else if (extension.equals("pdf") && pdfEnvelope(bytes)) {
+            preview = "pdf";
+        } else if (extension.equals("docx") || extension.equals("xlsx") || extension.equals("pptx")) {
+            String text = OfficePreview.extract(extension, bytes);
+            if (text != null) {
+                return new Download(item.name, item.content, "office", text);
+            }
         } else if (TEXT.contains(extension)) {
             try {
                 var text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes));
@@ -362,9 +405,101 @@ final class FileCenter {
         return new Download(item.name, item.content, preview);
     }
 
-    /** 只用内存流解码 PNG。在读取像素前限制宽高，其他类型一律只允许下载原始字节。 */
-    private static boolean validPng(byte[] bytes) {
-        var readers = ImageIO.getImageReadersByFormatName("png");
+    /** 只识别 PDF 的文件头和结束标记。正文交给浏览器本机的 PDF.js 绘制，不以内嵌文档形式打开。 */
+    private static boolean pdfEnvelope(byte[] bytes) {
+        if (bytes.length < 20 || !new String(bytes, 0, 8, StandardCharsets.ISO_8859_1)
+                .matches("%PDF-(1[.][0-7]|2[.]0)") || bytes[8] != '\n' && bytes[8] != '\r') {
+            return false;
+        }
+        int end = bytes.length;
+        while (end > 8 && (bytes[end - 1] == '\r' || bytes[end - 1] == '\n'
+                || bytes[end - 1] == ' ' || bytes[end - 1] == '\t')) {
+            end--;
+        }
+        return end >= 20 && new String(bytes, end - 5, 5, StandardCharsets.ISO_8859_1).equals("%%EOF");
+    }
+
+    /** 只允许含本地媒体数据的常规 MP4。所有轨道必须只有一个指向本文件的数据引用。 */
+    private static boolean localVideo(byte[] bytes) {
+        try {
+            var file = ByteBuffer.wrap(bytes);
+            var brand = box(file, "ftyp");
+            if (file.getInt(4) != 0x66747970 || brand.remaining() < 8 || !box(file, "mdat").hasRemaining()) {
+                return false;
+            }
+            var tracks = boxes(box(file, "moov"), "trak");
+            if (tracks.isEmpty() || tracks.size() > 4) {
+                return false;
+            }
+            boolean video = false;
+            for (var track : tracks) {
+                var media = box(track, "mdia");
+                int subtype = box(media, "hdlr").getInt(8);
+                if (subtype != 0x76696465 && subtype != 0x736f756e) {
+                    return false;
+                }
+                video |= subtype == 0x76696465;
+                var ref = box(box(box(media, "minf"), "dinf"), "dref");
+                // dref 中的 url 全框标志位 1 表示无外部路径的自包含媒体。
+                if (ref.remaining() != 20 || ref.getInt(4) != 1 || ref.getInt(8) != 12
+                        || ref.getInt(12) != 0x75726c20 || ref.getInt(16) != 1) {
+                    return false;
+                }
+            }
+            return video;
+        } catch (IllegalArgumentException | IndexOutOfBoundsException malformed) {
+            return false;
+        }
+    }
+
+    private static ByteBuffer box(ByteBuffer parent, String name) {
+        var matches = boxes(parent, name);
+        if (matches.size() != 1) {
+            throw new IllegalArgumentException();
+        }
+        return matches.get(0);
+    }
+
+    /** 只解析固定层级的短框，拒绝越界长度、扩展长度和过多同级框。 */
+    private static List<ByteBuffer> boxes(ByteBuffer parent, String name) {
+        var result = new ArrayList<ByteBuffer>();
+        int code = ByteBuffer.wrap(name.getBytes(StandardCharsets.US_ASCII)).getInt();
+        int count = 0;
+        for (int offset = 0; offset < parent.limit();) {
+            int size = parent.getInt(offset);
+            if (size < 8 || size > parent.limit() - offset || ++count > 128) {
+                throw new IllegalArgumentException();
+            }
+            if (parent.getInt(offset + 4) == code) {
+                result.add(parent.slice(offset + 8, size - 8));
+            }
+            offset += size;
+        }
+        return result;
+    }
+
+    /** 仅预览短小、标准无扩展的单声道或双声道 PCM WAV，避免调用通用媒体探测器。 */
+    private static boolean pcmWave(byte[] bytes) {
+        if (bytes.length <= 44) {
+            return false;
+        }
+        var data = ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        int channels = data.getShort(22);
+        int rate = data.getInt(24);
+        int bits = data.getShort(34);
+        int frame = channels * bits / 8;
+        return data.getInt(0) == 0x46464952 && data.getInt(4) == bytes.length - 8
+                && data.getInt(8) == 0x45564157 && data.getInt(12) == 0x20746D66
+                && data.getInt(16) == 16 && data.getShort(20) == 1
+                && (channels == 1 || channels == 2) && rate >= 8000 && rate <= 48000
+                && (bits == 8 || bits == 16) && data.getInt(28) == rate * frame && data.getShort(32) == frame
+                && data.getInt(36) == 0x61746164 && data.getInt(40) == bytes.length - 44
+                && (bytes.length - 44) % frame == 0;
+    }
+
+    /** 在读取像素前限制宽高。仅从内存按指定格式解码，不根据扩展名直接信任文件内容。 */
+    private static boolean validImage(byte[] bytes, String format) {
+        var readers = ImageIO.getImageReadersByFormatName(format);
         if (!readers.hasNext()) {
             return false;
         }
