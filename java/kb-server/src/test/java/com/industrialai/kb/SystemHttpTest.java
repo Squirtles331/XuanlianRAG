@@ -39,7 +39,7 @@ import org.springframework.test.context.DynamicPropertySource;
  * 通过真实环回 HTTP 验证本机管理台的授权、版本控制和停用。
  *
  * <p>两名虚构主体使用独立临时凭据，全部状态仅存在本次测试的 Windows 私有目录中。
- * 只有一次测试会修改授权，按真实操作顺序检查同一凭据的权限变化。
+ * 修改授权或新增开发配置的用例使用独立实例，按真实操作顺序检查同一凭据的权限变化。
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("dev")
@@ -100,7 +100,7 @@ class SystemHttpTest {
         var script = send(request("/system/console.js"), 200);
         assertThat(script.headers().firstValue("Content-Type").orElseThrow()).contains("javascript");
         assertThat(script.body()).contains(API);
-        for (String module : List.of("notices", "files", "monitor", "workbench")) {
+        for (String module : List.of("notices", "files", "monitor", "workbench", "applications", "tasks", "generator")) {
             for (String suffix : List.of(".js", ".css")) {
                 String asset = "/system/" + module + suffix;
                 assertThat(login.body()).contains(asset);
@@ -204,6 +204,98 @@ class SystemHttpTest {
     }
 
     @Test
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
+    void appKeysAreOneTimeOnlyAndRestrictedToNamedReadOnlyData() throws Exception {
+        int revision = login(ADMIN_TOKEN).path("revision").intValue();
+        String dictionary = DICTIONARY.replace("\"status\"", "\"app_state\"").replace("状态", "应用状态");
+        write(ADMIN_TOKEN, "POST", "/dictionaries", revision++, dictionary, 200);
+        String form = """
+                {"name":"车间看板","enabled":true,"expiresAt":"%s",
+                 "scopes":["status","dictionaries"],"dictionaryIds":["app_state"]}
+                """.formatted(Instant.now().plusSeconds(1800));
+        var saved = write(ADMIN_TOKEN, "POST", "/applications", revision++, form, 200);
+        String key = saved.at("/issued/accessKey").textValue();
+        String secret = saved.at("/issued/secretKey").textValue();
+        String id = saved.at("/applications/items/0/id").textValue();
+        assertThat(key != null && key.length() == 24 && secret != null && secret.length() == 43).isTrue();
+        assertThat(saved.toString().contains("secretDigest")).isFalse();
+        String path = "/applications/" + id;
+        var status = api(application("/status", key, secret), 200);
+        assertThat(status).isEqualTo(JSON.readTree("{\"status\":\"UP\"}"));
+        var items = api(application("/dictionaries/app_state/options", key, secret), 200);
+        assertThat(items.path("items").size()).isEqualTo(2);
+        assertThat(items.size()).isEqualTo(1);
+        api(application("/dictionaries/other/options", key, secret), 403);
+        api(application("/status", key, secret).header("X-App-Key", key), 401);
+        api(application("/status", key, secret).header("X-App-Secret", secret), 401);
+        api(application("/status", key, secret).header("Origin", "https://outside.invalid"), 403);
+        api(application("/status", key, secret).header("Authorization", "Bearer " + ADMIN_TOKEN), 400);
+        api(application("/status", key, secret).header(SESSION, sessions.get(ADMIN_TOKEN)), 400);
+        api(application("/status?extra=1", key, secret), 400);
+        api(request(API).header("X-App-Key", key).header("X-App-Secret", secret), 400);
+        api(request(API + "/open/status"), 401);
+        write(ADMIN_TOKEN, "DELETE", "/dictionaries/app_state", revision, null, 409);
+        write(ADMIN_TOKEN, "PUT", path, revision - 1, "{\"action\":\"rotate\"}", 412);
+        api(application("/status", key, secret), 200);
+        var rotated = write(ADMIN_TOKEN, "PUT", path, revision++, "{\"action\":\"rotate\"}", 200);
+        String replacement = rotated.at("/issued/secretKey").textValue();
+        assertThat(replacement != null && !replacement.equals(secret)).isTrue();
+        api(application("/status", key, secret), 401);
+        api(application("/status", key, replacement), 200);
+        var current = api(authenticated("", ADMIN_TOKEN), 200);
+        assertThat(current.has("issued")).isFalse();
+        String serialized = current.toString();
+        assertThat(serialized.contains(secret) || serialized.contains(replacement)
+                || serialized.contains("secretDigest")).isFalse();
+        var disabled = write(ADMIN_TOKEN, "PUT", path, revision++, form.replace("true", "false"), 200);
+        assertThat(disabled.has("issued")).isFalse();
+        api(application("/status", key, replacement), 401);
+        write(ADMIN_TOKEN, "DELETE", path, revision++, null, 200);
+        api(application("/status", key, replacement), 401);
+        write(ADMIN_TOKEN, "DELETE", "/dictionaries/app_state", revision, null, 200);
+    }
+
+    private HttpRequest.Builder application(String path, String key, String secret) {
+        return request(API + "/open" + path).header("X-App-Key", key).header("X-App-Secret", secret);
+    }
+
+    @Test
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
+    void generatorReturnsTheSavedCodeAndTaskActionsAreVersioned() throws Exception {
+        int revision = login(ADMIN_TOKEN).path("revision").intValue();
+        String form = """
+                {"name":"设备记录","table":"asset_device","packageName":"com.example.asset",
+                 "className":"Device","client":true,"columns":[
+                  {"name":"id","property":"id","type":"BIGINT","nullable":false},
+                  {"name":"device_name","property":"deviceName","type":"VARCHAR","nullable":false}]}
+                """;
+        var saved = write(ADMIN_TOKEN, "POST", "/generator", revision++, form, 200);
+        var path = "/generator/" + saved.at("/generator/plans/0/id").textValue();
+        var preview = api(authenticated(path + "/preview", ADMIN_TOKEN), 200);
+        assertThat(preview.path("files").size()).isEqualTo(7);
+        assertThat(preview.at("/files/5/path").textValue()).isEqualTo("client/DevicePage.vue");
+        assertThat(preview.at("/files/0/content").textValue()).contains("record Device", "deviceName");
+        var archive = api(authenticated(path + "/archive", ADMIN_TOKEN), 200);
+        assertThat(archive.path("name").textValue()).isEqualTo("asset_device.zip");
+        assertThat(Base64.getDecoder().decode(archive.path("content").textValue())).startsWith((byte) 'P', (byte) 'K');
+        write(ADMIN_TOKEN, "DELETE", path, revision++, null, 200);
+        api(authenticated(path + "/preview", ADMIN_TOKEN), 404);
+        api(authenticated(path + "/archive", ADMIN_TOKEN), 404);
+        var task = write(ADMIN_TOKEN, "POST", "/tasks", revision++, """
+                {"name":"巡检","handler":"inventory","schedule":"fixed","expression":"3600","enabled":true}
+                """, 200);
+        String job = "/tasks/" + task.at("/tasks/jobs/0/id").textValue();
+        var queued = write(ADMIN_TOKEN, "PUT", job, revision++, "{\"action\":\"run\"}", 200);
+        String stop = "{\"action\":\"stop\",\"logId\":\"" + queued.at("/tasks/logs/0/id").textValue() + "\"}";
+        write(ADMIN_TOKEN, "PUT", job, revision - 1, stop, 412);
+        var stopped = write(ADMIN_TOKEN, "PUT", job, revision++, stop, 200);
+        assertThat(stopped.at("/tasks/logs/0/status").textValue()).isEqualTo("STOPPED");
+        var retry = write(ADMIN_TOKEN, "PUT", job, revision++, stop.replace("stop", "retry"), 200);
+        assertThat(retry.at("/tasks/logs/0/trigger").textValue()).isEqualTo("RETRY");
+        write(ADMIN_TOKEN, "DELETE", job, revision, null, 200);
+    }
+
+    @Test
     void grantsDictionaryAccessOnlyAndRevokesItImmediatelyWhenDisabled() throws Exception {
         login(ADMIN_TOKEN);
         var initial = api(authenticated("", ADMIN_TOKEN).header("Origin", origin()), 200);
@@ -236,6 +328,12 @@ class SystemHttpTest {
         var editorLogin = login(EDITOR_TOKEN);
         assertThat(editorLogin.path("monitor").isNull()).isTrue();
         assertThat(editorLogin.path("security").isNull()).isTrue();
+        for (String section : List.of("applications", "generator", "tasks")) {
+            assertThat(editorLogin.path(section).isNull()).isTrue();
+            write(EDITOR_TOKEN, "POST", "/" + section, 3, "{}", 403);
+        }
+        api(authenticated("/generator/unknown/preview", EDITOR_TOKEN), 403);
+        api(authenticated("/generator/unknown/archive", EDITOR_TOKEN), 403);
         api(authenticated("", EDITOR_TOKEN).setHeader(SESSION, sessions.get(ADMIN_TOKEN)), 401);
         api(authenticated("", ADMIN_TOKEN).setHeader(SESSION, sessions.get(EDITOR_TOKEN)), 401);
         api(authenticated("/online/" + currentId(initial), EDITOR_TOKEN).DELETE(), 403);
@@ -363,6 +461,11 @@ class SystemHttpTest {
         }
         for (String secret : outgoing.headers().allValues(SESSION)) {
             checkNotEchoed(response, secret);
+        }
+        for (String name : List.of("X-App-Key", "X-App-Secret")) {
+            for (String value : outgoing.headers().allValues(name)) {
+                checkNotEchoed(response, value);
+            }
         }
         return response;
     }

@@ -3,15 +3,16 @@ package com.industrialai.kb.system;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.industrialai.kb.common.util.ProtocolJson;
 import com.industrialai.kb.system.SystemPolicy.View;
 import com.industrialai.kb.system.SystemState.Item;
@@ -83,11 +84,30 @@ public final class SystemService {
         if (!view.admin() && view.menus().stream().noneMatch(menu -> "dictionaries".equals(menu.target()))) {
             throw SystemFailure.denied();
         }
-        var dictionary = view.dictionaries().stream().filter(row -> row.enabled() && row.id().equals(id))
+        return new Options(view.revision(), enabledOptions(id));
+    }
+
+    private List<Option> enabledOptions(String id) {
+        var dictionary = state.dictionaries().stream().filter(row -> row.enabled() && row.id().equals(id))
                 .findFirst().orElseThrow(SystemFailure::missing);
-        return new Options(view.revision(), dictionary.items().stream().filter(Item::enabled)
+        return dictionary.items().stream().filter(Item::enabled)
                 .sorted(Comparator.comparingInt(Item::sort).thenComparing(Item::value))
-                .map(item -> new Option(item.label(), item.value())).toList());
+                .map(item -> new Option(item.label(), item.value())).toList();
+    }
+
+    /** 应用身份只返回授权的有效字典值或本机状态，不获得管理员快照、用户权限或配置版本。 */
+    synchronized Object open(String accessKey, String secretKey, String dictionaryId) {
+        checkStorage();
+        ApplicationCenter.authorize(state, accessKey, secretKey, dictionaryId, Instant.now());
+        return dictionaryId == null ? Map.of("status", "UP") : Map.of("items", enabledOptions(dictionaryId));
+    }
+
+    synchronized Object generate(UUID actor, String id, boolean archive) {
+        checkStorage();
+        if (!owner.equals(actor.toString())) {
+            throw SystemFailure.denied();
+        }
+        return archive ? CodeGenerator.archive(state.generator(), id) : CodeGenerator.preview(state.generator(), id);
     }
 
     record Options(int revision, List<Option> items) {
@@ -96,7 +116,18 @@ public final class SystemService {
     record Option(String label, String value) {
     }
 
-    synchronized View change(UUID subject, int expected, String method, String section, String id, JsonNode input) {
+    record Change(View view, ApplicationCenter.Issued issued) {
+        @Override
+        public String toString() {
+            return "Change[redacted]";
+        }
+    }
+
+    View change(UUID subject, int expected, String method, String section, String id, JsonNode input) {
+        return commit(subject, expected, method, section, id, input).view();
+    }
+
+    synchronized Change commit(UUID subject, int expected, String method, String section, String id, JsonNode input) {
         checkStorage();
         String actor = subject.toString();
         View current = policy.view(actor);
@@ -105,14 +136,41 @@ public final class SystemService {
             throw new SystemFailure(412, "REVISION_CONFLICT", "数据已更新，请刷新后重新核对");
         }
 
-        ObjectNode candidate = SystemChanges.apply(state, actor, method, section, id, input);
-        SystemState next = parse(candidate, SystemState.class);
+        var candidate = SystemChanges.apply(state, actor, method, section, id, input);
+        SystemState next = parse(candidate.tree(), SystemState.class);
         SystemPolicy checked = new SystemPolicy(next, owner);
         policy.checkTargets(next);
         View view = checked.view(actor);
+        persist(next, checked);
+        // 一次性密钥仅随写入成功的这次响应交付，快照和普通读取都不持有明文。
+        return new Change(view, candidate.issued());
+    }
+
+    /** 任务只在同一事务内读取当前状态并计算统计，整批进度与日志原子落盘。 */
+    synchronized void tick(Instant now) {
+        if (state.tasks().jobs().isEmpty()) {
+            return;
+        }
+        var progress = TaskCenter.tick(state, now);
+        if (progress == state.tasks()) {
+            return;
+        }
+        checkStorage();
+        SystemState next = state.withTaskProgress(progress);
+        persist(next, new SystemPolicy(next, owner));
+    }
+
+    private void persist(SystemState next, SystemPolicy checked) {
         byte[] bytes;
         try {
             bytes = JSON.writeValueAsBytes(next);
+            // 首次启用调度前为滚动日志预留容量，避免后续定时写入将快照撑满。
+            // 已写入的日志计入预留区，达到条数上限后替换旧批次不再挤占配置空间。
+            if (!next.tasks().jobs().isEmpty() && bytes.length > LocalSystemStore.LIMIT - 800 * 1024
+                    && bytes.length - JSON.writeValueAsBytes(next.tasks().logs()).length
+                    > LocalSystemStore.LIMIT - 800 * 1024) {
+                throw SystemFailure.invalid("任务日志需预留 800 KiB，请释放文件或配置空间");
+            }
         } catch (IOException failed) {
             throw new IllegalStateException("管理数据序列化失败");
         }
@@ -130,7 +188,6 @@ public final class SystemService {
         state = next;
         policy = checked;
         persisted = bytes;
-        return view;
     }
 
     private void checkStorage() {

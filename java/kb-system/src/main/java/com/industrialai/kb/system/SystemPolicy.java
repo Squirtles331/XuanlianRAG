@@ -44,7 +44,7 @@ final class SystemPolicy {
 
     SystemPolicy(SystemState state, String administrator) {
         this.state = state;
-        if (state.schema() != 2 || !administrator.equals(state.owner()) || state.revision() < 1) {
+        if (state.schema() != SystemState.SCHEMA || !administrator.equals(state.owner()) || state.revision() < 1) {
             throw invalid("配置版本或管理主体不匹配");
         }
         Settings settings = state.settings();
@@ -87,6 +87,9 @@ final class SystemPolicy {
         SessionMonitor.validate(state.security());
         NoticeCenter.validate(state.notices(), state);
         FileCenter.validate(state.files(), state);
+        ApplicationCenter.validate(state.applications(), state);
+        TaskCenter.validate(state.tasks());
+        CodeGenerator.validate(state.generator());
     }
 
     private void checkPreferences() {
@@ -301,13 +304,16 @@ final class SystemPolicy {
                 readable.contains("dictionaries") ? state.dictionaries() : List.of(),
                 profile, department, granted, state.branding(), admin ? state.storage() : null,
                 admin ? state.security() : null, NoticeCenter.view(state.notices(), subject, admin, Instant.now()),
-                FileCenter.view(state.files(), subject, state.storage()));
+                FileCenter.view(state.files(), subject, state.storage()),
+                admin ? ApplicationCenter.view(state.applications()) : null,
+                admin ? state.tasks() : null, admin ? state.generator() : null);
     }
 
     record View(int revision, boolean admin, String displayName, List<String> writable, Settings settings,
             List<User> users, List<Role> roles, List<Department> departments, List<Menu> menus,
             List<Dictionary> dictionaries, SystemState.Profile profile, String department, List<String> grantedRoles,
             SystemState.Branding branding, SystemState.Storage storage, SessionMonitor.Policy security,
-            NoticeCenter.View notices, FileCenter.View files) {
+            NoticeCenter.View notices, FileCenter.View files, ApplicationCenter.View applications,
+            TaskCenter.State tasks, CodeGenerator.State generator) {
     }
 }

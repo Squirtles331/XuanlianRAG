@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.AclEntry;
 import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.AclFileAttributeView;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.EnumSet;
@@ -105,7 +106,10 @@ class SystemExtensionsTest {
         var updated = put(ADMIN, "branding", BRAND);
         assertThat(updated.revision()).isEqualTo(18);
         JsonNode disk = JSON.readTree(store.read());
-        assertThat(disk.path("schema").intValue()).isEqualTo(2);
+        assertThat(disk.path("schema").intValue()).isEqualTo(3);
+        assertThat(disk.at("/applications/items").isArray()).isTrue();
+        assertThat(disk.at("/tasks/jobs").isArray()).isTrue();
+        assertThat(disk.at("/generator/plans").isArray()).isTrue();
         assertThat(disk.at("/dictionaries/0/items/0/color").textValue()).isEqualTo("blue");
         reopen();
         assertThat(service.read(ADMIN)).isEqualTo(updated);
@@ -121,13 +125,88 @@ class SystemExtensionsTest {
         ObjectNode newField = (ObjectNode) JSON.readTree(LEGACY);
         ((ObjectNode) newField.at("/dictionaries/0/items/0")).put("color", "purple");
         ObjectNode future = (ObjectNode) JSON.readTree(LEGACY);
-        future.put("schema", 3);
+        future.put("schema", 4);
         for (ObjectNode malformed : List.of(extra, missing, newField, future)) {
             byte[] bytes = JSON.writeValueAsBytes(malformed);
             store.write(bytes);
             assertThatThrownBy(() -> new SystemService(store, ADMIN)).isInstanceOf(IllegalStateException.class);
             assertThat(store.read()).isEqualTo(bytes);
         }
+    }
+
+    @Test
+    void versionTwoIsReadOnlyUntilTheFirstSuccessfulWriteAndCannotCarryNewData() throws IOException {
+        addUsers();
+        put(FIRST, "profile", new SystemState.Profile("小林", "", "", "green"));
+        ObjectNode legacy = (ObjectNode) JSON.readTree(store.read());
+        legacy.put("schema", 2).remove(List.of("applications", "tasks", "generator"));
+        byte[] original = JSON.writeValueAsBytes(legacy);
+        for (String key : List.of("applications", "tasks", "generator")) {
+            ObjectNode forged = legacy.deepCopy();
+            forged.putObject(key);
+            byte[] invalid = JSON.writeValueAsBytes(forged);
+            store.write(invalid);
+            assertThatThrownBy(() -> new SystemService(store, ADMIN)).isInstanceOf(IllegalStateException.class);
+            assertThat(store.read()).isEqualTo(invalid);
+        }
+        store.write(original);
+        reopen();
+        assertThat(service.read(ADMIN).tasks().jobs()).isEmpty();
+        assertThat(service.read(FIRST).profile().nickname()).isEqualTo("小林");
+        service.tick(Instant.now());
+        reject(403, () -> change(FIRST, "POST", "generator", null, JSON.createObjectNode()));
+        assertThat(store.read()).isEqualTo(original);
+        var admin = put(ADMIN, "branding", BRAND);
+        assertThat(admin.revision()).isEqualTo(legacy.get("revision").intValue() + 1);
+        assertThat(JSON.readTree(store.read()).path("schema").intValue()).isEqualTo(3);
+        reopen();
+        assertThat(service.read(ADMIN)).isEqualTo(admin);
+    }
+
+    @Test
+    void pendingBatchSurvivesRestartAndProgressCannotOverwriteOrInvalidateConfiguration() throws IOException {
+        add("tasks", JSON.readTree("""
+                {"name":"容量复核","handler":"storage","schedule":"fixed","expression":"3600","enabled":true}
+                """));
+        var job = service.read(ADMIN).tasks().jobs().get(0);
+        var manual = change(ADMIN, "PUT", "tasks", job.id(), JSON.createObjectNode().put("action", "run"));
+        int version = manual.revision();
+        var batch = manual.tasks().logs().get(0);
+        var due = Instant.parse(batch.runAt());
+        byte[] pending = store.read();
+        reopen();
+        service.tick(due.minusMillis(1));
+        assertThat(store.read()).isEqualTo(pending);
+        service.tick(due);
+        var finished = service.read(ADMIN);
+        assertThat(finished.revision()).isEqualTo(version);
+        assertThat(finished.tasks().logs().get(0).status()).isEqualTo("SUCCESS");
+        var latest = service.change(ADMIN, version, "PUT", "branding", null, JSON.valueToTree(BRAND));
+        reopen();
+        service.tick(due);
+        assertThat(service.read(ADMIN)).isEqualTo(latest);
+        assertThat(latest.tasks().logs()).hasSize(1);
+        assertThat(latest.tasks().logs().get(0).id()).isEqualTo(batch.id());
+        assertThat(latest.tasks().logs().get(0).status()).isEqualTo("SUCCESS");
+        reject(409, () -> change(ADMIN, "PUT", "tasks", job.id(),
+                JSON.createObjectNode().put("action", "stop").put("logId", batch.id())));
+    }
+
+    @Test
+    void appScopeSurvivesReopenWithoutPersistingOrReissuingThePlaintextKey() throws IOException {
+        var committed = service.commit(ADMIN, 1, "POST", "applications", null, JSON.readTree("""
+                {"name":"看板","enabled":true,"expiresAt":"%s","scopes":["status"],"dictionaryIds":[]}
+                """.formatted(Instant.now().plusSeconds(900))));
+        var pair = committed.issued();
+        assertThat(new String(store.read(), StandardCharsets.UTF_8).contains(pair.secretKey())).isFalse();
+        reopen();
+        assertThat(service.open(pair.accessKey(), pair.secretKey(), null)).isEqualTo(java.util.Map.of("status", "UP"));
+        String view = JSON.writeValueAsString(service.read(ADMIN));
+        assertThat(view.contains(pair.secretKey()) || view.contains("secretDigest")).isFalse();
+        addUsers();
+        reject(403, () -> service.generate(FIRST, "unknown", false));
+        assertThat(JSON.writeValueAsString(service.read(FIRST)).contains(pair.accessKey())).isFalse();
+        reject(403, () -> service.open(pair.accessKey(), pair.secretKey(), "status"));
     }
 
     @Test

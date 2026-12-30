@@ -76,8 +76,8 @@
     const quick = el('section', 'wb-block');
     quick.append(el('h2', '', '快捷入口'));
     const shortcuts = el('div', 'wb-shortcuts');
-    const entries = admin ? [['notices', '通知公告'], ['roles', '角色管理'], ['departments', '部门管理'],
-      ['dictionaries', '字典管理'], ['security', '登录安全'], ['settings', '系统配置']]
+    const entries = admin ? [['applications', '应用管理'], ['tasks', '任务管理'], ['generator', '代码生成'],
+      ['notices', '通知公告'], ['roles', '角色管理'], ['settings', '系统配置']]
       : [['files', '文件管理'], ['profile', '个人中心'], ...view.menus.filter(m => m.target).map(m => [m.target, m.name, m.id])];
     for (const [key, label, id] of entries.slice(0, 6)) {
       shortcuts.append(button(label, () => navigate(key, id), '', key));

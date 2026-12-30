@@ -4,6 +4,7 @@ import com.industrialai.kb.common.security.DevAccess;
 import com.industrialai.kb.knowledge.validation.KbDevelopment;
 import com.industrialai.kb.system.LocalSystemStore;
 import com.industrialai.kb.system.SystemService;
+import com.industrialai.kb.system.SystemTaskRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -26,5 +27,10 @@ class SystemConfiguration {
     @Bean
     SystemService systemService(LocalSystemStore store, Environment environment) {
         return new SystemService(store, KbLocalSettings.systemAdmin(environment));
+    }
+
+    @Bean(destroyMethod = "close")
+    SystemTaskRunner systemTaskRunner(SystemService service) {
+        return new SystemTaskRunner(service);
     }
 }

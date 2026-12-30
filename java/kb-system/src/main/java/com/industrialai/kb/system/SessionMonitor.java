@@ -41,7 +41,8 @@ final class SessionMonitor {
     private static final Set<String> METHODS = Set.of("GET", "POST", "PUT", "DELETE");
     private static final Set<String> RESOURCES = Set.of("login", "logout", "online", "logs", "security", "snapshot",
             "users", "roles", "departments", "menus", "dictionaries", "settings", "profile", "branding",
-            "storage", "files", "notices", "imports", "inbox", "grants", "options");
+            "storage", "files", "notices", "imports", "inbox", "grants", "options",
+            "applications", "open", "tasks", "generator", "preview", "archive");
     private static final Set<String> DECISIONS = Set.of("OK", "BAD_REQUEST", "UNAUTHENTICATED", "FORBIDDEN",
             "NOT_FOUND", "CONFLICT", "REVISION_REQUIRED", "REVISION_CONFLICT", "PARAM_INVALID", "UNAVAILABLE",
             "SESSION_EXPIRED", "RATE_LIMITED", "CAPACITY_LIMIT", "TOO_LARGE", "INTERNAL_ERROR");
@@ -164,7 +165,8 @@ final class SessionMonitor {
 
     /** 每次调用只接受固定词表和服务端生成的追踪号，避免把任意请求字段带入日志或导出。 */
     synchronized void track(String subject, String method, String resource, String decision, String traceId, long elapsedMs) {
-        String actor = aliases.getOrDefault(subject, "未登录");
+        String actor = subject == null && "open".equals(resource) && "OK".equals(decision)
+                ? "应用" : aliases.getOrDefault(subject, "未登录");
         String trace = traceId != null && !traceId.equals(subject)
                 && traceId.matches("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}") ? traceId : "";
         logs.addFirst(new Event(++sequence, clock.instant().toString(), actor,

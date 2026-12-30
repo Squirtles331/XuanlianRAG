@@ -182,6 +182,9 @@ async function run() {
     await login(1)
     assert.equal(await button('用户管理', page.locator('#navigation')).count(), 0)
     assert.equal(await button('通知公告', page.locator('#navigation')).count(), 0)
+    for (const name of ['应用管理', '任务管理', '任务日志', '代码生成']) {
+      assert.equal(await button(name, page.locator('#navigation')).count(), 0)
+    }
     await shot('member-home')
     check('inbox')
     await nav('消息中心')
@@ -337,6 +340,9 @@ async function run() {
       await request('PUT', () => button('保存存储配置').click(), '/storage')
     }
     assert.equal(await field('单文件上限（KiB）').inputValue(), '96')
+    await require('./Test-KbOperations.cjs')({
+      page, api, mode, results, check, nav, request, submit, field, button, shot,
+    })
     check('restrict-sessions')
     await nav('登录安全')
     if (mode === 'main') {
@@ -369,6 +375,7 @@ run().then(() => { report.status = 'PASS' }).catch(error => {
   process.exitCode = 1
   report.status = 'FAIL'
   report.stage = stage
+  report.operationsLine = Number(error.stack?.match(/Test-KbOperations\.cjs:(\d+):\d+/)?.[1]) || 0
   report.line = Number(error.stack?.match(/Test-KbSystem\.cjs:(\d+):\d+/)?.[1]) || 0
 }).finally(() => {
   try {

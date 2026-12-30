@@ -11,7 +11,7 @@ mvn -B -ntp clean verify
 pwsh -NoProfile -File ./scripts/Start-KbSystem.ps1
 ```
 
-打开 [本机管理台](http://127.0.0.1:8080/system/)，在脚本提示的私有文件内取 `users[0].browser.token` 登录。脚本每次生成新的限时虚构凭据，按 Ctrl+C 停止。管理员可进入工作台、组织与权限、公告、个人文件、登录安全、在线用户和系统日志等 15 个页面。同一实例重启后保留资料、配置、公告、阅读状态及文件，会话和近期日志重新开始。管理接口调用方需先用 `POST /api/v1/system/login` 建立会话。详见[授权流程、接口和功能对照](kb-system/README.md)。
+打开 [本机管理台](http://127.0.0.1:8080/system/)，在脚本提示的私有文件内取 `users[0].browser.token` 登录。脚本每次生成新的限时虚构凭据，按 Ctrl+C 停止。管理员可进入工作台、组织与权限、公告、个人文件、登录安全、在线用户和系统日志等 19 个页面。在「开发与调度」可管理应用密钥、配置固定频率或 Cron 任务、查看批次日志，以及按表结构生成 Java 和 Vue 源码。同一实例重启后保留资料、配置、公告、阅读状态、文件、应用授权、调度批次及生成方案，会话和近期管理请求日志重新开始。管理接口调用方需先用 `POST /api/v1/system/login` 建立会话。详见[授权流程、接口和功能对照](kb-system/README.md)。
 
 ## 工程目录与依赖
 
@@ -21,7 +21,7 @@ pwsh -NoProfile -File ./scripts/Start-KbSystem.ps1
 | --- | --- | --- |
 | [kb-server](kb-server/) | 保留 `com.industrialai.kb.KbApplication` 启动类。由 `config` 管理环回绑定、开发门禁与依赖装配 | 默认关闭业务、Starter 自动配置、Windows 凭据文件和真实 HTTP 请求 |
 | [kb-knowledge](kb-knowledge/) | 三个 Controller 分管知识库、会话消息和设置。统一入口校验请求，Service 验证身份，Client 调用 Python 并核对响应 | 严格解码、追踪号和设置回执校验 |
-| [kb-system](kb-system/) | 工作台、组织权限、公告消息、文件、配置、会话与系统日志 | 跨用户隔离、定时发布、批量授权、版本升级、并发写入、NTFS 权限和重启恢复 |
+| [kb-system](kb-system/) | 工作台、组织权限、公告消息、文件、配置、会话、应用授权、任务调度与代码生成 | 跨用户隔离、定时发布、批量授权、版本升级、并发写入、NTFS 权限和重启恢复 |
 | [kb-common](kb-common/) | 通用响应、身份与委派、私有登记、严格 JSON 和文本校验 | 非法编码、重复字段、长度上限和标识符校验 |
 
 根 [pom.xml](pom.xml) 导入 [ContiNew Starter BOM 2.17.0](https://github.com/continew-org/continew-starter/tree/v2.17.0)，使用 Core 的应用元数据和 Validation 的快速失败校验器。分页和设置先验证输入类型，再进行数值约束校验。只保留原有的有界上游执行器，避免自动线程池改变排队和超时行为。Tomcat、HttpClient、HttpCore、Jackson、Hibernate Validator、Logback 和 Log4j 补丁继续由父工程锁定。Starter 的许可见 [LGPL-3.0](https://github.com/continew-org/continew-starter/blob/v2.17.0/LICENSE)。

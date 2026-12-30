@@ -21,6 +21,10 @@
     logs: ['系统日志', '', '检索本次运行期间的登录和管理操作。'],
     security: ['登录安全', '', '配置会话时限、并发登录和失败保护。'],
     storage: ['存储配置', '', '设置本机文件上传上限与个人配额。'],
+    applications: ['应用管理', '', '为本机应用分配只读接口、有效期和访问密钥。'],
+    tasks: ['任务管理', '', '配置定时任务，或手动执行一次本机检查。'],
+    taskLogs: ['任务日志', '', '查看每次运行结果，停止待执行批次或重试。'],
+    generator: ['代码生成', '', '根据表结构配置字段、预览源码并下载项目文件。'],
   };
   const keyPattern = '[a-z][a-z0-9_\\-]{0,31}';
   const userPattern = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
@@ -114,6 +118,9 @@
     view = null;
     KbFiles.reset();
     KbMonitor.reset();
+    KbApplications.reset();
+    KbTasks.reset();
+    KbGenerator.reset();
     KbWorkbench.brand(null);
     $('avatar').className = '';
     active = activeMenu = '';
@@ -216,7 +223,9 @@
       if (!data?.settings || !Array.isArray(data.writable) || !Number.isSafeInteger(data.revision)
           || (writing && data.revision !== view.revision + 1)) throw new Error();
       const reset = !view || destination || data.settings.pageSize !== view.settings.pageSize || method === 'POST';
-      view = data;
+      // 仅调用方能在签发成功后展示一次密钥。页面快照与后续重绘都不保留该字段。
+      const { issued, ...snapshot } = data;
+      view = snapshot;
       stale = false;
       clearDialog();
       $('login').hidden = true;
@@ -230,6 +239,7 @@
       if (destination) window.scrollTo(0, 0);
       if (success) notify(success);
       showPopup = login;
+      return issued ? data : null;
     } catch {
       if (owner !== pending) return null;
       if (!view || login) signOut('无法连接本机管理服务，请稍后重试。');
@@ -245,7 +255,6 @@
         if (showPopup) KbNotices.onLogin(context());
       }
     }
-    return null;
   }
 
   function logout() {
@@ -321,6 +330,8 @@
       for (const key of ['users', 'roles', 'departments', 'menus']) addPage(nav, key, pages[key][0]);
       nav.append(el('div', 'nav-title', '内容与配置'));
       for (const key of ['notices', 'dictionaries', 'settings', 'storage']) addPage(nav, key, pages[key][0]);
+      nav.append(el('div', 'nav-title', '开发与调度'));
+      for (const key of ['applications', 'tasks', 'taskLogs', 'generator']) addPage(nav, key, pages[key][0]);
       nav.append(el('div', 'nav-title', '安全与监控'));
       for (const key of ['security', 'online', 'logs']) addPage(nav, key, pages[key][0]);
     } else {
@@ -358,6 +369,9 @@
     heading.append(title);
     if (stale) reportError('数据已变更，请重新读取后再操作。', true);
     if (active === 'files') return KbFiles.render(context());
+    if (active === 'applications') return KbApplications.render(context());
+    if (['tasks', 'taskLogs'].includes(active)) return KbTasks.render(context());
+    if (active === 'generator') return KbGenerator.render(context());
     if (['notices', 'inbox'].includes(active)) return KbNotices.render(context());
     if (['security', 'online', 'logs'].includes(active)) return KbMonitor.render(context());
     if (['home', 'profile', 'storage'].includes(active)) return KbWorkbench.render(context());

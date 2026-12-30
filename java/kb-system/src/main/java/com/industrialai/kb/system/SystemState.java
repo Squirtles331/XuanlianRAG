@@ -10,8 +10,10 @@ import java.util.Map;
 record SystemState(int schema, String owner, int revision, Settings settings, List<User> users,
         List<Role> roles, List<Department> departments, List<Menu> menus, List<Dictionary> dictionaries,
         Map<String, Profile> profiles, Branding branding, Storage storage, SessionMonitor.Policy security,
-        NoticeCenter.State notices, FileCenter.State files) {
+        NoticeCenter.State notices, FileCenter.State files, ApplicationCenter.State applications,
+        TaskCenter.State tasks, CodeGenerator.State generator) {
 
+    static final int SCHEMA = 3;
     static final List<String> SECTIONS =
             List.of("users", "roles", "departments", "menus", "dictionaries", "settings");
     static final Settings DEFAULTS = new Settings("工业知识库", "", 10);
@@ -29,7 +31,7 @@ record SystemState(int schema, String owner, int revision, Settings settings, Li
     }
 
     static SystemState initial(String owner) {
-        return new SystemState(2, owner, 1, DEFAULTS, List.of(), List.of(), List.of(), List.of(
+        return new SystemState(SCHEMA, owner, 1, DEFAULTS, List.of(), List.of(), List.of(), List.of(
                 new Menu("users", "用户管理", "", 10, true, "users"),
                 new Menu("roles", "角色管理", "", 20, true, "roles"),
                 new Menu("departments", "部门管理", "", 30, true, "departments"),
@@ -37,7 +39,14 @@ record SystemState(int schema, String owner, int revision, Settings settings, Li
                 new Menu("dictionaries", "字典管理", "", 50, true, "dictionaries"),
                 new Menu("settings", "系统配置", "", 60, true, "settings")), List.of(), Map.of(),
                 DEFAULT_BRANDING, DEFAULT_STORAGE, SessionMonitor.Policy.defaults(),
-                NoticeCenter.initial(), FileCenter.initial());
+                NoticeCenter.initial(), FileCenter.initial(), ApplicationCenter.State.empty(),
+                TaskCenter.State.empty(), CodeGenerator.State.empty());
+    }
+
+    /** 后台只更新任务运行记录与下次执行时间，用户配置版本保持不变。 */
+    SystemState withTaskProgress(TaskCenter.State progress) {
+        return new SystemState(schema, owner, revision, settings, users, roles, departments, menus, dictionaries,
+                profiles, branding, storage, security, notices, files, applications, progress, generator);
     }
 
     interface Entry {

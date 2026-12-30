@@ -2,6 +2,8 @@
   'use strict';
 
   const resources = {
+    applications: '应用管理', open: '应用调用', tasks: '任务管理', generator: '代码生成',
+    preview: '代码预览', archive: '代码下载',
     login: '登录', logout: '退出', snapshot: '读取概览', online: '在线用户', logs: '系统日志', security: '登录策略',
     profile: '个人中心', inbox: '消息中心', notices: '通知公告', files: '文件管理', storage: '存储配置',
     imports: '批量导入', grants: '授权管理', branding: '站点外观', users: '用户管理', roles: '角色管理',

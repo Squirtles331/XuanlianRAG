@@ -21,7 +21,8 @@ final class SystemChanges {
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Set<String> PERSONAL = Set.of("profile", "inbox", "files");
-    private static final Set<String> ADMIN = Set.of("security", "storage", "notices", "imports", "grants");
+    private static final Set<String> ADMIN = Set.of("security", "storage", "notices", "imports", "grants",
+            "applications", "tasks", "generator");
 
     private SystemChanges() {
     }
@@ -41,9 +42,24 @@ final class SystemChanges {
         }
     }
 
-    static ObjectNode apply(SystemState state, String actor, String method, String section, String id, JsonNode input) {
+    record Candidate(ObjectNode tree, ApplicationCenter.Issued issued) {
+        @Override
+        public String toString() {
+            return "Candidate[redacted]";
+        }
+    }
+
+    static Candidate apply(SystemState state, String actor, String method, String section, String id, JsonNode input) {
         ObjectNode next = JSON.valueToTree(state);
+        ApplicationCenter.Issued issued = null;
         switch (section) {
+            case "applications" -> {
+                var change = ApplicationCenter.change(state, method, id, input, Instant.now());
+                next.set(section, JSON.valueToTree(change.state()));
+                issued = change.issued();
+            }
+            case "tasks" -> next.set(section, JSON.valueToTree(TaskCenter.change(state, method, id, input, Instant.now())));
+            case "generator" -> next.set(section, JSON.valueToTree(CodeGenerator.change(state.generator(), method, id, input)));
             case "settings" -> singleton(next, section, method, id, input, SystemState.DEFAULTS);
             case "branding" -> singleton(next, section, method, id, input, SystemState.DEFAULT_BRANDING);
             case "storage" -> singleton(next, section, method, id, input, SystemState.DEFAULT_STORAGE);
@@ -75,7 +91,7 @@ final class SystemChanges {
             }
         }
         next.put("revision", Math.incrementExact(state.revision()));
-        return next;
+        return new Candidate(next, issued);
     }
 
     private static void singleton(ObjectNode target, String field, String method, String id, JsonNode input,
@@ -157,8 +173,22 @@ final class SystemChanges {
 
     /** 旧快照只在内存中升级。非旧版字段或伪造的版本均拒绝，原文件保留至首次成功写入。 */
     static JsonNode upgrade(JsonNode tree, String owner) {
-        if (!(tree instanceof ObjectNode previous) || !tree.path("schema").isInt()
-                || tree.path("schema").intValue() != 1) {
+        if (!(tree instanceof ObjectNode previous) || !tree.path("schema").isInt()) {
+            return tree;
+        }
+        int schema = tree.get("schema").intValue();
+        if (schema == 2) {
+            // 仅补入本次引入的三个空集合。任何伪装成旧版本的新字段都拒绝，旧字段仍须完整校验。
+            if (previous.has("applications") || previous.has("tasks") || previous.has("generator")) {
+                throw SystemFailure.invalid("旧版快照存在不兼容的功能数据");
+            }
+            ObjectNode updated = previous.deepCopy();
+            updated.set("applications", JSON.valueToTree(ApplicationCenter.State.empty()));
+            updated.set("tasks", JSON.valueToTree(TaskCenter.State.empty()));
+            updated.set("generator", JSON.valueToTree(CodeGenerator.State.empty()));
+            return updated.put("schema", SystemState.SCHEMA);
+        }
+        if (schema != 1) {
             return tree;
         }
         Set<String> required = Set.of("schema", "owner", "revision", "settings", "users",
@@ -175,7 +205,7 @@ final class SystemChanges {
         }
         ObjectNode updated = JSON.valueToTree(SystemState.initial(owner));
         updated.setAll(previous);
-        updated.put("schema", 2);
+        updated.put("schema", SystemState.SCHEMA);
         addColors(updated);
         return updated;
     }

@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.industrialai.kb.common.exception.AccessFailure;
@@ -42,6 +43,8 @@ final class SystemController {
 
     private static final Logger LOG = LoggerFactory.getLogger(SystemController.class);
     private static final String SESSION = "X-System-Session";
+    private static final String APP_KEY = "X-App-Key";
+    private static final String APP_SECRET = "X-App-Secret";
     private static final String API = "/api/v1/system";
     private static final Pattern REVISION = Pattern.compile("\"[1-9][0-9]{0,9}\"");
     private static final Set<String> RESERVED = Set.of(
@@ -57,6 +60,8 @@ final class SystemController {
     }
 
     @GetMapping({"/system/", "/system/console.css", "/system/console.js",
+            "/system/applications.js", "/system/applications.css", "/system/tasks.js", "/system/tasks.css",
+            "/system/generator.js", "/system/generator.css",
             "/system/notices.js", "/system/notices.css", "/system/files.js", "/system/files.css",
             "/system/monitor.js", "/system/monitor.css", "/system/workbench.js", "/system/workbench.css"})
     ResponseEntity<ClassPathResource> asset(HttpServletRequest request) {
@@ -64,7 +69,8 @@ final class SystemController {
             return ResponseEntity.status(403).build();
         }
         String path = request.getRequestURI();
-        if (!path.equals("/system/") && !path.matches("/system/(console|notices|files|monitor|workbench)\\.(js|css)")) {
+        if (!path.equals("/system/") && !path.matches(
+                "/system/(console|notices|files|monitor|workbench|applications|tasks|generator)\\.(js|css)")) {
             return ResponseEntity.notFound().build();
         }
         String type = path.endsWith(".css") ? "text/css" : path.endsWith(".js") ? "text/javascript" : "text/html";
@@ -93,6 +99,26 @@ final class SystemController {
         return execute(request, "files", id);
     }
 
+    @GetMapping(API + "/generator/{id}/preview")
+    ResponseEntity<Envelope> preview(HttpServletRequest request, @PathVariable String id) {
+        return execute(request, "preview", id);
+    }
+
+    @GetMapping(API + "/generator/{id}/archive")
+    ResponseEntity<Envelope> archive(HttpServletRequest request, @PathVariable String id) {
+        return execute(request, "archive", id);
+    }
+
+    @GetMapping(API + "/open/status")
+    ResponseEntity<Envelope> appStatus(HttpServletRequest request) {
+        return execute(request, "open", null);
+    }
+
+    @GetMapping(API + "/open/dictionaries/{id}/options")
+    ResponseEntity<Envelope> appOptions(HttpServletRequest request, @PathVariable String id) {
+        return execute(request, "open", id);
+    }
+
     @RequestMapping(value = {API + "/{section}", API + "/{section}/{id}"},
             method = {RequestMethod.POST, RequestMethod.PUT, RequestMethod.DELETE})
     ResponseEntity<Envelope> mutate(HttpServletRequest request, @PathVariable String section,
@@ -101,7 +127,12 @@ final class SystemController {
     }
 
     /** 运行期会话信息独立于持久化快照。普通账号不接收其他主体的在线状态或操作记录。 */
-    private record Snapshot(@JsonUnwrapped View view, SessionMonitor.View monitor) {
+    private record Snapshot(@JsonUnwrapped View view, SessionMonitor.View monitor,
+            @JsonInclude(JsonInclude.Include.NON_NULL) ApplicationCenter.Issued issued) {
+        @Override
+        public String toString() {
+            return "Snapshot[redacted]";
+        }
     }
 
     private ResponseEntity<Envelope> execute(HttpServletRequest request, String section, String id) {
@@ -109,7 +140,8 @@ final class SystemController {
         long started = System.nanoTime();
         String method = request.getMethod();
         boolean login = method.equals("POST") && "login".equals(section) && id == null;
-        String resource = SystemChanges.known(section) || Set.of("snapshot", "login", "logout", "online", "options")
+        String resource = SystemChanges.known(section) || Set.of("snapshot", "login", "logout", "online", "options",
+                "preview", "archive", "open")
                 .contains(section) ? section : "unknown";
         UUID subject = null;
         int status;
@@ -119,38 +151,50 @@ final class SystemController {
             validateRequest(request, method, section, id);
             JsonNode input = body(request, method);
             List<String> sessions = headers(request, SESSION);
-            if (login && (!input.isEmpty() || !sessions.isEmpty())) {
-                throw badRequest();
-            }
-            if (login) {
-                service.monitor().beforeLogin();
-            }
-            subject = access.authenticate(headers(request, "Authorization")).subject();
-            // 读取网络数据和登记均在锁外。会话、权限校验与变更在同一临界区，
-            // 保证管理员撤权成功后，排队的旧会话不能再读写。
-            synchronized (service) {
-                if (!service.accessible(subject)) {
-                    service.monitor().revoke(subject.toString());
-                    throw SystemFailure.denied();
+            if ("GET".equals(method) && "open".equals(section)) {
+                // 只读应用凭据与管理台会话是两条独立入口，不接受混合身份。
+                if (!sessions.isEmpty() || request.getHeader("Authorization") != null) {
+                    throw badRequest();
                 }
-                String secret;
-                Object data;
-                if (login) {
-                    View current = service.read(subject);
-                    issued = service.monitor().login(subject.toString(), current.displayName());
-                    secret = issued;
-                    data = current;
-                } else {
-                    secret = sessions.size() == 1 ? sessions.get(0) : null;
-                    service.monitor().require(subject.toString(), secret);
-                    data = dispatch(request, subject, secret, section, id, input);
-                }
-                if (data instanceof View view) {
-                    data = snapshotAfterRequest(view, secret, login || method.equals("GET") || "online".equals(section));
-                }
+                Object data = service.open(singleAppHeader(request, APP_KEY), singleAppHeader(request, APP_SECRET), id);
                 result = new Envelope("OK", "", data, trace);
-                status = 200;
+            } else {
+                if (request.getHeader(APP_KEY) != null || request.getHeader(APP_SECRET) != null
+                        || login && (!input.isEmpty() || !sessions.isEmpty())) {
+                    throw badRequest();
+                }
+                if (login) {
+                    service.monitor().beforeLogin();
+                }
+                subject = access.authenticate(headers(request, "Authorization")).subject();
+                // 读取网络数据和登记均在锁外。会话、权限校验与变更在同一临界区，
+                // 保证管理员撤权成功后，排队的旧会话不能再读写。
+                synchronized (service) {
+                    if (!service.accessible(subject)) {
+                        service.monitor().revoke(subject.toString());
+                        throw SystemFailure.denied();
+                    }
+                    String secret;
+                    Object data;
+                    if (login) {
+                        View current = service.read(subject);
+                        issued = service.monitor().login(subject.toString(), current.displayName());
+                        secret = issued;
+                        data = current;
+                    } else {
+                        secret = sessions.size() == 1 ? sessions.get(0) : null;
+                        service.monitor().require(subject.toString(), secret);
+                        data = dispatch(request, subject, secret, section, id, input);
+                    }
+                    if (data instanceof SystemService.Change change) {
+                        data = snapshotAfterRequest(change.view(), secret, false, change.issued());
+                    } else if (data instanceof View view) {
+                        data = snapshotAfterRequest(view, secret, true, null);
+                    }
+                    result = new Envelope("OK", "", data, trace);
+                }
             }
+            status = 200;
         } catch (SystemFailure failure) {
             status = failure.status;
             result = new Envelope(failure.code, failure.getMessage(), null, trace);
@@ -180,9 +224,17 @@ final class SystemController {
         return response.body(result);
     }
 
-    private Object snapshotAfterRequest(View view, String secret, boolean runtimeOnly) {
+    private static String singleAppHeader(HttpServletRequest request, String name) {
+        var values = headers(request, name);
+        if (values.size() != 1) {
+            throw new SystemFailure(401, "UNAUTHENTICATED", "应用凭据无效");
+        }
+        return values.get(0);
+    }
+
+    private Object snapshotAfterRequest(View view, String secret, boolean runtimeOnly, ApplicationCenter.Issued issued) {
         try {
-            return new Snapshot(view, view.admin() ? service.monitor().view(secret) : null);
+            return new Snapshot(view, view.admin() ? service.monitor().view(secret) : null, issued);
         } catch (SystemFailure failure) {
             // 缩短有效期或降低会话数可能立即结束刚才提交策略的管理员会话。
             // 已落盘的变更应回执成功，失效会话只获得版本号，不能再读取任何快照数据。
@@ -200,6 +252,7 @@ final class SystemController {
             return switch (section) {
                 case "files" -> service.download(actor, id);
                 case "options" -> service.options(actor, id);
+                case "preview", "archive" -> service.generate(actor, id, section.equals("archive"));
                 default -> service.read(actor);
             };
         }
@@ -215,7 +268,7 @@ final class SystemController {
             service.monitor().kick(id, secret);
             return current;
         }
-        return service.change(actor, revision(request), method, section, id, input);
+        return service.commit(actor, revision(request), method, section, id, input);
     }
 
     private static void validateRequest(HttpServletRequest request, String method, String section, String id) {
@@ -227,6 +280,8 @@ final class SystemController {
             path = switch (section) {
                 case "options" -> API + "/dictionaries/" + id + "/options";
                 case "files" -> path + "/content";
+                case "open" -> API + (id == null ? "/open/status" : "/open/dictionaries/" + id + "/options");
+                case "preview", "archive" -> API + "/generator/" + id + "/" + section;
                 default -> API;
             };
         }
