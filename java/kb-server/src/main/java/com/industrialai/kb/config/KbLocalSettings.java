@@ -27,12 +27,14 @@ final class KbLocalSettings {
     final int pythonPort;
     final Path runtimeDirectory;
     final Path registryFile;
+    final boolean systemEnabled;
 
-    private KbLocalSettings(int browserPort, int pythonPort, Path runtimeDirectory, Path registryFile) {
+    private KbLocalSettings(int browserPort, int pythonPort, Path runtimeDirectory, Path registryFile, boolean systemEnabled) {
         this.browserPort = browserPort;
         this.pythonPort = pythonPort;
         this.runtimeDirectory = runtimeDirectory;
         this.registryFile = registryFile;
+        this.systemEnabled = systemEnabled;
     }
 
     static void validateStartup(Environment environment) {
@@ -77,7 +79,8 @@ final class KbLocalSettings {
             throw new IllegalStateException("缺少 Java 私有运行目录或凭据登记路径");
         }
         try {
-            return new KbLocalSettings(browserPort, pythonPort, Path.of(directory), Path.of(file));
+            return new KbLocalSettings(browserPort, pythonPort, Path.of(directory), Path.of(file),
+                    environment.containsProperty(SYSTEM_ADMIN));
         } catch (InvalidPathException invalid) {
             throw new IllegalStateException("Java 私有运行目录或凭据登记路径格式无效");
         }

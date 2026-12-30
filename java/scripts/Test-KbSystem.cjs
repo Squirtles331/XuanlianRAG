@@ -25,7 +25,10 @@ async function run() {
   assert.equal(registries.length, 1)
   const registry = path.join(dir, registries[0])
   assert.ok(fs.lstatSync(registry).isFile())
-  const users = JSON.parse(fs.readFileSync(registry, 'utf8')).users
+  const { users, systemUsers } = JSON.parse(fs.readFileSync(registry, 'utf8'))
+  assert.equal(systemUsers.length, 8)
+  assert.ok(systemUsers.every(user => !user.delegation && user.browser.audience === 'kb-system' &&
+    user.mobile.audience === 'kb-system-mobile' && user.terminal.audience === 'kb-system-terminal'))
   assert.equal(users.length, 2)
   assert.ok(users.every(user => /^[\w-]{48}$/.test(user.browser.token)))
   // 证据随虚构实例保存在本机私有目录，仅写入新建的子目录。
@@ -343,6 +346,56 @@ async function run() {
     await require('./Test-KbOperations.cjs')({
       page, api, mode, results, check, nav, request, submit, field, button, shot,
     })
+    const management = { page, api, mode, results, check, nav, request, submit, field, button, shot }
+    await require('./Test-KbChannels.cjs')(management)
+    await require('./Test-KbTenancy.cjs')({ ...management, freshPage, systemUsers, site, ready })
+    check('client-policies')
+    await nav('客户端配置')
+    assert.equal(await page.locator('.client-row').count(), 3)
+    assert.equal(await button('停用', page.locator('[data-client="web"]')).count(), 0)
+    const terminal = page.locator('.client-row[data-client="terminal"]')
+    if (mode === 'main') {
+      await button('编辑', terminal).click()
+      await field('空闲时限（分钟）').fill('6')
+      await field('单次登录总时长（分钟）').fill('60')
+      await submit('PUT')
+      await button('停用', terminal).click()
+      await submit('PUT')
+    }
+    assert.equal(await terminal.locator('.client-idle').textContent(), '6')
+    assert.equal(await terminal.locator('.client-session').textContent(), '60')
+    assert.equal(await button('启用', terminal).count(), 1)
+    await shot('clients')
+    if (mode === 'reopen') {
+      await button('启用', terminal).click()
+      await submit('PUT')
+      await button('恢复默认', terminal).click()
+      await submit('DELETE')
+      assert.equal(await terminal.locator('.client-idle').textContent(), '10')
+      assert.equal(await terminal.locator('.client-session').textContent(), '120')
+    }
+    check('analytics')
+    await nav('分析页')
+    await field('统计周期').selectOption('all')
+    assert.ok(Number(await page.locator('.an-total').textContent()) > 0)
+    for (const name of ['metrics', 'trend', 'errors', 'current']) {
+      assert.equal(await page.locator('.an-' + name).count(), 1)
+    }
+    await shot('analytics')
+    await page.setViewportSize({ width: 390, height: 844 })
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await shot('analytics-mobile')
+    await page.setViewportSize({ width: 1380, height: 900 })
+    await field('统计周期').selectOption('custom')
+    await field('开始日期').fill('2000-01-01')
+    await field('结束日期').fill('2000-01-02')
+    assert.equal(await page.locator('.an-total').textContent(), '0')
+    assert.match(await page.locator('.an-metrics').textContent(), /暂无耗时样本/)
+    await field('开始日期').fill('2000-01-03')
+    assert.equal(await page.locator('.an-alert').count(), 1)
+    await field('统计周期').selectOption('today')
+    await request('GET', () => button('查看系统日志').click())
+    assert.equal(await page.locator('#heading h1').textContent(), '系统日志')
     check('restrict-sessions')
     await nav('登录安全')
     if (mode === 'main') {
@@ -375,6 +428,8 @@ run().then(() => { report.status = 'PASS' }).catch(error => {
   process.exitCode = 1
   report.status = 'FAIL'
   report.stage = stage
+  report.tenancyLine = Number(error.stack?.match(/Test-KbTenancy\.cjs:(\d+):\d+/)?.[1]) || 0
+  report.channelsLine = Number(error.stack?.match(/Test-KbChannels\.cjs:(\d+):\d+/)?.[1]) || 0
   report.operationsLine = Number(error.stack?.match(/Test-KbOperations\.cjs:(\d+):\d+/)?.[1]) || 0
   report.line = Number(error.stack?.match(/Test-KbSystem\.cjs:(\d+):\d+/)?.[1]) || 0
 }).finally(() => {

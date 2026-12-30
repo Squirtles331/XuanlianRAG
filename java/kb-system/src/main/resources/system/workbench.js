@@ -44,21 +44,29 @@
       card.append(glyph, el('span', 'wb-caption', label), el('strong', '', value), el('span', 'hint', detail));
       metrics.append(card);
     }
-    metric('inbox', '未读消息', notices.unread, '共 ' + notices.inbox.length + ' 条站内消息', 'blue');
-    metric('files', '个人文件', files.fileCount, '已用 ' + Math.ceil(files.usedBytes / 1024) + ' KiB', 'green');
+    if (notices) metric('inbox', '未读消息', notices.unread, '共 ' + notices.inbox.length + ' 条站内消息', 'blue');
+    if (files) metric('files', '个人文件', files.fileCount, '已用 ' + Math.ceil(files.usedBytes / 1024) + ' KiB', 'green');
     if (admin) {
-      metric('users', '已启用用户', view.users.filter(row => row.enabled).length, '共 ' + view.users.length + ' 个普通账号', 'purple');
+      if (ctx.available('users')) metric('users', '已启用用户', view.users.filter(row => row.enabled).length, '共 ' + view.users.length + ' 个普通账号', 'purple');
       metric('online', '在线会话', monitor.sessions.length, new Set(monitor.sessions.map(row => row.actor)).size + ' 名用户在线', 'orange');
     } else {
       metric('profile', '已启用角色', view.grantedRoles.length, view.department || '未分配部门', 'purple');
-      metric('files', '回收站', files.trashCount, '含可恢复的文件和文件夹', 'orange');
+      if (files) metric('files', '回收站', files.trashCount, '含可恢复的文件和文件夹', 'orange');
+    }
+    if (view.tenant) {
+      const tenant = view.tenant;
+      const summary = el('section', 'wb-block wb-tenant');
+      summary.append(el('h2', '', tenant.name), el('span', 'tag tone-blue', tenant.planName),
+        el('span', 'hint', '有效期至 ' + new Date(tenant.expiresAt).toLocaleString('zh-CN')));
+      if (admin) summary.append(el('span', 'hint', '成员 ' + tenant.members + ' / ' + tenant.maxUsers));
+      panel.append(summary);
     }
     const grid = el('div', 'wb-grid');
     const news = el('section', 'wb-block');
     const top = el('div', 'wb-head');
     top.append(el('h2', '', '最新消息'), button('全部消息', () => navigate('inbox'), 'link', 'inbox'));
     news.append(top);
-    for (const message of notices.inbox.slice(0, 5)) {
+    for (const message of notices?.inbox.slice(0, 5) || []) {
       const row = button('', () => navigate('inbox'), 'wb-row');
       if (message.pinned) row.append(el('span', 'tag tone-orange', '置顶'));
       const title = el('span', 'wb-cut', message.title);
@@ -67,7 +75,7 @@
       row.append(title, el('time', 'hint', stamp));
       news.append(row);
     }
-    if (!notices.inbox.length) {
+    if (notices && !notices.inbox.length) {
       const box = el('div', 'wb-quiet');
       box.append(icon('inbox'), el('strong', '', '暂无消息'));
       if (admin) box.append(button('管理公告', () => navigate('notices'), 'link'));
@@ -76,15 +84,18 @@
     const quick = el('section', 'wb-block');
     quick.append(el('h2', '', '快捷入口'));
     const shortcuts = el('div', 'wb-shortcuts');
-    const entries = admin ? [['applications', '应用管理'], ['tasks', '任务管理'], ['generator', '代码生成'],
-      ['notices', '通知公告'], ['roles', '角色管理'], ['settings', '系统配置']]
+    const entries = admin ? [['tenants', '租户管理'], ['plans', '租户套餐'], ['applications', '应用管理'],
+      ['tasks', '任务管理'], ['generator', '代码生成'], ['settings', '系统配置'], ['sms', '短信配置'],
+      ['mail', '邮件配置'], ['notices', '通知公告'], ['roles', '角色管理'], ['dictionaries', '字典管理'],
+      ['files', '文件管理'], ['profile', '个人中心'], ['logs', '系统日志']]
       : [['files', '文件管理'], ['profile', '个人中心'], ...view.menus.filter(m => m.target).map(m => [m.target, m.name, m.id])];
-    for (const [key, label, id] of entries.slice(0, 6)) {
+    for (const [key, label, id] of entries.filter(([key]) => ctx.available(key)).slice(0, 6)) {
       shortcuts.append(button(label, () => navigate(key, id), '', key));
     }
     quick.append(shortcuts);
-    grid.append(news, quick);
-    panel.append(metrics, grid);
+    if (notices) grid.append(news, quick);
+    if (metrics.childElementCount) panel.append(metrics);
+    panel.append(notices ? grid : quick);
     if (admin) {
       const stats = el('section', 'wb-block wb-stats');
       const logHeading = el('div', 'wb-head');

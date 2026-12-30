@@ -88,7 +88,7 @@ foreach ($name in 'system-state.json', 'system-state.lock') {
     if (Test-Path -LiteralPath $path) { Assert-KbPrivatePath $path $false }
 }
 
-# 只持久化两个虚构主体。已有管理快照缺失关联主体时不能重新指定管理员。
+# 保留原始两个虚构主体。已有管理快照缺失关联主体时不能重新指定管理员。
 if (!(Test-Path -LiteralPath $subjects)) {
     if (Test-Path -LiteralPath (Join-Path $directory 'system-state.json')) {
         throw '已有管理数据缺少 subjects.txt，请恢复该实例原有的主体文件。'
@@ -108,12 +108,47 @@ if ($ids.Count -ne 2 -or $ids[0] -eq $ids[1] -or
         @($ids | Where-Object { $_ -cnotmatch '^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$' }).Count) {
     throw '主体文件必须包含两行互不相同的小写 UUID。'
 }
+# 保留原有两名知识库身份。额外主体只登录管理台，不持有知识库委派令牌。
+$management = Join-Path $directory 'management-subjects.txt'
+if (!(Test-Path -LiteralPath $management)) {
+    # 旧实例首次升级时尚无管理台独立主体。新版主体丢失时不能重新分配，否则原租户将无法登录。
+    $snapshot = Join-Path $directory 'system-state.json'
+    if (Test-Path -LiteralPath $snapshot) {
+        $legacy = $false
+        if ((Get-Item -LiteralPath $snapshot).Length -le 4MB) {
+            try {
+                $state = [IO.File]::ReadAllText($snapshot) | ConvertFrom-Json -AsHashtable -Depth 64 -ErrorAction Stop
+                $legacy = $state.schema -in 1, 2, 3 -and !$state.ContainsKey('tenancy')
+            } catch { $legacy = $false }
+        }
+        if (!$legacy) { throw '已有管理数据缺少 management-subjects.txt，请恢复该实例原有的主体文件。' }
+    }
+    $file = [IO.File]::Open($management, 'CreateNew', 'Write', 'None')
+    try {
+        Assert-KbOwnerOnly $file
+        $extra = @(1..8 | ForEach-Object { [guid]::NewGuid().ToString() })
+        $bytes = [Text.Encoding]::ASCII.GetBytes(($extra -join [Environment]::NewLine))
+        $file.Write($bytes, 0, $bytes.Length)
+        $file.Flush($true)
+    } finally { $file.Dispose() }
+}
+Assert-KbPrivatePath $management $false
+if ((Get-Item -LiteralPath $management).Length -gt 384) { throw '管理台主体文件格式无效。' }
+$extra = [IO.File]::ReadAllLines($management)
+if ($extra.Count -ne 8 -or @(($ids + $extra) | Sort-Object -Unique).Count -ne 10 -or
+        @($extra | Where-Object { $_ -cnotmatch '^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$' }).Count) {
+    throw '请恢复该实例原有的 management-subjects.txt。'
+}
 $before = [DateTime]::UtcNow.AddMinutes(-1).ToString('yyyy-MM-ddTHH:mm:ssZ')
 $after = [DateTime]::UtcNow.AddHours(8).ToString('yyyy-MM-ddTHH:mm:ssZ')
 $users = foreach ($id in $ids) {
     [ordered]@{subject=$id; browser=(New-KbCredential 'kb-bff'); delegation=(New-KbCredential 'kb-python')}
 }
 
+$systemUsers = foreach ($id in $extra) {
+    [ordered]@{subject=$id; browser=(New-KbCredential 'kb-system')
+        mobile=(New-KbCredential 'kb-system-mobile'); terminal=(New-KbCredential 'kb-system-terminal')}
+}
 $child = $null
 $created = $false
 $guard = $null
@@ -122,7 +157,7 @@ try {
     $created = $true
     try {
         Assert-KbOwnerOnly $file
-        $bytes = [Text.Encoding]::UTF8.GetBytes((@{users=$users} | ConvertTo-Json -Depth 8))
+        $bytes = [Text.Encoding]::UTF8.GetBytes((@{users=$users;systemUsers=$systemUsers} | ConvertTo-Json -Depth 8))
         $file.Write($bytes, 0, $bytes.Length)
         $file.Flush($true)
     } finally { $file.Dispose() }
@@ -168,6 +203,7 @@ try {
     Write-Host "管理后台 http://127.0.0.1:$Port/system/"
     Write-Host "请在本机打开私有登记文件 $registry"
     Write-Host '仅取 users[0].browser.token 登录管理员。用 users[1].subject 创建并授权普通用户后，可用 users[1].browser.token 练习。'
+    Write-Host '租户管理员可绑定 systemUsers[0].subject，使用同一项下的 browser.token 登录。'
     Write-Host '本轮凭据有效期 8 小时。请勿分享登记文件或使用委派凭据。按 Ctrl+C 停止。'
     while (!$child.WaitForExit(500)) { }
 } finally {

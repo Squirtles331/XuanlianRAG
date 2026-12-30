@@ -30,6 +30,33 @@ class SessionMonitorTest {
     private final SessionMonitor monitor = new SessionMonitor(clock);
 
     @Test
+    void clientBindingSurvivesPolicyUpdatesAndEnforcesTighterLimits() {
+        var browser = monitor.login(ADMIN, "甲");
+        var terminal = monitor.login(ADMIN, "甲", "terminal");
+        var mobile = monitor.login(GUEST, "乙", "mobile");
+        reject(401, () -> monitor.require(ADMIN, terminal, "web"));
+        reject(401, () -> monitor.require(ADMIN, browser, "terminal"));
+        var clients = List.of(ClientPolicy.DEFAULTS.get(0), new ClientPolicy("mobile", false, 20, 120),
+                new ClientPolicy("terminal", true, 1, 2));
+        monitor.configure(Policy.defaults(), clients);
+        reject(401, () -> monitor.require(GUEST, mobile, "mobile"));
+        reject(403, () -> monitor.login(GUEST, "乙", "mobile"));
+        assertThat(monitor.view(browser).sessions()).extracting(SessionMonitor.Online::client)
+                .containsExactly("web", "terminal");
+        clock.advance(55);
+        monitor.require(ADMIN, terminal, "terminal");
+        clock.advance(55);
+        monitor.require(ADMIN, terminal, "terminal");
+        clock.advance(10);
+        reject(401, () -> monitor.require(ADMIN, terminal, "terminal"));
+        monitor.require(ADMIN, browser);
+        monitor.configure(SHORT, ClientPolicy.DEFAULTS);
+        reject(401, () -> monitor.require(GUEST, mobile, "mobile"));
+        clock.advance(60);
+        reject(401, () -> monitor.require(ADMIN, browser));
+    }
+
+    @Test
     void bindsIndependentSecretsAndDoesNotAcceptPublicIdsOrCrossUserLogouts() {
         String first = monitor.login(ADMIN, "甲");
         String second = monitor.login(ADMIN, "甲");

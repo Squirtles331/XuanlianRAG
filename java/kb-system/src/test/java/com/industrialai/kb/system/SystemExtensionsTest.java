@@ -106,7 +106,7 @@ class SystemExtensionsTest {
         var updated = put(ADMIN, "branding", BRAND);
         assertThat(updated.revision()).isEqualTo(18);
         JsonNode disk = JSON.readTree(store.read());
-        assertThat(disk.path("schema").intValue()).isEqualTo(3);
+        assertThat(disk.path("schema").intValue()).isEqualTo(4);
         assertThat(disk.at("/applications/items").isArray()).isTrue();
         assertThat(disk.at("/tasks/jobs").isArray()).isTrue();
         assertThat(disk.at("/generator/plans").isArray()).isTrue();
@@ -125,7 +125,7 @@ class SystemExtensionsTest {
         ObjectNode newField = (ObjectNode) JSON.readTree(LEGACY);
         ((ObjectNode) newField.at("/dictionaries/0/items/0")).put("color", "purple");
         ObjectNode future = (ObjectNode) JSON.readTree(LEGACY);
-        future.put("schema", 4);
+        future.put("schema", 5);
         for (ObjectNode malformed : List.of(extra, missing, newField, future)) {
             byte[] bytes = JSON.writeValueAsBytes(malformed);
             store.write(bytes);
@@ -135,11 +135,40 @@ class SystemExtensionsTest {
     }
 
     @Test
+    void versionThreePreservesThePreviousStateUntilSuccessfulWriteAndRejectsInjectedSpaces() throws IOException {
+        addUsers();
+        ObjectNode versionThree = (ObjectNode) JSON.readTree(store.read());
+        versionThree.put("schema", 3).remove(List.of("channels", "tenancy", "clients"));
+        for (String section : List.of("channels", "tenancy", "clients")) {
+            ObjectNode forged = versionThree.deepCopy();
+            forged.putObject(section);
+            byte[] input = JSON.writeValueAsBytes(forged);
+            store.write(input);
+            assertThatThrownBy(() -> new SystemService(store, ADMIN)).isInstanceOf(IllegalStateException.class);
+            assertThat(store.read()).isEqualTo(input);
+        }
+        byte[] bytes = JSON.writeValueAsBytes(versionThree);
+        store.write(bytes);
+        reopen();
+        assertThat(service.read(ADMIN).tenancy().plans()).isEmpty();
+        assertThat(service.read(ADMIN).channels().mail()).isEmpty();
+        assertThat(service.read(FIRST).tenancy()).isNull();
+        assertThat(service.read(FIRST).channels()).isNull();
+        reject(403, () -> change(FIRST, "POST", "plans", null, JSON.createObjectNode()));
+        reject(403, () -> change(FIRST, "POST", "mail", null, JSON.createObjectNode()));
+        assertThat(store.read()).isEqualTo(bytes);
+        var updated = put(ADMIN, "branding", BRAND);
+        assertThat(JSON.readTree(store.read()).path("schema").intValue()).isEqualTo(4);
+        reopen();
+        assertThat(service.read(ADMIN)).isEqualTo(updated);
+    }
+
+    @Test
     void versionTwoIsReadOnlyUntilTheFirstSuccessfulWriteAndCannotCarryNewData() throws IOException {
         addUsers();
         put(FIRST, "profile", new SystemState.Profile("小林", "", "", "green"));
         ObjectNode legacy = (ObjectNode) JSON.readTree(store.read());
-        legacy.put("schema", 2).remove(List.of("applications", "tasks", "generator"));
+        legacy.put("schema", 2).remove(List.of("applications", "tasks", "generator", "tenancy", "channels", "clients"));
         byte[] original = JSON.writeValueAsBytes(legacy);
         for (String key : List.of("applications", "tasks", "generator")) {
             ObjectNode forged = legacy.deepCopy();
@@ -158,7 +187,7 @@ class SystemExtensionsTest {
         assertThat(store.read()).isEqualTo(original);
         var admin = put(ADMIN, "branding", BRAND);
         assertThat(admin.revision()).isEqualTo(legacy.get("revision").intValue() + 1);
-        assertThat(JSON.readTree(store.read()).path("schema").intValue()).isEqualTo(3);
+        assertThat(JSON.readTree(store.read()).path("schema").intValue()).isEqualTo(4);
         reopen();
         assertThat(service.read(ADMIN)).isEqualTo(admin);
     }

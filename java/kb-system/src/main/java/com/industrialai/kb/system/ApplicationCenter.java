@@ -251,7 +251,7 @@ final class ApplicationCenter {
         }
     }
 
-    private static SystemFailure unauthenticated() {
+    static SystemFailure unauthenticated() {
         return new SystemFailure(401, "UNAUTHENTICATED", "应用凭据无效或已过期");
     }
 }
