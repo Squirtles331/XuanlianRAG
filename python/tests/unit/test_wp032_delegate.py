@@ -33,6 +33,25 @@ def test_scope_intersection():
             )
 
 
+@pytest.mark.parametrize("fault", ["ancestor", "depth", "negative", "boolean"])
+def test_recheck_path_and_budget_on_actual_grant(fault):
+    """委派端对实际工作权重新执行调用链和预算限制。
+
+    即使在编译阶段已通过，也不能接受被替换的祖先或未经验证的额度。
+    """
+    now, auth, plan, _ = fixture()
+    item = plan.items[0]
+    if fault == "ancestor":
+        auth = auth.model_copy(update={"ancestry": (auth.candidates[0].agent_id,)})
+    elif fault == "depth":
+        auth = auth.model_copy(update={"max_depth": 1})
+    else:
+        item = item.model_copy(update={"budget": -1 if fault == "negative" else True})
+    with pytest.raises(DomainError) as error:
+        grant(auth, item, auth.scope, now)
+    assert error.value.code == ErrorCode.DELEGATION_DENIED
+
+
 def test_revoke_deadline_and_budget():
     """固定发布不能覆盖实时撤权。
 

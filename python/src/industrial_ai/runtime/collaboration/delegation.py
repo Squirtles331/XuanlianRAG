@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
+from pydantic import ValidationError
 from sqlalchemy import Connection, text
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
@@ -27,6 +28,16 @@ class Assignment(Contract):
     authorized_scope: Scope
     budget_ref: UUID
     effect: Hash
+
+
+def assignment_effect(rev: PlanRevision, item_id: UUID) -> str:
+    """按计划内逻辑项固定委派摘要。
+
+    已结算前缀在重规划后仍用原始绑定，版本号和运行尝试不参与摘要。
+    """
+    return digest(
+        {"authority": rev.authority_hash, "plan": str(rev.plan.plan_id), "item": str(item_id)}
+    )
 
 
 def intersect(parent: Scope, *others: Scope) -> Scope:
@@ -55,7 +66,17 @@ def grant(auth: Authority, item: Item, live: Scope, now: datetime) -> Scope:
 
     只委派显式输入，未作为输入的其他业务对象默认不可见。
     """
+    # 编译后到实际委派前可能切换授权快照。重验嵌套合同及完整调用闭包，
+    # 不能让复制更新的负数、布尔预算或递归候选进入 M02 预留。
+    try:
+        auth = Authority.model_validate(auth)
+        item = Item.model_validate(item)
+        live = Scope.model_validate(live)
+    except ValidationError:
+        raise DomainError(ErrorCode.DELEGATION_DENIED, "委派授权或预算合同无效") from None
     agent = auth.candidate(item.release_id)
+    if not auth.allows_path(agent):
+        raise DomainError(ErrorCode.DELEGATION_DENIED, "委派调用链越界")
     if not now < item.deadline <= min(agent.deadline, auth.deadline):
         raise DomainError(ErrorCode.DEADLINE_EXCEEDED, "委派已经失效")
     result = intersect(auth.scope, agent.scope, live)
@@ -125,9 +146,7 @@ class Delegator:
         scope = grant(
             auth, item, current, conn.execute(text("SELECT clock_timestamp()")).scalar_one()
         )
-        effect = digest(
-            {"authority": rev.authority_hash, "plan": str(rev.plan.plan_id), "item": str(item_id)}
-        )
+        effect = assignment_effect(rev, item_id)
         prior = issued(conn, params)
         if existing := prior.get(item_id):
             if (

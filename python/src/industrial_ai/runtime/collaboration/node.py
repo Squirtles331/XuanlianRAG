@@ -12,7 +12,14 @@ from sqlalchemy import Connection, text
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.runtime.collaboration.aggregate import Outcome, Summary, aggregate
-from industrial_ai.runtime.collaboration.delegation import Assignment, Delegator, issued, lock_head
+from industrial_ai.runtime.collaboration.delegation import (
+    Assignment,
+    Delegator,
+    assignment_effect,
+    intersect,
+    issued,
+    lock_head,
+)
 from industrial_ai.runtime.collaboration.plans import Authority, Hash, PlanRevision
 from industrial_ai.runtime.workflow_definition.contracts import Contract, Node, digest
 from industrial_ai.runtime.workflow_definition.release import Bound
@@ -85,6 +92,40 @@ def verify_node(
 type Projection = Outcome | Literal["waiting", "failed", "cancelled"]
 
 
+def _verify_assignments(
+    auth: Authority, rev: PlanRevision, assigned: dict[UUID, Assignment]
+) -> None:
+    """在读取子运行和调度前，复核每个已登记委派的来源和作用域。
+
+    历史委派允许已结算，不以起始时的执行期限重新授予任何调用权。
+    """
+    items = {i.item_id: i for i in rev.plan.items}
+    children = {auth.parent_run, auth.root_run}
+    budgets = {auth.budget_ref}
+    for key, binding in assigned.items():
+        item = items.get(key)
+        if (
+            item is None
+            or binding.item != item
+            or not binding.child_run.int
+            or binding.child_run in children
+            or not binding.budget_ref.int
+            or binding.budget_ref in budgets
+            or binding.effect != assignment_effect(rev, key)
+        ):
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "委派身份、意图或子账冲突")
+        # 历史授权可以比原计划更窄，不能恢复对其他输入或工具的访问。
+        scope = binding.authorized_scope
+        candidate = auth.candidate(item.release_id)
+        if (
+            scope.objects != {item.input_ref}
+            or intersect(auth.scope, candidate.scope, scope) != scope
+        ):
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "委派授权超出计划")
+        children.add(binding.child_run)
+        budgets.add(binding.budget_ref)
+
+
 def decide(
     auth: Authority,
     rev: PlanRevision,
@@ -100,16 +141,15 @@ def decide(
     if (
         auth.fingerprint() != rev.authority_hash
         or results.keys() != assigned.keys()
-        or not assigned.keys() <= items.keys()
+        or any(len(wave) > auth.max_parallel for wave in rev.waves)
     ):
         raise DomainError(ErrorCode.VERSION_CONFLICT, "子运行投影不完整")
+    _verify_assignments(auth, rev, assigned)
     if now >= auth.deadline:
         return NodeDecision(action="fail")
     # 先核验整批投影身份，再决定取消。失败与取消同时到达时，不能因 UUID
     # 排序不同而进入人工补偿，随后继续消耗已取消的父任务预算。
     for item_id, assignment in assigned.items():
-        if assignment.item != items[item_id]:
-            raise DomainError(ErrorCode.VERSION_CONFLICT, "子运行输入版本错误")
         result = results[item_id]
         if isinstance(result, Outcome):
             if (
@@ -196,6 +236,7 @@ class CollaborationNode:
             raise DomainError(ErrorCode.VERSION_CONFLICT, "协同发布与外层工作流不一致")
         verify_node(auth, rev, node, inputs, pin)
         assigned = issued(conn, params)
+        _verify_assignments(auth, rev, assigned)
         results = {k: self.observe(conn, auth, pin, a) for k, a in assigned.items()}
         # 权威投影加载可能等待其他服务，重新解析外层固定绑定后才允许派发或交付。
         # 同一节点发生号不得跨工作流发布、IR、调试命名空间或生产预算复用。

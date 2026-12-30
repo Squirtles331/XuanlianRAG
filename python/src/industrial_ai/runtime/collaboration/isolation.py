@@ -10,7 +10,12 @@ from uuid import UUID
 from pydantic import Field, ValidationError
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
-from industrial_ai.runtime.collaboration.delegation import Assignment, grant, intersect
+from industrial_ai.runtime.collaboration.delegation import (
+    Assignment,
+    assignment_effect,
+    grant,
+    intersect,
+)
 from industrial_ai.runtime.collaboration.plans import (
     Amount,
     Authority,
@@ -149,19 +154,21 @@ def isolate(
     try:
         receipt = ChildReceipt.model_validate(receipt)
         assignment = Assignment.model_validate(assignment)
+        policy = AgentPolicy.model_validate(policy)
     except ValidationError:
         raise DomainError(ErrorCode.DELEGATION_DENIED, "委派或子运行回执无效") from None
     item = assignment.item
     candidate = auth.candidate(item.release_id)
-    expected = digest(
-        {"authority": rev.authority_hash, "plan": str(rev.plan.plan_id), "item": str(item.item_id)}
-    )
+    expected = assignment_effect(rev, item.item_id)
     if (
         rev.authority_hash != auth.fingerprint()
         or item not in rev.plan.items
         or policy.release_id != item.release_id
         or policy.agent_id != candidate.agent_id
         or policy.policy_hash != pinned_policy
+        or not policy.policy_ref.int
+        or (policy.memory_profile is not None and not policy.memory_profile.int)
+        or (debug_namespace is not None and not debug_namespace.int)
         or assignment.effect != expected
         or receipt.root_run != auth.root_run
         or receipt.parent_run != auth.parent_run

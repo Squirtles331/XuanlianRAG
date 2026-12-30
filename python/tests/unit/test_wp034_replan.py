@@ -3,6 +3,7 @@
 使用实际 M07 编译器重新生成 IR。
 """
 
+from datetime import timedelta
 from uuid import uuid4
 
 import pytest
@@ -39,6 +40,31 @@ def test_replan_suffix_and_transitive_dependencies():
         recompile(auth, rev, change(plan, 0), prefix, now, compiler)
     _, stale = recompile(auth, rev, change(plan, 0), frozenset(), now, compiler)
     assert stale == {plan.items[0].item_id, plan.items[2].item_id}
+
+
+def test_settled_deadlines_do_not_block_unstarted_suffix():
+    """已终结波次过了原执行截止时间，仍应允许对后续任务重新规划。
+
+    旧波次不能再次派发，尚未终结或尚未开始的项也不得放宽期限。
+    """
+    now, auth, plan, compiler = fixture()
+    first = tuple(
+        i.model_copy(update={"deadline": now + timedelta(seconds=1)}) for i in plan.items[:2]
+    )
+    plan = plan.model_copy(update={"items": (*first, plan.items[2])})
+    previous = compile_plan(plan, auth, now, compiler)
+    settled = frozenset(previous.waves[0])
+    later = now + timedelta(seconds=2)
+    next_plan = change(plan, 2)
+    result, stale = recompile(auth, previous, next_plan, settled, later, compiler)
+    assert result.plan.items[:2] == first and stale == {plan.items[2].item_id}
+    for incomplete in (frozenset(), frozenset({first[0].item_id})):
+        with pytest.raises(DomainError):
+            recompile(auth, previous, next_plan, incomplete, later, compiler)
+    with pytest.raises(DomainError):
+        recompile(auth, previous, change(plan, 0), settled, later, compiler)
+    with pytest.raises(DomainError):
+        recompile(auth, previous, next_plan, settled, auth.deadline, compiler)
 
 
 def test_limited_recovery():

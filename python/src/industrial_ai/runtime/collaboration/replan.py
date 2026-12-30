@@ -16,7 +16,7 @@ from industrial_ai.runtime.collaboration.plans import (
     Authority,
     CollaborationPlan,
     PlanRevision,
-    compile_plan,
+    _compile_plan,
 )
 from industrial_ai.runtime.collaboration.store import _SCOPE, Plans
 from industrial_ai.runtime.workflow_definition.compiler import CompiledIR
@@ -95,18 +95,22 @@ def recompile(
         or new.decision_ref == old.decision_ref
     ):
         raise DomainError(ErrorCode.VERSION_CONFLICT, "重规划边界不符")
-    result = compile_plan(new, auth, now, compile_ir)
     before = {i.item_id: i for i in old.items}
     after = {i.item_id: i for i in new.items}
     frozen: set[UUID] = set()
-    for index, wave in enumerate(previous.waves):
+    prefix = []
+    for wave in previous.waves:
         if not settled.intersection(wave):
             break
-        if index >= len(result.waves) or result.waves[index] != wave:
-            raise DomainError(ErrorCode.VERSION_CONFLICT, "不能改写已完成波次")
+        prefix.append(wave)
         frozen.update(wave)
     if frozen != settled or any(before[k] != after.get(k) for k in frozen):
         raise DomainError(ErrorCode.VERSION_CONFLICT, "不能修改已委派内容")
+    # 先检查已结算项不可变，才允许保留原始执行期限。重新分层后同样必须
+    # 保持原始前缀顺序，防止插入一次未获批准的额外委派。
+    result = _compile_plan(new, auth, now, compile_ir, settled)
+    if result.waves[: len(prefix)] != tuple(prefix):
+        raise DomainError(ErrorCode.VERSION_CONFLICT, "不能改写已完成波次")
     stale = {k for k in before if before[k] != after.get(k)}
     # 拓扑扫描一次就能找全所有依赖了已修改内容的下游。
     # 标记仅送达 M09，不删除费用或历史批准。

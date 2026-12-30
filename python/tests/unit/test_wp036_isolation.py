@@ -4,7 +4,7 @@
 """
 
 from concurrent.futures import ThreadPoolExecutor
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from tests.unit.test_wp031_plans import fixture
@@ -222,6 +222,36 @@ def test_corrupt_child_receipt_is_denied(invalid):
         receipt = receipt.model_copy(update=changes[invalid])
     with pytest.raises(DomainError):
         isolate(auth, rev, assignment, policy, receipt, live, now, pinned_policy=policy.policy_hash)
+
+
+@pytest.mark.parametrize(
+    "fault", ["policy_ref", "memory_profile", "debug_namespace", "policy_hash"]
+)
+def test_isolation_never_falls_back_to_default_namespace(fault):
+    """空引用或非法固定摘要不得进入记忆和缓存命名空间。
+
+    即使回执和调用者提交一致的异常值，也不能替代有效授权。
+    """
+    auth, rev, assignment, policy, receipt, live, now = isolated_input(
+        debug=fault == "debug_namespace"
+    )
+    nil = UUID(int=0)
+    if fault == "debug_namespace":
+        receipt = receipt.model_copy(update={"debug_namespace": nil})
+    else:
+        policy = policy.model_copy(update={fault: "invalid" if fault == "policy_hash" else nil})
+    with pytest.raises(DomainError):
+        isolate(
+            auth,
+            rev,
+            assignment,
+            policy,
+            receipt,
+            live,
+            now,
+            pinned_policy=policy.policy_hash,
+            debug_namespace=receipt.debug_namespace,
+        )
 
 
 def test_debug_does_not_inject_production_memory():
