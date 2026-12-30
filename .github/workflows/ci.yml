@@ -147,24 +147,43 @@ jobs:
           }
           $probe.Environment['KB_PRIVATE_DIRECTORY'] = "$env:RUNNER_TEMP\probe"
           $probe.Environment['KB_PRIVATE_REGISTRY'] = "$env:RUNNER_TEMP\outside"
-          $tests = @{
-            modules = @{ PSModulePath = "$PSHOME\Modules" }
-            systemPath = @{ PATH = "$env:SystemRoot\System32;$env:SystemRoot" }
-            profile = @{ USERPROFILE = $env:USERPROFILE }
-            data = @{ APPDATA = $env:APPDATA; LOCALAPPDATA = $env:LOCALAPPDATA }
-            computer = @{ COMPUTERNAME = $env:COMPUTERNAME; USERDOMAIN = $env:USERDOMAIN; USERNAME = $env:USERNAME }
-            system = @{ ProgramData = $env:ProgramData; ProgramFiles = $env:ProgramFiles; ComSpec = $env:ComSpec }
-            all = @{ USERPROFILE = $env:USERPROFILE; APPDATA = $env:APPDATA; LOCALAPPDATA = $env:LOCALAPPDATA; PSModulePath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\Modules"; PATH = "$env:SystemRoot\System32;$env:SystemRoot"; ProgramData = $env:ProgramData; ProgramFiles = $env:ProgramFiles; COMPUTERNAME = $env:COMPUTERNAME; USERDOMAIN = $env:USERDOMAIN; USERNAME = $env:USERNAME; ComSpec = $env:ComSpec }
+          $defaults = [Environment]::GetEnvironmentVariables()
+          $tests = [ordered]@{
+            full = $defaults.Keys
+            normal = $defaults.Keys
+            system = ('ProgramFiles,ProgramFiles(x86),ProgramW6432,ProgramData,ALLUSERSPROFILE,CommonProgramFiles,CommonProgramFiles(x86),CommonProgramW6432,OS,PROCESSOR_ARCHITECTURE,NUMBER_OF_PROCESSORS,PATHEXT,PATH,ComSpec,PSModulePath' -split ',')
+            paths = @('PATH', 'PSModulePath', 'PATHEXT')
+            user = @('APPDATA','LOCALAPPDATA','USERPROFILE','HOMEPATH','HOMEDRIVE','USERDOMAIN','USERNAME','COMPUTERNAME','USERDOMAIN_ROAMINGPROFILE','LOGONSERVER','PUBLIC','HOME')
+            extended = @('PATHEXT')
+            locations = @('ProgramFiles(x86)', 'CommonProgramFiles', 'CommonProgramFiles(x86)', 'CommonProgramW6432', 'ProgramW6432', 'ALLUSERSPROFILE')
+            arch = @('OS','PROCESSOR_ARCHITECTURE','NUMBER_OF_PROCESSORS')
+            start = @()
+            temp = @()
+            minimal = @()
           }
-          $tests.modules.PSModulePath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\Modules"
           foreach ($key in $tests.Keys) {
             $extra = $tests[$key]
-            foreach ($name in $extra.Keys) { $probe.Environment[$name] = $extra[$name] }
+            foreach ($name in $extra) {
+              if ($defaults[$name]) { $probe.Environment[$name] = $defaults[$name] }
+            }
+            if ($key -eq 'start') {
+              $probe.Arguments = '-NoLogo -NoProfile -NonInteractive -Command "exit 64"'
+            } else {
+              $probe.Arguments = "-NoLogo -NoProfile -NonInteractive -EncodedCommand $helper"
+            }
+            if ($key -eq 'temp') {
+              $probe.Environment['TEMP'] = $env:RUNNER_TEMP
+              $probe.Environment['TMP'] = $env:RUNNER_TEMP
+            }
             $process = [Diagnostics.Process]::Start($probe)
-            $exited = $process.WaitForExit(6000)
+            $exited = $process.WaitForExit(5500)
             if (!$exited) { $process.Kill($true); $process.WaitForExit() }
             Write-Host "Probe $key exit=$($process.ExitCode) ms=$(($process.ExitTime - $process.StartTime).TotalMilliseconds)"
-            foreach ($name in $extra.Keys) { $null = $probe.Environment.Remove($name) }
+            $probe.Environment['TEMP'] = $env:TEMP
+            $probe.Environment['TMP'] = $env:TMP
+            foreach ($name in $extra) {
+              if ($name -notin 'SystemRoot','WINDIR','TMP','TEMP') { $null = $probe.Environment.Remove($name) }
+            }
           }
       - name: Verify including tests
         run: |
