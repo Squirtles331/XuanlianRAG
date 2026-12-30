@@ -131,3 +131,191 @@ def test_conflict_scope_and_current_permissions(memory):
     assert revoked.value.code == ErrorCode.ACL_DENIED
     svc.change(a.memory_id, Correction(expected_revision=1, action="disable"), "disable")
     assert not svc.records(proposal.scope).items
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("dimension", ["tenant", "project", "owner"])
+def test_private_key_cannot_be_borrowed_with_source_permissions(memory, dimension):
+    """即使显式开放相同的原件、字段和项目，主体边界也不允许复用他人记录。
+
+    两个已验签请求只改变一个范围字段，分别构造候选和生效版。
+    """
+    fx, service, proposal = memory
+    offer = service.extract(proposal, "original")
+    confirm = Decision(expected_revision=0, action="confirm")
+    service.decide(offer.candidate_id, confirm, "adopt")
+    pending = service.extract(proposal, "compete")
+    other = _RegistryFixture(fx.engine)
+    other.tenant = uuid4() if dimension == "tenant" else fx.tenant
+    other.project = uuid4() if dimension == "project" else fx.project
+    other.actor = uuid4() if dimension == "owner" else fx.actor
+    for resource in (other.project, proposal.value.source_ref, proposal.value.value_ref):
+        other.grant(resource)
+    access = other.authenticate(fx.engine, other.jti, uuid4())
+    independent = MemoryService(fx.engine, access, lambda *args: True)
+    assert independent.records(proposal.scope).items == ()
+    assert independent.candidates(proposal.scope).items == ()
+    own = independent.extract(proposal, "original")
+    assert own.memory_id != offer.memory_id and own.candidate_id != offer.candidate_id
+    with pytest.raises(DomainError) as stolen:
+        independent.decide(
+            pending.candidate_id, Decision(expected_revision=1, action="merge"), "steal"
+        )
+    assert stolen.value.code == ErrorCode.ACL_DENIED
+    with pytest.raises(DomainError) as removed:
+        independent.delete(offer.memory_id, 1, "remove")
+    assert removed.value.code == ErrorCode.ACL_DENIED
+    assert service.records(proposal.scope).items[0].revision == 1
+    assert service.candidates(proposal.scope).items[0].candidate_id == pending.candidate_id
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("dimension", ["agent_id", "session_id", "purpose"])
+def test_session_scope_never_adopts_a_neighbor(memory, dimension):
+    """同一用户同时有两个会话的权限，也不能跨会话合并候选。
+
+    在全域可用和单域授权两种策略下，分别核对返回页及直接命令。
+    """
+    fx, _, proposal = memory
+    left = MemoryScope(kind="session", purpose="qa", session_id=uuid4(), agent_id=uuid4())
+    right = left.model_copy(update={dimension: "analysis" if dimension == "purpose" else uuid4()})
+    shared = MemoryService(fx.engine, fx.access, lambda *args: True)
+    original = shared.extract(proposal.model_copy(update={"scope": left}), "left")
+    neighbor = shared.extract(proposal.model_copy(update={"scope": right}), "right")
+    assert original.memory_id != neighbor.memory_id
+    assert [c.memory_id for c in shared.candidates(right).items] == [neighbor.memory_id]
+    assert not shared.records(left).items and not shared.records(right).items
+    limited = MemoryService(fx.engine, fx.access, lambda conn, access, scope, *a: scope == right)
+    adopt = Decision(expected_revision=0, action="confirm")
+    with pytest.raises(DomainError) as denied:
+        limited.decide(original.candidate_id, adopt, "forbidden")
+    assert denied.value.code == ErrorCode.ACL_DENIED
+    limited.decide(neighbor.candidate_id, adopt, "right-adopt")
+    assert shared.records(left).items == ()
+    assert shared.records(right).items[0].memory_id == neighbor.memory_id
+
+
+@pytest.mark.security
+@pytest.mark.parametrize(
+    "operation,resource",
+    [
+        ("extract", "source"),
+        ("confirm", "value"),
+        ("confirm", "project"),
+        ("correct", "source"),
+        ("records", "project"),
+        ("records", "value"),
+        ("candidates", "source"),
+    ],
+)
+def test_policy_upgrade_blocks_current_transaction(memory, operation, resource):
+    """策略端口执行中另一连接追加更高版本的撤权。
+
+    先前取得的授权行锁不足以阻断新版本。禁止交付本页、保留新候选
+    或提交带失效数据的版本，已提交事件也不能额外增长。
+    """
+    fx, original, proposal = memory
+    targets = {
+        "source": proposal.value.source_ref,
+        "value": proposal.value.value_ref,
+        "project": fx.project,
+    }
+    revoked = []
+
+    def policy(conn, access, scope, action, field, value):
+        """在已读取当前来源后撤销，模拟独立安全策略流。
+
+        授权端口仍返回允许，迫使服务独立复核资源权。
+        """
+        if value is not None and not revoked:
+            with fx.engine.begin() as external:
+                external.execute(
+                    text("""
+                    INSERT INTO resource_acl(id,tenant_id,project_id,resource_id,
+                        subject_id,actions,policy_revision)
+                    VALUES(:id,:t,:p,:r,:a,'[]',2)
+                """),
+                    dict(id=uuid4(), t=fx.tenant, p=fx.project, r=targets[resource], a=fx.actor),
+                )
+            revoked.append(action)
+        return True
+
+    checked = MemoryService(fx.engine, fx.access, policy)
+    approve = Decision(expected_revision=0, action="confirm")
+    if operation != "extract":
+        offer = original.extract(proposal, "extract")
+    if operation in ("records", "correct"):
+        original.decide(offer.candidate_id, approve, "approve")
+    with pytest.raises(DomainError) as denial:
+        if operation == "extract":
+            checked.extract(proposal, "extract")
+        elif operation == "confirm":
+            checked.decide(offer.candidate_id, approve, "approve")
+        elif operation == "correct":
+            checked.change(
+                offer.memory_id,
+                Correction(expected_revision=1, action="correct", value=proposal.value),
+                "edit",
+            )
+        elif operation == "records":
+            checked.records(proposal.scope)
+        else:
+            checked.candidates(proposal.scope)
+    assert revoked == [operation] and denial.value.code == ErrorCode.ACL_DENIED
+    with fx.engine.begin() as conn:
+        before = {"extract": 0, "confirm": 1, "candidates": 1, "correct": 2, "records": 2}[
+            operation
+        ]
+        assert (
+            conn.scalar(
+                text("SELECT count(*) FROM memory_command WHERE tenant_id=:t"), dict(t=fx.tenant)
+            )
+            == before
+        )
+        assert conn.scalar(
+            text("""
+            SELECT count(*) FROM outbox_event WHERE tenant_id=:t AND aggregate_type='memory'
+        """),
+            dict(t=fx.tenant),
+        ) == max(0, before - 1)
+
+
+@pytest.mark.security
+def test_expired_candidate_and_active_version_cannot_be_reused(memory):
+    """以数据库时钟跨过同一截止点，未处理和已确认的版本同时离开可见页。
+
+    确认、更正及提取重放都不能使原值重新出现。清理仍允许追加墓碑。
+    """
+    fx, service, proposal = memory
+    with fx.engine.begin() as conn:
+        expires = conn.scalar(text("SELECT clock_timestamp()+interval '3 seconds'"))
+    value = proposal.value.model_copy(update={"valid_to": expires})
+    limited = proposal.model_copy(update={"value": value})
+    active = service.extract(limited, "short")
+    service.decide(active.candidate_id, Decision(expected_revision=0, action="confirm"), "adopt")
+    pending = service.extract(limited, "next")
+    assert service.candidates(limited.scope).items[0].conflict
+    assert len(service.records(limited.scope).items) == 1
+    with fx.engine.begin() as conn:
+        conn.execute(
+            text("""
+            SELECT pg_sleep(greatest(0, extract(epoch FROM (:until-clock_timestamp()))))
+        """),
+            dict(until=expires),
+        )
+    assert not service.records(limited.scope).items
+    assert not service.candidates(limited.scope).items
+    with pytest.raises(DomainError) as late:
+        service.decide(pending.candidate_id, Decision(expected_revision=1, action="merge"), "late")
+    assert late.value.code == ErrorCode.VERSION_CONFLICT
+    with pytest.raises(DomainError) as expired:
+        service.extract(limited, "short")
+    assert expired.value.code == ErrorCode.REVOKED
+    with pytest.raises(DomainError) as changed:
+        service.change(
+            active.memory_id,
+            Correction(expected_revision=1, action="correct", value=proposal.value),
+            "restore",
+        )
+    assert changed.value.code == ErrorCode.REVOKED
+    assert service.delete(active.memory_id, 1, "delete").revision == 2

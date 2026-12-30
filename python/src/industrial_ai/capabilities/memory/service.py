@@ -163,7 +163,9 @@ class MemoryService:
                 conn.execute(text("SET LOCAL statement_timeout='10s'"))
                 self.access.authorize(conn, self._project, action, "1")
                 yield conn
-                self.access.assert_live(conn)
+                # 旧 ACL 行即使持有共享锁，也不能阻止新策略以更高修订插入。
+                # 事务结束前按原动作重新授权，失败时命令、修订和投影事件一起撤销。
+                self.access.authorize(conn, self._project, action, "1")
                 self.access.audit(conn, op, resource, allowed=True, reason="ALLOW")
             return
         except DomainError as exc:
@@ -178,6 +180,15 @@ class MemoryService:
         detail = ErrorDetail(type="correlation_id", message=str(self.access.trace_id))
         raise DomainError(code, "记忆操作未完成", [detail], retryable=retryable) from None
 
+    def _authorize_value(self, conn: Connection, scope: MemoryScope, value: MemoryValue) -> None:
+        """逐版核对来源和内容读取权，并按数据库时钟判断是否仍有效。
+
+        检查策略端口前不能向其传递不可读引用，端口返回后也不能沿用过时的对象授权。
+        """
+        self.access.authorize(conn, value.source_ref, Action.READ, value.source_hash)
+        self.access.authorize(conn, value.value_ref, Action.READ, value.value_hash)
+        value.require_live(scope, _now(conn))
+
     def _check(
         self,
         conn: Connection,
@@ -185,17 +196,20 @@ class MemoryService:
         operation: str,
         field: UUID | None = None,
         value: MemoryValue | None = None,
+        *,
+        recheck_at_delivery: bool = False,
     ) -> None:
         """先按对象版本复核读权，再复核来源、用途、人工审批及期限。
 
-        删除或撤回不能因为原文已过期而强制重新读取原件。
+        删除或撤回不能因为原文已过期而强制重新读取原件。列表和涉及命令锁的
+        请求在交付前统一执行第二次核验，其他请求在受信策略返回后立即复核。
         """
         if value is not None:
-            self.access.authorize(conn, value.source_ref, Action.READ, value.source_hash)
-            self.access.authorize(conn, value.value_ref, Action.READ, value.value_hash)
-            value.require_live(scope, _now(conn))
+            self._authorize_value(conn, scope, value)
         if self.policy(conn, self.access, scope, operation, field, value) is not True:
             raise _deny()
+        if value is not None and not recheck_at_delivery:
+            self._authorize_value(conn, scope, value)
 
     def _command(
         self,
@@ -255,14 +269,24 @@ class MemoryService:
         """
         proposal = Proposal.model_validate(data)
         with self._tx("extract", proposal.field_id, Action.WRITE) as conn:
-            self._check(conn, proposal.scope, "extract", proposal.field_id, proposal.value)
-            return self._command(
+            self._check(
+                conn,
+                proposal.scope,
+                "extract",
+                proposal.field_id,
+                proposal.value,
+                recheck_at_delivery=True,
+            )
+            receipt = self._command(
                 conn,
                 key,
                 "extract",
                 proposal.model_dump(mode="json"),
                 lambda command: self._offer(conn, proposal, command),
             )
+            # 命令锁可能迟于初次策略检查才取得，重放也须复核最新授权。
+            self._authorize_value(conn, proposal.scope, proposal.value)
+            return receipt
 
     def _offer(self, conn: Connection, data: Proposal, command: UUID) -> MemoryReceipt:
         """同一范围及语义键只建立一条主记录，候选永远单独保存。
@@ -453,14 +477,19 @@ class MemoryService:
         data = Correction.model_validate(change)
         with self._tx(data.action, memory_id, Action.WRITE) as conn:
             scope, row = self._lock(conn, memory_id, candidate=False)
-            self._check(conn, scope, data.action, row["field_id"], data.value)
-            return self._command(
+            self._check(
+                conn, scope, data.action, row["field_id"], data.value, recheck_at_delivery=True
+            )
+            receipt = self._command(
                 conn,
                 key,
                 data.action,
                 {"memory": str(memory_id), **data.model_dump(mode="json")},
                 lambda command: self._replace(conn, row, data.expected_revision, command, data),
             )
+            if data.value is not None:
+                self._authorize_value(conn, scope, data.value)
+            return receipt
 
     def delete(self, memory_id: UUID, expected_revision: int, key: str) -> MemoryReceipt:
         """按期望版本写入删除墓碑，立即阻止普通读取及旧候选确认。
@@ -672,7 +701,9 @@ class MemoryService:
             candidates = []
             for row in rows[:limit]:
                 value = self._value(row)
-                self._check(conn, scope, "candidates", row["field_id"], value)
+                self._check(
+                    conn, scope, "candidates", row["field_id"], value, recheck_at_delivery=True
+                )
                 candidates.append(
                     MemoryCandidate(
                         candidate_id=row["candidate_id"],
@@ -685,6 +716,9 @@ class MemoryService:
                         value=value,
                     )
                 )
+            # 同页后续策略检查可能使前一项失去读取权，提交响应前按整页再核对。
+            for item in candidates:
+                self._authorize_value(conn, scope, item.value)
             now = _now(conn)
             for item in candidates:
                 item.value.require_live(scope, now)
@@ -718,7 +752,9 @@ class MemoryService:
                 )
                 if digest(revision.model_dump(mode="json")) != row["revision_hash"]:
                     raise DomainError(ErrorCode.RECOVERY_REQUIRED, "记忆版本摘要不符")
-                self._check(conn, scope, "records", row["field_id"], value)
+                self._check(
+                    conn, scope, "records", row["field_id"], value, recheck_at_delivery=True
+                )
                 records.append(
                     MemoryRecord(
                         memory_id=row["memory_id"],
@@ -728,6 +764,8 @@ class MemoryService:
                         value=value,
                     )
                 )
+            for item in records:
+                self._authorize_value(conn, scope, item.value)
             now = _now(conn)
             for item in records:
                 item.value.require_live(scope, now)
