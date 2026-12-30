@@ -16,6 +16,7 @@ from industrial_ai.capabilities.tools.contracts import (
 )
 from industrial_ai.capabilities.tools.service import ToolRegistry
 from industrial_ai.contracts.errors import DomainError, ErrorCode
+from industrial_ai.platform.security.contracts import Action
 from tests.integration.test_wp019_registry import _RegistryFixture
 from tests.integration.test_wp019_registry import fx as fx
 from tests.unit.test_wp050_tools import call, catalog, sample_connector
@@ -55,6 +56,9 @@ def test_acl_versions_and_replay(fx: _RegistryFixture) -> None:
     fx.remove(entry.spec.connector_id)
     with pytest.raises(DomainError):
         service.validate(info.tool_id, Selected(version=1))
+    with pytest.raises(DomainError) as revoked:
+        service.revise(info.tool_id, data2, "v1")
+    assert revoked.value.code == ErrorCode.ACL_DENIED
 
 
 def test_pinned_release_and_revocation(fx: _RegistryFixture) -> None:
@@ -121,3 +125,89 @@ def test_pinned_release_and_revocation(fx: _RegistryFixture) -> None:
     assert hidden.value.code == ErrorCode.REVOKED
     with pytest.raises(DomainError):
         service.bind(info.tool_id, request, "publish")
+
+
+@pytest.mark.security
+@pytest.mark.parametrize(
+    "scope", ["project", "connector", "tool", "caller", "release", "wrong_kind", "stale"]
+)
+def test_candidate_write_requires_full_live_scope(fx: _RegistryFixture, scope: str) -> None:
+    """只有项目、工具、连接器和固定的智能体发布全部允许时才提供候选写准入。
+
+    各场景只撤销一项实际权限。登记、准入和撤销始终在本次独立测试租户内执行，
+    不发送请求、不创建真实业务数据。
+    """
+    sample = sample_connector()
+    entry = sample.model_copy(
+        update={
+            "spec": sample.spec.model_copy(update={"risk": "candidate_write"}),
+            "target_digest": None,
+        }
+    )
+    service = ToolRegistry(
+        fx.engine,
+        fx.access,
+        catalog(entry),
+        releases=fx.m04,
+        authorize_call=lambda _conn, _access, c, binding, m: (
+            c == invocation and binding == entry and m.manifest_id == manifest
+        ),
+    )
+    info = service.create(CreateTool(tool_key=entry.tool_key), "candidate")
+    fx.grant(info.tool_id)
+    fx.grant(entry.spec.connector_id)
+    revision = service.revise(
+        info.tool_id, AddRevision(expected_revision=1, spec=entry.spec), "revision"
+    )
+    template = service.validate(info.tool_id, Selected(version=1))
+    manifest = fx.manifest(template.model_dump(mode="json"))
+    service.bind(
+        info.tool_id,
+        BindRelease(expected_revision=revision.row_version, version=1, manifest_id=manifest),
+        "publish",
+    )
+    caller = fx.manifest(
+        {
+            "resource_kind": "workflow" if scope == "wrong_kind" else "agent",
+            "resource_key": "entry",
+            "version": "1",
+            "config": {"label": "fixture"},
+            "dependencies": [
+                {"resource_kind": "tool", "resource_key": entry.tool_key, "required_version": "1"}
+            ],
+        }
+    )
+    invocation = call(
+        tenant_id=fx.tenant,
+        project_id=fx.project,
+        principal_id=fx.actor,
+        trace_id=fx.access.trace_id,
+        release_id=caller,
+    )
+    if scope != "wrong_kind":
+        assert service.admit(invocation).connector == entry
+        if scope == "stale":
+            with fx.engine.begin() as conn:
+                stored = fx.m04.resolve_published(manifest, conn=conn)
+                service.require_description(conn, stored)
+            fx.m04.revoke(manifest)
+            with pytest.raises(DomainError), fx.engine.begin() as conn:
+                service.require_description(conn, stored)
+            with pytest.raises(DomainError):
+                service.admit(invocation)
+            return
+        subject = {
+            "project": fx.project,
+            "tool": info.tool_id,
+            "connector": entry.spec.connector_id,
+            "caller": caller,
+            "release": manifest,
+        }[scope]
+        fx.remove(subject)
+        fx.grant(
+            subject,
+            [Action.READ] if scope in {"caller", "release"} else [Action.READ, Action.EXECUTE],
+        )
+    with pytest.raises(DomainError) as denied:
+        service.admit(invocation)
+    assert denied.value.code == ErrorCode.ACL_DENIED

@@ -22,7 +22,7 @@ from industrial_ai.capabilities.tools.contracts import (
 )
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.interfaces.tools import tools_router
-from industrial_ai.platform.releases.contracts import ReleaseManifest
+from industrial_ai.platform.releases.contracts import ReleaseManifest, ReleaseState
 from industrial_ai.platform.security.contracts import DataLevel
 from industrial_ai.runtime.agent_runtime.schema import checked_schema, validate_payload
 
@@ -140,7 +140,27 @@ def test_duplicate_unknown_and_rebound_contracts_fail() -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["url", "bASe_Url", "sql", "shell", "Python", "prompt", "headers", "ＡＰＩ＿ＫＥＹ"]
+    "name",
+    [
+        "url",
+        "bASe_Url",
+        "sql",
+        "shell",
+        "Python",
+        "prompt",
+        "headers",
+        "ＡＰＩ＿ＫＥＹ",
+        "connector_id",
+        "executor-version",
+        "ｔＡｒｇｅｔ＿Ｄｉｇｅｓｔ",
+        "tool_key",
+        "effect_key",
+        "approved_by",
+        "approval_digest",
+        "classification",
+        "risk",
+        "approval_expires_at",
+    ],
 )
 def test_nested_control_fields_rejected(name: str) -> None:
     """TC-050-SECURITY-1 嵌套结构也不能提供网络或执行控制字段。
@@ -207,6 +227,54 @@ def test_risk_classification_purpose_deadline_and_output() -> None:
         with pytest.raises(DomainError) as err:
             catalog(entry).check_call(entry, call(**args))
         assert err.value.code == code
+
+
+def test_business_fields_do_not_collide_with_control_names() -> None:
+    """精确匹配保留名，不能屏蔽带有相同单词的合法业务字段。
+
+    合成的物料、工艺和质量字段均在白名单中逐个声明。
+    """
+    entry = sample_connector()
+    shape = entry.spec.input_schema
+    allowed = {"work_order": "A-9", "risk_level": "low", "operation_code": "A-10"}
+    for name in allowed:
+        shape["properties"][name] = {"type": "string"}
+    data = {"part_id": "编号-123", **allowed}
+    assert catalog(entry).check_call(entry, call(arguments=data)) == fingerprint(data)
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("fault", ["missing_expiry", "no_tz", "future", "expired", "digest"])
+def test_approval_must_be_current_and_content_bound(fault: str) -> None:
+    """批准时间、期限和签核摘要必须同时有效。
+
+    只构造内存中的虚构审批字段，不向真实发布系统登记。
+    """
+    template = Template(resource_key="inventory", version="1", config={})
+    draft = ReleaseManifest(tenant_id=uuid4(), **template.model_dump())
+    now = datetime.now(UTC)
+    digest = draft.compute_digest()
+    published = draft.model_copy(
+        update={
+            "state": ReleaseState.PUBLISHED,
+            "approved_by": uuid4(),
+            "approved_at": now - timedelta(minutes=1),
+            "approval_expires_at": now + timedelta(minutes=1),
+            "approved_digest": digest,
+            "content_digest": digest,
+        }
+    )
+    require_manifest(draft.tenant_id, template, published)
+    changes = {
+        "missing_expiry": {"approval_expires_at": None},
+        "no_tz": {"approved_at": now.replace(tzinfo=None)},
+        "future": {"approved_at": now + timedelta(seconds=30)},
+        "expired": {"approval_expires_at": now},
+        "digest": {"approved_digest": "f" * 64},
+    }
+    with pytest.raises(DomainError) as denied:
+        require_manifest(draft.tenant_id, template, published.model_copy(update=changes[fault]))
+    assert denied.value.code == ErrorCode.APPROVAL_REQUIRED
 
 
 def test_draft_has_no_release_authority() -> None:

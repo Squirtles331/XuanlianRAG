@@ -45,7 +45,23 @@ _CONTROL = frozenset(
         "cmd",
         "code",
         "executor",
+        "executorkey",
+        "executorversion",
         "connector",
+        "connectorid",
+        "connectorversion",
+        "targetdigest",
+        "toolkey",
+        "toolid",
+        "effectkey",
+        "risk",
+        "classification",
+        "approvedby",
+        "approvedat",
+        "approvedigest",
+        "approveddigest",
+        "approvaldigest",
+        "approvalexpiresat",
         "args",
         "kwargs",
         "prompt",
@@ -74,6 +90,7 @@ def _validate_shape(schema: dict[str, Any]) -> None:
                     ErrorCode.MODEL_SCHEMA_INVALID, "工具输入对象必须明确关闭附加字段"
                 )
             for name, child in node.get("properties", {}).items():
+                # 只拒绝控制字段的规范全名，保留业务字段如 risk_level 和 operation_code。
                 key = normalize("NFKC", name).casefold().replace("_", "").replace("-", "")
                 if key in _CONTROL or not _IDENTIFIER.fullmatch(name):
                     raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "工具参数含控制字段")
@@ -192,16 +209,17 @@ def require_manifest(tenant: UUID, template: Template, release: ReleaseManifest)
     """
     if release.tenant_id != tenant:
         raise DomainError(ErrorCode.ACL_DENIED, "审批租户不一致")
+    now = datetime.now(UTC)
     if (
         release.state != ReleaseState.PUBLISHED
         or not release.approved_by
-        or not release.approved_at
+        or not isinstance(release.approved_at, datetime)
+        or release.approved_at.utcoffset() is None
+        or not isinstance(release.approval_expires_at, datetime)
+        or release.approval_expires_at.utcoffset() is None
+        or not release.approved_at <= now < release.approval_expires_at
         or release.approved_digest != release.content_digest
         or release.compute_digest() != release.content_digest
-        or (
-            release.approval_expires_at is not None
-            and release.approval_expires_at <= datetime.now(UTC)
-        )
     ):
         raise DomainError(ErrorCode.APPROVAL_REQUIRED, "工具依赖缺少有效审批")
     if (

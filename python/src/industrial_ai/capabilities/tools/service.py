@@ -367,7 +367,16 @@ class ToolRegistry:
         """
         data = AddRevision.model_validate(data)
         with self._command("tool.revise", key, tool_id, Action.WRITE, data) as (conn, tool, result):
-            if not result and tool is not None:
+            if tool is None:
+                raise DomainError(ErrorCode.ACL_DENIED, "缺少工具定义")
+            if result:
+                # 先验证现存修订和实时权限。旧回执不能代替已撤销的连接器授权。
+                replay = RevisionInfo.model_validate(result)
+                row = self._revision(conn, tool, replay.version)
+                self._checked(conn, tool, row, Action.READ)
+                if replay.tool_id != tool_id or replay.digest != row["digest"]:
+                    raise DomainError(ErrorCode.VERSION_CONFLICT, "修订回执不一致")
+            else:
                 item = self._catalog.resolve(tool.tool_key, data.spec)
                 self._check_connector(conn, item, Action.READ)
                 version = tool.latest_revision + 1
@@ -540,6 +549,15 @@ class ToolRegistry:
             raise DomainError(ErrorCode.ACL_DENIED, "工具描述未经本地绑定")
         _, template = self._checked(conn, tool, row, Action.READ)
         require_manifest(self._tenant, template, manifest)
+        # 历史发布对象即使内容摘要一致也可能已经撤销。与本地声明共用事务，
+        # 重查固定编号和依赖的最新授权，不通过活动别名寻找替代版本。
+        current = self._releases.resolve_published(manifest.manifest_id, conn=conn)
+        if (
+            current.manifest_id != manifest.manifest_id
+            or current.content_digest != manifest.content_digest
+        ):
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "工具发布依据发生变化")
+        require_manifest(self._tenant, template, current)
 
     def admit(self, call: ToolCall) -> Admission:
         """检查一次 M09 已登记意图，返回受审连接器、版本和参数指纹。
@@ -575,8 +593,19 @@ class ToolRegistry:
             if item.target_digest is not None:
                 self._check_connector(conn, item, Action.EGRESS)
             if item.spec.risk == "candidate_write":
+                self._access.authorize(conn, self._project, Action.WRITE, "1")
                 self._access.authorize(conn, ref, Action.WRITE, str(tool.row_version))
+                self._check_connector(conn, item, Action.WRITE)
             # 工具本身获准执行还不够，当前智能体的直接依赖也必须固定同一修订。
+            # M04 的依赖读取只要求读权限，不能把其他资源类型的声明当成执行许可。
+            caller = self._releases.resolve_published(call.release_id, conn=conn)
+            if (
+                caller.manifest_id != call.release_id
+                or caller.tenant_id != self._tenant
+                or caller.resource_kind != "agent"
+            ):
+                raise DomainError(ErrorCode.ACL_DENIED, "工具调用缺少固定智能体发布")
+            self._access.authorize(conn, caller.manifest_id, Action.EXECUTE, caller.version)
             matches = [
                 m
                 for m in self._releases.resolve_dependencies(
@@ -588,6 +617,7 @@ class ToolRegistry:
                 raise DomainError(ErrorCode.ACL_DENIED, "当前发布没有此工具")
             release = matches[0]
             require_manifest(self._tenant, template, release)
+            self._access.authorize(conn, release.manifest_id, Action.EXECUTE, release.version)
             # 端口必须按参数摘要、运行意图、预算引用和真实目的地核实授权，
             # 不接受单纯的历史审批回执。只传副本避免端口改变后续决策的输入。
             if (
