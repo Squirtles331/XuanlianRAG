@@ -15,6 +15,7 @@ from industrial_ai.runtime.collaboration.aggregate import Outcome, Summary, aggr
 from industrial_ai.runtime.collaboration.delegation import Assignment, Delegator, issued, lock_head
 from industrial_ai.runtime.collaboration.plans import Authority, Hash, PlanRevision
 from industrial_ai.runtime.workflow_definition.contracts import Contract, Node, digest
+from industrial_ai.runtime.workflow_definition.release import Bound
 
 
 class NodePin(Contract):
@@ -65,6 +66,7 @@ def verify_node(
         or node.config != {"plan_profile_ref": str(auth.profile_id)}
         or node.budget_ref != auth.budget_ref
         or inputs != {"goal": str(rev.plan.goal_ref)}
+        or not pin.outer_release.int
         or pin.occurrence_id != auth.occurrence_id
         or pin.node_digest != digest(node.model_dump(mode="json"))
         or pin.authority_hash != rev.authority_hash
@@ -177,6 +179,8 @@ class CollaborationNode:
         rev: PlanRevision,
         node: Node,
         inputs: dict[str, str],
+        *,
+        outer: Bound | None = None,
     ) -> NodeDecision:
         """在父事务中调度首个就绪波次，等待下次 M09 唤醒。
 
@@ -184,6 +188,12 @@ class CollaborationNode:
         """
         params = lock_head(self.delegator.plans, conn, auth, rev)
         pin = self.pin(conn, auth, rev)
+        # 兼容独立的 M10 调度。来自工作流的派发必须与 M09 固定的清单和编译摘要一致。
+        # 仅比较调度前后两次 pin 不足以排除从一开始就绑定到其他工作流的情况。
+        if outer is not None and (
+            pin.outer_release != outer.manifest_id or pin.outer_ir != outer.ir_digest
+        ):
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "协同发布与外层工作流不一致")
         verify_node(auth, rev, node, inputs, pin)
         assigned = issued(conn, params)
         results = {k: self.observe(conn, auth, pin, a) for k, a in assigned.items()}

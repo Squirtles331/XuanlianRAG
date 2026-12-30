@@ -156,6 +156,22 @@ def _check_pending_input(ir: CompiledIR, view: Snapshot, node: Node, command: Li
         raise DomainError(ErrorCode.VERSION_CONFLICT, "待办输入与检查点不一致")
 
 
+def collaboration_goal(values: dict[str, Any]) -> UUID:
+    """N04 的目标端口只承载已授权业务对象的规范引用。
+
+    入口 Schema 仅能限制字符串的长度。派发前拒绝自由文本、空标识和隐藏附加字段，
+    真实目标是否属于计划与授权范围，仍在协同端口按本次工作权检查。
+    """
+    raw = values.get("goal")
+    try:
+        ref = UUID(raw) if type(raw) is str and len(raw) == 36 else None
+    except ValueError:
+        ref = None
+    if set(values) == {"goal"} and ref is not None and ref.int and str(ref) == raw:
+        return ref
+    raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "协同目标须为受权对象引用")
+
+
 class WorkflowDriver:
     """一个实例仅持有服务端口，不保存任何业务状态。
 
@@ -270,6 +286,8 @@ class WorkflowDriver:
                 "artifact",
             }:
                 spec = self._catalog.inspect(node, enabled=True)
+                if node.type_key == "collaboration":
+                    collaboration_goal(item.values)
                 if not item.evidence_digest or not self._probe or self._probe(spec) is not True:
                     raise DomainError(ErrorCode.NODE_DISABLED, "业务执行器未接通")
                 services.append(
