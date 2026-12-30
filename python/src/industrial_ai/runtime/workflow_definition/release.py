@@ -77,6 +77,21 @@ class Artifact(Selection):
         )
 
 
+class Compilation(Selection):
+    """供编辑器重看已编译结构的只读概览。
+
+    只包含调试所需的拓扑和端口，不暴露执行参数、授权摘要或图正文。
+    """
+
+    workflow_id: UUID
+    compiler_version: str
+    ir_digest: Fingerprint
+    revision_digest: Fingerprint
+    order: tuple[Key, ...]
+    dependencies: dict[Key, tuple[Key, ...]]
+    output_types: dict[Key, dict[str, str]]
+
+
 class Validation(Contract):
     """只返回用于定位的编译错误。
 
@@ -275,7 +290,7 @@ class WorkflowPublisher:
             raise DomainError(ErrorCode.VERSION_CONFLICT, "节点目录不一致")
         ir = compiler.compile(workflow_id, graph.revision)
         info = self.registry._definition(conn, workflow_id, False)
-        deps = self._dependencies(conn, ir)
+        deps = self._dependencies(conn, ir.model_copy(deep=True))
         if ir.permission_digests and not deps:
             raise DomainError(ErrorCode.ACL_DENIED, "缺少受控节点的发布依赖")
         return Artifact(
@@ -352,6 +367,26 @@ class WorkflowPublisher:
         if body is None or digest(body) != artifact.ir_digest:
             raise DomainError(ErrorCode.VERSION_CONFLICT, "编译件不存在或已变化")
         return CompiledIR.model_validate(body)
+
+    def compilation(self, workflow_id: UUID, revision_id: UUID) -> Compilation:
+        """仅回读与当前授权及指定修订一致的已保存编译结构。
+
+        重新解析实时授权得到预期摘要，查不到兼容记录时要求用户显式重新编译。
+        本操作不固化编译件，也不创建任何调试任务。
+        """
+        with self.registry.transaction("workflow.compilation", workflow_id, Action.READ) as conn:
+            artifact, _ = self._compile(conn, workflow_id, revision_id)
+            ir = self._stored(conn, artifact)
+            return Compilation(
+                workflow_id=workflow_id,
+                revision_id=revision_id,
+                compiler_version=ir.compiler_version,
+                ir_digest=artifact.ir_digest,
+                revision_digest=artifact.revision_digest,
+                order=ir.order,
+                dependencies=ir.dependencies,
+                output_types=ir.output_types,
+            )
 
     def debug(self, workflow_id: UUID, request: DebugRequest) -> DebugPlan:
         """生成隔离调试计划，不直接提交任务。

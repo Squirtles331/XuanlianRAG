@@ -19,7 +19,10 @@ from industrial_ai.runtime.workflow_definition.catalog import NodeCatalog, NodeT
 from industrial_ai.runtime.workflow_definition.contracts import (
     CreateWorkflow,
     NewRevision,
+    OpenWorkflow,
+    RevisionPage,
     RevisionRef,
+    RevisionSummary,
     StoredRevision,
     WorkflowInfo,
     WorkflowPage,
@@ -372,6 +375,68 @@ class WorkflowRegistry:
                 result.update(ref.model_dump(mode="json"))
             return RevisionRef.model_validate(result)
 
+    def open_workflow(self, workflow_id: UUID) -> OpenWorkflow:
+        """按工作流标识打开最后保存的草稿和独立画布。
+
+        与追加修订使用同一行锁顺序。首次保存前只返回定义，不构造空图。
+        """
+        with self.transaction("workflow.open", workflow_id, Action.READ) as conn:
+            current = self._definition(conn, workflow_id, False)
+            latest = None
+            if current.row_version > 1:
+                # 创建时版本为一，之后每次追加将原版本写入修订行再递增。
+                # 选择精确版本，缺行时拒绝用更早的图冒充最新草稿。
+                latest = self._read_revision(conn, current, None)
+            return OpenWorkflow(workflow=current, latest=latest)
+
+    def list_revisions(
+        self, workflow_id: UUID, cursor: int | None = None, limit: int = 20
+    ) -> RevisionPage:
+        """查询工作流历史摘要，供用户按修订标识重开或调试。
+
+        在同一授权事务内读取，使用版本唯一索引分页，不加载图或画布正文。
+        """
+        with self.transaction("workflow.revisions", workflow_id, Action.READ) as conn:
+            current = self._definition(conn, workflow_id, False)
+            if (
+                type(limit) is not int
+                or not 1 <= limit <= 50
+                or (
+                    cursor is not None
+                    and (type(cursor) is not int or not 1 <= cursor <= 2147483647)
+                )
+            ):
+                raise DomainError(ErrorCode.FLOW_INVALID, "修订分页范围无效")
+            rows = (
+                conn.execute(
+                    text("""
+                    SELECT id AS revision_id,workflow_id,version,schema_version,
+                           semantic_version,semantic_digest,created_at
+                      FROM workflow_revision
+                     WHERE tenant_id=:tenant AND project_id=:project AND workflow_id=:id
+                       AND version < :before
+                     ORDER BY version DESC LIMIT :count
+                """),
+                    {
+                        **self._params,
+                        "id": workflow_id,
+                        "before": min(cursor or current.row_version, current.row_version),
+                        "count": limit + 1,
+                    },
+                )
+                .mappings()
+                .all()
+            )
+            items = tuple(
+                RevisionSummary.model_validate({**row, "row_version": current.row_version})
+                for row in rows[:limit]
+            )
+            return RevisionPage(
+                workflow=current,
+                items=items,
+                next_cursor=items[-1].version if len(rows) > limit else None,
+            )
+
     def read(self, conn: Connection, workflow_id: UUID, revision_id: UUID) -> StoredRevision:
         """在调用者的授权事务取得具体修订供编译使用。
 
@@ -379,19 +444,38 @@ class WorkflowRegistry:
         """
         self._access.authorize(conn, self._project, Action.READ, "1")
         current = self._definition(conn, workflow_id, False)
+        if not isinstance(revision_id, UUID) or not revision_id.int:
+            raise DomainError(ErrorCode.ACL_DENIED, "修订不可见")
+        return self._read_revision(conn, current, revision_id)
+
+    def _read_revision(
+        self, conn: Connection, current: WorkflowInfo, revision_id: UUID | None
+    ) -> StoredRevision:
+        """在已授权并锁定定义后读取指定修订，统一复核语义和布局。
+
+        只有编辑器重开操作可以按当前定义版本选择最新草稿。
+        """
+        workflow_id = current.workflow_id
+        selector = "version=:revision" if revision_id is None else "id=:revision"
         row = (
             conn.execute(
                 text(
                     "SELECT * FROM workflow_revision WHERE tenant_id=:tenant "
                     "AND project_id=:project "
-                    "AND workflow_id=:id AND id=:revision FOR SHARE"
+                    f"AND workflow_id=:id AND {selector} FOR SHARE"
                 ),
-                {**self._params, "id": workflow_id, "revision": revision_id},
+                {
+                    **self._params,
+                    "id": workflow_id,
+                    "revision": revision_id if revision_id is not None else current.row_version - 1,
+                },
             )
             .mappings()
             .first()
         )
         if row is None:
+            if revision_id is None:
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "最新修订与工作流版本不一致")
             raise DomainError(ErrorCode.ACL_DENIED, "修订不可见")
         graph = WorkflowRevision.model_validate(
             {**row["semantic_json"], "layout": row["layout_json"]}
@@ -405,7 +489,7 @@ class WorkflowRegistry:
             raise DomainError(ErrorCode.VERSION_CONFLICT, "修订与节点协议不一致")
         return StoredRevision(
             workflow_id=workflow_id,
-            revision_id=revision_id,
+            revision_id=row["id"],
             version=row["version"],
             row_version=current.row_version,
             semantic_digest=row["semantic_digest"],
