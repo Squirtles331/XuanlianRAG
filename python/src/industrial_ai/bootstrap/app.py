@@ -17,7 +17,9 @@ from industrial_ai.bootstrap.agents import AgentAccess, RunFactory, install_agen
 from industrial_ai.bootstrap.knowledge import CatalogFactory, install_knowledge
 from industrial_ai.bootstrap.memory import install_memory
 from industrial_ai.bootstrap.settings import Settings, load_settings
+from industrial_ai.bootstrap.tools import install_tools
 from industrial_ai.capabilities.memory.service import MemoryPolicy
+from industrial_ai.capabilities.tools.catalog import ToolCatalog
 from industrial_ai.infrastructure.persistence.base import create_engine_from_settings
 
 
@@ -29,6 +31,7 @@ def create_app(
     agent_runs: RunFactory | None = None,
     catalog_factory: CatalogFactory | None = None,
     memory_policy: MemoryPolicy | None = None,
+    tool_catalog: ToolCatalog | None = None,
 ) -> FastAPI:
     """构建 FastAPI 应用实例。
 
@@ -39,6 +42,7 @@ def create_app(
         agent_runs: 服务端注入的独立运行工厂，未配置时提交请求将被拒绝。
         catalog_factory: 负责装配受控原件与安全策略的目录工厂，缺失时拒绝访问。
         memory_policy: 复核作用域、来源与保留期限的受信策略，未提供时关闭记忆接口。
+        tool_catalog: 绑定预先审核的执行器和连接器。目录路由不执行外部写入。
     返回:
         FastAPI: 已注册探针、受保护智能体、任务与资料目录路由的应用。
     """
@@ -86,6 +90,10 @@ def create_app(
         if agent_access is None:
             raise ValueError("记忆服务需要认证端口")
         install_memory(app, engine, agent_access, memory_policy)
+    if tool_catalog is not None:
+        if agent_access is None:
+            raise ValueError("工具目录需要认证端口")
+        install_tools(app, engine, agent_access, tool_catalog)
     from industrial_ai.kb_slice.api import install
 
     install(app, settings)

@@ -183,6 +183,7 @@ class ContextAssembler:
     checkpoint: Callable[[RunContext], None]
     retrieved: RetrievedEvidence | None = None
     catalog: Catalog | None = None
+    require_tool: Callable[[Connection, ReleaseManifest], None] | None = None
 
     def _check(self, run: RunContext) -> None:
         """先复核身份与工作权，再进入访问正文的短事务。
@@ -235,11 +236,18 @@ class ContextAssembler:
                 raise DomainError(ErrorCode.VERSION_CONFLICT, "上下文依赖版本不符")
             return item
 
+        # 发布仍在批准期内时，M20 也可能已单独撤销执行器或连接器。
+        # 描述同样属于受控数据，必须在读取参数定义之前检查固定修订。
+        tools = tuple(get("tool", tool) for tool in spec.tool_refs)
+        for tool in tools:
+            if self.require_tool is None:
+                raise DomainError(ErrorCode.NODE_DISABLED, "缺少工具目录的实时复核端口")
+            self.require_tool(conn, tool)
         return (
             get("context_profile", spec.context_profile_ref),
             get("prompt_revision", spec.prompt_ref),
             get("model_profile", spec.model_profile_ref),
-            tuple(get("tool", tool) for tool in spec.tool_refs),
+            tools,
         )
 
     def _input(
