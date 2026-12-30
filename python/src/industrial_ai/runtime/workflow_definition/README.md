@@ -1,5 +1,13 @@
 # M07 工作流定义
 
+## STEP-057
+
+本步沿用 STEP-051 的标准库和既有依赖，复用 M04 的受治理清单读取端口，不增加独立发布指针。迁移 0030 依赖 0022，保存不可变编译件及其历史清单绑定。配置 workflow_releases_router(factory) 后，可在 /api/v1/workflows/{workflow_id} 下使用 POST validate、compile、debug、releases、rollback。编译、发布和回滚绑定要求幂等键。
+
+组合根传入受信依赖解析与同摘要验证证据检查器。将编译结果的 Artifact.manifest() 送 M04 验证、审批和 CAS 激活后再调用 bind。回滚需先由 M04 完成回切，M07 复核已有记录。resolve 在新运行校验活跃清单，在途运行仅通过 M09 固定 ID 复查，不自动换图。
+
+debug 仅返回隔离执行计划，生产写、外部写和发布证据用途一律禁止。需要单步调试时指定 node_id 和已授权 fixture_id。mock 限测试，real_debug 必须有预算与外发授权。实际任务还需装配 M09 调试入口并复核权限。离线累计 38 项通过，PG 跨版本与撤权测试另列 test_wp029_release.py。正式发布及工程验收未开启。
+
 ## STEP-051
 
 调用 `Compiler(catalog, limits=..., resolve=...).compile(workflow_id, revision)` 生成脱离布局的 CompiledIR，包含有序拓扑、前驱、声明输出类型、节点协议与授权摘要。部署端 resolve 必须核验清单、动作、预算、用途和子调用闭包后按本次节点指纹返回 Permission，未提供时专业节点拒绝编译。正式成果必须绑定中央门禁，发布及运行仍须独立授权。

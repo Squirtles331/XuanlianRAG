@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
+from pydantic import BaseModel
 from sqlalchemy import Connection, Engine, RowMapping, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
@@ -174,14 +175,20 @@ class WorkflowRegistry:
 
     @contextmanager
     def _command(
-        self, workflow_id: UUID | None, key: str, data: CreateWorkflow | NewRevision
+        self,
+        workflow_id: UUID | None,
+        key: str,
+        data: BaseModel,
+        *,
+        operation: str | None = None,
+        action: Action = Action.WRITE,
     ) -> Iterator[tuple[Connection, dict[str, Any]]]:
         """以定义和完整命令为幂等指纹，布局也属于写请求。
 
         先串行化幂等键，再锁定定义。重放时重新授权，但不再次产生修订。
         """
-        op = "workflow.revise" if workflow_id else "workflow.create"
-        with self.transaction(op, workflow_id or self._project, Action.WRITE) as conn:
+        op = operation or ("workflow.revise" if workflow_id else "workflow.create")
+        with self.transaction(op, workflow_id or self._project, action) as conn:
             if not re.fullmatch(r"[!-~]{1,128}", key):
                 raise DomainError(ErrorCode.FLOW_INVALID, "幂等键无效")
             params = {
@@ -197,7 +204,11 @@ class WorkflowRegistry:
                     f"{op}/{params['key']}"
                 },
             )
-            info = self._definition(conn, workflow_id, True) if workflow_id else None
+            info = (
+                self._definition(conn, workflow_id, action == Action.WRITE) if workflow_id else None
+            )
+            if info is not None and action not in {Action.READ, Action.WRITE}:
+                self._access.authorize(conn, info.workflow_id, action, str(info.row_version))
             old = (
                 conn.execute(
                     text(
