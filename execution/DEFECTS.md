@@ -2,6 +2,10 @@
 初始无**已执行产品测试**，不是无缺陷结论。
 |ID|级别|STEP/Case|复现及影响|根因|文件/commit|整改|复测证据|状态|
 |---|---|---|---|---|---|---|---|---|
+|DEF-062|高|STEP-031、032|歧义或过深 JSON 的 8 个反例未按合同拒绝|默认解码接受重复键和非有限浮点，解析上限不完整|8edc438，model_gateway/gateway.py|限制嵌套和非有限数，解析异常脱敏|[本机复测记录](../evidence/20261230-python-parallel/report.md)|隔离修复，待正式复验|
+|DEF-063|高|STEP-043、089、091|来源撤销或同文替换可能在候选提交时漏检|提交阶段对非文档上下文缺少原始来源快照重读|8edc438，bootstrap/context.py、execution.py|在原事务按身份和原始输入复核版本|[本机复测记录](../evidence/20261230-python-parallel/report.md)|隔离修复，待正式复验|
+|DEF-064|高|STEP-095|真实 PG 召回、删除和分页对账首轮 3 项失败|活动状态字段缺失，扫描参数类型不确定|ec20a8a，M18|补齐状态与参数类型|[分支复测](../evidence/20261230-python-parallel/report.md)|隔离修复，待正式复验|
+|DEF-065|高|STEP-117、119|自签反例使用变化的回执，旧发布可能通过更换命令重建|签核项目权限、命令及发布唯一性不足|303638d、88b2ac9|固定测试评估编号，增加项目授权、报告与格式唯一约束及撤回反例|[分支复测](../evidence/20261230-python-parallel/report.md)|隔离修复，待正式复验|
 |DEF-CI-003|中|STEP-089|上下文装配的 Ruff I001 检查失败|导入顺序错误|553b76d，bootstrap/context.py|按模块路径排序|[lint、format 复测](../evidence/20261230-qa-1fc1901/results.json)|已关闭|
 |DEF-CI-004|中|STEP-035–042、045、046|原校验器报告 STEP-035 工程前置未通过|重开 032、034 后遗漏传递依赖|50e2868，execution/LEDGER.json|重开 10 个步骤并保留原有证据，待上游恢复后逐项复核|[校验器与归档复查](../evidence/20261230-qa-1fc1901/results.json)|已关闭|
 |DEF-061|高|STEP-031、091，TC-016-NEG、TC-022-NEG、TC-046-NEG|供应商报告长度截断时仍交付可解析正文，或因解析失败释放预占|只检查 JSON 结构，遗漏结束原因|1fc1901，model_gateway/gateway.py|先丢弃截断正文，凭用量结算或保留预占待对账|[6 项失败及修复后的离线回归](../evidence/20261230-qa-1fc1901/report.md)，真实模型轨仍受阻|已关闭|
