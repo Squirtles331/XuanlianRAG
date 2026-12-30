@@ -13,9 +13,17 @@ from uuid import UUID
 from pydantic import ValidationError
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode, ErrorDetail
-from industrial_ai.knowledge.rag.contracts import Branch, RagResult, Snapshot, Source, Variant
+from industrial_ai.knowledge.rag.contracts import (
+    Branch,
+    RagResult,
+    Ranking,
+    Snapshot,
+    Source,
+    Variant,
+)
 from industrial_ai.knowledge.rag.fusion import fuse
 from industrial_ai.knowledge.rag.planning import plan, terms
+from industrial_ai.knowledge.rag.ranking import Ranker
 
 
 def elapsed(start: int) -> int:
@@ -41,7 +49,7 @@ class DenseRecall:
 
 type Lexical = Callable[[Snapshot, tuple[Variant, ...]], tuple[Branch, ...]]
 type Dense = Callable[[Snapshot, tuple[Variant, ...]], DenseRecall]
-type Verify = Callable[[Snapshot, tuple[Source, ...], bool], None]
+type Verify = Callable[[Snapshot, tuple[Source, ...], bool, Ranking | None], None]
 
 
 class HybridRetriever:
@@ -62,6 +70,7 @@ class HybridRetriever:
         dense: Dense,
         verify: Verify,
         checkpoint: Callable[[], None],
+        ranker: Ranker | None = None,
     ) -> None:
         """绑定一份问题输入和当前运行的能力。
 
@@ -75,6 +84,7 @@ class HybridRetriever:
         self._dense = dense
         self._verify = verify
         self._check = checkpoint
+        self._ranker = ranker
 
     def _recall(
         self,
@@ -131,6 +141,8 @@ class HybridRetriever:
         self._check()
         planning = monotonic_ns()
         profile = scope.profile
+        if profile.rerank is not None and self._ranker is None:
+            raise DomainError(ErrorCode.NODE_DISABLED, "已发布重排未装配证据额度或工作端口")
         planned = plan(self._query, profile, self._proposals)
         queries = tuple(
             Variant(
@@ -177,10 +189,20 @@ class HybridRetriever:
         # 分支轨迹也会交给受信调用端。复核所有引用，包括未进入融合前列的命中，
         # 避免通过分支分数或编号暴露撤权记录。没有候选也要再次核对授权。
         references = tuple(dict.fromkeys(h.source for b in branches for h in b.hits))
-        self._verify(scope, references, degraded)
+        self._verify(scope, references, degraded, None)
         self._check()
+        ranking = None
+        if candidates and profile.rerank is not None and self._ranker is not None:
+            ranking = self._ranker.rank(scope, candidates)
+            # 外部调用及证据选择都可能跨越权限变化。重查所有可见轨迹，
+            # 同时确认本轮实际选用的父片和降级许可仍然有效。
+            self._verify(scope, references, degraded, ranking)
+            self._check()
+            warnings.extend(ranking.warnings)
         return RagResult(
-            outcome="CANDIDATES" if candidates else "NO_EVIDENCE",
+            outcome=("EVIDENCE" if ranking.passages else "NO_EVIDENCE")
+            if ranking is not None
+            else ("CANDIDATES" if candidates else "NO_EVIDENCE"),
             agent_id=scope.agent_id,
             release_id=scope.release_id,
             profile_id=scope.profile_id,
@@ -190,6 +212,7 @@ class HybridRetriever:
             plan=planned,
             branches=branches,
             candidates=candidates,
+            ranking=ranking,
             warnings=tuple(warnings),
             fallback_ref=fallback,
             embedding_ms=dense.embedding_ms if dense else None,

@@ -82,7 +82,23 @@ STEP-085 的入口为 [build_retriever](src/industrial_ai/bootstrap/retrieval.py
 
 仅当混合画像指定 `lexical_fallback_ref` 且 `approve_fallback` 在交付前确认相应评测和审批仍有效时，可重试的向量服务故障才允许退回词法结果，并标记 `LEXICAL_FALLBACK` 及原因。权限、主库、分级、预算、回执不确定和索引漂移均不能据此放行。
 
-返回前对所有命中回查主库和原件。输出含各路分数、耗时和名次，原问及改写仅供本次授权工作使用，禁止将完整结果写入日志。空结果为 `NO_EVIDENCE`，不得据此生成答案。重排和父片回填留给 STEP-087。
+返回前对所有命中回查主库和原件。自 STEP-087 起，所有画像均要求 M01 对每个命中子片按切片 ID 和集合版本明确授予读权。仅有文档权限的旧配置需要补充授权，任一分支包含无权子片时整次拒绝。输出含各路分数、耗时和名次，原问及改写仅供本次授权工作使用，禁止将完整结果写入日志。空结果为 `NO_EVIDENCE`，不得据此生成答案。
+
+## 重排与父片回填
+
+STEP-087 复用 `build_retriever(...).retrieve()`。旧画像未配置重排字段时仍只交付融合候选，不会外发子片。启用时要同时提供发布配置和本次运行的受信能力。使用 `RetrievalProfile.to_manifest()` 生成清单配置。配置模式须逐项声明以下顶层字段并禁止局部覆盖，不能嵌套成 `rerank` 对象。
+
+| 配置 | 调用约束 |
+| --- | --- |
+| 检索画像清单 | 用 `rerank_profile_id`、`rerank_profile_revision` 固定重排模型。默认 `rerank_candidate_limit=40`、`rerank_top_n=10`，实际数量受候选数限制。默认 `rerank_required=true`，重排失败即阻断。`rerank_fill_parents=false` 可只交付子片。 |
+| `build_retriever(..., evidence=...)` | 传入 [EvidenceBindings](src/industrial_ai/bootstrap/evidence.py)。`EvidenceBudget.token_limit` 为本次预留的正文额度，`required_terms` 可指定必须出现的原样字面。后续编排还需单独预留指令、工具、引用包装、输出及安全余量。 |
+| 外发与结算 | M09 用 `begin(run, "rerank")` 登记独立动作。[GatewayReranker](src/industrial_ai/bootstrap/reranking.py) 通过 M03 调用已批准的外部模型。工作票据绑定输入摘要、根运行、用途、模型和每个对象版本的批准。只发送原问和有权外发的子片，不发送父片、标题、定位或权限信息。未知费用保留对账，检索器不重发。 |
+| 逐片权限 | M01 按切片 ID 和 `str(chunk_set_id)` 版本核验读权。先验证子片，重排后再对入选结果逐项授权父片。父片缺权时只取有权的子片。授权服务故障、撤销、代际变动或主库损坏均中止。 |
+| 可选降级 | 只允许 `rerank_required=false` 且指定独立的 `rerank_rrf_fallback_ref`。在外发前因分级或 `may_send` 明确禁止发送，或重排服务不可用时，由 `approve_rrf` 按本次运行、画像和失败原因核验评测与批准。通过后按原 RRF 名次取前列，标记 `RERANK_RRF_FALLBACK`。实际网关的权限、预算和未知结算错误必须阻断。 |
+
+[重排](src/industrial_ai/knowledge/rag/ranking.py) 校验返回数量、零基下标范围、唯一性及有限分值。原始融合顺序保留在 `candidates`，实际前列、分数来源、降级原因和耗时见 `ranking`。后续只能使用 `outcome=EVIDENCE` 时 `ranking.passages` 中的证据号，不能把其余命中当作可引用正文。
+
+[证据选择](src/industrial_ai/knowledge/rag/evidence.py) 按 UTF-8 字节保守计量，先满足必要字面，再最大化入选命中覆盖，优先保留排名靠前的命中，有余量时补全父片。同父命中合并名次，完全相同的正文只计一次并保留独立出处和最严分级。每条引用保留原版、切片集合、代际、章节、页码或表格坐标及原版、清洗版、片内的字符半开区间。预算或必要字面无法满足时返回 `NO_EVIDENCE` 和具体警告。字面出现不能证明事实成立。
 
 ## 开发验证
 

@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Connection, Engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
+from industrial_ai.bootstrap.evidence import EvidenceBindings, EvidenceReader
 from industrial_ai.bootstrap.index_embeddings import GatewayQueryEmbeddings, QueryEmbeddingRequest
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.knowledge.catalog.service import Catalog
@@ -35,6 +36,7 @@ from industrial_ai.knowledge.rag.contracts import (
     Binding,
     Branch,
     Hit,
+    Ranking,
     RetrievalProfile,
     Route,
     Snapshot,
@@ -211,7 +213,7 @@ class _Worker:
         run = self.run
         principal = self.access.principal
         manifest, bindings = self.published(conn)
-        profile = RetrievalProfile.model_validate(manifest.config)
+        profile = RetrievalProfile.from_manifest(manifest.config)
         active = []
         generations = []
         space: EmbeddingSpace | None = None
@@ -285,6 +287,7 @@ class _Recall:
 
     worker: _Worker
     question: Question
+    evidence: EvidenceBindings | None
 
     @contextmanager
     def live(
@@ -424,14 +427,27 @@ class _Recall:
             )
         return DenseRecall(tuple(branches), embedding_ms)
 
-    def verify(self, scope: Snapshot, sources: tuple[Source, ...], degraded: bool) -> None:
+    def verify(
+        self, scope: Snapshot, sources: tuple[Source, ...], degraded: bool, ranking: Ranking | None
+    ) -> None:
         """交付前核对全部分支引用，只有评测及审批仍有效才允许词法降级。
 
-        即使结果为空也不能跳过审批验证。这里只交付可回查引用，
-        父片回填和重排各自仍须重新授权。
+        即使结果为空也不能跳过审批验证。启用重排时还须核验所有可能
+        暴露的子片轨迹和实际交付的父片，不能复用模型调用前的授权。
         """
         selected = frozenset(s.generation_id for s in sources)
         with self.live(scope, selected) as (conn, _, space, generations):
+            # 原始分支轨迹也含子片编号、摘要和得分。无论是否配置重排，当前
+            # 主体都必须能读取这些子片，禁止通过切换画像绕开逐片权限。
+            for source in sources:
+                self.worker.access.authorize(
+                    conn, source.chunk_id, Action.READ, str(source.chunk_set_id)
+                )
+            if scope.profile.rerank is not None:
+                if self.evidence is None:
+                    raise DomainError(ErrorCode.NODE_DISABLED, "缺少重排和证据读取端口")
+                if ranking is not None:
+                    EvidenceReader(self, self.evidence).verify(conn, scope, ranking)
             if degraded:
                 ref = scope.profile.lexical_fallback_ref
                 approve = self.worker.approve_fallback
@@ -470,11 +486,13 @@ def build_retriever(
     target: QdrantProjection | None = None,
     begin: Begin | None = None,
     approve_fallback: ApproveFallback | None = None,
+    evidence: EvidenceBindings | None = None,
 ) -> HybridRetriever:
     """为当前运行装配一次授权检索，调用 retrieve 获取可回查候选。
 
     问题端口负责在读正文前验证问题属于本次任务、主体和会话。
     检查点及稳定动作号由运行权威提供，真实外发由模型网关独立核准。
+    启用重排的发布必须提供当次证据额度。旧画像不因端口存在而外发正文。
     """
     worker = _Worker(
         engine,
@@ -492,7 +510,7 @@ def build_retriever(
     )
     worker.check()
     with worker.transaction() as (_, question):
-        recall = _Recall(worker, question)
+        recall = _Recall(worker, question, evidence)
     return HybridRetriever(
         trace_id=run.trace_id,
         query=question.text,
@@ -502,4 +520,5 @@ def build_retriever(
         dense=recall.dense,
         verify=recall.verify,
         checkpoint=worker.check,
+        ranker=EvidenceReader(recall, evidence).ranker() if evidence is not None else None,
     )
