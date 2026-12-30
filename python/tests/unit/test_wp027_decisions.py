@@ -6,6 +6,8 @@
 from uuid import uuid4
 
 import pytest
+from tests.unit.test_wp026_compiler import branch, enabled
+
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.runtime.agent_runtime.schema import validate_payload
 from industrial_ai.runtime.task_engine.contracts import RunStatus, StepStatus
@@ -14,7 +16,6 @@ from industrial_ai.runtime.workflow_definition.compiler import Compiler, Permiss
 from industrial_ai.runtime.workflow_definition.contracts import WorkflowRevision, digest
 from industrial_ai.runtime.workflow_engine.contracts import Snapshot, StepView, VariableValue
 from industrial_ai.runtime.workflow_engine.decisions import control_nodes, decide, project
-from tests.unit.test_wp026_compiler import branch, enabled
 
 pytestmark = pytest.mark.unit
 
