@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useWorkspace } from '../src/stores/workspace'
-import { ApiError } from '../src/api/client'
+import { useWorkspace } from '@/stores/modules/workspace'
+import { ApiError } from '@/utils/http'
 import { deferred, failure, kb, message, other, page, response, session, sessionId, settings, space } from './fixtures'
 
 beforeEach(() => setActivePinia(createPinia()))

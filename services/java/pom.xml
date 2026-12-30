@@ -10,11 +10,13 @@
         <relativePath/>
     </parent>
     <groupId>com.industrialai</groupId>
-    <artifactId>kb-bff</artifactId>
+    <artifactId>kb-parent</artifactId>
+    <packaging>pom</packaging>
     <version>1.0.0</version>
     <name>工业知识库本地 BFF</name>
     <properties>
         <java.version>17</java.version>
+        <continew.version>2.17.0</continew.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.build.outputTimestamp>2026-12-26T06:06:05Z</project.build.outputTimestamp>
         <!-- Keep security patch families aligned through the Boot 3 dependency management. -->
@@ -25,19 +27,58 @@
         <logback.version>1.5.38</logback.version>
         <log4j2.version>2.25.6</log4j2.version>
     </properties>
+    <modules>
+        <module>kb-common</module>
+        <module>kb-knowledge</module>
+        <module>kb-server</module>
+    </modules>
+    <dependencyManagement>
+        <dependencies>
+            <!-- 仅引入 ContiNew 模块版本，第三方补丁继续由 Boot 父工程及本项目锁定。 -->
+            <dependency>
+                <groupId>top.continew.starter</groupId>
+                <artifactId>continew-starter-bom</artifactId>
+                <version>${continew.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <!-- 只保留应用元数据与标准校验，避免附带 IP 定位、额外客户端或编译处理器。 -->
+            <dependency>
+                <groupId>top.continew.starter</groupId>
+                <artifactId>continew-starter-core</artifactId>
+                <version>${continew.version}</version>
+                <exclusions>
+                    <exclusion>
+                        <groupId>net.dreamlu</groupId>
+                        <artifactId>mica-ip2region</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>cn.hutool</groupId>
+                        <artifactId>hutool-http</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>org.springframework.boot</groupId>
+                        <artifactId>spring-boot-configuration-processor</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>jakarta.servlet</groupId>
+                        <artifactId>jakarta.servlet-api</artifactId>
+                    </exclusion>
+                </exclusions>
+            </dependency>
+            <dependency>
+                <groupId>com.industrialai</groupId>
+                <artifactId>kb-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.industrialai</groupId>
+                <artifactId>kb-knowledge</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
     <dependencies>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-actuator</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.apache.httpcomponents.client5</groupId>
-            <artifactId>httpclient5</artifactId>
-        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
@@ -45,20 +86,7 @@
         </dependency>
     </dependencies>
     <build>
-        <resources>
-            <resource>
-                <directory>src/main/resources</directory>
-            </resource>
-            <resource>
-                <directory>${project.basedir}</directory>
-                <includes><include>openapi.yaml</include></includes>
-            </resource>
-        </resources>
         <plugins>
-            <plugin>
-                <groupId>org.springframework.boot</groupId>
-                <artifactId>spring-boot-maven-plugin</artifactId>
-            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>

@@ -1,6 +1,6 @@
 import { createPinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useWorkspace } from '../src/stores/workspace'
+import { useWorkspace } from '@/stores/modules/workspace'
 import { flushPage, mountPage } from './mountHarness'
 import { deferred, failure, kb, message, other, page, response, session, sessionId, settings, space, trace } from './fixtures'
 
@@ -112,7 +112,7 @@ describe('R2 G6-03 未知保护与敏感内容清理解耦', () => {
     store.question = message.question
     transport.mockResolvedValueOnce(response({ ...message, sessionId: other }, 201)); expect(await store.ask()).toBe(true)
     transport.mockResolvedValueOnce(response(space)).mockResolvedValueOnce(response(page([])))
-    const mounted = await mountPage('WorkspaceView', `/spaces/${kb}/chat?sessionId=${sessionId}`, pinia)
+    const mounted = await mountPage('chat', `/spaces/${kb}/chat?sessionId=${sessionId}`, pinia)
     try {
       expect(mounted.text()).toContain('当前会话暂停提交新问题')
       expect(mounted.nodes().find(item => item.tag === 'button' && item.text === '提交问题 →')?.props.disabled).toBe(true)
@@ -139,7 +139,7 @@ describe('R2 G6-02 列表分页拒绝即时清理', () => {
   it.each([403, 404])('列表分页 %i 慢体到达前清旧行/游标/加载标记/筛选计数', async status => {
     const { store, transport, pinia } = await setup()
     store.spaces = page([space], 'sensitive-next'); store.spacesLoaded = true
-    const mounted = await mountPage('SpacesView', '/spaces', pinia)
+    const mounted = await mountPage('spaces', '/spaces', pinia)
     try {
       expect(mounted.text()).toContain('匹配 1 个')
       const body = deferred<unknown>(); const denied = new Response('', { status })

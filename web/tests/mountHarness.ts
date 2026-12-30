@@ -10,8 +10,11 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { vi } from 'vitest'
-import { useWorkspace } from '../src/stores/workspace'
-import * as contracts from '../src/api/contracts'
+import { useKnowledgeSpace } from '@/hooks/useKnowledgeSpace'
+import { useWorkspace } from '@/stores/modules/workspace'
+import * as validation from '@/utils/validation'
+
+export type KnowledgePage = 'spaces' | 'chat' | 'settings' | 'history'
 
 export interface TestNode {
   tag: string; text: string; children: TestNode[]; readonly options: TestNode[]; props: Record<string, unknown>; parent?: TestNode
@@ -63,8 +66,10 @@ function compileClient(relative: string): Record<string, unknown> {
   function resolve(name: string): unknown {
     if (name === 'vue') return vue
     if (name === 'vue-router') return vueRouter
-    if (name.endsWith('/stores/workspace')) return { useWorkspace }
-    if (name.endsWith('/api/contracts')) return contracts
+    if (name === '@/stores/modules/workspace') return { useWorkspace }
+    if (name === '@/hooks/useKnowledgeSpace') return { useKnowledgeSpace }
+    if (name === '@/utils/validation') return validation
+    if (name.startsWith('@/') && name.endsWith('.vue')) return compileClient(name.slice(2))
     if (name.startsWith('.') && name.endsWith('.vue')) return compileClient(path.relative(sourceRoot, path.resolve(path.dirname(file), name)))
     throw new Error(`Unexpected test import: ${name}`)
   }
@@ -78,15 +83,15 @@ function compileClient(relative: string): Record<string, unknown> {
  * 约束：渲染宿主为纯对象，fetch 全部由每个测试的队列控制；不启动浏览器。
  * 边界：证明请求衔接与状态，不证明像素布局、实际焦点或 DOM 可访问性。
  */
-export async function mountPage(view: string, routePath: string, pinia: Pinia) {
-  const component = compileClient(`views/${view}.vue`).default as Component
+export async function mountPage(view: KnowledgePage, routePath: string, pinia: Pinia) {
+  const component = compileClient(`views/knowledge/${view}/index.vue`).default as Component
   vi.stubGlobal('Document', class {})
   vi.stubGlobal('ShadowRoot', class {})
   vi.stubGlobal('HTMLDialogElement', class {})
   vi.stubGlobal('document', { getElementById: () => null, querySelector: () => null })
   vi.stubGlobal('window', { confirm: () => true, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) })
   const router = createRouter({ history: createMemoryHistory(), routes: [
-    { path: view === 'SpacesView' ? '/spaces' : '/spaces/:kbId/:page', component }, { path: '/:pathMatch(.*)*', component: { render: () => null } },
+    { path: view === 'spaces' ? '/spaces' : '/spaces/:kbId/:page', component }, { path: '/:pathMatch(.*)*', component: { render: () => null } },
   ] })
   await router.push(routePath)
   const app = renderer.createApp({ render: () => h(RouterView) }).use(pinia).use(router)

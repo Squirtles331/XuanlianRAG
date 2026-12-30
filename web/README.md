@@ -1,18 +1,31 @@
 # 知库 · 六页本机知识工作台
 
-KB-0211 / A11；CR-20261226-02。沿用前端基线 `7b78784ef4c11c1c82318165f8fce9da365161ea`，由 A01 指定 `feat/kb-KB-0211-workspace`；Git 提交与最终 SHA 由 A23 核验，本席未提交。仅变更本工作树 `web/**`，证据在本席 `deliverables/KB-0211/`。状态为开发自检，等待独立测试、审查与 A04 验收。
+Vue 3、Vite、TypeScript、Pinia 和 Vue Router 构成单应用。沿用 KB-0211 六页工作台的原生控件与视觉设计，通过同源 Java BFF 调用[八项知识库接口](../services/java/openapi.yaml)。服务边界和交互约定见[工作台架构决策](../docs/adr/ADR-KB-0208-workspace.md)。
 
-## 适用范围与前提
+## 工程目录
 
-Vue 3 + Vite + TypeScript + Pinia + Vue Router，使用原生可访问控件，不新增第三方依赖。六页调用真实同源 Java BFF；生产代码没有 mock、静态答案、上传、模型调用、流式输出、假进度、外部字体、遥测或独立引用接口。测试中的 HTTP 夹具仅用于隔离回归。
+目录参考 [ContiNew Admin UI](https://github.com/continew-org/continew-admin-ui) 的分层方式。`@/` 指向 `src/`，由 Vite 和 TypeScript 同步解析。页面、业务状态与传输逻辑依次分层。
 
-依据 A01 `R-gate.md`、`D-gate.md`，A05 `web-pages.md`、A06 `web-ia.md`、A07 `web-visual.md`，A08 `ADR-KB-0208-workspace.md`、A18 `g2-security-review.md`，沿用 KB-0112 `services/java/openapi.yaml` 的八操作。本次不修改契约、后端、依赖清单/锁文件或模型。
+| 目录 | 职责 |
+| --- | --- |
+| `config/vite` | 开发代理和预览服务器的环回地址 |
+| `src/config`、`src/layout` | 导航链接、侧栏、顶栏和移动抽屉 |
+| `src/router` | 路由注册、知识库页面和身份守卫 |
+| `src/views` | 接入页和 `knowledge` 下的列表、详情、问答、历史、检索设置。回答与来源组件归入问答页 |
+| `src/components`、`src/hooks` | 跨页面控件、主题、库详情与关联读取的生命周期 |
+| `src/stores/modules/workspace` | 对外提供 `useWorkspace()`，内部按认证、库、会话、消息、设置、重试和写入管理拆分 |
+| `src/apis/knowledge` | 组装八个操作的路径、参数与响应校验 |
+| `src/types`、`src/utils` | 类型声明、运行时校验、同源客户端和安全错误映射 |
+| `src/assets/styles` | 按 `index.css` 中的顺序加载样式，保留主题、覆盖规则和断点优先级 |
+| `tests` | API、状态、路由、服务端渲染与组件挂载测试。测试中的 HTTP 夹具仅用于隔离回归 |
 
-WorkBuddy 对标限已核准的语言包功能线索和官方静态图参考。本项目六页、布局、配色与交互均为项目设计，不复用其图片资源；没有 WorkBuddy 实机测量证据。100 是语言包域数，27 是带区域说明的域数，307 是另一个筛选索引的数据行数，均不作为页面数。
+运行时依赖和 UI 组件体系保持不变。`@types/node` 22 为构建配置与测试宿主提供开发期类型，版本及其依赖由 `package-lock.json` 锁定。页面只使用工作区实例管理请求与身份状态，避免切换账号或库后复用旧数据。
 
 ## 本机启动与停止
 
-前提：Node >=22.12.0；操作者按 A12/A13 手册启动本轮 Python 和 Java，仅用本次登记的虚构授权样例。Python 单 worker、关闭热重载；两个服务的开发开关与身份登记由责任席管理。前端仅接收浏览器专用开发凭据，不接收内部委派凭据，不从历史文件获取凭据。
+使用与 CI 及 `.nvmrc` 一致的 Node 22.23.4。项目要求 Node ≥22.12.0。在当前 Windows 环境中，Node 24.9.0 对已存在的 `dist/` 重复构建时会异常退出，Node 22.23.4 已通过连续构建。
+
+操作者按 A12/A13 手册启动本轮 Python 和 Java，仅用本次登记的虚构授权样例。Python 单 worker、关闭热重载；两个服务的开发开关与身份登记由责任席管理。前端仅接收浏览器专用开发凭据，不接收内部委派凭据，不从历史文件获取凭据。
 
 在本目录执行：
 
@@ -25,7 +38,7 @@ npm run dev
 
 用户在掩码输入框手工输入本次凭据，`listSpaces` 验证成功后统一进入 `/spaces`，200 空列表同样成功。登录拿到的第一页复用至列表，不在挂载时无故重取。凭据仅在客户端闭包中，主题选择仅在内存；无 localStorage、sessionStorage、IndexedDB、Cookie 或刷新恢复。不得将凭据放入命令、URL、日志、截图、构建变量或仓库。
 
-运行终端 Ctrl+C 停止 Web；后端停服按责任席手册执行。`npm run preview` 仅静态预览，不承诺业务代理。此次按派单不启动 Vite、浏览器、Java 或 Python，启动步骤与真实端到端效果均**未验证**。
+在启动终端按 Ctrl+C 停止 Web。后端停服按运行手册执行。`npm run preview` 仅用于静态预览。
 
 ## 六页逐项对标与验收入口
 
@@ -89,9 +102,9 @@ npm run dev
 
 ≥1200px：12栏、32px外边距、24px沟槽、240px导航、主内容最大960px，引用360px侧栏使主区收缩。768–1199px：8栏、24px边距、72px图标导航，来源为可关闭模态侧栏。<768px：4栏、16px边距、导航抽屉、来源全屏、输入区贴近底部安全区，表格允许标明列头的局部横向滚动。折叠导航和来源不会生成额外路由。
 
-使用语义标题/导航/表格/按钮、跳过链接、可见焦点、错误关联、aria-live、触控目标、减少动效。Enter 提交、Shift+Enter 换行，输入法组合时不提交；来源开合和断点转换管理焦点；用户上滚时保留阅读位置。以上为代码实现；320/768/1199/1200/1440视口、200%缩放、对比度实测、读屏/键盘全程与实际焦点效果**未验证**，留 A15/A16/A07 浏览器复验。
+使用语义标题、导航、表格和按钮，支持跳过链接、可见焦点、错误关联、aria-live 和减少动效。Enter 提交，Shift+Enter 换行，输入法组合时不提交。来源开合和断点转换管理焦点，用户上滚时保留阅读位置。已在 Chrome 的 390×844 和 1440×900 视口复核重构前后的一致性。其他断点、200% 缩放、对比度实测和全程读屏与键盘操作仍需独立验收。
 
-## 自检、证据与交接
+## 自检
 
 ```powershell
 npm run lint
@@ -99,7 +112,11 @@ npm test
 npm run build
 ```
 
-本次 npm ci 使用本机离线缓存（npm_config_offline=true，audit/fund关闭），无新增依赖或外发。安装原始提示包含 ESLint 维护状态与 esbuild install-scripts 提示，完整保留，不据此声称依赖安全闭环。类型检查包含在 build；测试为 Pinia/真实客户端受控 HTTP 夹具、Vue SSR 和内存路由，不是浏览器或 Java/Python 实接。
+`npm run build` 先执行 `vue-tsc --noEmit`，覆盖源码、配置和测试，再由 Vite 生成 `dist/`。组件挂载宿主在 Node 内编译真实 Vue 文件，新增组件运行时依赖时需同步核对 `tests/mountHarness.ts` 的导入白名单。浏览器视觉对比使用合成数据，八项业务操作另经 Vite 代理、Java 和 Python 本机服务联调，见[本次重构报告](../evidence/kb-continew-97d412a.md)。
+
+## KB-0211 历史交接记录
+
+以下记录对应 CR-20261226-02 的原始开发与审查，各轮测试数量、交付路径和回退基线均指相应历史版本。
 
 原77项用例保留。R1按A01正式退回及G6-03裁定，将旧“无独立证据重放成功”预期收紧为“无第二个POST”，原件在 baseline-tests/ 和 initial-snapshot/ 封存；逐项变更依据见 R1/assertion-changes.md。读写互斥、原正文、请求次数、隔离和权限断言继续执行，不通过测试专属分支放宽正式安全语义。新增真实Vue客户端编译/对象宿主挂载测试覆盖 mounted、卸载、事件和路由生命周期；SSR与挂载测试都不是浏览器实测。最终数量、时间、原始输出、两次构建哈希见本席 `deliverables/KB-0211/R1/TEST-REPORT.md`、`test.log`、`build.log`、`build-repeat.log`、`artifact-hashes.csv`。不能以自检替代A17/A18复审或A04验收。
 

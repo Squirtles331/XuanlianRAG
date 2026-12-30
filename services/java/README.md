@@ -1,15 +1,31 @@
 # 工业知识库本地 Java BFF
 
-仅用于 KB-0112 本机开发。使用 Java 17、Spring Boot 3.5.16 和 Maven。Tomcat、HttpClient、HttpCore、Jackson、Logback 和 Log4j 的安全补丁由 `pom.xml` 统一锁定。冻结的 [OpenAPI](openapi.yaml) 随 JAR 打包。
+本机开发服务使用 Java 17、Spring Boot 3.5.16 和 Maven 3.9。浏览器经同源代理调用 [八项知识库操作](openapi.yaml)。Python 负责授权复核、检索、历史和设置版本，Java 只在请求期间持有校验及委派所需的数据。
+
+## 工程目录与依赖
+
+模块依赖沿用 [ContiNew Admin 4.2.0](https://github.com/continew-org/continew-admin/tree/v4.2.0) 的组织方式。启动模块装配业务服务和公共能力，业务模块只依赖公共模块，公共模块独立于业务。
+
+| Maven 模块 | 职责 | 测试入口 |
+| --- | --- | --- |
+| [kb-server](kb-server/) | 保留 `com.industrialai.kb.KbApplication` 启动类。由 `config` 管理环回绑定、开发门禁与依赖装配 | 默认关闭业务、Starter 自动配置、Windows 凭据文件和真实 HTTP 请求 |
+| [kb-knowledge](kb-knowledge/) | 三个 Controller 分管知识库、会话消息和设置。统一入口校验请求，Service 验证身份，Client 调用 Python 并核对响应 | 严格解码、追踪号和设置回执校验 |
+| [kb-common](kb-common/) | 通用响应、身份与委派、私有登记、严格 JSON 和文本校验 | 非法编码、重复字段、长度上限和标识符校验 |
+
+根 [pom.xml](pom.xml) 导入 [ContiNew Starter BOM 2.17.0](https://github.com/continew-org/continew-starter/tree/v2.17.0)，使用 Core 的应用元数据和 Validation 的快速失败校验器。分页和设置先验证输入类型，再进行数值约束校验。只保留原有的有界上游执行器，避免自动线程池改变排队和超时行为。Tomcat、HttpClient、HttpCore、Jackson、Logback 和 Log4j 补丁继续由父工程锁定。Starter 的许可见 [LGPL-3.0](https://github.com/continew-org/continew-starter/blob/v2.17.0/LICENSE)。
+
+新增操作时先核对冻结的 OpenAPI 和授权范围。操作枚举定义上游方法与路径，`model` 定义入参和响应，`validation` 处理请求约束。所有 Controller 共用 `KbEndpoint` 返回固定错误码、追踪号和禁止缓存的响应。任何改动都要覆盖输入拒绝和错误上游返回两类用例。
 
 ## 构建和自测
 
 ```powershell
-mvn -B -ntp clean test
-mvn -q -DskipTests package
+mvn -B -ntp clean verify
+mvn -B -ntp dependency:tree
 ```
 
-先单独执行测试，再打包。编译开启 `-Xlint:all`，警告视为失败。自测通过真实 HTTP 进入 Java，并使用本机协议夹具。真实检索验证使用 A13 的开发切片。依赖从 HTTPS Maven Central 解析。构建和运行可为当前进程指定任务专用的 Java 17。E01 复测使用 Azul Zulu `17.0.21.1+2`。
+在本目录运行。完整测试需要 Windows、NTFS 和 Windows PowerShell 5.1，GitHub Java 作业采用 Windows 运行器。使用 HTTPS Maven Central 解析依赖。编译开启 `-Xlint:all` 和 `-Werror`。HTTP 测试通过真实本机端口进入 Java，测试中的上游协议夹具只验证转发行为。检索联调另行接入本机 Python 开发切片。
+
+只有 `kb-server` 生成可执行制品。聚合根目录的 `target/kb-bff-1.0.0.jar` 包含唯一的 `openapi.yaml`、私有登记校验脚本和配置资源。默认启动可用 `java -jar target/kb-bff-1.0.0.jar`，检查 `GET /actuator/health` 返回 200，并确认知识库业务路径返回 404。
 
 ## 开启开发模式
 

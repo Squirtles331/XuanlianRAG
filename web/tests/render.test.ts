@@ -1,7 +1,7 @@
 import { createSSRApp } from 'vue'
 import { renderToString } from '@vue/server-renderer'
 import { describe, expect, it } from 'vitest'
-import AnswerRecord from '../src/components/AnswerRecord.vue'
+import AnswerRecord from '@/views/knowledge/chat/components/AnswerRecord.vue'
 import { message } from './fixtures'
 
 describe('回答组件的真实 Vue 渲染', () => {

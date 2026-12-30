@@ -1,0 +1,25 @@
+ :root{font-family:Inter,"Microsoft YaHei",sans-serif;
+font-size:14px;
+line-height:1.55;
+font-synthesis:none;
+font-weight:400;
+color:var(--text);
+background:var(--bg);
+color-scheme:light;
+--bg:#F7F8FA;
+--surface:#FFFFFF;
+--text:#20242B;
+--muted:#626B78;
+--border:#D9DEE7;
+--brand:#276EF1;
+--on-brand:#FFFFFF;
+--soft:#F0F2F6;
+--accent-bg:#EDF3FF;
+--success:#16835D;
+--success-bg:#EAF7F0;
+--warning:#A65D00;
+--warning-bg:#FFF5E3;
+--warning-border:#E5C394;
+--error:#C93636;
+--error-bg:#FFF0F0;
+--error-border:#E4B4B4}
