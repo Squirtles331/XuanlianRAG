@@ -11,11 +11,18 @@ from pydantic import Field
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.runtime.agent_runtime.schema import validate_payload
-from industrial_ai.runtime.task_engine.contracts import StepStatus
+from industrial_ai.runtime.task_engine.contracts import RunStatus, StepStatus
 from industrial_ai.runtime.task_engine.leases import Output
 from industrial_ai.runtime.workflow_definition.catalog import NodeCatalog
 from industrial_ai.runtime.workflow_definition.compiler import CompiledIR
-from industrial_ai.runtime.workflow_definition.contracts import Contract, Key, Node, Version, digest
+from industrial_ai.runtime.workflow_definition.contracts import (
+    Contract,
+    Edge,
+    Key,
+    Node,
+    Version,
+    digest,
+)
 from industrial_ai.runtime.workflow_definition.expressions import compatible, value_type
 from industrial_ai.runtime.workflow_definition.release import Bound
 from industrial_ai.runtime.workflow_engine.calls import (
@@ -32,7 +39,7 @@ from industrial_ai.runtime.workflow_engine.contracts import (
     NodeInputSnapshot,
     Snapshot,
 )
-from industrial_ai.runtime.workflow_engine.decisions import decide, project
+from industrial_ai.runtime.workflow_engine.decisions import _bindings, _collect, decide, project
 
 
 class RunView(Contract):
@@ -105,6 +112,34 @@ class Applied(Contract):
     run_id: UUID
     key: str
     revision: Version
+
+
+def _check_pending_input(ir: CompiledIR, view: Snapshot, node: Node, command: LinkCommand) -> None:
+    """重放纯输入绑定，防止已登记的调用被其他版本或未命中的分支替换。
+
+    等待中的父运行不会进入常规就绪计算。仅依据同一检查点的成功前驱重建
+    输入摘要，不重新预留节点、不调用执行器，也不把关联记录中的值写回快照。
+    """
+    nodes = {item.node_id: item for item in ir.graph.nodes}
+    outgoing: dict[str, list[Edge]] = {key: [] for key in nodes}
+    incoming = []
+    for edge in ir.graph.edges:
+        outgoing[edge.source].append(edge)
+        if edge.target == node.node_id:
+            incoming.append(edge)
+    # 当前四种具有回执的节点只有一个控制输入。未来多前驱节点需单独定义归并策略。
+    if len(incoming) != 1:
+        raise DomainError(ErrorCode.VERSION_CONFLICT, "等待节点的控制路径无效")
+    source = view.steps.get(incoming[0].source)
+    if (
+        source is None
+        or source.status != StepStatus.SUCCEEDED
+        or source.edge_id not in (None, incoming[0].edge_id)
+    ):
+        raise DomainError(ErrorCode.VERSION_CONFLICT, "等待节点不属于已选路径")
+    scope = _collect(ir, view, nodes, outgoing, validate_payload)
+    if digest(_bindings(node, scope)) != command.input.digest:
+        raise DomainError(ErrorCode.VERSION_CONFLICT, "待办输入与检查点不一致")
 
 
 class WorkflowDriver:
@@ -240,6 +275,25 @@ class WorkflowDriver:
         step = view.snapshot.steps.get(node_id)
         if step is None or step.status not in {StepStatus.WAITING_CHILD, StepStatus.WAITING_HUMAN}:
             return None
+        # 迟到通知不能读取已暂停或终止的任务。未知回执优先交还 M09 对账，
+        # 无需先查找可能已被收回的人工待办或子工作流关联。
+        status = view.snapshot.status
+        if status not in {
+            RunStatus.RUNNING,
+            RunStatus.WAITING_CHILD,
+            RunStatus.WAITING_HUMAN,
+            RunStatus.CANCEL_REQUESTED,
+            RunStatus.WAITING_RECONCILIATION,
+        }:
+            return None
+        if decision.action == "reconcile":
+            return self._apply(Proposal(pin=view.pin, decision=decision))
+        if status == RunStatus.WAITING_RECONCILIATION:
+            return None
+        if status in {RunStatus.WAITING_CHILD, RunStatus.WAITING_HUMAN} and (
+            (status == RunStatus.WAITING_HUMAN) != (step.status == StepStatus.WAITING_HUMAN)
+        ):
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "父运行与节点等待类型不一致")
         stored = Pending.model_validate(pending(view.model_copy(deep=True), node_id))
         command = stored.command
         node = next((n for n in ir.graph.nodes if n.node_id == node_id), None)
@@ -249,12 +303,13 @@ class WorkflowDriver:
             or UUID(str(node.config[LINK_REFS[command.kind]])) != command.target_ref
             or command.node_id != node_id
             or command.parent_run_id != run_id
+            or command.effect.slot != "workflow"
             or command.approval_digest != ir.permission_digests.get(node_id)
             or (step.status == StepStatus.WAITING_HUMAN) != (node.type_key == "human_confirm")
         ):
             raise DomainError(ErrorCode.VERSION_CONFLICT, "唤醒与当前待处理动作不一致")
-        if decision.action == "reconcile":
-            return self._apply(Proposal(pin=view.pin, decision=decision))
+        if status != RunStatus.CANCEL_REQUESTED:
+            _check_pending_input(ir, view.snapshot, node, command)
         resume = follow(
             command, parent_status=view.snapshot.status, read=read, expected_link=stored.link_id
         )

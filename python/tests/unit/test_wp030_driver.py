@@ -16,7 +16,7 @@ from industrial_ai.runtime.workflow_definition.catalog import NodeCatalog
 from industrial_ai.runtime.workflow_definition.compiler import Compiler
 from industrial_ai.runtime.workflow_definition.contracts import WorkflowRevision, digest
 from industrial_ai.runtime.workflow_definition.release import Bound
-from industrial_ai.runtime.workflow_engine.calls import LinkView
+from industrial_ai.runtime.workflow_engine.calls import LinkView, prepare
 from industrial_ai.runtime.workflow_engine.contracts import Snapshot, StepView, VariableValue
 from industrial_ai.runtime.workflow_engine.decisions import control_nodes
 from industrial_ai.runtime.workflow_engine.driver import (
@@ -218,3 +218,94 @@ def test_stale_commit_and_pin() -> None:
     with pytest.raises(DomainError) as err:
         driver.advance(run)
     assert err.value.code == ErrorCode.VERSION_CONFLICT
+
+
+@pytest.mark.parametrize(
+    "fault",
+    ["paused", "terminal", "wrong_channel", "unknown", "digest", "missing_parent", "wrong_slot"],
+)
+def test_late_wake_cannot_consume_stale_or_unbound_work(fault: str) -> None:
+    """暂停、终态和未知动作不读取待办，拒绝错位的检查点或输入。
+
+    只模拟受信 M09 边界交付的持久关联，断言尚未获得权限时无回执读取或继续提交。
+    """
+    ir, frame, prepared, payload = scenario("subworkflow")
+    run = frame.lease.run_id
+    pin = Bound(
+        manifest_id=frame.checkpoint.release_id, revision_id=uuid4(), ir_digest=ir.fingerprint()
+    )
+    command = prepare(
+        ir, frame, prepared, payload=payload, intent_ref=uuid4(), authorize=lambda *_: uuid4()
+    )
+    statuses = {
+        "paused": RunStatus.PAUSED,
+        "terminal": RunStatus.CANCELLED,
+        "wrong_channel": RunStatus.WAITING_HUMAN,
+    }
+    view = Snapshot(
+        run_id=run,
+        revision=2,
+        ir_digest=pin.ir_digest,
+        status=statuses.get(fault, RunStatus.WAITING_CHILD),
+        inputs={"q": "data"},
+        steps={"entry": done({"q": "data"}), "child": StepView(status=StepStatus.WAITING_CHILD)},
+    )
+    if fault == "unknown":
+        view.steps["entry"] = StepView(status=StepStatus.WAITING_RECONCILIATION)
+    elif fault == "digest":
+        command = command.model_copy(
+            update={"input": payload.model_copy(update={"digest": "f" * 64})}
+        )
+    elif fault == "missing_parent":
+        view.steps.pop("entry")
+    elif fault == "wrong_slot":
+        command = command.model_copy(
+            update={"effect": command.effect.model_copy(update={"slot": "foreign"})}
+        )
+    batches = []
+
+    def submit(candidate):
+        """记录本地端口收到的申请。
+
+        遇到未知结果时只能请求对账。
+        """
+        batches.append(candidate)
+        return applied(candidate)
+
+    def pending(*args):
+        """只有确实处于有效等待的父步骤才允许加载原始关联。
+
+        后续的读端口在所有反例中均不应执行。
+        """
+        if fault in ("terminal", "paused", "unknown", "wrong_channel"):
+            pytest.fail("不可读取当前待办")
+        return Pending(link_id=uuid4(), command=command)
+
+    driver = WorkflowDriver(
+        enabled(),
+        load=lambda _: RunView(workflow_id=ir.workflow_id, pin=pin, snapshot=view),
+        resolve=lambda *_: ir,
+        submit=submit,
+    )
+
+    def wake():
+        """发送一次只包含逻辑节点定位的唤醒通知。
+
+        对账与拒绝均不能调用子流程。
+        """
+        return driver.wake(
+            run, "child", pending=pending, read=lambda *_: pytest.fail("不可读取回执")
+        )
+
+    if fault in ("paused", "terminal"):
+        assert wake() is None
+    elif fault == "unknown":
+        assert wake() and len(batches) == 1
+        assert batches[0].decision.action == "reconcile"
+        assert not batches[0].calls and not batches[0].resumed
+        return
+    else:
+        with pytest.raises(DomainError) as err:
+            wake()
+        assert err.value.code == ErrorCode.VERSION_CONFLICT
+    assert batches == []
