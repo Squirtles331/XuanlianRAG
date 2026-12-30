@@ -114,6 +114,8 @@ def eligible(entry: Entry, project: UUID, binding: dict[str, Any]) -> None:
     if (
         binding.get("agent_id") != str(entry.agent_id)
         or binding.get("release_id") != str(entry.release_id)
+        or binding.get("manifest_id") != str(entry.release_id)
+        or binding.get("scope_type") != "project"
         or binding.get("scope_id") != str(project)
         or binding.get("purpose") != entry.purpose
         or binding.get("digest") != entry.profile_digest
