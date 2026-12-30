@@ -202,6 +202,24 @@ class Workbench:
         bound = self.resolve(conn, self.access, entry.agent_id, entry.purpose, entry.release_id)
         eligible(entry, self.project, bound)
 
+    def _visible_entry(self, conn: Connection, entry: Entry) -> bool:
+        """工作台初筛和交付前逐项核验同一组可见性条件。
+
+        发布或依赖审批到期只影响该入口。版本不一致或依赖故障仍应中止本次查询。
+        """
+        try:
+            self._check(conn, entry)
+        except DomainError as exc:
+            if exc.code not in {
+                ErrorCode.ACL_DENIED,
+                ErrorCode.REVOKED,
+                ErrorCode.NODE_DISABLED,
+                ErrorCode.APPROVAL_REQUIRED,
+            }:
+                raise
+            return False
+        return True
+
     def view(self, limit: int = 20) -> Dashboard:
         """过滤无权入口，缺少受信依赖则整体失败。
 
@@ -210,19 +228,7 @@ class Workbench:
         if type(limit) is not int or not 1 <= limit <= 50 or len(self.entries) > 128:
             raise DomainError(ErrorCode.PLAN_LIMIT, "工作台窗口超限")
         with self.transaction("workbench.view", self.project, Action.READ) as conn:
-            visible = []
-            for entry in self.entries:
-                try:
-                    self._check(conn, entry)
-                except DomainError as exc:
-                    if exc.code not in {
-                        ErrorCode.ACL_DENIED,
-                        ErrorCode.REVOKED,
-                        ErrorCode.NODE_DISABLED,
-                    }:
-                        raise
-                    continue
-                visible.append(entry)
+            visible = [entry for entry in self.entries if self._visible_entry(conn, entry)]
             items = []
             # 端口返回可迭代对象，不保证会自己停止。限制实际读取量，
             # 防止无权项目占满窗口时继续扫描未请求的历史。
@@ -233,9 +239,8 @@ class Workbench:
             # 逐项读取期间可能已出现更新的策略版本。交付时只允许缩小范围，
             # 不用缓存授权，也不在撤权后补读更多历史。
             items = [item for item in items if self.inspect(conn, self.access, item) is True]
-            for entry in visible:
-                self._check(conn, entry)
-            return Dashboard(project_id=self.project, entries=tuple(visible), items=tuple(items))
+            entries = tuple(entry for entry in visible if self._visible_entry(conn, entry))
+            return Dashboard(project_id=self.project, entries=entries, items=tuple(items))
 
     def summarize(self, session: UUID, data: CreateTask, key: str) -> dict[str, Any]:
         """以提要专用问答发布提交文档摘要任务。
