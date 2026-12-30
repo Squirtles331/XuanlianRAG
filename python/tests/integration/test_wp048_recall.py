@@ -199,3 +199,69 @@ def test_checkpoint_reconciliation_across_pages_and_delayed_orphans(memory):
             {"scope": bound},
         ).scalars()
         assert set(keys) == {r.memory_id for r in receipts}
+
+
+@pytest.mark.parametrize("path", ["recall", "projection"])
+@pytest.mark.parametrize("revoked", ["profile", "source", "value", "project"])
+def test_authority_changes_during_memory_io(memory, path, revoked):
+    """正文或向量读取期间插入新策略时禁止交付或持久化。
+
+    使用另一个真实事务升级 ACL。原有共享锁无法覆盖新版本记录。
+    """
+    fx, svc, proposal = memory
+    body = "每周汇总"
+    saved = _confirm(svc, proposal, body)
+    reader = _reader(svc, proposal.scope, body, dense=path == "projection")
+    active = [True]
+    original = reader.content if path == "recall" else reader.vectors
+
+    def read(*args):
+        """读取成功后撤权，单独验证最后一步复核。
+
+        画像和基础资源各自有独立的权限来源。
+        """
+        result = original(*args)
+        if revoked == "profile":
+            active.clear()
+        else:
+            resource = {
+                "source": proposal.value.source_ref,
+                "value": proposal.value.value_ref,
+                "project": fx.project,
+            }[revoked]
+            with fx.engine.begin() as tx:
+                tx.execute(
+                    text("""
+                    INSERT INTO resource_acl(id,tenant_id,project_id,resource_id,
+                        subject_id,actions,policy_revision)
+                    VALUES(:id,:tenant,:project,:resource,:actor,'[]',2)
+                """),
+                    dict(
+                        id=uuid4(),
+                        tenant=fx.tenant,
+                        project=fx.project,
+                        resource=resource,
+                        actor=fx.actor,
+                    ),
+                )
+        return result
+
+    reader.guard = lambda *_: bool(active)
+    if path == "recall":
+        reader.content = read
+    else:
+        reader.vectors = read
+    with pytest.raises(DomainError) as exc:
+        if path == "recall":
+            reader.recall(proposal.scope, "汇总")
+        else:
+            _deliver(reader, proposal.scope, saved)
+    assert exc.value.code == ErrorCode.ACL_DENIED
+    with fx.engine.begin() as tx:
+        assert not tx.scalar(
+            text("SELECT 1 FROM memory_projection WHERE memory_id=:id"), {"id": saved.memory_id}
+        )
+        assert not tx.scalar(
+            text("SELECT 1 FROM inbox_receipt WHERE tenant_id=:t AND event_id=:id"),
+            {"t": str(fx.tenant), "id": str(saved.command_id)},
+        )

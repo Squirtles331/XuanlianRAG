@@ -142,6 +142,8 @@ class MemoryRetrieval:
         svc._check(conn, scope, operation)
         if self.guard(conn, svc.access, scope, self.profile, operation) is not True:
             raise _deny()
+        action = Action.READ if operation == "recall" else Action.WRITE
+        svc.access.authorize(conn, svc._project, action, "1")
         return scope_hash(svc._tenant, svc._project, svc._owner, scope)
 
     def _vector(
@@ -224,7 +226,7 @@ class MemoryRetrieval:
         bound = self._bind(conn, scope, "recall")
         # 分页读取只使用现有受权记录查询。容量不足报告规划问题，不按首屏偏序截断。
         matches: list[Match] = []
-        values: list[MemoryValue] = []
+        values: list[tuple[UUID, MemoryValue]] = []
         cursor = None
         total = 0
         while True:
@@ -255,7 +257,7 @@ class MemoryRetrieval:
                     conn, bound, rev.memory_id, rev.revision, row["revision_hash"], value
                 )
                 matches.append(Match(rev.memory_id, slot, vector))
-                values.append(value)
+                values.append((row["field_id"], value))
             if len(rows) <= 50:
                 break
             cursor = rows[49]["memory_id"]
@@ -263,9 +265,14 @@ class MemoryRetrieval:
             self._vector(conn, scope, None, sha256(query.encode()).hexdigest()) if matches else None
         )
         result = rank(self.profile, query, query_vector, tuple(matches))
+        # 排名完成后重新确认全部入选依据。不能只复查正文，已撤权的候选
+        # 也可能通过分数、顺序和剩余预算影响本次交付。
+        self._bind(conn, scope, "recall")
+        for field, value in values:
+            svc._check(conn, scope, "recall", field, value)
         svc.access.assert_live(conn)
         now = _now(conn)
-        for value in values:
+        for _, value in values:
             value.require_live(scope, now)
         return result
 
@@ -312,6 +319,10 @@ class MemoryRetrieval:
             return _Target("expired", None, None, None)
         self.service._check(conn, scope, "project", row["field_id"], rev.value)
         vector = self._vector(conn, scope, rev.value.value_ref, rev.value.value_hash)
+        # 读取向量期间可能发生画像撤回或来源换权。在写投影及消费回执的
+        # 同一事务复查，使拒绝操作与回执同时回滚。墓碑不走正文授权。
+        self._bind(conn, scope, "project")
+        self.service._check(conn, scope, "project", row["field_id"], rev.value)
         if vector is None:
             if self.profile.space_id and not self.profile.allow_lexical_fallback:
                 raise DomainError(ErrorCode.INDEX_NOT_READY, "批准的记忆向量尚未登记")
