@@ -368,12 +368,15 @@ class ModelGateway:
         self,
         request: ModelRequest,
         should_cancel: Callable[[], bool] | None = None,
+        *,
+        pinned_profile: ModelProfile | None = None,
     ) -> CapabilityModelResponse:
         """执行一次受治理的模型调用（路由→治理→调用→校验→结算）。
 
         参数:
             request: 模型请求（显式画像可选，缺省走 Agent/企业默认）。
             should_cancel: 取消探针（True 时中止，费用未知转 PENDING）。
+            pinned_profile: 上下文计量时固定的完整对话画像，禁止未重新计量的回退。
 
         返回:
             ModelResponse: 规范化响应（含成本与结算状态）。
@@ -383,6 +386,19 @@ class ModelGateway:
         """
         try:
             chain, _reason = self._route.route(request)
+            if pinned_profile is not None:
+                # 仍先执行受控路由。画像修订、窗口或实际模型变化都会使既有计量失效，
+                # 因此不能用备选模型继续消费原请求的输入窗口和费用额度。
+                if (
+                    request.kind != ModelKind.CHAT
+                    or request.profile_id != pinned_profile.profile_id
+                    or not chain
+                    or chain[0] != pinned_profile
+                ):
+                    raise GatewayError(
+                        ErrorCode.VERSION_CONFLICT, "上下文计量画像已变更", request.request_id
+                    )
+                chain = chain[:1]
         except DomainError as exc:
             # F8：路由失败（ACL_DENIED/画像不存在）审计后上抛（拒绝路径可追溯）。
             self._policy.audit(
@@ -447,6 +463,14 @@ class ModelGateway:
                 # F8：链中 resolve 失败（停用/端点未注册/出站拒绝）审计后
                 # 继续回退到下一画像，而不是整链中断。
                 resolved = self._catalog.resolve(profile)
+                if pinned_profile is not None and (
+                    resolved.provider is None
+                    or resolved.endpoint.base_url != pinned_profile.api_endpoint
+                    or request.purpose not in resolved.provider.approved_purposes
+                ):
+                    raise GatewayError(
+                        ErrorCode.EGRESS_DENIED, "上下文外发目的地或用途不符", request.request_id
+                    )
             except DomainError as exc:
                 last_error = exc
                 self._policy.audit(

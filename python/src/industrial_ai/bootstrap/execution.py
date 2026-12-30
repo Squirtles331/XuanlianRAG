@@ -29,7 +29,12 @@ from industrial_ai.runtime.agent_runtime.contracts import (
 )
 from industrial_ai.runtime.agent_runtime.journal import AgentJournal
 from industrial_ai.runtime.agent_runtime.schema import validate_payload
-from industrial_ai.runtime.agent_runtime.service import AgentRuntime, RuntimePorts, Strategy
+from industrial_ai.runtime.agent_runtime.service import (
+    AgentRuntime,
+    PreparedContext,
+    RuntimePorts,
+    Strategy,
+)
 from industrial_ai.runtime.task_engine.contracts import CreateTask, RunStatus
 from industrial_ai.runtime.task_engine.leases import Effect, Lease, Output
 from industrial_ai.runtime.task_engine.service import TaskService
@@ -229,8 +234,26 @@ class AgentRuns:
                 raise DomainError(ErrorCode.ACL_DENIED, "会话已失效")
             return session
 
+        def _assemble(scope: RunContext, spec: RevisionSpec, data: AgentInput) -> PreparedContext:
+            """将上下文任务对象绑定到本次租约的输入检查点。
+
+            两份相同正文可能有不同的资源授权，不能只凭正文一致借用外发批准。
+            """
+            prepared = bindings.assemble(scope, spec, data)
+            if prepared.binding is not None and prepared.binding.task_ref != (
+                cp.input_ref,
+                cp.input_digest,
+            ):
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "上下文任务与运行检查点不一致")
+            return prepared
+
         ports = replace(
-            bindings, cancelled=_cancelled, resolve=_resolve, session=_session, begin=_begin
+            bindings,
+            cancelled=_cancelled,
+            resolve=_resolve,
+            session=_session,
+            begin=_begin,
+            assemble=_assemble,
         )
         result = AgentRuntime(ports, self._ports.strategies).execute(ctx, inp)
         if result.error is not None:
