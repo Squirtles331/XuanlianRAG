@@ -65,6 +65,31 @@ def service():
     )
 
 
+def test_overview_without_extracted_evidence():
+    """资料解析完成但本轮未发现证据时，仍应能查看提纲与解析警告。
+
+    无证据状态不得调用提取或人工确认端口。
+    """
+    app, source, _ = service()
+    published, document = app.published(source.run_id)
+    empty = published.model_copy(update={"evidence_ids": ()})
+    app = replace(
+        app,
+        published=lambda _: (empty, document),
+        selected=lambda *_: pytest.fail("没有证据不能继续提取"),
+        linked=lambda *_: pytest.fail("没有证据不能提交决定"),
+    )
+    overview = app.overview(source.run_id)
+    assert overview.headings == ((1, "样本"),)
+    assert overview.source.evidence_ids == ()
+    with pytest.raises(DomainError) as exc:
+        app.candidate(source.run_id, 0, "missing")
+    assert exc.value.code == ErrorCode.CITATION_INVALID
+    with pytest.raises(DomainError) as exc:
+        app.review(source.run_id, uuid4(), None, "missing")
+    assert exc.value.code == ErrorCode.CITATION_INVALID
+
+
 def test_trace() -> None:
     """来源相同时可登记候选，但无签核不能确认。
 
