@@ -47,7 +47,8 @@ def _engine() -> sa.Engine:
 
     返回: sa.Engine。异常: pytest.fail（BLOCKED：真实 PostgreSQL 不可达）。
     """
-    engine = sa.create_engine(PG_URL, pool_pre_ping=True)
+    # 每例单独建引擎，连接归还时立即关闭，避免跨用例累积空闲会话。
+    engine = sa.create_engine(PG_URL, poolclass=sa.pool.NullPool)
     try:
         with engine.connect() as conn:
             conn.execute(sa.text("SELECT 1"))

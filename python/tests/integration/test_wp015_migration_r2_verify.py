@@ -41,7 +41,8 @@ _SCOPE_COLS: dict[str, list[str]] = {
 
 def _engine() -> sa.Engine:
     """连接真实 PG；不可达以 pytest.fail 记 BLOCKED（不 skip、不假称通过）。"""
-    engine = sa.create_engine(PG_URL, pool_pre_ping=True)
+    # 每例单独建引擎，连接归还时立即关闭，避免跨用例累积空闲会话。
+    engine = sa.create_engine(PG_URL, poolclass=sa.pool.NullPool)
     try:
         with engine.connect() as conn:
             conn.execute(sa.text("SELECT 1"))

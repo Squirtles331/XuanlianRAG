@@ -42,7 +42,8 @@ DEST = "https://api.partner.example/v1"
 
 def _engine():
     """连接真实 PG；不可达显式 skip（等价 BLOCKED）。"""
-    engine = sa.create_engine(PG_URL, pool_pre_ping=True)
+    # 每例单独建引擎，连接归还时立即关闭，避免跨用例累积空闲会话。
+    engine = sa.create_engine(PG_URL, poolclass=sa.pool.NullPool)
     try:
         with engine.connect() as conn:
             conn.execute(sa.text("SELECT 1"))

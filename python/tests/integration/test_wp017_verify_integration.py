@@ -75,13 +75,34 @@ Responder = Callable[[dict, int], Reply]
 
 def _engine() -> sa.Engine:
     """连接隔离 PostgreSQL；不可达显式失败（不静默 skip）。"""
-    engine = sa.create_engine(PG_URL, pool_pre_ping=True)
+    # 每例单独建引擎，连接归还时立即关闭，避免跨用例累积空闲会话。
+    engine = sa.create_engine(PG_URL, poolclass=sa.pool.NullPool)
     try:
         with engine.connect() as conn:
             conn.execute(sa.text("SELECT 1"))
     except Exception as exc:  # pragma: no cover - 仅环境不可达路径
         pytest.fail(f"BLOCKED：真实 PostgreSQL 不可达（{type(exc).__name__}: {exc}）")
     return engine
+
+
+def test_temporary_engine_releases_postgres_session() -> None:
+    """验证临时引擎在正常退出及事务回滚后立即释放真实数据库连接。
+
+    保留引擎与驱动对象的强引用，排除垃圾回收时机对断言的影响。
+    """
+    engine = _engine()
+    try:
+        with engine.connect() as conn:
+            driver = conn.connection.driver_connection
+            assert conn.scalar(sa.text("SELECT 1")) == 1
+        assert driver.closed
+        with pytest.raises(RuntimeError, match="rollback"), engine.begin() as txn:
+            failed_driver = txn.connection.driver_connection
+            txn.execute(sa.text("SELECT 1"))
+            raise RuntimeError("rollback")
+        assert failed_driver.closed
+    finally:
+        engine.dispose()
 
 
 class _LocalServer:
