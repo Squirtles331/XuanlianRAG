@@ -65,7 +65,8 @@ def preview(prior: MaterialIR, patch: CandidatePatch, actor: UUID) -> Preview:
         ):
             raise DomainError(ErrorCode.ACL_DENIED, "不能自动解锁")
         if any(
-            a.model_copy(update={"locked": False}) != b
+            # 只移除本次选中的人工锁，不强制解开其他段落，也不允许附带上锁。
+            a != b and (not a.locked or a.model_copy(update={"locked": False}) != b)
             for a, b in zip(old.paragraphs, new.paragraphs, strict=True)
         ):
             raise DomainError(ErrorCode.ACL_DENIED, "解锁不能同时修改正文")

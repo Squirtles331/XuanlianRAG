@@ -152,6 +152,20 @@ class MaterialStore:
             ).scalar_one_or_none()
             if actual is None:
                 raise DomainError(ErrorCode.ACL_DENIED, "材料不可见")
+            if prior is not None:
+                # 读取候选对象时事务外可能发生底稿撤权。锁定材料指针后以
+                # 已登记的原始对象复核，不能用同摘要副本替代原版授权。
+                source = conn.execute(
+                    text("""
+                    SELECT content_ref,content_hash FROM material_revision
+                    WHERE material_id=:m AND revision=:base
+                """),
+                    params,
+                ).first()
+                if source is None or source.content_hash != prior.digest():
+                    raise DomainError(ErrorCode.VERSION_CONFLICT, "底稿登记已变化")
+                base = Reference(ref=source.content_ref, digest_hex=source.content_hash)
+                self._authorize(conn, prior, base, Action.READ)
             old = conn.execute(
                 text("""
                 SELECT actor_id,revision,content_ref,content_hash FROM material_revision

@@ -57,3 +57,31 @@ def test_lock_and_preview():
         preview(changed, modify(changed, actor, text="功率为 3 kW"), actor)
     with pytest.raises(DomainError):
         preview(changed, modify(changed, actor, text="设备功率 2 kW"), uuid4())
+
+
+def test_unlock_only_selected_paragraph() -> None:
+    """只解除选定的段落，保留其余人工锁。
+
+    解锁同一请求不允许改字、添加锁或由模型发起。
+    """
+    actor = uuid4()
+    doc = example(actor)
+    patch = modify(doc, actor, locked=True)
+    chapter = patch.replacement
+    both = tuple(p.model_copy(update={"locked": True}) for p in chapter.paragraphs)
+    two = chapter.model_copy(update={"paragraphs": both})
+    locked = preview(doc, patch.model_copy(update={"replacement": two}), actor).result
+    unlock = modify(locked, actor, locked=False).model_copy(update={"unlock": True})
+    result = preview(locked, unlock, actor).result
+    assert [p.locked for p in result.chapters[0].paragraphs] == [False, True]
+    rewritten = modify(locked, actor, locked=False, text="设备功率 2 kW")
+    with pytest.raises(DomainError):
+        preview(locked, rewritten.model_copy(update={"unlock": True}), actor)
+    generated = unlock.replacement.model_copy(
+        update={"run_id": uuid4(), "model": doc.outline.snapshot, "prompt": doc.outline.template}
+    )
+    with pytest.raises(DomainError):
+        preview(locked, unlock.model_copy(update={"replacement": generated}), actor)
+    swap = modify(result, actor, locked=True).model_copy(update={"unlock": True})
+    with pytest.raises(DomainError):
+        preview(result, swap, actor)
