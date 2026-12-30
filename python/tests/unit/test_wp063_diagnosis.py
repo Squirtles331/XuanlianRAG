@@ -153,3 +153,33 @@ def test_confirmed_reads_current_evidence_after_signature(change, monkeypatch) -
         assert exc.value.code == (
             ErrorCode.ACL_DENIED if change == "withdraw" else ErrorCode.VERSION_CONFLICT
         )
+
+
+@pytest.mark.parametrize("changed", ["revoked", "reassigned"])
+def test_revalidation_cannot_outlive_signature(changed, monkeypatch):
+    """签核后复算期间原决定被撤销或改变签署人，不能交付确认结果。
+
+    快照及评分完全相同，排除候选摘要变化导致的误拒绝。
+    """
+    scope, method, inputs = example()
+    monkeypatch.setattr(diagnosis, "load_card", lambda *_: method)
+    catalog = SimpleNamespace(
+        transaction=lambda *_: nullcontext(), access=SimpleNamespace(authorize=lambda *_: None)
+    )
+    signer = [uuid4()]
+    reads = []
+
+    def read(*args):
+        """复算发生时更改原签核身份。
+
+        保持观测内容完全一致。
+        """
+        reads.append(True)
+        if len(reads) == 2:
+            signer[0] = None if changed == "revoked" else uuid4()
+        return inputs
+
+    report = diagnosis.Diagnosis(catalog, None, read, lambda *_: signer[0])
+    with pytest.raises(DomainError) as exc:
+        report.confirmed(scope, _score(scope, method, inputs).fingerprint(), uuid4())
+    assert exc.value.code == ErrorCode.APPROVAL_REQUIRED
