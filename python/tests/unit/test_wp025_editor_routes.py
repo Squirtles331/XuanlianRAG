@@ -34,6 +34,11 @@ def test_read_contracts_need_authentication(editor_routes):
     每个路径可在 OpenAPI 查询，拒绝响应不能在浏览器缓存。
     """
     paths = editor_routes.get("/openapi.json").json()["paths"]
+    for action in ("validate", "debug", "compile"):
+        operation = paths[f"/api/v1/workflows/{{workflow_id}}/{action}"]["post"]
+        assert any(
+            p["name"] == "Idempotency-Key" and p["required"] for p in operation["parameters"]
+        )
     for suffix in ("", "/revisions", "/revisions/{revision_id}/compilation"):
         pattern = "/api/v1/workflows/{workflow_id}" + suffix
         assert "get" in paths.get(pattern, {})

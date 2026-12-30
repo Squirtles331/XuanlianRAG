@@ -121,7 +121,10 @@ def test_reopen_and_compile_from_visible_list(fx, editor):
     selected = {"revision_id": latest["revision_id"]}
     exact = url + "/revisions/" + latest["revision_id"]
     assert editor.get(exact).json()["revision"]["layout"] == body["layout"]
-    assert editor.post(url + "/validate", json=selected).json() == {"errors": []}
+    assert editor.post(url + "/validate", json=selected).status_code == 400
+    assert editor.post(
+        url + "/validate", json=selected, headers={"Idempotency-Key": "check"}
+    ).json() == {"errors": []}
     assert editor.get(exact + "/compilation").status_code == 409
     compiled = editor.post(url + "/compile", json=selected, headers={"Idempotency-Key": "compile"})
     assert compiled.status_code == 200, compiled.text
@@ -134,7 +137,11 @@ def test_reopen_and_compile_from_visible_list(fx, editor):
     assert (
         editor.get(url + "/revisions/" + first["revision_id"] + "/compilation").status_code == 409
     )
-    debug = editor.post(url + "/debug", json={**selected, "mode": "validate", "node_id": "done"})
+    debug = editor.post(
+        url + "/debug",
+        json={**selected, "mode": "validate", "node_id": "done"},
+        headers={"Idempotency-Key": "debug"},
+    )
     assert debug.status_code == 200, debug.text
     assert debug.json()["watermark"] == "VALIDATE_ONLY"
     assert debug.json()["ir_digest"] == overview.json()["ir_digest"]
@@ -154,7 +161,14 @@ def test_reopen_and_compile_from_visible_list(fx, editor):
     fx.remove(workflow)
     for path in (url, url + "/revisions", exact, exact + "/compilation"):
         assert editor.get(path).status_code == 403
-    assert editor.post(url + "/debug", json={**selected, "mode": "validate"}).status_code == 403
+    assert (
+        editor.post(
+            url + "/debug",
+            json={**selected, "mode": "validate", "node_id": "done"},
+            headers={"Idempotency-Key": "debug"},
+        ).status_code
+        == 403
+    )
 
 
 def test_reopen_draft_and_repair_without_overwriting_history(fx, editor):
@@ -169,17 +183,24 @@ def test_reopen_draft_and_repair_without_overwriting_history(fx, editor):
     draft["edges"] = []
     old = save(editor, url, 1, draft)
     first = {"revision_id": old["revision_id"]}
-    invalid = editor.post(url + "/validate", json=first)
+    invalid = editor.post(url + "/validate", json=first, headers={"Idempotency-Key": "draft-check"})
     assert invalid.status_code == 200 and invalid.json()["errors"]
     reopened = editor.get(url).json()["latest"]
     fixed = reopened["revision"]
     fixed["edges"] = example()["edges"]
     fixed["semantic_version"] = "1.0.1"
     new = save(editor, url, reopened["row_version"], fixed)
-    assert editor.post(url + "/validate", json={"revision_id": new["revision_id"]}).json() == {
-        "errors": []
-    }
-    assert editor.post(url + "/validate", json=first).json() == invalid.json()
+    assert editor.post(
+        url + "/validate",
+        json={"revision_id": new["revision_id"]},
+        headers={"Idempotency-Key": "repaired-check"},
+    ).json() == {"errors": []}
+    assert (
+        editor.post(
+            url + "/validate", json=first, headers={"Idempotency-Key": "draft-check"}
+        ).json()
+        == invalid.json()
+    )
     stale = editor.post(
         url + "/revisions",
         json={"expected_revision": reopened["row_version"], "revision": fixed},

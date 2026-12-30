@@ -38,11 +38,11 @@ def workflow_releases_router(
 
     @router.post("/validate")
     def validate(
-        request: Request, auth: Credential, workflow_id: UUID, data: Selection
+        request: Request, auth: Credential, workflow_id: UUID, data: Selection, key: IdempotencyKey
     ) -> Validation:
         """编译校验并返回诊断。
 
-        不调用模型或启动任务。
+        统一受保护 POST 要求幂等键。无写入的校验每次重新读取授权，不调用模型。
         """
         return factory(auth.credentials, request.state.http_trace).validate(workflow_id, data)
 
@@ -73,11 +73,15 @@ def workflow_releases_router(
 
     @router.post("/debug")
     def debug(
-        request: Request, auth: Credential, workflow_id: UUID, data: DebugRequest
+        request: Request,
+        auth: Credential,
+        workflow_id: UUID,
+        data: DebugRequest,
+        key: IdempotencyKey,
     ) -> DebugPlan:
         """在隔离环境授权后生成调试计划。
 
-        计划本身不能用于发布验收。
+        统一受保护 POST 要求幂等键。计划每次重新授权，不能用于发布验收。
         """
         return factory(auth.credentials, request.state.http_trace).debug(workflow_id, data)
 
