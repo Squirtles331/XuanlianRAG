@@ -103,6 +103,23 @@ def decide(
         raise DomainError(ErrorCode.VERSION_CONFLICT, "子运行投影不完整")
     if now >= auth.deadline:
         return NodeDecision(action="fail")
+    # 先核验整批投影身份，再决定取消。失败与取消同时到达时，不能因 UUID
+    # 排序不同而进入人工补偿，随后继续消耗已取消的父任务预算。
+    for item_id, assignment in assigned.items():
+        if assignment.item != items[item_id]:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "子运行输入版本错误")
+        result = results[item_id]
+        if isinstance(result, Outcome):
+            if (
+                result.child_run != assignment.child_run
+                or result.item_id != item_id
+                or result.schema_hash != assignment.item.schema_hash
+            ):
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "委派与已提交结果不匹配")
+        elif result not in ("waiting", "failed", "cancelled"):
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "子运行状态未知")
+    if "cancelled" in results.values():
+        return NodeDecision(action="cancel")
     emitted: list[Outcome] = []
     seen: set[UUID] = set()
     for wave in rev.waves:
@@ -114,23 +131,14 @@ def decide(
             if item_id not in assigned:
                 ready.append(item_id)
                 continue
-            a = assigned[item_id]
             result = results[item_id]
-            if a.item != item:
-                raise DomainError(ErrorCode.VERSION_CONFLICT, "子运行输入版本错误")
-            if result == "cancelled":
-                return NodeDecision(action="cancel")
             if result == "failed":
                 return NodeDecision(action="human" if item.critical else "fail")
             if result == "waiting":
                 pending = True
                 continue
-            if (
-                result.child_run != a.child_run
-                or result.item_id != item_id
-                or result.schema_hash != item.schema_hash
-            ):
-                raise DomainError(ErrorCode.VERSION_CONFLICT, "委派与已提交结果不匹配")
+            if not isinstance(result, Outcome):
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "子运行结果不可用")
             emitted.append(result)
         if ready or pending:
             if assigned.keys() - seen:
@@ -179,8 +187,14 @@ class CollaborationNode:
         verify_node(auth, rev, node, inputs, pin)
         assigned = issued(conn, params)
         results = {k: self.observe(conn, auth, pin, a) for k, a in assigned.items()}
+        # 权威投影加载可能等待其他服务，重新解析外层固定绑定后才允许派发或交付。
+        # 同一节点发生号不得跨工作流发布、IR、调试命名空间或生产预算复用。
+        if self.pin(conn, auth, rev) != pin:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "协同节点发布绑定已变化")
         now = conn.execute(text("SELECT clock_timestamp()")).scalar_one()
         decision = decide(auth, rev, now, assigned, results)
         for key in decision.ready:
             self.delegator.assign(conn, auth, rev, key)
+        if decision.ready and self.pin(conn, auth, rev) != pin:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "协同派发期间发布绑定已变化")
         return NodeDecision(action="wait") if decision.ready else decision
