@@ -67,6 +67,12 @@
 - 架构补充覆盖共享资产与独立发布、上下文与记忆边界、事实变更及成果复审。新增 profiles、delivery 两组图。静态校验与本地链接、图源检查通过，未执行产品验收。
 - README 增补工作流编译、多租户授权、记忆、上下文、反馈评测和工业资产六个设计专题及六组 PNG/SVG。核对全部 20 种节点、12 类资产、15 组图和页内链接。复测 .venv\Scripts\python.exe -X utf8 tools/validate_starter.py --self-test，工程进度与 STEP-025 前置条件未变。
 
+## Java 管理台基础功能补齐（2026-12-30）
+
+- `f69d1b3` 延续下文第一批系统管理功能。新增工作台、个人中心、定向和定时公告、消息中心、私有文件及回收站、存储配置、登录安全、在线会话与系统日志。补充用户及部门导入导出、批量角色分配、字典颜色、站点图标和主题。新接口先 `POST /api/v1/system/login`，后续同时携带 Bearer 和 `X-System-Session`。已有管理快照首次成功写入时升级。
+- [复验记录](../evidence/20261230-java-57d172e/report.md)含 345 项 Maven 测试、双用户浏览器 54 次请求、重启 21 次请求和原知识库接口 20 次联调。`57d172e` 复用本机登记检查进程，保留逐请求身份与文件权限复核。首次构建及退出 503 记录在 DEF-JAVA-008。仓库内其他工作包及 Python 台账独立维护。
+- 从 `java/` 运行 `mvn -B -ntp clean verify`，使用 `pwsh -NoProfile -File ./scripts/Start-KbSystem.ps1` 试用。修改管理接口、权限、持久化或页面后按[操作说明](../java/kb-system/README.md)在独立实例执行两轮浏览器检查，再单独运行 `pwsh -NoProfile -File ./scripts/Test-KbLocal.ps1`。下一项可独立验证 Windows 持续负载下的并发容量。企业身份、外发和生产存储仍待独立授权与验证。
+
 ## Java 操作日志、分页与系统管理（2026-12-30）
 
 - 本机 Java 分支独立于 Python 工作包。分页 `2a561a6`、离线看板 `d4e384d`、Windows 日志编码 `bde7f02` 及双用户脚本 `813aa43` 的[复验记录](../evidence/20261230-java-bde7f02/report.md)包含 251 项串行测试与 20 次本机业务请求。
