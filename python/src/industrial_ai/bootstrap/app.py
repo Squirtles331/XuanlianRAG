@@ -7,7 +7,8 @@
   依赖不可用返回 503 与稳定错误码，绝不返回假就绪。
 """
 
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI, Response
@@ -59,8 +60,23 @@ def create_app(
         FastAPI: 已注册探针、受保护智能体、任务与资料目录路由的应用。
     """
     settings = settings or load_settings()
-    app = FastAPI(title="industrial-ai", version="0.1.0", docs_url=None, redoc_url=None)
     engine = create_engine_from_settings(settings)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        """在应用停止接收请求后回收本实例创建的数据库连接池。
+
+        路由闭包仍可能持有引擎，不能依靠垃圾回收释放空闲会话。
+        """
+        try:
+            yield
+        finally:
+            # 只释放本实例持有的池，不干预其他应用或工作进程的连接。
+            engine.dispose()
+
+    app = FastAPI(
+        title="industrial-ai", version="0.1.0", docs_url=None, redoc_url=None, lifespan=lifespan
+    )
 
     @app.get("/healthz")
     def healthz() -> dict[str, str]:
