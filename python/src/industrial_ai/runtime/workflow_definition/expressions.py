@@ -34,12 +34,9 @@ def value_type(value: Any) -> str:
     }.get(type(value))
     if (
         not kind
-        or type(value) is int
-        and value.bit_length() > 256
-        or type(value) is float
-        and not math.isfinite(value)
-        or type(value) is str
-        and len(value) > 4096
+        or (type(value) is int and value.bit_length() > 256)
+        or (type(value) is float and not math.isfinite(value))
+        or (type(value) is str and len(value) > 4096)
     ):
         raise DomainError(ErrorCode.FLOW_INVALID, "表达式常量超限")
     return kind
@@ -50,7 +47,7 @@ def compatible(expected: str, actual: str) -> bool:
 
     不把字符串、空值或布尔量隐式转换为数字。
     """
-    return expected == actual or expected == "number" and actual == "integer"
+    return expected == actual or (expected == "number" and actual == "integer")
 
 
 def path(ref: str) -> tuple[str, ...]:
@@ -119,9 +116,8 @@ def expression(
         if item.keys() == {"const"}:
             value = item["const"]
             kind = value_type(value)
-            if (
-                kind == "object"
-                or kind == "array"
+            if kind == "object" or (
+                kind == "array"
                 and (
                     not 1 <= len(value) <= 64
                     or len({value_type(x) for x in value}) != 1

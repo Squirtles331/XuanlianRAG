@@ -4,7 +4,6 @@
 """
 
 import pytest
-
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.runtime.workflow_definition.catalog import NodeCatalog
 from industrial_ai.runtime.workflow_definition.contracts import (
@@ -13,7 +12,9 @@ from industrial_ai.runtime.workflow_definition.contracts import (
     WorkflowRevision,
 )
 from industrial_ai.runtime.workflow_definition.service import WorkflowRegistry
-from tests.integration.test_wp019_registry import _RegistryFixture, fx as fx
+
+from tests.integration.test_wp019_registry import _RegistryFixture
+from tests.integration.test_wp019_registry import fx as fx
 from tests.unit.test_wp025_workflows import example
 
 pytestmark = pytest.mark.integration
