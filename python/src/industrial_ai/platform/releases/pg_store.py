@@ -211,15 +211,18 @@ def _load_state(conn: Connection, svc: ReleaseService, tenant_id: UUID | None) -
     for row in conn.execute(stmt, {"t": tenant_id}).mappings():
         schema = ConfigSchema.model_validate(_jvalue(row["definition"], {}))
         svc._schemas[(tenant_id, schema.schema_id, schema.version)] = schema
-    stmt = sa.text("SELECT * FROM release_manifest WHERE tenant_id = :t FOR UPDATE")
+    # M09 在取得任务幂等锁之前已校验发布，同一事务也可能重复装载。
+    # 并发事务可能使用不同扫描路径，必须先按不可变主键排序再由数据库逐行锁定。
+    # 保持所有调用的表顺序一致，不能等取锁之后才在 Python 中排序。
+    stmt = sa.text("SELECT * FROM release_manifest WHERE tenant_id = :t ORDER BY id FOR UPDATE")
     for row in conn.execute(stmt, {"t": tenant_id}).mappings():
         manifest = _manifest_from_row(row)
         svc._manifests[manifest.manifest_id] = manifest
-    stmt = sa.text("SELECT * FROM config_revision WHERE tenant_id = :t FOR UPDATE")
+    stmt = sa.text("SELECT * FROM config_revision WHERE tenant_id = :t ORDER BY id FOR UPDATE")
     for row in conn.execute(stmt, {"t": tenant_id}).mappings():
         revision = _config_revision_from_row(row)
         svc._config_revisions[revision.revision_id] = revision
-    stmt = sa.text("SELECT * FROM config_binding WHERE tenant_id = :t FOR UPDATE")
+    stmt = sa.text("SELECT * FROM config_binding WHERE tenant_id = :t ORDER BY id FOR UPDATE")
     for row in conn.execute(stmt, {"t": tenant_id}).mappings():
         config_binding = ConfigBinding(
             tenant_id=row["tenant_id"],
@@ -229,7 +232,7 @@ def _load_state(conn: Connection, svc: ReleaseService, tenant_id: UUID | None) -
             row_version=row["row_version"],
         )
         svc._config_bindings[(config_binding.tenant_id, config_binding.config_key)] = config_binding
-    stmt = sa.text("SELECT * FROM active_binding WHERE tenant_id = :t FOR UPDATE")
+    stmt = sa.text("SELECT * FROM active_binding WHERE tenant_id = :t ORDER BY id FOR UPDATE")
     for row in conn.execute(stmt, {"t": tenant_id}).mappings():
         active_binding = ActiveBinding(
             tenant_id=row["tenant_id"],
@@ -246,7 +249,7 @@ def _load_state(conn: Connection, svc: ReleaseService, tenant_id: UUID | None) -
                 active_binding.resource_key,
             )
         ] = active_binding
-    stmt = sa.text("SELECT * FROM agent_binding WHERE tenant_id = :t FOR UPDATE")
+    stmt = sa.text("SELECT * FROM agent_binding WHERE tenant_id = :t ORDER BY id FOR UPDATE")
     for row in conn.execute(stmt, {"t": tenant_id}).mappings():
         agent_binding = AgentBinding(
             tenant_id=row["tenant_id"],
@@ -264,7 +267,7 @@ def _load_state(conn: Connection, svc: ReleaseService, tenant_id: UUID | None) -
             agent_binding.resource_key,
         )
         svc._agent_bindings[agent_key] = agent_binding
-    stmt = sa.text("SELECT * FROM release_rollout WHERE tenant_id = :t FOR UPDATE")
+    stmt = sa.text("SELECT * FROM release_rollout WHERE tenant_id = :t ORDER BY id FOR UPDATE")
     for row in conn.execute(stmt, {"t": tenant_id}).mappings():
         rollout = ReleaseRollout(
             rollout_id=row["id"],
@@ -286,7 +289,7 @@ def _load_state(conn: Connection, svc: ReleaseService, tenant_id: UUID | None) -
             rollback_blocked_reason=row["rollback_blocked_reason"],
         )
         svc._rollouts[rollout.rollout_id] = rollout
-    stmt = sa.text("SELECT * FROM run_release_pin WHERE tenant_id = :t FOR UPDATE")
+    stmt = sa.text("SELECT * FROM run_release_pin WHERE tenant_id = :t ORDER BY id FOR UPDATE")
     for row in conn.execute(stmt, {"t": tenant_id}).mappings():
         pin = RunReleasePin(
             tenant_id=row["tenant_id"],
