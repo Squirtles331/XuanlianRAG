@@ -56,19 +56,21 @@ watch([current, allowed], () => {
   document.title = pageName(current.value) + ' · ' + title.value
   void nextTick(() => document.querySelector('.tabs .active')?.scrollIntoView({block:'nearest',inline:'nearest'}))
 }, { immediate: true })
-watch([dark, () => admin.view.branding], () => {
+watch([dark, () => admin.view.branding, () => admin.view.images?.favicon], () => {
   document.body.setAttribute('arco-theme', dark.value ? 'dark' : 'light')
   document.body.dataset.palette = admin.view.branding.theme
   void nextTick(() => {
     const svg = document.querySelector('.brand-mark')
-    if (!svg) return
+    if (!svg || !admin.loggedIn) return
     const link = document.querySelector<HTMLLinkElement>('#site-icon') || document.createElement('link')
     link.id = 'site-icon'
     link.rel = 'icon'
     const copy = svg.cloneNode(true) as SVGElement
+    copy.removeAttribute('style')
     copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
     copy.setAttribute('color', getComputedStyle(svg).color)
-    link.href = 'data:image/svg+xml,' + encodeURIComponent(copy.outerHTML)
+    const custom = admin.view?.images?.favicon
+    link.href = custom ? 'data:image/png;base64,' + custom : 'data:image/svg+xml,' + encodeURIComponent(copy.outerHTML)
     document.head.append(link)
   })
 }, {immediate: true})
@@ -83,7 +85,7 @@ async function fullscreen() {
   <div class="shell" :class="{mini:collapsed && !compact}">
     <div v-if="compact && drawer" class="mask" @click="drawer=false" />
     <aside v-show="!compact || drawer" :class="{mobile:compact}" @keydown.esc="drawer=false">
-      <div class="brand"><BrandIcon class="brand-mark" :logo="admin.view.branding.logo"/><b :title="title">{{ title }}</b></div>
+      <div class="brand"><img v-if="admin.view.images?.logo" class="custom-mark" :src="'data:image/png;base64,' + admin.view.images.logo" alt="站点标志" /><BrandIcon v-show="!admin.view.images?.logo" class="brand-mark" :logo="admin.view.branding.logo"/><b :title="title">{{ title }}</b></div>
       <nav aria-label="页面导航">
         <template v-for="group in compact ? sections : [section]" :key="group.label">
           <div class="group-title">{{ group.label }}</div>
@@ -105,13 +107,16 @@ async function fullscreen() {
           </button>
         </div>
         <div class="spacer"/>
+        <a class="api-docs" href="/swagger-ui/index.html" target="_blank" rel="noopener noreferrer" title="接口文档" aria-label="接口文档（新窗口）">
+          <icon-book />
+        </a>
         <button title="刷新" aria-label="刷新当前页面" :disabled="admin.busy" @click="admin.refresh"><icon-refresh :spin="admin.busy"/></button>
         <button v-if="!compact" title="全屏" aria-label="切换全屏" @click="fullscreen"><icon-fullscreen/></button>
         <button title="主题切换" aria-label="切换主题" @click="dark=!dark"><icon-sun v-if="dark"/><icon-moon v-else/></button>
         <button v-if="admin.view.notices" title="消息中心" aria-label="消息中心" @click="go('inbox')"><a-badge :count="admin.view.notices.unread" dot><icon-notification /></a-badge></button>
         <a-dropdown trigger="click" position="br">
           <button class="account" aria-label="账号菜单">
-            <a-avatar :size="30" :class="'avatar-'+admin.view.profile.avatar">{{ Array.from(display)[0] }}</a-avatar>
+            <a-avatar :size="30" :class="'avatar-'+admin.view.profile.avatar"><img v-if="admin.view.images?.avatar" :src="'data:image/png;base64,' + admin.view.images.avatar" alt="我的头像" /><template v-else>{{ Array.from(display)[0] }}</template></a-avatar>
             <span v-if="!compact" class="username">{{ display }}</span><icon-down v-if="!compact" />
           </button>
           <template #content>
@@ -143,6 +148,8 @@ async function fullscreen() {
 </template>
 
 <style scoped>
+.api-docs{display:inline-flex;flex:none;align-items:center;justify-content:center;height:34px;width:34px;border-radius:5px;color:var(--color-text-2)}
+.api-docs:hover,.api-docs:focus-visible{background:var(--color-fill-2);color:var(--primary)}
 .shell{height:100dvh;display:flex;--rail:216px;--primary:rgb(var(--primary-6))}
 button{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 9px;border:0;background:transparent;color:var(--color-text-2);font:inherit;cursor:pointer;border-radius:5px;white-space:nowrap}
 button:hover{color:var(--primary);background:var(--color-fill-2)}
@@ -150,6 +157,7 @@ button:disabled{cursor:wait}
 aside{display:flex;flex-direction:column;width:var(--rail);flex:none;background:var(--color-bg-1);border-right:1px solid var(--color-border-2)}
 aside.mobile{position:fixed;inset:0 auto 0 0;z-index:21}
 .mask{position:fixed;inset:0;z-index:20;background:#09193366}
+.custom-mark{height:30px;width:30px;flex:none}
 .brand,.role{display:flex;align-items:center;gap:10px;padding:0 19px;height:56px;flex:none}
 .brand b,.username,.mobile-title,nav span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .brand b{font-size:19px;color:var(--color-text-1)}
@@ -182,6 +190,6 @@ main{flex:1;overflow:auto;padding:14px}
 .conflict{margin-bottom:14px}
 footer{font-size:12px;color:var(--color-text-3);margin-top:22px;text-align:center}
 .announcement{white-space:pre-wrap;overflow-wrap:anywhere}
-@media(max-width:1250px){.categories button{padding:0 9px}.categories .arco-icon,.username{display:none}header{padding:0 9px;gap:0}}
+@media(max-width:1390px){.categories button{padding:0 9px}.categories .arco-icon,.username{display:none}header{padding:0 9px;gap:0}}
 @media(max-width:700px){main{padding:10px}header button{padding:0 7px}.mobile-title{margin-left:6px}}
 </style>

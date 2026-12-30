@@ -255,22 +255,27 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "22.23.4"
+          package-manager-cache: false
       - name: Warm up the Windows helper with a synthetic invalid path
         env:
           KB_PRIVATE_DIRECTORY: ${{ runner.temp }}\probe
           KB_PRIVATE_REGISTRY: ${{ runner.temp }}\outside
         run: |
-          # 首次系统模块加载较慢。只接受跨目录拒绝码，测试仍然执行原有的 2 秒时限。
+          # 首次系统模块加载较慢。只接受跨目录拒绝码，日常登记校验仍受两秒时限约束。
           $source = Get-Content -Raw kb-server/src/main/resources/private-registry.ps1
           $command = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($source))
           $process = Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList "-NoLogo -NoProfile -NonInteractive -EncodedCommand $command" -WindowStyle Hidden -Wait -PassThru
           if ($process.ExitCode -ne 64) { throw "Unexpected probe result: $($process.ExitCode)" }
       - name: Verify including tests
         env:
+          KB_REQUIRE_ADMIN_UI: "true"
           # 在 JVM 启动前提供完整路径，避免 Windows 8.3 短路径与真实文件句柄不符。
           TMP: ${{ runner.temp }}
           TEMP: ${{ runner.temp }}
           JAVA_TOOL_OPTIONS: -Djava.io.tmpdir=${{ runner.temp }}
         run: |
           ../.github/ci/windows-owner.ps1
-          mvn -B verify
+          ./scripts/Build-KbSystem.ps1

@@ -10,13 +10,25 @@ const licenses = ['ContiNew-Admin-UI', 'vue-draggable-plus', 'Sortable'].map(nam
 
 export default defineConfig({
   base: '/admin/',
-  plugins: [vue()],
+  plugins: [vue(), {
+    name: 'admin-asset-paths',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      for (const path of Object.keys(bundle)) {
+        if (path !== 'index.html' && !/^assets\/[a-zA-Z0-9_-]+\.(js|css)$/.test(path)) {
+          this.error('Java 管理端无法提供此静态资源 ' + path)
+        }
+      }
+    },
+  }],
   esbuild: { legalComments: 'eof' },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   build: {
     sourcemap: false,
     rollupOptions: {
       output: {
+        // Vue 共享脚本可能含 .vue 等中间扩展名，统一匹配 Java 同源资源路径。
+        chunkFileNames: chunk => 'assets/' + chunk.name.replace(/[^a-zA-Z0-9_-]/g, '-') + '-[hash].js',
         banner: chunk => chunk.isEntry ? `/*!\n${licenses}\n*/` : '',
         manualChunks(id) {
           if (id.includes('node_modules/@vue/') || id.includes('/vue-router/')) return 'vue'

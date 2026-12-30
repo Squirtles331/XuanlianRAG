@@ -9,10 +9,10 @@ vi.mock('@arco-design/web-vue', () => ({Message:{error:vi.fn(),success:vi.fn()}}
 const server=vi.fn()
 function response(data:unknown,status=200,session=true) {
   return new Response(JSON.stringify({data,code:status===200?'OK':'FAILED', message:'合成测试'}), {
-    status,headers:session?{'X-System-Session':'fixture-session'}:{},
+    status,headers:session?{'X-System-Session':'fixture-session','X-System-Refresh':'fixture-rotation'}:{},
   })
 }
-const base={admin:true,revision:1,settings:{pageSize:10},writable:['settings'],menus:[]}
+const base={admin:true,monitor:{logs:[],sessions:[]},revision:1,settings:{pageSize:10},writable:['settings'],menus:[]}
 async function connected() {
   const admin=useAdmin()
   server.mockResolvedValueOnce(response(base))
@@ -27,8 +27,8 @@ beforeEach(()=>{
 afterEach(()=>{vi.unstubAllGlobals()})
 
 describe('同源管理台',()=>{
-  it('19 个页面均有独立名称，成员只见公共页和生效的授权菜单',()=>{
-    expect(new Set(pages.map(p=>p[0])).size).toBe(19)
+  it('27 个页面均有独立名称，成员只见公共页和生效的授权菜单',()=>{
+    expect(new Set(pages.map(p=>p[0])).size).toBe(27)
     const view={...base,admin:false,notices:{},files:{},menus:[
       {id:'a',parentId:'',target:'',enabled:false},
       {id:'b',parentId:'a',target:'users',enabled:true},
@@ -38,11 +38,58 @@ describe('同源管理台',()=>{
     ]} as unknown as Snapshot
     expect(visiblePages(view).map(p=>p[0])).toEqual(['home','inbox','files','profile','dictionaries'])
   })
+  it('快照未授予监控数据时不开放分析页',()=>{
+    const view={...base,monitor:null} as unknown as Snapshot
+    expect(visiblePages(view).map(p=>p[0])).not.toContain('analytics')
+  })
   it('关闭的租户模块不给管理员提供菜单或对应路由',()=>{
     const view={...base,tenant:{name:'合成空间'},writable:['dictionaries'],files:null,notices:null} as unknown as Snapshot
-    expect(visiblePages(view).map(p=>p[0])).toEqual(['home','profile','dictionaries','online','logs','security'])
+    expect(visiblePages(view).map(p=>p[0])).toEqual(['home','analytics','profile','dictionaries','online','logs','security'])
     expect(visiblePages({...view,tasks:{jobs:[],logs:[]}}).map(p=>p[0])).toEqual(
-      ['home','profile','dictionaries','online','logs','security','tasks','taskLogs'])
+      ['home','analytics','profile','dictionaries','online','logs','security','tasks','taskLogs'])
+  })
+  it('菜单按空间、权限和快照实际开放模块交叉过滤',()=>{
+    const view={...base,account:{policy:{}},tenancy:{},channels:{sms:{}},smsLogs:{},clients:[]} as unknown as Snapshot
+    const ids=visiblePages(view).map(p=>p[0])
+    expect(ids).toEqual(expect.arrayContaining(['tenants','plans','analytics','sms','smsLogs','clients','accountPolicy']))
+    expect(ids).not.toContain('mail')
+    expect(visiblePages({...view,tenant:{} as NonNullable<Snapshot['tenant']>}).map(p=>p[0])).not.toContain('plans')
+    expect(visiblePages({...view,admin:false}).map(p=>p[0])).toEqual(['home','profile'])
+  })
+  it('轮换只使用刷新令牌，轮换失败销毁本机会话',async()=>{
+    const admin=await connected()
+    const before = admin.generation
+    server.mockResolvedValueOnce(response({...base,revision:2}))
+    expect(await admin.rotateSession()).toBe(true)
+    expect(admin.generation).toBe(before+1)
+    const request=server.mock.calls[1][1]
+    expect(request.headers['X-System-Refresh']).toBe('fixture-rotation')
+    expect(request.headers['X-System-Session']).toBeUndefined()
+    expect(request.headers['If-Match']).toBeUndefined()
+    expect(JSON.stringify(admin.$state)).not.toContain('fixture')
+    server.mockResolvedValueOnce(response(base,200,false))
+    expect(await admin.rotateSession()).toBe(false)
+    expect(admin.loggedIn).toBe(false)
+  })
+  it('图形校验不携带身份或会话，临时密码触发登录续期',async()=>{
+    server.mockResolvedValueOnce(response({enabled:false}))
+    await systemRequest('/captcha','GET',undefined,{token:'fixture',session:'fixture'},new AbortController().signal)
+    expect(server.mock.calls[0][1].headers).toEqual({})
+    const admin=useAdmin()
+    server.mockResolvedValueOnce(new Response(JSON.stringify({code:'PASSWORD_EXPIRED',message:'请更新密码'}),{status:422}))
+    expect(await admin.login({token:'sample',password:'fixture'})).toBe(false)
+    expect(admin.passwordExpired).toBe(true)
+    expect(JSON.stringify(admin.$state)).not.toContain('fixture')
+  })
+  it('个人中心输错原密码后可以重新输入，真正失效的会话仍退出',async()=>{
+    const admin=await connected()
+    server.mockResolvedValueOnce(new Response(JSON.stringify({code:'PASSWORD_INVALID',message:'请核对本机管理密码'}),{status:401}))
+    expect(await admin.write('/password','PUT',{})).toBe(false)
+    expect(admin.loggedIn).toBe(true)
+    expect(admin.stale).toBe(false)
+    server.mockResolvedValueOnce(response({},401))
+    expect(await admin.write('/password','PUT',{})).toBe(false)
+    expect(admin.loggedIn).toBe(false)
   })
   it('未带服务端会话的响应不能作为登录成功',async()=>{
     server.mockResolvedValueOnce(response(base,200,false))

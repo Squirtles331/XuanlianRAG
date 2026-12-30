@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -98,23 +99,60 @@ class SystemHttpTest {
     }
 
     @Test
-    void onlyTheVueAdminIsServedAndLegacyAssetsAreRemoved() throws Exception {
-        for (String path : List.of("/system/", "/system/console.css", "/system/console.js", "/system/access.js",
-                "/system/pdf.mjs", "/system/pdf.worker.mjs")) {
+    void servesLoginAndItsLocalResourcesWithoutCredentials() throws Exception {
+        // 单独运行 Maven 时允许省略前端构建。完整验收必须包含已打包的真实 Vue 入口和依赖。
+        if (!Boolean.parseBoolean(System.getenv("KB_REQUIRE_ADMIN_UI"))
+                && getClass().getResource("/admin-ui/index.html") == null) {
+            send(request("/admin/"), 404);
+            return;
+        }
+        var login = send(request("/admin/"), 200);
+        assertThat(login.headers().firstValue("Content-Type").orElseThrow()).startsWith("text/html");
+        assertThat(login.headers().firstValue("Content-Security-Policy").orElseThrow())
+                .contains("default-src 'none'", "script-src 'self'", "worker-src 'self'", "style-src 'self'",
+                        "connect-src 'self'", "media-src blob:", "frame-ancestors 'none'", "base-uri 'none'")
+                .doesNotContain("unsafe-eval", "unsafe-inline");
+        assertThat(login.headers().firstValue("Cache-Control")).contains("no-store");
+        assertThat(login.headers().firstValue("X-Content-Type-Options")).contains("nosniff");
+        assertThat(login.headers().firstValue("Referrer-Policy")).contains("no-referrer");
+        assertThat(login.body()).contains("id=\"admin\"", "type=\"module\"", "rel=\"stylesheet\"")
+                .doesNotContain("/system/", "/src/main.ts");
+        var links = Pattern.compile("(?:src|href)=\"([^\"]+)\"").matcher(login.body());
+        boolean hasStyles = false;
+        boolean hasLogin = false;
+        while (links.find()) {
+            String path = links.group(1);
+            assertThat(path).matches("/admin/assets/[A-Za-z0-9_-]+\\.(js|css)");
+            var asset = send(request(path), 200);
+            boolean style = path.endsWith(".css");
+            hasStyles |= style;
+            assertThat(asset.headers().firstValue("Content-Type").orElseThrow())
+                    .startsWith(style ? "text/css" : "text/javascript");
+            assertThat(asset.body()).isNotBlank();
+            if (path.endsWith(".js") && path.startsWith("/admin/assets/index-")) {
+                assertThat(asset.body()).contains(API);
+                var chunk = Pattern.compile("Login-[A-Za-z0-9_-]+\\.js").matcher(asset.body());
+                assertThat(chunk.find()).isTrue();
+                var form = send(request("/admin/assets/" + chunk.group()), 200);
+                assertThat(form.body()).contains("tenant-id", "username", "password", "captcha", "/swagger-ui/index.html");
+                hasLogin = true;
+            }
+        }
+        assertThat(hasStyles).isTrue();
+        assertThat(hasLogin).isTrue();
+    }
+
+    @Test
+    void oldConsoleAndItsResourcesAreNotServed() throws Exception {
+        for (String path : List.of("/system", "/system/", "/system/console.html", "/system/pdf.mjs",
+                "/system/pdf.worker.mjs", "/system/pdf.sandbox.mjs")) {
             send(request(path), 404);
         }
-        var entry = new org.springframework.core.io.ClassPathResource("admin-ui/index.html");
-        var index = send(request("/admin/"), entry.exists() ? 200 : 404);
-        if (entry.exists()) {
-            assertThat(index.headers().firstValue("Content-Type").orElseThrow()).contains("text/html");
-            assertThat(index.body()).contains("/admin/assets/").doesNotContain("/system/console");
-            var assets = java.util.regex.Pattern.compile("/admin/assets/[a-zA-Z0-9_-]+[.](js|css)").matcher(index.body());
-            int count = 0;
-            while (assets.find()) {
-                assertThat(send(request(assets.group()), 200).body()).isNotBlank();
-                count++;
+        for (String module : List.of("console", "notices", "files", "monitor", "workbench", "applications",
+                "tasks", "generator", "channels", "tenancy", "analytics", "clients", "access", "sms-logs", "object-store")) {
+            for (String suffix : List.of(".js", ".css")) {
+                send(request("/system/" + module + suffix), 404);
             }
-            assertThat(count).isGreaterThanOrEqualTo(2);
         }
     }
 
@@ -123,12 +161,18 @@ class SystemHttpTest {
         for (String path : List.of("/admin/pdf.mjs", "/admin/pdf.worker.mjs")) {
             var src = send(request(path), 200);
             assertThat(src.headers().firstValue("Content-Type").orElseThrow()).contains("javascript");
-            assertThat(src.headers().firstValue("Content-Security-Policy").orElseThrow()).contains("connect-src 'none'");
+            assertThat(src.headers().firstValue("Content-Security-Policy").orElseThrow())
+                    .contains("default-src 'none'", "connect-src 'none'", "frame-ancestors 'none'");
+            assertThat(src.headers().firstValue("Cache-Control")).contains("no-store");
+            assertThat(src.headers().firstValue("X-Content-Type-Options")).contains("nosniff");
             assertThat(src.body()).contains("6.5.438");
             send(request(path + "?version=0"), 403);
+            send(request(path).header("Origin", "http://example.invalid"), 403);
+            send(request(path).header("Sec-Fetch-Site", "cross-site"), 403);
         }
         send(request("/admin/pdf.sandbox.mjs"), 404);
         send(request("/webjars/pdfjs-dist/6.5.438/build/pdf.min.mjs"), 404);
+        send(request("/webjars/pdfjs-dist/6.5.438/build/pdf.worker.min.mjs"), 404);
     }
 
     @Test

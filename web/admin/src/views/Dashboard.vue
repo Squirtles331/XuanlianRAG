@@ -25,7 +25,7 @@ const metrics = computed(() => {
   return items
 })
 const quick = computed(() => {
-  const preferred = ['users','roles','notices','settings','tasks','generator']
+  const preferred = ['users','tenants','notices','settings','tasks','generator']
   const options = available.value.filter(([key]) => key !== 'home')
   if (!view.value.admin) return options.slice(0, 6)
   return [...options.filter(([key]) => preferred.includes(key)),
@@ -58,7 +58,7 @@ const today = new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long'
     <div class="columns" :class="{ single: !view.admin && !view.notices }">
       <div v-if="view.admin || view.notices" class="stack">
         <section v-if="view.admin" class="panel activity">
-          <div class="toolbar"><h2 class="panel-title">管理请求分布</h2><div class="spacer"/><a-link @click="$router.push('/logs')">查看日志 <icon-right/></a-link></div>
+          <div class="toolbar"><h2 class="panel-title">管理请求分布</h2><div class="spacer"/><a-link @click="$router.push('/analytics')">数据分析</a-link><a-link @click="$router.push('/logs')">查看日志 <icon-right/></a-link></div>
           <p class="muted">本次运行 · 最近 {{ view.monitor.logs.length }} 条请求</p>
           <div v-for="(row,i) in summary" :key="row.label" class="bar">
             <span>{{ row.label }}</span><a-progress :percent="row.ratio" :show-text="false" :stroke-width="10" :color="['#246aff','#18b68c','#805be3','#ff9944'][i]" />

@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
+import { draftAccess, editableActions, hiddenActions, roleAccess, scopes } from '../access/model'
 import { useAdmin } from '@/stores/admin'
+import OptionFields from './OptionFields.vue'
 import {
-  assignable, checkIdentity, checkSort, draft, flatten, keyHint, labels, payload, targets, tree, userHint,
+  assignable, checkIdentity, checkInitialOptions, checkSort, draft, flatten, keyHint, labels, maxOptions, newOption,
+  payload, targets, tree, userHint,
   type Directory, type Entry, type Section,
 } from './model'
 
@@ -17,6 +20,13 @@ if (!props.record && props.parent) {
   if (props.section === 'users') entry.departmentId = props.parent
   else entry.parentId = props.parent
 }
+const originalRole = props.section === 'roles' && props.record
+  ? source.value.roles.find(role => role.id === props.record?.id) : undefined
+const previousRule = originalRole ? admin.view.roleAccess?.[originalRole.id] : undefined
+const retained = originalRole && admin.view.tenant
+  ? hiddenActions(originalRole.writeMenuIds, source.value.menus, admin.view.tenant.features, previousRule) : []
+const rule = reactive(draftAccess(previousRule))
+const actionSections = computed(() => editableActions(admin.view.menus, entry))
 const title = labels[props.section]
 const isMenu = props.section === 'menus'
 const error = ref('')
@@ -51,9 +61,13 @@ async function save() {
     error.value = title + '标识已存在，请更换。'
   }
   if ((isMenu || props.section === 'departments') && !checkSort(entry.sort)) error.value = '排序须为 0 到 9999 的整数。'
+  if (props.section === 'roles' && rule.scope === 'CUSTOM' && !rule.departments.length) error.value = '自定义范围须至少选择一个部门'
+  if (!error.value && props.section === 'dictionaries' && !props.record) error.value = checkInitialOptions(entry.items)
   if (error.value) return
   const path = '/' + props.section + (props.record ? '/' + encodeURIComponent(entry.id) : '')
-  const ok = await admin.write(path, props.record ? 'PUT' : 'POST', payload(props.section, entry, source.value.menus), title + '已保存')
+  const body = payload(props.section, entry, source.value.menus, originalRole)
+  const ok = await admin.write(path, props.record ? 'PUT' : 'POST',
+    props.section === 'roles' ? { ...body, access: roleAccess(rule, actionSections.value, retained) } : body, title + '已保存')
   if (ok) emit('saved', entry.id)
 }
 </script>
@@ -69,6 +83,9 @@ async function save() {
         <a-input v-model="entry.name" :max-length="48" show-word-limit placeholder="请输入名称" />
       </a-form-item>
       <template v-if="section === 'users'">
+        <a-form-item v-if="record && admin.view.admin" label="登录账号" extra="保存用户后，在用户列表点击「重置密码」可设置账号及临时密码。">
+          {{ admin.view.usernames[record.id] || '尚未设置' }}
+        </a-form-item>
         <a-form-item label="所属部门">
           <a-select v-model="entry.departmentId" allow-search>
             <a-option value="">未分配</a-option>
@@ -104,8 +121,26 @@ async function save() {
           <a-radio :value="false">停用</a-radio>
         </a-radio-group>
       </a-form-item>
+      <template v-if="section === 'dictionaries' && !record">
+        <a-divider orientation="left">初始字典项（可选）</a-divider>
+        <p class="muted">字典和选项一起保存，最多 {{ maxOptions }} 项。保存后需要编辑字典权限才能调整选项。</p>
+        <article v-for="(_, index) in entry.items" :key="index" class="initial-item">
+          <div class="toolbar">
+            <strong>第 {{ index + 1 }} 项</strong><span class="spacer" />
+            <a-link status="danger" :disabled="readonly || stale || admin.busy" @click="entry.items.splice(index, 1)">移除选项</a-link>
+          </div>
+          <OptionFields v-model="entry.items[index]" />
+        </article>
+        <a-button :disabled="readonly || stale || admin.busy || entry.items.length >= maxOptions"
+          @click="entry.items.push(newOption(entry.items.length))">
+          <template #icon><icon-plus /></template>添加选项
+        </a-button>
+      </template>
       <template v-if="section === 'roles'">
         <a-divider orientation="left">菜单权限</a-divider>
+        <a-alert v-if="originalRole?.menuIds.some(id => !source.menus.some(menu => menu.id === id))">
+          当前套餐隐藏了部分菜单，保存时会保留这些菜单的原有权限。
+        </a-alert>
         <div v-if="source.menus.some(menu => menu.target)" class="permissions">
           <div v-for="menu in nodes" :key="menu.id" class="permission" :style="{ paddingLeft: (10 + menu.depth * 12) + 'px' }">
             <button v-if="!menu.target" type="button" :disabled="!menu.children.length"
@@ -124,6 +159,23 @@ async function save() {
         </div>
         <a-empty v-else description="请先在菜单管理中添加页面" />
         <p class="muted">勾选页面授予查看权限。字典和系统配置可单独授权编辑。</p>
+        <template v-if="admin.view.admin">
+          <a-form-item v-for="group in actionSections" :key="group.target" :label="group.label">
+            <a-checkbox-group v-model="rule.actions">
+              <a-checkbox v-for="[key, label] in group.choices" :key="key" :value="key">{{ label }}</a-checkbox>
+            </a-checkbox-group>
+          </a-form-item>
+          <a-form-item label="数据范围" extra="限制该角色能查看的用户和部门。自定义部门不含下级。">
+            <a-select v-model="rule.scope" aria-label="数据范围">
+              <a-option v-for="(label, key) in scopes" :key="key" :value="key">{{ label }}</a-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item v-if="rule.scope === 'CUSTOM'" label="自定义部门" required>
+            <a-select v-model="rule.departments" multiple allow-search placeholder="请选择部门">
+              <a-option v-for="dept in source.departments" :key="dept.id" :value="dept.id">{{ dept.name }} · {{ dept.id }}</a-option>
+            </a-select>
+          </a-form-item>
+        </template>
         <template v-if="record && admin.view.admin">
           <a-divider orientation="left">角色成员（{{ members.length }}）</a-divider>
           <a-space wrap>
@@ -144,6 +196,8 @@ async function save() {
 </template>
 
 <style scoped>
+.initial-item { margin-bottom: 14px; padding: 12px 12px 0; border: 1px solid var(--color-border-2); border-radius: 5px; }
+.initial-item .toolbar { margin-bottom: 12px; }
 .permissions { border: 1px solid var(--color-border-2); border-radius: 4px; }
 .permission { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px; overflow-wrap: anywhere; }
 .permission + .permission { border-top: 1px solid var(--color-border-1); }

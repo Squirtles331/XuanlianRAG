@@ -4,6 +4,7 @@ import type { Component } from 'vue'
 
 type ColumnControl =
   | { type: 'input'; props?: Partial<A.InputInstance['$props']> }
+  | { type: 'input-number'; props?: Partial<A.InputNumberInstance['$props']> }
   | { type: 'input-search'; props?: Partial<A.InputSearchInstance['$props'] & A.InputInstance['$props']> }
   | { type: 'select'; props?: Partial<A.SelectInstance['$props']> }
   | { type: 'range-picker'; props?: Partial<A.RangePickerInstance['$props']> }
