@@ -70,6 +70,8 @@ class Fact(Value):
         """
         if self.value is not None and (not self.evidence or not check_text(self.value).strip()):
             raise ValueError("事实缺少证据或有效内容")
+        if len({source.ref for source in self.evidence}) != len(self.evidence):
+            raise ValueError("同一事实不能重复登记证据")
         return self
 
 
@@ -178,6 +180,13 @@ class MaterialIR(Value):
         数值校验不代表语义支持。未知事实必须保留待补项，重新获取快照才可消除。
         """
         known = {item.key: item for item in self.facts}
+        # 章节之间可以共享证据，但同一份材料不能把两个原版摘要都交给
+        # 后台按同一个对象编号读取，否则后续核验无法区分实际使用的版本。
+        sources: dict[UUID, str] = {}
+        for fact in self.facts:
+            for source in fact.evidence:
+                if sources.setdefault(source.ref, source.digest_hex) != source.digest_hex:
+                    raise ValueError("材料证据版本冲突")
         if len(known) != len(self.facts) or set(known) != {
             k for s in self.outline.sections for k in s.required
         }:

@@ -31,6 +31,10 @@ def generation_jobs(doc: MaterialIR, ref: Reference) -> tuple[ChapterJob, ...]:
 
     完全锁定的章不生成新任务。传递未决字段清单，防止后台补写为确定值。
     """
+    # 对象复制更新不会触发字段复验。即使调用方重算摘要，也不能跳过
+    # 待补项、量值和章节证据的完整性校验。
+    doc = MaterialIR.model_validate(doc)
+    ref = Reference.model_validate(ref)
     if doc.digest() != ref.digest_hex:
         raise DomainError(ErrorCode.VERSION_CONFLICT, "编写任务与材料版本不符")
     lookup = {f.key: f for f in doc.facts}

@@ -76,3 +76,45 @@ def test_unsupported_revision(edit):
         parts[0]["facts"] = ["unknown"]
     with pytest.raises((ValidationError, DomainError)):
         MaterialIR.model_validate(data)
+
+
+def test_one_evidence_version_per_document() -> None:
+    """允许不同事实共享同一原版，禁止同编号夹带另一份摘要。
+
+    同一事实也不能用重复的来源增加依据数量。
+    """
+    item = example(uuid4())
+    ref = item.facts[0].evidence[0]
+    shared = Fact(key="volume", value="合成记录", evidence=(ref,))
+    facts = {"power": item.facts[0], "volume": shared}
+    doc = outline_draft(uuid4(), uuid4(), item.outline, facts.get)
+    assert (
+        len(generation_jobs(doc, Reference(ref=uuid4(), digest_hex=doc.digest()))[0].evidence) == 1
+    )
+    other = ref.model_copy(update={"digest_hex": "c" * 64})
+    facts["volume"] = shared.model_copy(update={"evidence": (other,)})
+    with pytest.raises(ValidationError):
+        outline_draft(uuid4(), uuid4(), item.outline, facts.get)
+    with pytest.raises(ValidationError):
+        Fact(key="volume", value="合成记录", evidence=(ref, ref))
+
+
+def test_jobs_revalidate_bound_material() -> None:
+    """字段缺失的草稿即使重新计算摘要也不分派。
+
+    合法的全锁章节仍应保持人工正文，不创建新任务。
+    """
+    doc = example(uuid4())
+    first, second = doc.chapters
+    protected = second.model_copy(
+        update={
+            "paragraphs": tuple(p.model_copy(update={"locked": True}) for p in second.paragraphs)
+        }
+    )
+    frozen = doc.model_copy(update={"chapters": (first, protected)})
+    jobs = generation_jobs(frozen, Reference(ref=uuid4(), digest_hex=frozen.digest()))
+    assert [job.chapter_key for job in jobs] == ["summary"]
+    incomplete = first.model_copy(update={"paragraphs": first.paragraphs[:1]})
+    broken = doc.model_copy(update={"chapters": (incomplete, second)})
+    with pytest.raises((DomainError, ValidationError)):
+        generation_jobs(broken, Reference(ref=uuid4(), digest_hex=broken.digest()))
