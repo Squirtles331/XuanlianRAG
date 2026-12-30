@@ -29,7 +29,7 @@ afterEach(()=>{vi.unstubAllGlobals()})
 describe('同源管理台',()=>{
   it('19 个页面均有独立名称，成员只见公共页和生效的授权菜单',()=>{
     expect(new Set(pages.map(p=>p[0])).size).toBe(19)
-    const view={...base,admin:false,menus:[
+    const view={...base,admin:false,notices:{},files:{},menus:[
       {id:'a',parentId:'',target:'',enabled:false},
       {id:'b',parentId:'a',target:'users',enabled:true},
       {id:'c',parentId:'',target:'dictionaries',enabled:true},
@@ -37,6 +37,12 @@ describe('同源管理台',()=>{
       {id:'y',parentId:'',target:'generator',enabled:true},
     ]} as unknown as Snapshot
     expect(visiblePages(view).map(p=>p[0])).toEqual(['home','inbox','files','profile','dictionaries'])
+  })
+  it('关闭的租户模块不给管理员提供菜单或对应路由',()=>{
+    const view={...base,tenant:{name:'合成空间'},writable:['dictionaries'],files:null,notices:null} as unknown as Snapshot
+    expect(visiblePages(view).map(p=>p[0])).toEqual(['home','profile','dictionaries','online','logs','security'])
+    expect(visiblePages({...view,tasks:{jobs:[],logs:[]}}).map(p=>p[0])).toEqual(
+      ['home','profile','dictionaries','online','logs','security','tasks','taskLogs'])
   })
   it('未带服务端会话的响应不能作为登录成功',async()=>{
     server.mockResolvedValueOnce(response(base,200,false))

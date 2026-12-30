@@ -10,6 +10,7 @@ export interface EventLog { actor: string; decision: string; method: string; res
 export interface Online { actor: string; publicId: string; loginAt: string; lastActiveAt: string; expiresAt: string; current: boolean }
 export interface Snapshot extends Directory {
   admin: boolean
+  tenant?: { name: string; planName: string } | null
   revision: number
   displayName: string
   writable: string[]
@@ -17,16 +18,16 @@ export interface Snapshot extends Directory {
   profile: { nickname: string; avatar: string; phone: string; email: string }
   settings: { title: string; copyright: string; pageSize: number }
   branding: { logo: string; theme: string }
-  notices: { inbox: Notice[]; unread: number; notices: Announcement[] }
+  notices: { inbox: Notice[]; unread: number; notices: Announcement[] } | null
   department: string
   grantedRoles: string[]
-  files: FileView
-  storage: StorageSettings
-  applications: { items: Application[] }
-  tasks: { jobs: Job[]; logs: Batch[] }
+  files: FileView | null
+  storage: StorageSettings | null
+  applications: { items: Application[] } | null
+  tasks: { jobs: Job[]; logs: Batch[] } | null
   monitor: { logs: EventLog[]; sessions: Online[] }
   security: Record<string, number>
-  generator: { plans: Plan[] }
+  generator: { plans: Plan[] } | null
 }
 
 export class ServiceError extends Error {

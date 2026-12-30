@@ -2,27 +2,35 @@
 defineOptions({ name: 'AdminDashboard' })
 import { computed } from 'vue'
 import { useAdmin } from '@/stores/admin'
-import { visiblePages } from '@/router/pages'
+import { visiblePages, type PageId } from '@/router/pages'
 import KnowledgeArt from '@/components/KnowledgeArt.vue'
 
 const admin = useAdmin()
 const view = computed(() => admin.view)
+const available = computed(() => visiblePages(view.value))
 const metrics = computed(() => {
-  const { notices, files, monitor, users, grantedRoles, department } = view.value
-  return [
-    { key:'inbox', title:'未读消息', value:notices.unread, hint:'共 ' + notices.inbox.length + ' 条站内消息', icon:'notification' },
-    { key:'files', title:'个人文件', value:files.fileCount, hint:'已用 ' + Math.ceil(files.usedBytes/1024) + ' KiB', icon:'folder' },
-    ...(view.value.admin ? [
-      { key:'users', title:'启用用户', value:users.filter(row => row.enabled).length, hint:'共 ' + users.length + ' 个普通账号', icon:'user-group' },
-      { key:'online', title:'在线会话', value:monitor.sessions.length, hint:new Set(monitor.sessions.map(row => row.actor)).size + ' 名用户在线', icon:'desktop' },
-    ] : [
-      { key:'profile', title:'生效角色', value:grantedRoles.length, hint:department || '未分配部门', icon:'safe' },
-      { key:'files', title:'回收站', value:files.trashCount, hint:'可恢复的文件和文件夹',icon:'delete' },
-    ]),
-  ]
+  const { notices, files, monitor, users, grantedRoles, department, admin } = view.value
+  const items: {key: PageId; title: string; value: number; hint: string; icon: string}[] = []
+  if (notices) items.push({ key:'inbox', title:'未读消息', value:notices.unread, hint:'共 ' + notices.inbox.length + ' 条站内消息', icon:'notification' })
+  if (files) items.push({ key:'files', title:'个人文件', value:files.fileCount, hint:'已用 ' + Math.ceil(files.usedBytes/1024) + ' KiB', icon:'folder' })
+  if (admin) {
+    if (available.value.some(([id]) => id === 'users')) {
+      items.push({ key:'users', title:'启用用户', value:users.filter(row => row.enabled).length, hint:'共 ' + users.length + ' 个普通账号', icon:'user-group' })
+    }
+    items.push({ key:'online', title:'在线会话', value:monitor.sessions.length, hint:new Set(monitor.sessions.map(row => row.actor)).size + ' 名用户在线', icon:'desktop' })
+  } else {
+    items.push({ key:'profile', title:'生效角色', value:grantedRoles.length, hint:department || '未分配部门', icon:'safe' })
+    if (files) items.push({ key:'files', title:'回收站', value:files.trashCount, hint:'可恢复的文件和文件夹',icon:'delete' })
+  }
+  return items
 })
-const quick = computed(() => visiblePages(view.value).filter(([key]) => view.value.admin
-  ? ['users','roles','notices','settings','tasks','generator'].includes(key) : key !== 'home').slice(0, 6))
+const quick = computed(() => {
+  const preferred = ['users','roles','notices','settings','tasks','generator']
+  const options = available.value.filter(([key]) => key !== 'home')
+  if (!view.value.admin) return options.slice(0, 6)
+  return [...options.filter(([key]) => preferred.includes(key)),
+    ...options.filter(([key]) => !preferred.includes(key))].slice(0, 6)
+})
 const summary = computed(() => {
   const logs = view.value.monitor.logs
   return [['GET','查询'],['POST','新增及登录'],['PUT','修改'],['DELETE','删除及退出']].map(([method,label]) => {
@@ -38,7 +46,7 @@ const today = new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long'
       <KnowledgeArt />
       <div>
         <h1>欢迎回来，{{ view.profile.nickname || view.displayName }}</h1>
-        <div class="muted">{{ today }}　·　{{ view.admin ? '系统管理员' : view.department || '授权成员' }}</div>
+        <div class="muted">{{ today }}　·　{{ view.tenant?.name || (view.admin ? '系统管理员' : view.department || '授权成员') }}</div>
       </div>
     </div>
     <div class="metrics">
@@ -47,8 +55,8 @@ const today = new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long'
         <div><span>{{ item.title }}</span><strong>{{ item.value }}</strong><small class="muted">{{ item.hint }}</small></div>
       </RouterLink>
     </div>
-    <div class="columns">
-      <div class="stack">
+    <div class="columns" :class="{ single: !view.admin && !view.notices }">
+      <div v-if="view.admin || view.notices" class="stack">
         <section v-if="view.admin" class="panel activity">
           <div class="toolbar"><h2 class="panel-title">管理请求分布</h2><div class="spacer"/><a-link @click="$router.push('/logs')">查看日志 <icon-right/></a-link></div>
           <p class="muted">本次运行 · 最近 {{ view.monitor.logs.length }} 条请求</p>
@@ -57,7 +65,7 @@ const today = new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long'
             <span>{{ row.total }} 次</span><span :class="row.errors?'failed':'muted'">{{ row.errors }} 次失败</span>
           </div>
         </section>
-        <section class="panel">
+        <section v-if="view.notices" class="panel">
           <div class="toolbar"><h2 class="panel-title">最新消息</h2><div class="spacer"/><a-link @click="$router.push('/inbox')">全部消息 <icon-right/></a-link></div>
           <RouterLink v-for="row in view.notices.inbox.slice(0,5)" :key="row.id" class="news" to="/inbox">
             <a-tag v-if="row.pinned" color="orange">置顶</a-tag><a-badge v-if="!row.read" status="processing"/><span>{{ row.title }}</span><time>{{ new Date(row.publishAt).toLocaleDateString('zh-CN') }}</time>
@@ -70,7 +78,7 @@ const today = new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long'
           <h2 class="panel-title">快捷入口</h2>
           <div class="shortcuts"><RouterLink v-for="[key,label,icon] in quick" :key="key" :to="{name:key}"><component :is="'icon-'+icon"/>{{ label }}</RouterLink></div>
         </section>
-        <section class="panel">
+        <section v-if="view.files" class="panel">
           <div class="toolbar"><h2 class="panel-title">个人存储</h2><div class="spacer"/><a-link @click="$router.push('/files')">文件管理 <icon-right/></a-link></div>
           <p>{{ Math.ceil(view.files.usedBytes/1024) }} KiB <span class="muted">/ {{ view.files.quotaBytes/1024 }} KiB</span></p>
           <a-progress :percent="Math.min(1, view.files.usedBytes/Math.max(1,view.files.quotaBytes))" />
@@ -96,6 +104,7 @@ h1{margin:0 0 10px;font-size:23px;font-weight:600}
 strong{display:block;font-size:30px;line-height:1.4}
 small{font-size:12px}
 .columns{grid-template-columns:minmax(0,1.8fr) minmax(300px,1fr)}
+.columns.single{grid-template-columns:minmax(0,1fr)}
 .columns section{padding:20px}
 .shortcuts{grid-template-columns:repeat(3,1fr);margin-top:18px}
 .shortcuts a{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px}

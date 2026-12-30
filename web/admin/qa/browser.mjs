@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile, readdir, lstat, mkdir, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
+import { testTenant } from './tenancy.mjs'
 import { testOrg } from './org.mjs'
 import { testContent } from './content.mjs'
 import { testDev } from './dev.mjs'
@@ -13,7 +14,7 @@ const { chromium, expect } = await import('@playwright/test')
 const [id, port, mode='full'] = process.argv.slice(2)
 assert.match(id || '', /^[1-9]\d{0,6}$/)
 assert.match(port || '', /^\d{4,5}$/)
-assert.ok(['full','visual','content','dev','org'].includes(mode))
+assert.ok(['full','visual','content','dev','org','tenant'].includes(mode))
 const origin = 'http://127.0.0.1:' + Number(port)
 const dir = fileURLToPath(new URL('../../../java/.run/check-vue-' + id + '/',import.meta.url))
 assert.ok((await lstat(dir)).isDirectory())
@@ -21,7 +22,7 @@ const files = (await readdir(dir)).filter(name=>/^registry-[0-9a-f]{32}\.json$/.
 assert.equal(files.length,1)
 const path = join(dir,files[0])
 assert.ok((await lstat(path)).isFile())
-const { users } = JSON.parse(await readFile(path,'utf8'))
+const { users, systemUsers } = JSON.parse(await readFile(path,'utf8'))
 const output = join(dir,'admin-check-'+Date.now())
 await mkdir(output)
 const pages = ['home','inbox','files','profile','users','roles','departments','menus','dictionaries','settings','notices','storage','online','logs','security','applications','tasks','taskLogs','generator']
@@ -231,6 +232,10 @@ async function run() {
     await page.getByText('放弃更改并刷新').click()
     await expect(page.locator('.conflict')).toHaveCount(0)
     await logout(other)
+  }
+  if (['full','tenant'].includes(mode)) {
+    stage('受限套餐的工作台、菜单、路由和会话策略')
+    await testTenant({...context,login,open,logout,visit,platformUser:users[0],tenantUser:systemUsers[0]})
   }
   stage('退出与清空')
   await logout(page)

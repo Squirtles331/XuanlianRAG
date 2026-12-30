@@ -12,7 +12,7 @@ const filters = ref({ keyword: '', status: '' })
 const disabled = computed(() => admin.busy || admin.stale || !admin.view.admin)
 const rows = computed(() => {
   const term = filters.value.keyword.trim().toLowerCase()
-  return (admin.view.notices.notices as Notice[]).filter(row =>
+  return (admin.view.notices?.notices ?? []).filter(row =>
     (!filters.value.status || noticePhase(row) === filters.value.status) &&
     (row.title + '\n' + row.content).toLowerCase().includes(term),
   )

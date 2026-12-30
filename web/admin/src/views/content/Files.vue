@@ -10,7 +10,8 @@ import {
 
 defineOptions({ name: 'ContentFiles' })
 const admin = useAdmin()
-const files = computed(() => admin.view.files as FileView)
+const props = defineProps<{ files: FileView }>()
+const files = computed(() => props.files)
 const blocked = computed(() => admin.busy || admin.stale)
 const folderId = ref('')
 const trash = ref(false)

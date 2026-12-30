@@ -5,17 +5,18 @@ import { validStorage, type StorageSettings } from './model'
 
 defineOptions({ name: 'ContentStorage' })
 const admin = useAdmin()
-const draft = ref<StorageSettings>({ ...admin.view.storage })
+const props = defineProps<{ storage: StorageSettings }>()
+const draft = ref<StorageSettings>({ ...props.storage })
 const valid = computed(() => validStorage(draft.value))
 const confirming = ref(false)
-const reducing = computed(() => !draft.value.uploadEnabled && admin.view.storage.uploadEnabled
-  || draft.value.maxFileKiB < admin.view.storage.maxFileKiB
-  || draft.value.quotaKiB < admin.view.storage.quotaKiB)
+const reducing = computed(() => !draft.value.uploadEnabled && props.storage.uploadEnabled
+  || draft.value.maxFileKiB < props.storage.maxFileKiB
+  || draft.value.quotaKiB < props.storage.quotaKiB)
 function reset() {
   confirming.value = false
-  draft.value = { ...admin.view.storage }
+  draft.value = { ...props.storage }
 }
-watch(() => admin.view.storage, reset)
+watch(() => props.storage, reset)
 async function save() {
   if (!valid.value || admin.stale || admin.busy) return false
   return admin.write('/storage', 'PUT', { ...draft.value }, '存储配置已保存')
@@ -30,11 +31,11 @@ function submit() {
   <section class="panel stack">
     <div class="toolbar">
       <h2 class="panel-title">本机存储</h2>
-      <a-tag :color="admin.view.storage.uploadEnabled ? 'green' : 'orange'">
-        {{ admin.view.storage.uploadEnabled ? '允许上传' : '已暂停上传' }}
+      <a-tag :color="props.storage.uploadEnabled ? 'green' : 'orange'">
+        {{ props.storage.uploadEnabled ? '允许上传' : '已暂停上传' }}
       </a-tag>
     </div>
-    <a-alert>存储配置对本机所有用户生效。回收站中的文件仍占用空间，降低限额不会删除已有文件。</a-alert>
+    <a-alert>存储配置对当前空间的所有用户生效。回收站中的文件仍占用空间，降低限额不会删除已有文件。</a-alert>
     <a-form :model="draft" layout="vertical" class="settings" @submit-success="submit">
       <a-form-item label="允许上传文件" extra="关闭后，用户仍可以预览和下载已有文件。">
         <a-switch v-model="draft.uploadEnabled" aria-label="允许上传文件" />

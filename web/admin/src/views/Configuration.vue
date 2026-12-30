@@ -13,8 +13,11 @@ const fields = [
   {id:'idleMinutes',label:'空闲时限（分钟）',min:1,max:480},
   {id:'sessionMinutes',label:'会话总时长（分钟）',min:5,max:480},
   {id:'maxSessions',label:'每人并发会话数',min:1,max:10},
-  {id:'failureLimit',label:'连续失败次数',min:3,max:10},
-  {id:'lockSeconds',label:'暂停登录时长（秒）',min:10,max:300},
+  // 匿名登录保护由平台统一管理，租户只编辑本空间的会话限制。
+  ...(admin.view.tenant ? [] : [
+    {id:'failureLimit',label:'连续失败次数',min:3,max:10},
+    {id:'lockSeconds',label:'暂停登录时长（秒）',min:10,max:300},
+  ]),
 ]
 const valid = computed(() => policy.value.idleMinutes <= policy.value.sessionMinutes && fields.every(({id,min,max}) =>
   Number.isInteger(policy.value[id]) && policy.value[id] >= min && policy.value[id] <= max))

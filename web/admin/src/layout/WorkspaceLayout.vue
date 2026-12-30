@@ -24,7 +24,7 @@ const drawer = ref(false)
 const media = window.matchMedia('(max-width: 980px)')
 const compact = ref(media.matches)
 const showing = ref(true)
-const popup = computed(() => admin.view.notices.inbox.find(row => row.popup && !row.read))
+const popup = computed(() => admin.view.notices?.inbox.find(row => row.popup && !row.read))
 function resize() { compact.value = media.matches; drawer.value = false }
 onMounted(() => media.addEventListener('change', resize))
 onBeforeUnmount(() => {
@@ -45,8 +45,9 @@ function removeTab(id: PageId) {
   tabs.value = tabs.value.filter(key => key !== id)
 }
 function pageName(id: string) {
-  return (!admin.view.admin && admin.view.menus.find(row => row.enabled && row.target === id)?.name)
-    || allowed.value.find(row => row[0] === id)?.[1] || ''
+  const page = allowed.value.find(row => row[0] === id)
+  if (!page) return ''
+  return (!admin.view.admin && admin.view.menus.find(row => row.enabled && row.target === id)?.name) || page[1]
 }
 watch([current, allowed], () => {
   if (!admin.loggedIn) return
@@ -88,11 +89,11 @@ async function fullscreen() {
           <div class="group-title">{{ group.label }}</div>
           <button v-for="[key,,icon] in group.items" :key="key" :class="{active: current===key}" :title="pageName(key)" @click="go(key)">
             <component :is="'icon-'+icon" /><span>{{ pageName(key) }}</span>
-            <a-badge v-if="key==='inbox'" :count="admin.view.notices.unread" />
+            <a-badge v-if="key==='inbox' && admin.view.notices" :count="admin.view.notices.unread" />
           </button>
         </template>
       </nav>
-      <div class="role"><icon-safe /><span>{{ admin.view.admin?'系统管理员':'授权成员' }}</span></div>
+      <div class="role"><icon-safe /><span>{{ admin.view.tenant?.name || (admin.view.admin?'系统管理员':'授权成员') }}</span></div>
     </aside>
     <div class="workspace">
       <header>
@@ -107,7 +108,7 @@ async function fullscreen() {
         <button title="刷新" aria-label="刷新当前页面" :disabled="admin.busy" @click="admin.refresh"><icon-refresh :spin="admin.busy"/></button>
         <button v-if="!compact" title="全屏" aria-label="切换全屏" @click="fullscreen"><icon-fullscreen/></button>
         <button title="主题切换" aria-label="切换主题" @click="dark=!dark"><icon-sun v-if="dark"/><icon-moon v-else/></button>
-        <button title="消息中心" aria-label="消息中心" @click="go('inbox')"><a-badge :count="admin.view.notices.unread" dot><icon-notification /></a-badge></button>
+        <button v-if="admin.view.notices" title="消息中心" aria-label="消息中心" @click="go('inbox')"><a-badge :count="admin.view.notices.unread" dot><icon-notification /></a-badge></button>
         <a-dropdown trigger="click" position="br">
           <button class="account" aria-label="账号菜单">
             <a-avatar :size="30" :class="'avatar-'+admin.view.profile.avatar">{{ Array.from(display)[0] }}</a-avatar>

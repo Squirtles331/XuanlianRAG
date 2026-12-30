@@ -21,7 +21,6 @@ export const groups = [
 export const pages = groups.flatMap(group => [...group.pages])
 export type PageId = typeof pages[number][0]
 export function visiblePages(view: Snapshot) {
-  if (view.admin) return pages
   const byId = new Map(view.menus.map(menu => [menu.id, menu]))
   const targets = new Set<string>()
   for (const menu of view.menus) {
@@ -35,6 +34,17 @@ export function visiblePages(view: Snapshot) {
     }
     if (!current.parentId && current.enabled && menu.target) targets.add(menu.target)
   }
-  return pages.filter(([key]) => groups[0].pages.some(([id]) => id === key)
-    || (groups[1].pages.some(([id]) => id === key) && targets.has(key)))
+  // 管理员也受套餐限制。组织页按服务端授权，其他模块仅在快照提供该模块时显示。
+  return pages.filter(([key]) => {
+    switch (key) {
+      case 'home': case 'profile': return true
+      case 'inbox': return !!view.notices
+      case 'files': return !!view.files
+      case 'online': case 'logs': case 'security': return view.admin
+      case 'tasks': case 'taskLogs': return view.admin && !!view.tasks
+      case 'notices': case 'storage': case 'applications': case 'generator':
+        return view.admin && !!view[key]
+      default: return view.admin ? view.writable.includes(key) : targets.has(key)
+    }
+  })
 }
