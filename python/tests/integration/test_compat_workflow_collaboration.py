@@ -76,14 +76,14 @@ def test_hybrid_dispatch_and_resume(collab, mismatch):
         assert node_id == node.node_id
         return outer, proposal
 
-    def advance():
+    def advance(checkpoint=rev):
         """每次唤醒都使用新事务，不持有连接等待子结果。
 
         失败时原子回滚，下一次唤醒只读既有登记。
         """
         with db.begin() as conn:
             return advance_collaboration(
-                conn, auth, rev, node.node_id, catalog=catalog, executor=executor, read=read
+                conn, auth, checkpoint, node.node_id, catalog=catalog, executor=executor, read=read
             )
 
     if mismatch:
@@ -95,12 +95,15 @@ def test_hybrid_dispatch_and_resume(collab, mismatch):
 
     for wave in rev.waves:
         assert advance().action == "wait"
-        assert advance().action == "wait"
+        assert advance(rev.checksum).action == "wait"
+        with pytest.raises(DomainError) as stale:
+            advance("0" * 64)
+        assert stale.value.code == ErrorCode.VERSION_CONFLICT
         completed.update(wave)
         assert len(charges) == len(launched) == len(completed)
     decision = advance()
     assert decision.action == "complete"
-    assert advance() == decision
+    assert advance(rev.checksum) == decision
     assert len(charges) == len(launched) == len(rev.plan.items)
     view.steps["team"] = done(decision.outputs())
     (writer,) = decide(outer, view.model_copy(update={"revision": 6}), check=validate_payload).ready
