@@ -150,6 +150,45 @@ def test_explicit_resolution_and_revision_required() -> None:
         Decision.model_validate({"action": "merge", "expected_revision": True})
 
 
+@pytest.mark.parametrize(
+    "kind,origin,rule",
+    [
+        ("session", "fact_field", "fact"),
+        ("project", "fact_field", "fact"),
+        ("preference", "explicit_preference", "preference"),
+        ("long_term", "experience_entry", "experience"),
+    ],
+)
+def test_registered_extraction_stays_a_candidate(kind, origin, rule):
+    """各类来源只生成待审核对象，不接受调用方自报操作者或自动确认。
+
+    即使请求更长的保留期，也要遵从原件期限。
+    """
+    v = _value()
+    scope = MemoryScope(
+        kind=kind, agent_id=uuid4(), purpose="qa", session_id=uuid4() if kind == "session" else None
+    )
+    field = SourceField(
+        field_id=uuid4(),
+        origin=origin,
+        value_ref=v.value_ref,
+        value_hash=v.value_hash,
+        confidence=v.confidence,
+    )
+    source = SourceFields(
+        source_ref=v.source_ref, source_hash=v.source_hash, retain_until=v.valid_to, fields=(field,)
+    )
+    candidate = Proposal.from_source(source, scope, field.field_id, v.valid_to + timedelta(days=1))
+    assert candidate.field_id == field.field_id and candidate.scope == scope
+    assert candidate.value.valid_to == v.valid_to and candidate.value.rule == rule
+    candidate.value.require_live(scope, v.valid_to - timedelta(seconds=1))
+    for key in ("owner_id", "tenant_id", "project_id", "approved", "decision", "state"):
+        with pytest.raises(ValidationError):
+            Proposal.model_validate({**candidate.model_dump(), key: True})
+    with pytest.raises(ValidationError):
+        SourceField.model_validate({**field.model_dump(), "origin": "model_answer"})
+
+
 def test_routes_reject_untrusted_scope_and_missing_authorization() -> None:
     """检查路由是否拒绝未授权读取和隐式提供的主体字段。
 
