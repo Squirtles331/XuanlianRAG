@@ -75,6 +75,40 @@ type CheckRevocation = Callable[[Connection, "PgAccess", UUID, UUID], bool]
 _FILTER = "tenant_id=:t AND project_id=:p AND snapshot_id=:id"
 
 
+def project_material(
+    snapshot: FactSnapshot, expected: str, attributes: tuple[str, ...]
+) -> dict[str, tuple[str | None, tuple[tuple[UUID, str], ...]]]:
+    """提取模板指定的已确认字面和原始证据编号、摘要。
+
+    纯投影不授予读取权限，业务读取须经 material_values 在当前事务核权。
+    缺失、未知、估算都不产生确定断言，估算依据仍可追溯到原快照。
+    """
+    snapshot = FactSnapshot.model_validate(snapshot)
+    if snapshot.digest != expected or snapshot_digest(snapshot.facts) != expected:
+        raise DomainError(ErrorCode.VERSION_CONFLICT, "材料引用的快照摘要不一致")
+    if len(attributes) > 1024 or len(set(attributes)) != len(attributes):
+        raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "材料事实键数量或唯一性不符")
+    result: dict[str, tuple[str | None, tuple[tuple[UUID, str], ...]]] = {
+        key: (None, ()) for key in attributes
+    }
+    seen: set[str] = set()
+    for revision in snapshot.facts:
+        data = revision.data
+        key = data.key.attribute_key
+        if key not in result:
+            continue
+        # 提纲仅携带属性键。涉及多个主体或统计期间时不能按遍历顺序
+        # 猜测业务口径，必须先重新选取无歧义的固定快照。
+        if key in seen:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "材料属性存在多个事实口径")
+        seen.add(key)
+        value = None if data.nature in ("unknown", "estimate") else data.value
+        if value is not None and data.unit is not None:
+            value = f"{value} {data.unit}"
+        result[key] = (value, tuple((e.evidence_id, e.content_hash) for e in data.evidence))
+    return result
+
+
 class SnapshotService:
     """当前主体授权的快照与计算服务。
 
@@ -211,6 +245,26 @@ class SnapshotService:
             if (definition.formula_id, definition.revision) != (formula_id, revision):
                 raise DomainError(ErrorCode.VERSION_CONFLICT, "公式版本不一致")
             return calculate(snapshot, definition)
+
+    def material_values(
+        self,
+        conn: Connection,
+        access: "PgAccess",
+        snapshot_id: UUID,
+        expected: str,
+        attributes: tuple[str, ...],
+    ) -> dict[str, tuple[str | None, tuple[tuple[UUID, str], ...]]]:
+        """按调用材料服务的同一身份、连接及事务回读固定快照。
+
+        不允许借用其他主体的事实服务，也不另开事务导致权限检查与登记分离。
+        """
+        if (
+            access is not self.facts.access
+            or conn.engine is not self.facts.engine
+            or not conn.in_transaction()
+        ):
+            raise deny()
+        return project_material(self.read(conn, snapshot_id), expected, attributes)
 
     def invalidate(self, document_id: UUID, version_id: UUID, verify: CheckRevocation) -> int:
         """已核实的资料撤销或换版事件按证据索引标记全部下游快照。
