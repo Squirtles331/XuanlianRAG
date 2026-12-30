@@ -82,7 +82,7 @@ $env:KB_JAVA_REGISTRY_FILE = '<本轮私有合成登记文件>'
 & '<Zulu JDK 17.0.21.1>\bin\java.exe' -jar '<KB-0212 本轮构建的 kb-bff-1.0.0.jar>'
 ```
 
-Java 健康探针为 `GET http://127.0.0.1:8080/actuator/health`（预期 JSON `{"status":"UP"}`）。两端就绪后，从前端 `web/` 目录运行：
+Java 健康探针为 `GET http://127.0.0.1:8080/actuator/health`（预期 JSON `{"status":"UP"}`）。两端就绪后，在当前仓库的[前台目录](../../web/frontend/README.md) `web/frontend/` 运行以下命令。
 
 ```powershell
 npm ci

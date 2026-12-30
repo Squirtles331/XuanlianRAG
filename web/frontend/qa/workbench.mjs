@@ -1,5 +1,5 @@
 /**
- * 在 web/ 运行 node qa/workbench.mjs。通过业务入口的 Vue Router 访问全部产品页面。
+ * 在 web/frontend/ 运行 node qa/workbench.mjs。通过业务入口的 Vue Router 访问全部产品页面。
  * 只从验收清单取编号核对覆盖范围，路由、标题和页面内容全部来自业务应用。
  */
 import assert from 'node:assert/strict'

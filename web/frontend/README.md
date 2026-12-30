@@ -2,11 +2,11 @@
 
 后台管理应用独立位于 [admin](admin/README.md)，由 Java 在同源 `/admin/` 提供。下文的 Ardot 页面、业务接口、命令和验收统计均对应前台。
 
-前端使用 Vue 3、Vite、TypeScript、原生 CSS、Pinia、Vue Router 和 Headless UI。业务应用注册 263 个定稿入口，知识库功能通过同源 Java BFF 调用[八项知识库接口](../java/openapi.yaml)。服务边界和交互约定见[工作台架构决策](../docs/adr/ADR-KB-0208-workspace.md)。
+前端使用 Vue 3、Vite、TypeScript、原生 CSS、Pinia、Vue Router 和 Headless UI。业务应用注册 263 个定稿入口，知识库功能通过同源 Java BFF 调用[八项知识库接口](../../java/openapi.yaml)。服务边界和交互约定见[工作台架构决策](../../docs/adr/ADR-KB-0208-workspace.md)。
 
 ## 打开业务前端
 
-在 `web/` 运行 `npm run dev`，打开[业务登录](http://127.0.0.1:5173/login)。凭据验证成功后进入授权知识库目录。左侧“工作台”可提问、选择资料、编写材料和打开流程。桌面点顶栏“全部功能”或按 `Ctrl+K`（Mac 用 `⌘K`），移动端从“打开导航”进入。可按模块筛选，搜索页面名或表单字段。目标页的“模块功能”提供同模块入口。登录前的注册和找回密码说明从登录页进入。
+在 `web/frontend/` 运行 `npm run dev`，打开[业务登录](http://127.0.0.1:5173/login)。凭据验证成功后进入授权知识库目录。左侧“工作台”可提问、选择资料、编写材料和打开流程。桌面点顶栏“全部功能”或按 `Ctrl+K`（Mac 用 `⌘K`），移动端从“打开导航”进入。可按模块筛选，搜索页面名或表单字段。目标页的“模块功能”提供同模块入口。登录前的注册和找回密码说明从登录页进入。
 
 - [逐页对照](deliverables/workbench/20261230-1417/PAGES.md)列出 19 个模块的 263 条业务路径，含登录、10 个公开账号帮助页、知识库目录及 251 个需认证的工作区页面。授权知识库的详情、聊天、历史和检索设置另用带库 ID 的 4 条资源路由。受保护链接在未认证时返回登录。凭据只保存在页面内存，直接刷新、在新标签打开都会重新认证。
 - 工作台只向已授权的目标知识库交接一次问题草稿。用户需新建会话并主动发送。历史、引用、检索版本和保存结果以接口返回为准。
@@ -20,7 +20,7 @@
 
 [Ardot 定稿](https://ardot.tencent.com/file/762439363313813?node_id=4%3A1) 的验收窗口为 2560 × 1392 CSS 像素、浏览器缩放 100%。业务界面与独立验收页共用品牌插画、图标、侧栏和基础样式。业务入口使用单个掩码凭据接入，服务端操作限于现有八项接口。桌面菜单与原生窗口按钮在验收入口中用于对照版式。
 
-使用 Node 22.23.4，在 `web/` 安装锁定依赖后运行以下命令。
+使用 Node 22.23.4，在 `web/frontend/` 安装锁定依赖后运行以下命令。
 
 ```powershell
 npm ci
@@ -146,7 +146,7 @@ npm run build:design
 node qa/check-build.mjs
 ```
 
-浏览器回归使用 Playwright 1.58.2。首次运行时如缺 Chromium，在 `web/` 执行 `npx playwright install chromium`。保持 `npm run design` 的本机端口 5174 可用，在另一个终端执行以下命令。
+浏览器回归使用 Playwright 1.58.2。首次运行时如缺 Chromium，在 `web/frontend/` 执行 `npx playwright install chromium`。保持 `npm run design` 的本机端口 5174 可用，在另一个终端执行以下命令。
 
 ```powershell
 npm run test:product -- --screenshots
@@ -162,7 +162,7 @@ npm run test:visual
 - 运行 `node qa/check-layers.mjs <visual-开头的目录名>`，用 Ardot 原始节点和项目导航主组件独立核查浏览器坐标，同时检查文字、图形和画布控件是否缺失，并校验原图与浏览器截图的 SHA-256。
 - 更新设计时，将全部画框的 Ardot 完整节点 JSON 按画框编号放入 `target/v3-input/`，项目导航主组件存为 `4-4072.json`，再运行 `node qa/compile-design.mjs`。核查受影响的交互绑定后重新执行全部检查。导出物和本机截图均不进入正式构建。
 
-`npm run build` 先执行 `vue-tsc --noEmit`，覆盖源码、配置和测试，再由 Vite 生成 `dist/`。组件挂载宿主在 Node 内编译真实 Vue 文件，新增组件运行时依赖时需同步核对 `tests/mountHarness.ts` 的导入白名单。本次浏览器检查使用虚构数据。早期版本的八项业务操作联调见[历史重构报告](../evidence/kb-continew-97d412a.md)。
+`npm run build` 先执行 `vue-tsc --noEmit`，覆盖源码、配置和测试，再由 Vite 生成 `dist/`。组件挂载宿主在 Node 内编译真实 Vue 文件，新增组件运行时依赖时需同步核对 `tests/mountHarness.ts` 的导入白名单。本次浏览器检查使用虚构数据。早期版本的八项业务操作联调见[历史重构报告](../../evidence/kb-continew-97d412a.md)。
 
 ## KB-0211 历史交接记录
 

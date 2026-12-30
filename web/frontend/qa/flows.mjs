@@ -1,5 +1,5 @@
 /**
- * 在 web/ 启动 npm run design 后另开终端执行 node qa/flows.mjs。
+ * 在 web/frontend/ 启动 npm run design 后另开终端执行 node qa/flows.mjs。
  * 从验收目录选路径，随后点击画面中的真实按钮。断言独立维护，不读取应用的跳转表。
  * 所有样例仅用于本机设计验收，不连接业务 API，也不产生真实审批或发布。
  */

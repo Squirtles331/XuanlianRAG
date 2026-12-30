@@ -1,5 +1,5 @@
 /**
- * 在 web/ 运行 node qa/product.mjs。校验正式 Vue 入口及同源请求契约。
+ * 在 web/frontend/ 运行 node qa/product.mjs。校验正式 Vue 入口及同源请求契约。
  * 独立 Vite 不加载应用环境或代理。浏览器只读取本机静态资源，业务响应全部来自内存夹具。
  */
 import assert from 'node:assert/strict'

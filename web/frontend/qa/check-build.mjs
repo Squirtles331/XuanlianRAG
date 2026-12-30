@@ -1,4 +1,4 @@
-/** 检查两套构建的脚本内容、静态文件和入口隔离。只读取 web 下的本次构建。 */
+/** 检查两套构建的脚本内容、静态文件和入口隔离。只读取 web/frontend 下的本次构建。 */
 import { strict as assert } from 'node:assert'
 import { readdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
