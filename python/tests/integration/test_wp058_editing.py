@@ -46,12 +46,30 @@ def test_chapter_save_cas(fx):
     a, b = (preview(doc, p, fx.actor) for p in (first, second))
     r1, r2 = keep(a.result), keep(b.result)
     with pytest.raises(DomainError):
-        editor.apply(base, r1, first, b.digest(), uuid4())
+        editor.apply(base, r1, first, b.bind(base, r2).digest(), uuid4())
     key = uuid4()
+    other_base = keep(doc)
+    other_target = keep(a.result)
+    confirmation = a.bind(base, r1).digest()
+    for source, target, token in (
+        (other_base, r1, confirmation),
+        (other_base, r1, a.bind(other_base, r1).digest()),
+        (base, other_target, confirmation),
+        (base, r1, a.digest()),
+    ):
+        with pytest.raises(DomainError) as changed:
+            editor.apply(source, target, first, token, uuid4())
+        assert changed.value.code == ErrorCode.VERSION_CONFLICT
+    assert editor.current(doc.material_id) == doc
+    assert editor.apply(base, r1, first, confirmation, key) == 2
+    assert editor.apply(base, r1, first, confirmation, key) == 2
     assert editor.apply(base, r1, first, a.digest(), key) == 2
-    assert editor.apply(base, r1, first, a.digest(), key) == 2
+    for source, target in ((other_base, r1), (base, other_target)):
+        with pytest.raises(DomainError) as stale:
+            editor.apply(source, target, first, a.digest(), key)
+        assert stale.value.code == ErrorCode.VERSION_CONFLICT
     with pytest.raises(DomainError) as error:
-        editor.apply(base, r2, second, b.digest(), uuid4())
+        editor.apply(base, r2, second, b.bind(base, r2).digest(), uuid4())
     assert error.value.code == ErrorCode.VERSION_CONFLICT
     assert editor.current(doc.material_id) == a.result
 
@@ -114,7 +132,7 @@ def test_edit_rechecks_after_candidate_read(fx, cause):
     editor = MaterialEditor(fx.engine, fx.access, check, read)
     editor.create(base, uuid4())
     with pytest.raises(DomainError) as exc:
-        editor.apply(base, target, patch, view.digest(), uuid4())
+        editor.apply(base, target, patch, view.bind(base, target).digest(), uuid4())
     expected = ErrorCode.EVIDENCE_REVOKED if cause == "cancelled" else ErrorCode.ACL_DENIED
     assert exc.value.code == expected
     if cause == "base_revoked":

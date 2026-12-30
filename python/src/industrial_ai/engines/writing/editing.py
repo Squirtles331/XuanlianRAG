@@ -39,6 +39,36 @@ class Preview(Value):
     patch_hash: str
     diff: str = Field(repr=False)
 
+    def bind(self, base: Reference, candidate: Reference) -> "BoundPreview":
+        """将内容差异与本次允许提交的两个不可变对象绑定。
+
+        离线差异本身不含存储身份，不能直接用作首次提交的确认摘要。
+        """
+        if (
+            base.ref == candidate.ref
+            or base.digest_hex != self.base
+            or candidate.digest_hex != self.result.digest()
+        ):
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "预览对象与正文不一致")
+        return BoundPreview(
+            base=self.base,
+            result=self.result,
+            patch_hash=self.patch_hash,
+            diff=self.diff,
+            base_ref=base.ref,
+            candidate_ref=candidate.ref,
+        )
+
+
+class BoundPreview(Preview):
+    """用于人工确认的固定对象预览。
+
+    即使正文完全相同，切换任一对象号也必须重新确认。
+    """
+
+    base_ref: UUID
+    candidate_ref: UUID
+
 
 def preview(prior: MaterialIR, patch: CandidatePatch, actor: UUID) -> Preview:
     """按旧章和材料版本判断变更，锁段不能被模型覆盖或移位。
@@ -116,7 +146,7 @@ class MaterialEditor(MaterialStore):
 
     def prepare(
         self, material_id: UUID, base: Reference, candidate: Reference, patch: CandidatePatch
-    ) -> Preview:
+    ) -> BoundPreview:
         """对受控候选生成只读差异，不保存章节或代替人工确认。
 
         底稿和候选都按当前身份读取，回读期间发生编辑或撤权时中止。
@@ -128,7 +158,7 @@ class MaterialEditor(MaterialStore):
         with self.engine.begin() as conn:
             self._permissions(conn, current, base, Action.WRITE)
             self.access.authorize(conn, candidate.ref, Action.READ, candidate.digest_hex)
-        view = preview(current, patch, self.actor)
+        view = preview(current, patch, self.actor).bind(base, candidate)
         if self._load(candidate) != view.result:
             raise DomainError(ErrorCode.VERSION_CONFLICT, "候选内容与预览不一致")
         with self.engine.begin() as conn:
@@ -181,9 +211,14 @@ class MaterialEditor(MaterialStore):
         with self.engine.begin() as conn:
             self._authorize(conn, prior, base, Action.READ)
         view = preview(prior, patch, self.actor)
-        if view.digest() != confirmed_preview or candidate.digest_hex != view.result.digest():
+        bound = view.bind(base, candidate)
+        # 旧摘要仅能读取相同命令已经登记的精确版本，不能发起新写入。
+        replay_only = confirmed_preview == view.digest()
+        if not replay_only and bound.digest() != confirmed_preview:
             raise DomainError(ErrorCode.VERSION_CONFLICT, "预览与确认内容不符")
         saved = self._load(candidate)
         if saved != view.result:
             raise DomainError(ErrorCode.VERSION_CONFLICT, "候选对象已变化")
-        return self._save(saved, candidate, command_id, prior)
+        return self._save(
+            saved, candidate, command_id, prior, source_ref=base, replay_only=replay_only
+        )
