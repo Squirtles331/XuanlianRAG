@@ -1,5 +1,11 @@
 # 工业资产目录
 
+## STEP-105 专业卡与签核
+
+专业卡用 `cards.py` 的 I01–I12 封闭合同，按 `digest(card.model_dump(mode="json"))` 保存到受控对象存储。草稿通过 STEP-103 登记固定的原件、专业卡摘要和依赖。禁止填写企业演示数据代替批准的真实方法。`AssetPorts.review` 绑定 `reviewer(read, authority)`。内容读取端必须校验原件和卡片身份，授权端须从真实签核记录验签并核对职责、所有引用、授权、脱敏和签核独立性。签核绑定整个修订摘要，过期和撤销立即失效。`load_card(conn,catalog,revision_id,read)` 读取可用的强类型业务对象，调用者仍须单独确认当前行业及场景适用。
+ 
+2026-12-30 查阅并复用已锁定的 [Pydantic 2.14.4 TypeAdapter](https://github.com/pydantic/pydantic/blob/v2.14.4/pydantic/type_adapter.py#L325) 和[兼容声明](https://github.com/pydantic/pydantic/blob/v2.14.4/pyproject.toml)，MIT，Python >=3.10。共享资产包沿用现有审核端口及 PostgreSQL 保持版本。离线用例覆盖术语、问卷、缺失值和撤销，未调用外部模型，正式审核和专业数据须另获授权。
+
 ## STEP-103 目录和显式订阅
 
 `AssetCatalog(engine, access, AssetPorts(...))` 在每次操作绑定 M01 身份和同一主体的 M04 发布读取端。受信 `scope` 必须核对主体、租户、项目及真实行业、企业、工厂或智能体归属。公共层取当前租户编号，项目层取当前项目编号。跨项目只允许有明确授权的企业、行业和公共定义。私有和项目资源不可通过上层目录隐式共享。
