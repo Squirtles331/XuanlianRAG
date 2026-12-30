@@ -48,6 +48,8 @@ def test_entry() -> None:
         binding = dict(
             agent_id=str(item.agent_id),
             release_id=str(item.release_id),
+            manifest_id=str(item.release_id),
+            scope_type="project",
             purpose=item.purpose,
             scope_id=str(project),
             digest=spec.digest(),
@@ -86,6 +88,42 @@ def test_routing_and_limits() -> None:
         )
     with pytest.raises(ValidationError):
         Shortcut(kind="pending", ref=uuid4(), revision=1)
+
+
+@pytest.mark.parametrize(
+    "mismatch", [{"scope_type": "tenant"}, {"manifest_id": str(uuid4())}, {"manifest_id": None}, {}]
+)
+def test_entry_rejects_inconsistent_registry_binding(mismatch):
+    """目录中提供的归属层和清单必须与当前项目及固定发布一致。
+
+    相同作用域编号和配置摘要也不能证明已绑定到同一个联合发布。
+    """
+    spec = _revision()
+    project = uuid4()
+    entry = Entry(
+        scene="analysis",
+        agent_id=uuid4(),
+        release_id=uuid4(),
+        purpose="analysis",
+        label="资料分析",
+        profile_digest=spec.digest(),
+    )
+    binding = dict(
+        agent_id=str(entry.agent_id),
+        release_id=str(entry.release_id),
+        manifest_id=str(entry.release_id),
+        scope_type="project",
+        scope_id=str(project),
+        purpose=entry.purpose,
+        digest=spec.digest(),
+        definition=spec.model_dump(mode="json"),
+    )
+    eligible(entry, project, binding)
+    if not mismatch:
+        del binding["scope_type"], binding["manifest_id"]
+    with pytest.raises(DomainError) as exc:
+        eligible(entry, project, binding | mismatch)
+    assert exc.value.code == ErrorCode.ACL_DENIED
 
 
 @pytest.mark.parametrize("limit", [True, 1.5, 0, 51])

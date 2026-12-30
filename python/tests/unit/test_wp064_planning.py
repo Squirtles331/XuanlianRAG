@@ -51,6 +51,8 @@ def test_industrial_http(scene, path) -> None:
     binding = dict(
         agent_id=str(entry.agent_id),
         release_id=str(entry.release_id),
+        manifest_id=str(entry.release_id),
+        scope_type="project",
         purpose=entry.purpose,
         scope_id=str(project),
         digest=spec.digest(),
