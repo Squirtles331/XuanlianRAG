@@ -59,17 +59,37 @@ def test_reopen_original_and_compare_authorized_revisions(scoped_delivery, fx):
     history = path + "/revisions"
     compare = path + "/compare?base_revision=1&target_revision=2"
     with TestClient(app, headers={"Authorization": "Bearer synthetic"}) as client:
+        proposal = {
+            "base": base.model_dump(mode="json"),
+            "candidate": candidate.model_dump(mode="json"),
+            "patch": patch.model_dump(mode="json"),
+        }
+        endpoint = path + "/chapters/summary/preview"
+        headers = {"Idempotency-Key": "preview"}
+        shown = client.post(endpoint, json=proposal, headers=headers)
+        assert shown.status_code == 200 and shown.json()["preview_hash"] == view.digest()
+        assert "已核对的合成值" in shown.json()["diff"]
+        assert client.post(endpoint, json=proposal, headers=headers).json() == shown.json()
+        assert (
+            client.post(
+                path + "/chapters/detail/preview", json=proposal, headers=headers
+            ).status_code
+            == 409
+        )
+        assert client.get(path).json()["revision"] == 1
+        wrong = client.patch(
+            path + "/chapters/summary",
+            json={**proposal, "confirmed_preview": "0" * 64},
+            headers={"Idempotency-Key": "wrong"},
+        )
+        assert wrong.status_code == 409
         result = client.patch(
             path + "/chapters/summary",
-            json={
-                "base": base.model_dump(mode="json"),
-                "candidate": candidate.model_dump(mode="json"),
-                "patch": patch.model_dump(mode="json"),
-                "confirmed_preview": view.digest(),
-            },
+            json={**proposal, "confirmed_preview": shown.json()["preview_hash"]},
             headers={"Idempotency-Key": "edit"},
         )
         assert result.status_code == 200 and result.json()["revision"] == 2
+        assert client.post(endpoint, json=proposal, headers=headers).status_code == 409
         page = client.get(history + "?limit=1")
         assert page.status_code == 200 and page.json()[0]["changed_chapters"] == ["summary"]
         assert page.json()[0]["revision"] == 2 and "content_ref" not in page.json()[0]

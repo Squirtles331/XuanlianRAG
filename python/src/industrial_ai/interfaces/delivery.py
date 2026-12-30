@@ -44,8 +44,8 @@ class SignOff(Version):
     proof: Reference
 
 
-class ApplyCandidate(Value):
-    """显式绑定被人工确认的补丁预览。
+class PreviewCandidate(Value):
+    """选择已保存的底稿、候选和对应补丁。
 
     候选内容需在受控存储预先保存。
     """
@@ -53,7 +53,27 @@ class ApplyCandidate(Value):
     base: Reference
     candidate: Reference
     patch: CandidatePatch
+
+
+class ApplyCandidate(PreviewCandidate):
+    """确认此前显示的确切预览。
+
+    任何段落、来源或锁的修改均需重新预览和确认。
+    """
+
     confirmed_preview: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class ChapterPreview(Value):
+    """供人工检查的章节变更。
+
+    摘要仅供提交时核对，不签发任何操作权限。
+    """
+
+    base_revision: int
+    target_revision: int
+    preview_hash: str
+    diff: str = Field(repr=False)
 
 
 def _command(svc: Delivery, operation: str, key: str) -> UUID:
@@ -144,6 +164,32 @@ def delivery_router(factory: Callable[[str, UUID], Delivery]) -> APIRouter:
         """
         svc = factory(auth.credentials, request.state.http_trace)
         return svc.store.compare(material_id, base_revision, target_revision)
+
+    @router.post("/materials/{material_id}/chapters/{chapter}/preview")
+    def preview_chapter(
+        material_id: UUID,
+        chapter: str,
+        data: PreviewCandidate,
+        request: Request,
+        auth: Credential,
+        key: IdempotencyKey,
+    ) -> ChapterPreview:
+        """先校验候选并预览差异，不更新材料版本。
+
+        仅当用户选择应用，才将预览摘要作为 confirmed_preview 提交给修改接口。
+        """
+        svc = factory(auth.credentials, request.state.http_trace)
+        if not isinstance(svc.store, MaterialEditor):
+            raise DomainError(ErrorCode.DEPENDENCY_UNAVAILABLE, "编辑端口未装配")
+        if data.patch.replacement.key != chapter:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "章节不匹配")
+        view = svc.store.prepare(material_id, data.base, data.candidate, data.patch)
+        return ChapterPreview(
+            base_revision=data.patch.base_revision,
+            target_revision=view.result.revision,
+            preview_hash=view.digest(),
+            diff=view.diff,
+        )
 
     @router.patch("/materials/{material_id}/chapters/{chapter}")
     def edit(
