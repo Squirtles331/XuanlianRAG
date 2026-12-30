@@ -340,7 +340,59 @@ class Experiences:
             or self._source(conn, item.source.request, action) != item.source
         ):
             raise DomainError(ErrorCode.EVIDENCE_REVOKED, "候选依据失效")
+        self._verify_evidence(conn, item)
         return item
+
+    def _verify_evidence(self, conn: Connection, item: Candidate) -> None:
+        """逐阶段还原评价和审批对象，识别失效凭证或错绑修订。
+
+        已采纳只代表历史命令执行过。每次交付状态或重放命令前，仍须
+        从受信端读取当前评价和签核，不再次执行资产登记。
+        """
+        original = Candidate(
+            candidate_id=item.candidate_id, creator=item.creator, source=item.source
+        )
+        score = item.assessment
+        decision = item.decision
+        if score is None:
+            if item != original:
+                raise DomainError(ErrorCode.EVIDENCE_REVOKED, "经验评价缺失")
+            return
+        if (
+            self._ports.assessment(conn, score.evaluation_id) != score
+            or score.candidate_digest != original.fingerprint()
+            or sorted(score.covered_agents) != sorted(original.source.consumers)
+        ):
+            raise DomainError(ErrorCode.EVIDENCE_REVOKED, "经验评价已变化")
+        assessed = original.model_copy(update={"revision": 2, "assessment": score})
+        if decision is None:
+            if item != assessed:
+                raise DomainError(ErrorCode.EVIDENCE_REVOKED, "经验签核缺失")
+            return
+        # 读取者无需成为原审批人。独立性按审批记录中的签署者与原作者核验。
+        if item.revision != 3 or self._ports.proof(conn, decision.proof_id) != decision:
+            raise DomainError(ErrorCode.EVIDENCE_REVOKED, "经验签核已变更")
+        try:
+            accepted = approve(
+                assessed,
+                Decide(expected_revision=2, proof_id=decision.proof_id),
+                decision,
+                decision.reviewer,
+                datetime.now(UTC),
+            )
+        except DomainError as exc:
+            raise DomainError(ErrorCode.EVIDENCE_REVOKED, "经验签核依据已失效") from exc
+        adopted = item.adoption
+        if accepted != (adopted is not None) or (
+            adopted
+            and (
+                adopted.asset_id != item.source.request.asset_id
+                or adopted.card_ref != item.source.redacted_ref
+                or adopted.card_digest != item.source.redacted_digest
+                or adopted.decision_digest != decision.fingerprint()
+            )
+        ):
+            raise DomainError(ErrorCode.EVIDENCE_REVOKED, "案例与原签核不一致")
 
     def get(self, candidate_id: UUID) -> Receipt:
         """返回当前可见候选的最小状态。
@@ -442,6 +494,12 @@ class Experiences:
                     raise DomainError(ErrorCode.VERSION_CONFLICT, "候选并发冲突")
             else:
                 raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "缺少候选编号")
+            # 资产端口返回后再检查当前来源、权限和签核。失败由外层事务
+            # 一并回滚候选变更、资产修订和命令回执。
+            self._access.authorize(conn, self._project, action, "1")
+            if self._source(conn, item.source.request, action) != item.source:
+                raise DomainError(ErrorCode.EVIDENCE_REVOKED, "登记期间来源已变化")
+            self._verify_evidence(conn, item)
             receipt = item.summary()
             conn.execute(
                 text(

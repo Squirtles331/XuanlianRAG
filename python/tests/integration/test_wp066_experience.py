@@ -8,7 +8,7 @@ from uuid import uuid4
 
 import pytest
 
-from industrial_ai.contracts.errors import DomainError
+from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.industry.assets.experience import (
     Adoption,
     Decide,
@@ -26,7 +26,8 @@ from tests.unit.test_wp066_experience import proposal, score
 pytestmark = pytest.mark.integration
 
 
-def test_experience_atomicity(fx: _RegistryFixture) -> None:
+@pytest.mark.parametrize("change", ["source", "evaluation", "revoked", "expired"])
+def test_experience_atomicity(fx: _RegistryFixture, change: str) -> None:
     """验证重放、独立审批、错绑回滚、重新提交和撤销反馈来源。
 
     临时覆盖授权来源可见性后，历史幂等回执也不能被读取。
@@ -98,6 +99,18 @@ def test_experience_atomicity(fx: _RegistryFixture) -> None:
     accepted = review.apply(identifier, cmd, "approve")
     assert accepted.state == "accepted" and accepted.asset_revision_id == adopted.revision_id
     assert review.apply(identifier, cmd, "approve") == accepted
-    source = source.model_copy(update={"permission_ref": uuid4()})
-    with pytest.raises(DomainError):
+    # 同一个已通过的审核命令不得在签核、来源或安全评测撤回后继续返回成功。
+    if change == "source":
+        source = source.model_copy(update={"permission_ref": uuid4()})
+    elif change == "evaluation":
+        outcome = outcome.model_copy(update={"safety": "fail"})
+    elif change == "revoked":
+        proof = proof.model_copy(update={"verdict": "reject"})
+    else:
+        proof = proof.model_copy(update={"expires_at": now})
+    with pytest.raises(DomainError) as replay:
         review.apply(identifier, cmd, "approve")
+    assert replay.value.code == ErrorCode.EVIDENCE_REVOKED
+    with pytest.raises(DomainError) as stale:
+        review.get(identifier)
+    assert stale.value.code == ErrorCode.EVIDENCE_REVOKED
