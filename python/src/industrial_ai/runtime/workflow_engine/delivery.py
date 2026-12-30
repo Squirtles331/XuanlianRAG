@@ -23,6 +23,7 @@ from industrial_ai.runtime.workflow_definition.contracts import (
     digest,
 )
 from industrial_ai.runtime.workflow_definition.release import Fingerprint
+from industrial_ai.runtime.workflow_engine.driver import Proposal, resolve_service
 
 
 class ServiceRef(Contract):
@@ -272,6 +273,15 @@ class Handover(Contract):
     file_digest: Fingerprint
     mode: Literal["formal"]
 
+    def outputs(self) -> dict[str, str]:
+        """映射已登记的正式成果到 N19 输出端口。
+
+        后继节点只能使用成果身份，原始文件仍须通过 M25 按权限下载。
+        """
+        if not self.artifact_id.int or not self.publication_id.int:
+            raise DomainError(ErrorCode.RECOVERY_REQUIRED, "正式出件回执缺少版本引用")
+        return {"artifact": str(self.artifact_id)}
+
 
 def deliver(
     conn: Connection,
@@ -335,3 +345,44 @@ def deliver(
     ):
         raise DomainError(ErrorCode.RECOVERY_REQUIRED, "成果回执需对账")
     return receipt
+
+
+def deliver_dispatch(
+    conn: Connection,
+    request: Delivery,
+    *,
+    catalog: NodeCatalog,
+    read: Callable[[Connection, UUID, UUID], tuple[CompiledIR, Proposal, Delivery]],
+    require: Callable[[Connection, Delivery], str],
+    register: Callable[[Connection, Delivery, str, str], Handover],
+) -> Handover:
+    """消费 M09 已登记的正式出件派发，向工作流返回可提交的成果引用。
+
+    read 以运行和步骤重新核对工作权，从 M09、M23 读取固定图、原派发及材料版本。
+    require 由 M24 验证真实签核，register 由 M25 在同一事务登记带文件摘要的发布。
+    """
+    if not conn.in_transaction():
+        raise DomainError(ErrorCode.STALE_FENCE, "正式交付缺少父运行事务")
+    batch_key: str | None = None
+
+    def authorize(connection: Connection, target: Delivery) -> CompiledIR:
+        """每轮复查同一出件对象，拒绝审核期间切换材料或调度批次。
+
+        工作流中的人工确认和审核节点不能替代中央签核端口。
+        """
+        nonlocal batch_key
+        graph, batch, saved = read(connection, target.run_id, target.step_id)
+        if Delivery.model_validate(saved) != target:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "材料版本或审核引用已变化")
+        ir = CompiledIR.model_validate(graph)
+        proposal = Proposal.model_validate(batch)
+        _, item = resolve_service(catalog, ir, proposal, target.node_id, target.run_id, "artifact")
+        current = proposal.key()
+        if item.values != {"material": str(target.material_id)} or (
+            batch_key is not None and current != batch_key
+        ):
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "出件材料或父检查点与派发不符")
+        batch_key = current
+        return ir
+
+    return deliver(conn, request, authorize=authorize, require=require, register=register)
