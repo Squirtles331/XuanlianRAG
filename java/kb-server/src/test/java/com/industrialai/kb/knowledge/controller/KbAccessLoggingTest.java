@@ -72,7 +72,6 @@ class KbAccessLoggingTest {
         Instant now = Instant.now();
         JSON.writeValue(registry.toFile(), Map.of("users", List.of(
                 user(subject, browser, delegation, now), user(UUID.randomUUID(), token(), token(), now))));
-        var access = new DevAccess(directory, registry, Clock.systemUTC());
         UUID kb = UUID.randomUUID();
         UUID session = UUID.randomUUID();
         UUID incomingTrace = UUID.randomUUID();
@@ -109,7 +108,8 @@ class KbAccessLoggingTest {
         var events = new ListAppender<ILoggingEvent>();
         events.start();
         logger.addAppender(events);
-        try (var validators = Validation.buildDefaultValidatorFactory()) {
+        try (var access = new DevAccess(directory, registry, Clock.systemUTC());
+                var validators = Validation.buildDefaultValidatorFactory()) {
             var endpoint = new KbEndpoint(new DefaultKbService(access, upstream),
                     new KbRequestReader(5173, validators.getValidator()));
             var controller = new SessionController(endpoint);

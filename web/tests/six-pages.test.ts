@@ -1,6 +1,7 @@
 import { createSSRApp, h } from 'vue'
 import type { Component } from 'vue'
 import { createPinia } from 'pinia'
+import { workspacePages } from '@/config/workbench'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { renderToString } from '@vue/server-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -60,7 +61,10 @@ describe('KB-0211 六页路由与旧路径兼容（内存路由）', () => {
   it('六个规范页面具有独立命名路由；仅导航不建会话', async () => {
     const { transport } = await login(); const router = createWorkspaceRouter(createMemoryHistory(), pinia)
     const routes = router.getRoutes().filter(route => route.name)
-    expect(routes.map(route => route.name).sort()).toEqual(['chat', 'detail', 'history', 'login', 'settings', 'spaces'])
+    const names = ['chat', 'detail', 'history', 'login', 'settings', 'spaces']
+    expect(routes.map(route => route.name).sort()).toEqual([
+      ...names, ...workspacePages.map(page => page.group + '-' + page.slug),
+    ].sort())
     for (const path of protectedPaths.slice(0, 5)) await router.push(path)
     expect(transport).toHaveBeenCalledTimes(1)
   })

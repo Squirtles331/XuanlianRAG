@@ -31,6 +31,7 @@
     <modules>
         <module>kb-common</module>
         <module>kb-knowledge</module>
+        <module>kb-system</module>
         <module>kb-server</module>
     </modules>
     <dependencyManagement>
@@ -75,6 +76,11 @@
             <dependency>
                 <groupId>com.industrialai</groupId>
                 <artifactId>kb-knowledge</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.industrialai</groupId>
+                <artifactId>kb-system</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>

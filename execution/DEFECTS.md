@@ -2,6 +2,18 @@
 初始无**已执行产品测试**，不是无缺陷结论。
 |ID|级别|STEP/Case|复现及影响|根因|文件/commit|整改|复测证据|状态|
 |---|---|---|---|---|---|---|---|---|
+|DEF-JAVA-001|中|Java 列表|三类列表接受带前导零的 limit，与 Python 不一致|过早把原始字符串转成整数|PageQuery / 2a561a6|在委派前拒绝非规范十进制|[分页复验](../evidence/20261230-java-bde7f02/report.md)|已关闭|
+|DEF-JAVA-002|中|Java 列表|上游乱序和重复 ID 的页面仍能下发|缺少页内一致性校验|UpstreamData / 2a561a6|校验顺序和 ID 唯一性，异常页整体拒绝|[分页复验](../evidence/20261230-java-bde7f02/report.md)|已关闭|
+|DEF-JAVA-003|中|Java 日志|Windows 的实际日志中出现非 UTF-8 行后离线报告失败|按整个文件严格 UTF-8 解析导致有效操作行也丢失|AccessReport / bde7f02|逐行按固定 ASCII 操作格式筛选，兼容文件开头的 UTF-8 BOM|[双用户及编码复测](../evidence/20261230-java-bde7f02/report.md)|已关闭|
+|DEF-JAVA-004|中|Java 并行验证|两个重叠 Maven 任务分别有 7、4 项失败，部分请求 503|与 Windows 私有登记检查超时表现一致，具体争用原因未证实|PrivateRegistry / bde7f02|分开复验，保留原有时限和授权校验|[两次串行通过](../evidence/20261230-java-bde7f02/report.md)|并发容量仍待验证|
+|DEF-JAVA-005|中|Java 系统管理构建|工作区全量测试中出现 1 项失败和 113 项错误|DevAccess.class 含未解析导入错误字节码，期间检测到 JDT，写入者未经隔离确认|kb-common/target / 7b251cc|导出提交并校验 83 个文件，隔离重建和复验|[管理台复验](../evidence/20261230-java-7b251cc/report.md)|已复测，注意 IDE 与构建目录并发写入|
+|DEF-JAVA-006|中|Java 登录安全|审查发现调低会话上限可能使已保存的策略被误报为失效请求|提交后继续用已失效的会话读取在线列表|SystemController / f69d1b3|仅返回已提交版本和下线标识，页面退出并提示已保存|[HTTP 和浏览器复验](../evidence/20261230-java-57d172e/report.md)|已关闭|
+|DEF-JAVA-007|低|Java 浏览器脚本|调整策略并自动退出后脚本等不到工作区显示|测试等待条件未区分下线回执|Test-KbSystem.cjs / f69d1b3|校验下线回执、工作区隐藏、提示和新会话策略|[新实例复验](../evidence/20261230-java-57d172e/report.md)|已关闭|
+|DEF-JAVA-008|中|Java 本机重启验证|成员退出及字典保存后刷新各发生一次 503|每次请求启动并编译检查进程，日志为 UNAVAILABLE，具体超时原因尚未证实|PrivateRegistry / 57d172e|复用受限检查进程，每次重新开文件核验权限，保留两秒时限|[复测](../evidence/20261230-java-57d172e/report.md)|全量与四线程读取复验通过，持续负载待验证|
+|DEF-JAVA-009|低|Java 任务调度测试|联调期间测试源码编译失败|测试辅助方法与 Arrays 导入缺失|TaskCenterTest / 389ee6e|补齐方法与导入，执行全部测试|[构建结果](../evidence/20261230-java-389ee6e/report.md)|已关闭|
+|DEF-JAVA-010|中|Java 批次操作|代码检查发现停止和重试缺少目标批次|操作弹窗未传递批次行|tasks.js / 389ee6e|传入所选批次，浏览器实际停止并重试成功|[浏览器复验](../evidence/20261230-java-389ee6e/report.md)|已关闭|
+|DEF-JAVA-011|低|Java 重启脚本|停止记录超出首页后断言失败|未在全部批次中查找|Test-KbOperations.cjs / 389ee6e|按任务名过滤后核对停止及重试记录|[重启复验](../evidence/20261230-java-389ee6e/report.md)|已关闭|
+|DEF-JAVA-012|中|Java 本机构建|全量测试出现登记进程 EOF 与 HTTP 超时|本轮两次跨系统休眠，EOF 直接原因未确认|PrivateRegistryTest、KbHttpTest / 389ee6e|保留异常记录与原时间限制，工作区和独立副本复验|[构建复验](../evidence/20261230-java-389ee6e/report.md)|两次复验通过，未验证跨休眠服务连续性|
 |DEF-CI-001|中|STEP-081/083/085/087|在 python/ 运行 CI 的 Ruff 检查，14 处错误，退出 1|SQL 行长、分批尾批策略及布尔优先级未显式表达|c3fcb4d，迁移 0015/0017、索引和检索|分行、显式 strict=False、补括号|[Ruff、语法树和分批复验](../evidence/20261230-python-ci-64ed0ca/results.json)|已关闭|
 |DEF-CI-002|中|STEP-085/087|在 python/ 运行 uv run --no-sync mypy，4 处错误，退出 1|不同层的证据组合共用变量名，分级字符串与合同类型不一致|64ed0ca，bootstrap/retrieval.py、chunking/evidence.py、rag/evidence.py|区分组合与子集，按索引和切片合同验证分级|[mypy 和检索合同复验](../evidence/20261230-python-ci-64ed0ca/results.json)|已关闭|
 |DEF-001|中|STEP-001/TC-001-NEG|Windows 环境运行 `python tools/validate_starter.py --initial --self-test` 报 `FAIL: 初始包文件清单不一致`（退出码1）。影响：初始包完整性校验在 Windows 开发机上不可用，无法按 STEP-001 要求完成静态校验闭环|1) `verify_manifest` 用 `str(p.relative_to(ROOT))` 生成反斜杠路径与冻结清单正斜杠比对，全部文件误判；2) 开发目录排除逻辑用 `p.parts[0].startswith(".")`，但 ROOT 为绝对路径时 `parts[0]` 是盘符而非相对首段，`.git/.venv/.idea/.codebuddy` 等真实开发目录无法排除|tools/validate_starter.py、PACKAGE_MANIFEST.sha256（同步更新该工具冻结哈希）|改为 `rel.as_posix()` 统一分隔符；改为基于相对路径 `rel.parts[0]` 判断并排除顶层点目录与项目自身 `uv.lock`（工作区管理文件，非冻结包内容）|复测命令 `python tools/validate_starter.py --initial --self-test` 退出码 0，输出 `Static package PASS ... 156 steps | 150 requirements | 368 cases | 17 gates`，负例自测 4/4；证据见 evidence/step-001-spec-audit.md|已关闭|

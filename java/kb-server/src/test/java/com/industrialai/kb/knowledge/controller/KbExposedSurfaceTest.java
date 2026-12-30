@@ -119,7 +119,8 @@ class KbExposedSurfaceTest {
                 .andExpect(status().isOk()).andExpect(content().string("{\"status\":\"UP\"}"));
         for (String path : List.of("/actuator", "/actuator/env", "/actuator/configprops", "/actuator/beans",
                 "/actuator/mappings", "/actuator/health/liveness", "/actuator/health/readiness",
-                "/v3/api-docs", "/swagger-ui/index.html", "/doc.html", "/api/v1/kb/debug")) {
+                "/v3/api-docs", "/swagger-ui/index.html", "/doc.html", "/api/v1/kb/debug",
+                "/system/", "/system/console.js", "/system/console.css", "/api/v1/system")) {
             mvc.perform(get(path)).andExpect(status().isNotFound()).andExpect(content().string(""));
         }
         mvc.perform(patch(BUSINESS_ROOT)).andExpect(status().isMethodNotAllowed()).andExpect(content().string(""));

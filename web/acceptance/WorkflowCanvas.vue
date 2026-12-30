@@ -1,24 +1,34 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { scenes } from './catalog'
 
 const emit = defineEmits<{ go: [id: string] }>()
 
 // 画布只操作封闭的六节点样例。操作名称和条件均为显示文本，不解析表达式、不启动运行。
+const layers = scenes['B14.03'].nodes
+function layer(id: string) {
+  const node = layers.find(n => n.id === id)
+  if (!node) throw Error('缺少画布节点 ' + id)
+  return node
+}
+const board = layer('4:2978').box
+const wires = layer('4:2984').box
 const steps = [
-  { node: '4:2985', title: '读取资料', type: '知识检索', x: 48, y: 295 },
-  { node: '4:2988', title: '提取事实', type: '事实提取', x: 456, y: 94 },
-  { node: '4:2991', title: '检查质量', type: '质量检查', x: 456, y: 475 },
-  { node: '4:2994', title: '依据完整？', type: '条件分支', x: 879, y: 295 },
-  { node: '4:2997', title: '独立审核', type: '人工审核', x: 1280, y: 295 },
-  { node: '4:3000', title: '退回补证', type: '人工确认', x: 1280, y: 585 },
-]
+  ['4:2985', '知识检索'], ['4:2988', '事实提取'], ['4:2991', '质量检查'],
+  ['4:2994', '条件分支'], ['4:2997', '人工审核'], ['4:3000', '人工确认'],
+].map(([node, type]) => {
+  const { box, children } = layer(node)
+  if (children?.length !== 3) throw Error('画布卡片结构不完整 ' + node)
+  const [number, title, summary] = children
+  return { node, type, number: number.text, title: title.text, summary: summary.text,
+    x: box[0] - board[0], y: box[1] - wires[1], box }
+})
 const branch = 3
 const review = 4
 const revision = 5
-const width = 1690
-const height = 766
-const cardWidth = 272
-const cardHeight = 140
+const width = board[2]
+const height = wires[3]
+const [, , cardWidth, cardHeight] = steps[0].box
 type Point = { x: number; y: number }
 const required = [
   { from: 0, to: 1 }, { from: 0, to: 2 }, { from: 1, to: branch },
@@ -34,7 +44,7 @@ const diagram = ref({
   positions: initialPositions(),
   edges: required.slice(),
   variables: inputs.map((options, i) => i === branch ? '' : options[0]),
-  rule: '等于 true',
+  rule: '证据齐全且通过质量检查',
   yes: review,
 })
 type Diagram = typeof diagram.value
@@ -122,11 +132,15 @@ function port(index: number, output: boolean): Point {
   const pos = diagram.value.positions[index]
   return { x: pos.x + (output ? cardWidth : 0), y: pos.y + cardHeight / 2 }
 }
-function curve(index: number, end: Point) {
+// 分流与汇合分别共用一段竖线。退回补证从条件卡片下方引出，拖动时跟随端点。
+function wire(index: number, end: Point, target?: number) {
   const start = port(index, true)
-  const control = Math.max(50, (end.x - start.x) / 2)
-  return 'M' + start.x + ' ' + start.y + ' C' + (start.x + control) + ' ' + start.y +
-    ' ' + (end.x - control) + ' ' + end.y + ' ' + end.x + ' ' + end.y
+  if (index === branch && target === revision) {
+    return 'M' + (start.x - 138) + ' ' + start.y + ' V' + end.y + ' H' + end.x
+  }
+  const ratio = index === 0 ? 57 / 136 : 88 / 151
+  const turn = start.x + (end.x - start.x) * ratio
+  return 'M' + start.x + ' ' + start.y + ' H' + turn + ' V' + end.y + ' H' + end.x
 }
 function cancel() {
   if (gesture.value?.kind === 'move') diagram.value = gesture.value.before
@@ -212,24 +226,24 @@ function finish(event: PointerEvent) {
 <template>
   <section class="wf" aria-label="工作流节点画布" @keydown.esc="cancel">
     <header class="wf-header">
-      <button class="wf-back" @click="emit('go', 'B14.01')">‹　 工作流中心　 /　 工厂诊断流程</button>
-      <span class="wf-version">草稿 12</span>
+      <button class="wf-back" @click="emit('go', 'B14.01')">{{ layer('4:2972').text }}</button>
+      <span class="wf-version" data-design-id="4:2973" data-design-rect="775,62,124,40">草稿 12</span>
       <div class="wf-actions">
         <button data-design-id="4:2974" data-design-rect="1840,53,148,48"
           @click="notice = '草稿仅保留在当前验收画布，离开后重置。'">保存</button>
-        <button data-design-id="4:2975" data-design-rect="2009,53,148,48" @click="proceed('B14.07')">校验</button>
+        <button class="wf-black" data-design-id="4:2975" data-design-rect="2009,53,148,48" @click="proceed('B14.07')">校验</button>
         <button data-design-id="4:2976" data-design-rect="2178,53,148,48" @click="emit('go', 'B14.06')">隔离调试</button>
         <button data-design-id="4:2977" data-design-rect="2347,53,148,48" class="wf-black" :disabled="!!issue" @click="proceed('B14.08')">提交审核</button>
       </div>
     </header>
     <div class="wf-body">
-      <div class="wf-board">
+      <div class="wf-board" data-design-id="4:2978" :data-design-rect="board.join(',')">
         <div class="wf-tools">
           <button data-design-id="4:2979" data-design-rect="340,185,159,48" @click="emit('go', 'B14.04')">＋ 注册节点</button>
-          <button :disabled="!undoStack.length" @click="restore(undoStack, redoStack)">撤销</button>
-          <button :disabled="!redoStack.length" @click="restore(redoStack, undoStack)">重做</button>
-          <button @click="arrange">自动布局</button>
-          <select v-model="zoom" aria-label="画布缩放">
+          <button data-design-id="4:2980" data-design-rect="517,185,159,48" :disabled="!undoStack.length" @click="restore(undoStack, redoStack)">撤销</button>
+          <button data-design-id="4:2981" data-design-rect="694,185,159,48" :disabled="!redoStack.length" @click="restore(redoStack, undoStack)">重做</button>
+          <button data-design-id="4:2982" data-design-rect="871,185,159,48" @click="arrange">自动布局</button>
+          <select data-design-id="4:2983" data-design-rect="1048,185,159,48" v-model="zoom" aria-label="画布缩放">
             <option :value="undefined">缩放　{{ Math.round(naturalScale * 100) }}%</option>
             <option v-for="value in [0.5, 0.75, 1, 1.25, 1.5, 2]" :key="value" :value="value">缩放　{{ value * 100 }}%</option>
           </select>
@@ -242,20 +256,24 @@ function finish(event: PointerEvent) {
                 <g v-for="(edge, i) in diagram.edges" :key="edge.from + '-' + edge.to"
                   role="button" tabindex="0" :aria-label="'断开' + steps[edge.from].title + '到' + steps[edge.to].title"
                   @click="disconnect(i)" @keydown.enter.prevent="disconnect(i)" @keydown.space.prevent="disconnect(i)">
-                  <path class="wf-hit" :d="curve(edge.from, port(edge.to, false))" />
-                  <path :d="curve(edge.from, port(edge.to, false))" />
-                  <text v-if="edge.from === branch" :x="port(edge.from,true).x + 62"
-                    :y="port(edge.from,true).y + (edge.to === review ? -18 : 100)">{{ edge.to === diagram.yes ? '是' : '否' }}</text>
+                  <path class="wf-hit" :d="wire(edge.from, port(edge.to, false), edge.to)" />
+                  <path :d="wire(edge.from, port(edge.to, false), edge.to)" />
+                  <text v-if="edge.from === branch" :x="port(edge.to,false).x - 66"
+                    :fill="edge.to === diagram.yes ? '#117462' : '#a25616'"
+                    :y="port(edge.to,false).y - (edge.to === review ? 24 : 22)">{{ edge.to === diagram.yes ? '是' : '否' }}</text>
                 </g>
-                <path v-if="connecting !== null && endpoint" class="wf-preview" :d="curve(connecting, endpoint)" />
+                <path v-if="connecting !== null && endpoint" class="wf-preview" :d="wire(connecting, endpoint)" />
               </svg>
               <div v-for="(step,i) in steps" :key="step.node" class="wf-step"
                 :style="{ left: diagram.positions[i].x + 'px', top: diagram.positions[i].y + 'px' }">
                 <button class="wf-node" :aria-pressed="selected === i" :data-design-id="step.node"
-                  :data-design-rect="[step.x + 280,step.y + 300,cardWidth,cardHeight].join(',')"
+                  :data-design-rect="step.box.join(',')"
                   @pointerdown="start($event,i,'move')" @click="selected=i" @keydown="nudge($event,i)">
-                  <span>节点 0{{ i+1 }}　/　{{ step.type }}</span>
+                  <span>{{ step.number }}</span>
                   <strong>{{ step.title }}</strong>
+                  <small :class="{ 'wf-incomplete': i === branch && !diagram.variables[i] }">
+                    {{ i === branch && diagram.variables[i] ? diagram.variables[i] : step.summary }}
+                  </small>
                 </button>
                 <button class="wf-port wf-in" :data-inlet="i" :aria-label="step.title + '输入端口'" @click="connect(i)"></button>
                 <button class="wf-port wf-out" :aria-label="step.title + '输出端口'" :aria-pressed="connecting === i"
@@ -264,12 +282,12 @@ function finish(event: PointerEvent) {
             </div>
           </div>
         </div>
-        <div tabindex="-1" class="wf-result" :class="{ invalid: issue && !notice }" role="status">
+        <div tabindex="-1" class="wf-result" data-design-id="4:3005" data-design-rect="351,1190,1535,118" :class="{ invalid: issue && !notice }" role="status">
           <div>
             <strong>{{ notice ? '画布提示' : needsVariable ? '节点 04 缺少输入变量' : issue ? '校验失败' : '校验通过' }}</strong>
             <div>{{ notice || issue || '节点连接和输入变量均已填写。当前为隔离验收样例。' }}</div>
           </div>
-          <button v-if="needsVariable && !notice" type="button" @click="locateVariable">定位节点</button>
+          <button v-if="needsVariable && !notice" type="button" data-design-id="4:3049" data-design-rect="1704,1225,140,48" @click="locateVariable">定位节点</button>
         </div>
       </div>
       <form class="wf-side" @submit.prevent="proceed()">
@@ -278,21 +296,21 @@ function finish(event: PointerEvent) {
         <label>输入变量　·　必填
           <select ref="inputVariable" :value="diagram.variables[selected]" data-design-id="4:3009" data-design-rect="2024,404,470,65"
             :aria-invalid="!diagram.variables[selected]" @change="change('variable',$event)">
-            <option value="">请选择输入变量</option>
+            <option value="">选择上游输出　⌄</option>
             <option v-for="option in inputs[selected]" :key="option">{{ option }}</option>
           </select>
         </label>
         <template v-if="selected === branch">
           <label>判断条件
             <select :value="diagram.rule" data-design-id="4:3011" data-design-rect="2024,553,470,65" @change="change('rule',$event)">
-              <option>等于 true</option><option>等于 false</option>
+              <option value="证据齐全且通过质量检查">证据齐全且通过质量检查　⌄</option><option>等于 true</option><option>等于 false</option>
             </select>
           </label>
           <label v-for="key in (['yes','no'] as const)" :key="key">{{ key === 'yes' ? '条件成立' : '条件不成立' }}
             <select :value="key === 'yes' ? diagram.yes : diagram.yes === review ? revision : review"
               :data-design-id="key === 'yes' ? '4:3013' : '4:3015'"
               :data-design-rect="key === 'yes' ? '2024,702,470,65' : '2024,851,470,65'" @change="change(key,$event)">
-              <option v-for="index in [review,revision]" :key="index" :value="index">{{ steps[index].title }}</option>
+              <option v-for="index in [review,revision]" :key="index" :value="index">{{ steps[index].number }}　{{ steps[index].title }}　⌄</option>
             </select>
           </label>
         </template>
@@ -307,54 +325,59 @@ function finish(event: PointerEvent) {
 <style scoped>
 .wf { container-type: inline-size; min-width: 0; width: 100%; color: #111; font: 16px/1.5 "Noto Sans SC", "Microsoft YaHei", sans-serif; background: #fff; }
 .wf, .wf * { box-sizing: border-box; }
-.wf :is(button, select) { min-width: 0; min-height: 0; font: inherit; height: 48px; border-radius: 10px; padding: 0 12px; border: 1px solid #d3d9e1; background: #fff; color: #111; cursor: pointer; }
+.wf :is(button, select) { min-width: 0; min-height: 0; font: inherit; height: 48px; border-radius: 10px; padding: 0 12px; border: 1px solid #e6e6e6; background: #fff; color: #000; font-weight: 500; cursor: pointer; }
 .wf button:hover:not(:disabled) { border-color: #2063b3; }
-.wf button:disabled { cursor: not-allowed; color: #717986; }
+.wf button:disabled { cursor: not-allowed; }
 .wf :focus-visible { outline: 3px solid #2063b3; outline-offset: 2px; }
 .wf .wf-black { color: #fff; background: #000; border: 0; }
+.wf .wf-black:disabled { background: #f2f3f5; color: #868a93; }
+.wf select { appearance: none; }
 .wf .wf-black:hover:not(:disabled) { background: #253143; }
 .wf-header, .wf-actions, .wf-tools { display: flex; flex-wrap: wrap; align-items: center; }
 .wf-header { gap: 21px; min-height: 108px; padding: 23px 65px 37px 50px; }
-.wf .wf-back { font-size: 21px; font-weight: 600; text-align: left; padding: 0; border: 0; width: 424px; justify-content: flex-start; height: auto; }
-.wf-version { display: grid; place-items: center; background: #f7f7f7; color: #636d7b; height: 40px; width: 124px; border-radius: 8px; }
+.wf .wf-back { font-size: 21px; font-weight: 700; transform: translateY(7px); white-space: pre-wrap; text-align: left; padding: 0; border: 0; width: 424px; justify-content: flex-start; height: auto; }
+.wf-version { display: grid; place-items: center; background: #eef3ff; color: #305bc7; font-weight: 500; height: 40px; width: 124px; border-radius: 10px; transform: translateY(5px); }
 .wf-actions { margin-left: auto; gap: 21px; }
 .wf-actions button { width: 148px; }
 .wf-body { display: grid; grid-template-columns: minmax(0,1fr) clamp(340px,25.878cqw,590px); }
-.wf-board { position: relative; background: #f7f7f7; min-width: 0; display: flex; flex-direction: column; }
+.wf-board { position: relative; background: #f6f7fa; min-width: 0; display: flex; flex-direction: column; }
 .wf-tools { gap: 18px; padding: 47px 60px 67px; }
 .wf-tools :is(button,select) { width: 159px; text-align: center; }
 .wf-viewport { min-width: 0; max-width: 100%; overflow: auto; }
 .wf-stage { position: relative; transform-origin: 0 0; }
 .wf-stage svg { position: absolute; inset: 0; overflow: visible; }
-.wf-stage path { fill: none; stroke: #8193ae; stroke-width: 3; }
+.wf-stage path { fill: none; stroke: #98a8c6; stroke-width: 3; }
 .wf-stage .wf-hit { stroke-width: 20; stroke: transparent; }
 .wf-stage g { cursor: pointer; }
 .wf-stage g:is(:hover,:focus) path:last-of-type { stroke: #ba3734; }
 .wf-stage .wf-preview { stroke: #2063b3; stroke-dasharray: 8 5; pointer-events: none; }
 .wf-step { position: absolute; width: 272px; height: 140px; }
-.wf .wf-node { width: 100%; height: 100%; display: grid; justify-items: start; justify-content: stretch; align-content: center; gap: 12px; padding: 0 26px; border-radius: 14px; cursor: grab; user-select: none; touch-action: none; }
-.wf-node span { color: #636d7b; }
-.wf-node strong { font-size: 22px; }
+.wf .wf-node { width: 100%; height: 100%; position: relative; border-radius: 18px; padding: 0; text-align: left; cursor: grab; user-select: none; touch-action: none; }
+.wf-node span { position: absolute; left: 19px; top: 18px; font-size: 15px; line-height: 22px; color: #305bc7; }
+.wf-node strong { position: absolute; left: 57px; top: 14px; font-size: 21px; line-height: 32px; font-weight: 700; }
+.wf-node small { position: absolute; left: 21px; top: 77px; font-size: 17px; line-height: 26px; font-weight: 400; color: #757575; }
+.wf-node small.wf-incomplete { color: #a25616; }
 .wf .wf-node:active { cursor: grabbing; }
-.wf .wf-node[aria-pressed=true] { background: #ecf3ff; border: 2px solid #2063b3; }
-.wf .wf-port { position: absolute; top: 54px; padding: 8px; width: 32px; height: 32px; border: 0; background: transparent; touch-action: none; }
-.wf-port::after { content: ''; display: block; width: 16px; height: 16px; background: #fff; border-radius: 50%; border: 3px solid #2063b3; box-sizing: border-box; }
+.wf .wf-node[aria-pressed=true] { border-color: #305bc7; }
+.wf .wf-port { position: absolute; top: 54px; padding: 10px; width: 32px; height: 32px; border: 0; background: transparent; touch-action: none; }
+.wf-port::after { content: ''; display: block; width: 12px; height: 12px; background: #fff; border-radius: 50%; border: 1px solid #305bc7; box-sizing: border-box; }
 .wf-in { left: -16px; }
 .wf-out { right: -16px; }
 .wf-port:hover::after, .wf-port[aria-pressed=true]::after { background: #2063b3; }
-.wf-result { padding: 22px 32px; min-height: 118px; margin: auto 84px 84px 71px; border-radius: 12px; color: #2063b3; background: #ecf3ff; }
-.wf-result.invalid { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; background: #fdeceb; color: #ba3734; }
-.wf-result button { width: 140px; }
-.wf-result strong { display: block; font-size: 20px; margin-bottom: 10px; }
+.wf-result { padding: 20px 42px 28px 26px; font-size: 17px; line-height: 26px; min-height: 118px; margin: auto 84px 84px 71px; border-radius: 14px; color: #2063b3; background: #ecf3ff; }
+.wf-result.invalid { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; background: #fff5e8; color: #a25616; }
+.wf-result button { width: 140px; font-size: 16px; transform: translateY(4px); }
+.wf-result strong { display: block; font-size: 20px; line-height: 30px; margin-bottom: 14px; }
 .wf-side { padding: 60px clamp(24px,2.895cqw,66px) 156px clamp(24px,2.369cqw,54px); min-width: 0; display: flex; flex-direction: column; min-height: 1254px; }
 .wf-side h2 { margin: 0 0 22px; font-size: 26px; line-height: 39px; }
-.wf-side p { margin: 0 0 72px; font-size: 17px; line-height: 26px; color: #636d7b; }
-.wf-side label { display: block; height: 149px; font-size: 16px; line-height: 24px; font-weight: 500; }
-.wf-side select { display: block; height: 65px; width: 100%; margin-top: 23px; padding-inline: 18px; font-weight: 400; font-size: 18px; }
-.wf-side select[aria-invalid=true] { border-color: #ba3734; color: #ba3734; }
-.wf-side .wf-warning { margin: 67px 0 24px; color: #a84f15; }
-.wf-side button { width: 100%; height: 56px; margin-top: auto; font-size: 18px; }
+.wf-side p { margin: 0 0 72px; font-size: 17px; line-height: 26px; color: #757575; }
+.wf-side label { display: block; height: 149px; font-size: 16px; line-height: 24px; color: #757575; }
+.wf-side select { display: block; height: 65px; width: 100%; margin-top: 23px; padding-inline: 15px; font-weight: 400; font-size: 17px; }
+.wf-side select[aria-invalid=true] { border-color: #b13d42; }
+.wf-side .wf-warning { margin: 67px 0 24px; }
+.wf-side button { width: 100%; height: 56px; margin-top: auto; font-size: 16px; }
 @container (max-width: 2100px) {
+  .wf .wf-back, .wf-version { transform: none; white-space: normal; }
   .wf-header { padding: 20px 28px; min-height: 88px; }
   .wf .wf-back { width: auto; font-size: 18px; }
   .wf-actions, .wf-tools { gap: 10px; }

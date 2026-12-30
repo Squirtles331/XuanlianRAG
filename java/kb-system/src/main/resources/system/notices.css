@@ -1,0 +1,28 @@
+.notice-content {
+  border: 1px solid #ced7e4;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+  width: 100%;
+  min-height: 110px;
+  border-radius: 7px;
+  padding: 9px 12px;
+}
+.notice-content:focus-visible { border-color: var(--blue); box-shadow: 0 0 0 3px #215dd41c; outline: 0 }
+.notice-article { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.9; border-top: 1px solid var(--border); padding-top: 15px }
+.notice-options, .notice-info, .notice-line { display: flex; align-items: center; gap: 14px }
+.notice-options, .notice-info { flex-wrap: wrap }
+.notice-people { display: grid; padding: 8px 13px; max-height: 166px; overflow: auto; gap: 4px; background: #f6f8fc; border: 1px solid var(--border); border-radius: 8px }
+.notice-people .check { font-size: 13px }
+.notice-line { justify-content: space-between; border-top: 1px solid var(--border); padding: 16px 20px }
+.notice-line:hover { background: #f9fbfe }
+.notice-summary { min-width: 0 }
+button.notice-title { white-space: normal; text-align: left; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; padding: 0 }
+.notice-info { color: var(--muted); font-size: 13px; margin-top: 6px; gap: 9px }
+.notice-pin { color: #915408; background: #fff2d8; border-radius: 5px; padding: 3px 8px }
+@media (max-width: 640px) {
+  .notice-line { display: block; padding: 12px 14px 7px }
+  .notice-line .actions { margin-top: 6px }
+  .notice-options { gap: 7px 16px }
+}

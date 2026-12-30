@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file:; base-uri 'none'">
+<title>知库助手 · Ardot 逐页对照</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf1f5;color:#16273f;font:15px/1.6 "Noto Sans SC","Microsoft YaHei",sans-serif}
+header{background:#16273f;color:white;display:flex;justify-content:space-between;align-items:center;padding:14px 3%;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:18px;letter-spacing:.03em}
+header a{color:#91e8dc}
+main{margin:20px auto;width:94%;max-width:2560px}
+nav,section,footer{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+section{margin:14px 0}
+button,select,a,input{font:inherit;min-width:0;max-width:100%}
+select,button{min-height:42px;padding:6px 15px;border-radius:8px;background:white;border:1px solid #cfd6df;color:inherit;cursor:pointer}
+select{width:min(100%,570px)}
+button[aria-pressed="true"]{background:#16273f;border-color:#16273f;color:white}
+button:hover:not(:disabled){border-color:#2063b3}
+button:disabled{opacity:.5;cursor:default}
+a{color:#175497;text-underline-offset:3px}
+#metrics{margin-left:auto;font-size:14px;font-variant-numeric:tabular-nums}
+label{display:flex;align-items:center;gap:8px}
+label:last-child{margin-left:auto}
+input{accent-color:#2063b3}
+:focus-visible{outline:3px solid #118779;outline-offset:3px}
+#viewport{overflow:auto;border:1px solid #cfd6df;background:white;border-radius:8px}
+#viewport.full{max-height:78vh}
+figure{position:relative;aspect-ratio:2560/1392;margin:0;--divider:50%}
+.full figure{width:2560px}
+img{display:block;position:absolute;inset:0;width:100%;height:100%}
+[hidden]{display:none!important}
+figure.split #browser{clip-path:inset(0 0 0 var(--divider))}
+figure.split::after{content:"";position:absolute;inset:0 auto 0 var(--divider);width:2px;background:#118779;pointer-events:none}
+#unavailable{color:#a03336}
+footer{margin:12px 0 32px;color:#475465;font-size:14px;justify-content:space-between}
+@media(max-width:720px){button,select{padding:6px 10px}#metrics,label:last-child{margin-left:0}section{gap:6px}#splitter{width:100%}#splitter input{flex:1}}
+</style>
+</head>
+<body>
+<header><h1>知库助手　/　Ardot 定稿对照</h1><a id="original" target="_blank" rel="noopener">在 Ardot 查看画框 ↗</a></header>
+<main>
+<nav aria-label="切换画框">
+  <button id="previous">上一页</button>
+  <select id="pages" aria-label="选择设计页面">
+      <option value="A01.01" data-node="4:4208" data-ratio="1.44" data-mean="0.562">A01.01　账号与个人中心 · 企业登录</option>
+      <option value="A01.02" data-node="4:4334" data-ratio="1.66" data-mean="0.596">A01.02　账号与个人中心 · 邀请注册</option>
+      <option value="A01.03" data-node="4:4365" data-ratio="1.36" data-mean="0.559">A01.03　账号与个人中心 · 验证邮箱</option>
+      <option value="A01.04" data-node="4:4382" data-ratio="1.51" data-mean="0.572">A01.04　账号与个人中心 · 注册完成</option>
+      <option value="A01.05" data-node="4:4405" data-ratio="1.42" data-mean="0.561">A01.05　账号与个人中心 · 找回密码</option>
+      <option value="A01.06" data-node="4:4425" data-ratio="1.53" data-mean="0.581">A01.06　账号与个人中心 · 重设密码</option>
+      <option value="A01.07" data-node="4:4454" data-ratio="1.47" data-mean="0.571">A01.07　账号与个人中心 · 登录验证</option>
+      <option value="A01.08" data-node="4:4474" data-ratio="1.49" data-mean="0.569">A01.08　账号与个人中心 · 邀请失效</option>
+      <option value="A01.09" data-node="4:4494" data-ratio="1.39" data-mean="0.558">A01.09　账号与个人中心 · 登录受限</option>
+      <option value="A01.10" data-node="4:4514" data-ratio="1.12" data-mean="0.178">A01.10　账号与个人中心 · 个人资料</option>
+      <option value="A01.11" data-node="4:4574" data-ratio="1.23" data-mean="0.197">A01.11　账号与个人中心 · 编辑资料</option>
+      <option value="A01.12" data-node="4:4634" data-ratio="1.17" data-mean="0.166">A01.12　账号与个人中心 · 更换头像</option>
+      <option value="A01.13" data-node="4:4694" data-ratio="1.23" data-mean="0.203">A01.13　账号与个人中心 · 账号安全</option>
+      <option value="A01.14" data-node="4:4754" data-ratio="1.20" data-mean="0.181">A01.14　账号与个人中心 · 修改密码</option>
+      <option value="A01.15" data-node="4:4810" data-ratio="1.27" data-mean="0.199">A01.15　账号与个人中心 · 绑定验证器</option>
+      <option value="A01.16" data-node="4:4866" data-ratio="1.30" data-mean="0.222">A01.16　账号与个人中心 · 登录设备</option>
+      <option value="A01.17" data-node="4:4926" data-ratio="1.17" data-mean="0.175">A01.17　账号与个人中心 · 通知偏好</option>
+      <option value="A01.18" data-node="4:4994" data-ratio="1.14" data-mean="0.175">A01.18　账号与个人中心 · 界面偏好</option>
+      <option value="A01.19" data-node="4:5054" data-ratio="1.23" data-mean="0.193">A01.19　账号与个人中心 · 企业与项目</option>
+      <option value="A01.20" data-node="4:5114" data-ratio="1.24" data-mean="0.193">A01.20　账号与个人中心 · 申请权限</option>
+      <option value="A01.21" data-node="4:5174" data-ratio="1.32" data-mean="0.210">A01.21　账号与个人中心 · 退出登录</option>
+      <option value="A01.22" data-node="4:5234" data-ratio="1.38" data-mean="0.241">A01.22　账号与个人中心 · 消息中心</option>
+      <option value="A01.23" data-node="4:5294" data-ratio="1.18" data-mean="0.184">A01.23　账号与个人中心 · 资料已保存</option>
+      <option value="A01.24" data-node="4:5354" data-ratio="1.26" data-mean="0.204">A01.24　账号与个人中心 · 安全记录</option>
+      <option value="A01.25" data-node="4:13394" data-ratio="1.50" data-mean="0.581">A01.25　账号与个人中心 · 密码已重设</option>
+      <option value="A01.26" data-node="4:13417" data-ratio="1.46" data-mean="0.571">A01.26　账号与个人中心 · 验证码有误</option>
+      <option value="A01.27" data-node="4:13437" data-ratio="1.26" data-mean="0.212">A01.27　账号与个人中心 · 设备已注销</option>
+      <option value="B01.01" data-node="4:20" data-ratio="1.63" data-mean="0.411">B01.01　工作台 · 工作台</option>
+      <option value="B01.02" data-node="4:70" data-ratio="1.92" data-mean="0.439">B01.02　工作台 · 切换项目</option>
+      <option value="B01.03" data-node="4:118" data-ratio="2.17" data-mean="0.488">B01.03　工作台 · 我的待办</option>
+      <option value="B01.04" data-node="4:5414" data-ratio="2.18" data-mean="0.417">B01.04　工作台 · 异常处理</option>
+      <option value="B01.05" data-node="4:5475" data-ratio="1.73" data-mean="0.300">B01.05　工作台 · 项目已切换</option>
+      <option value="B01.06" data-node="4:185" data-ratio="2.83" data-mean="0.618">B01.06　工作台 · 无法打开这个链接</option>
+      <option value="B01.07" data-node="4:5536" data-ratio="2.06" data-mean="0.362">B01.07　工作台 · 身份登录</option>
+      <option value="B01.08" data-node="4:5596" data-ratio="1.91" data-mean="0.347">B01.08　工作台 · 会话失效</option>
+      <option value="B01.09" data-node="4:5655" data-ratio="2.03" data-mean="0.362">B01.09　工作台 · 首次进入</option>
+      <option value="B01.10" data-node="7:2" data-ratio="2.31" data-mean="0.416">B01.10　工作台 · 一期复盘 · 审核工作台</option>
+      <option value="B01.11" data-node="7:3" data-ratio="2.28" data-mean="0.410">B01.11　工作台 · 一期复盘 · 验收附件</option>
+      <option value="B01.12" data-node="7:4" data-ratio="2.00" data-mean="0.386">B01.12　工作台 · 切回二期改造</option>
+      <option value="B02.01" data-node="4:5714" data-ratio="2.14" data-mean="0.395">B02.01　智能问答 · 新建问答</option>
+      <option value="B02.02" data-node="4:250" data-ratio="1.92" data-mean="0.483">B02.02　智能问答 · 问题澄清 · 选择资料</option>
+      <option value="B02.03" data-node="4:5775" data-ratio="2.21" data-mean="0.438">B02.03　智能问答 · 流式回答</option>
+      <option value="B02.04" data-node="4:309" data-ratio="2.74" data-mean="0.708">B02.04　智能问答 · 知识问答 · 追问与引用</option>
+      <option value="B02.05" data-node="4:377" data-ratio="2.68" data-mean="0.637">B02.05　智能问答 · 没有找到足够的依据</option>
+      <option value="B02.06" data-node="4:451" data-ratio="2.43" data-mean="0.554">B02.06　智能问答 · 核实回答来源</option>
+      <option value="B02.07" data-node="4:5822" data-ratio="2.33" data-mean="0.477">B02.07　智能问答 · 多源冲突</option>
+      <option value="B02.08" data-node="4:5872" data-ratio="2.21" data-mean="0.450">B02.08　智能问答 · 提交反馈</option>
+      <option value="B02.09" data-node="4:5923" data-ratio="2.24" data-mean="0.411">B02.09　智能问答 · 历史会话</option>
+      <option value="B02.10" data-node="4:533" data-ratio="2.36" data-mean="0.525">B02.10　智能问答 · 引用已撤回</option>
+      <option value="B02.11" data-node="4:585" data-ratio="2.42" data-mean="0.555">B02.11　智能问答 · 选择可用的问答方式</option>
+      <option value="B02.12" data-node="4:645" data-ratio="3.10" data-mean="0.649">B02.12　智能问答 · 历史回答的来源已不可用</option>
+      <option value="B02.13" data-node="4:13497" data-ratio="1.85" data-mean="0.383">B02.13　智能问答 · 检索设置</option>
+      <option value="B02.14" data-node="4:13543" data-ratio="1.95" data-mean="0.357">B02.14　智能问答 · 保存冲突</option>
+      <option value="B02.15" data-node="4:13600" data-ratio="1.74" data-mean="0.328">B02.15　智能问答 · 设置已生效</option>
+      <option value="B02.16" data-node="7:5" data-ratio="1.88" data-mean="0.357">B02.16　智能问答 · 使用项目最新设置</option>
+      <option value="B02.17" data-node="7:58" data-ratio="2.00" data-mean="0.420">B02.17　智能问答 · 在最新版本上编辑</option>
+      <option value="B02.18" data-node="7:104" data-ratio="1.80" data-mean="0.370">B02.18　智能问答 · 检索条数不符合要求</option>
+      <option value="B03.01" data-node="4:5985" data-ratio="1.99" data-mean="0.374">B03.01　资料空间 · 资料文件夹</option>
+      <option value="B03.02" data-node="4:710" data-ratio="2.11" data-mean="0.495">B03.02　资料空间 · 资料上传</option>
+      <option value="B03.03" data-node="4:792" data-ratio="2.23" data-mean="0.478">B03.03　资料空间 · 上传与隔离</option>
+      <option value="B03.04" data-node="4:6047" data-ratio="1.94" data-mean="0.372">B03.04　资料空间 · 版本管理</option>
+      <option value="B03.05" data-node="4:878" data-ratio="2.25" data-mean="0.479">B03.05　资料空间 · 撤回项目共享</option>
+      <option value="B03.06" data-node="4:6111" data-ratio="1.99" data-mean="0.377">B03.06　资料空间 · 批量移除</option>
+      <option value="B03.07" data-node="4:6168" data-ratio="1.89" data-mean="0.362">B03.07　资料空间 · 处理进度</option>
+      <option value="B03.08" data-node="4:6228" data-ratio="1.93" data-mean="0.364">B03.08　资料空间 · 更新完成</option>
+      <option value="B03.09" data-node="4:6289" data-ratio="1.65" data-mean="0.330">B03.09　资料空间 · 移除结果</option>
+      <option value="B04.01" data-node="4:6342" data-ratio="2.05" data-mean="0.374">B04.01　知识中心 · 知识库目录</option>
+      <option value="B04.02" data-node="4:940" data-ratio="2.16" data-mean="0.482">B04.02　知识中心 · 校对提取结果</option>
+      <option value="B04.03" data-node="4:1028" data-ratio="2.35" data-mean="0.524">B04.03　知识中心 · 生产周报 · 切片预览</option>
+      <option value="B04.04" data-node="4:1119" data-ratio="2.32" data-mean="0.536">B04.04　知识中心 · 审核知识发布申请</option>
+      <option value="B04.05" data-node="4:1209" data-ratio="2.20" data-mean="0.458">B04.05　知识中心 · 索引构建失败</option>
+      <option value="B04.06" data-node="4:6401" data-ratio="1.95" data-mean="0.384">B04.06　知识中心 · 索引生效</option>
+      <option value="B04.07" data-node="4:1296" data-ratio="2.12" data-mean="0.478">B04.07　知识中心 · 访问权限 · 发起共享</option>
+      <option value="B04.08" data-node="4:6462" data-ratio="1.97" data-mean="0.355">B04.08　知识中心 · 禁用与删除</option>
+      <option value="B04.09" data-node="4:6520" data-ratio="1.70" data-mean="0.321">B04.09　知识中心 · 停用结果</option>
+      <option value="B04.10" data-node="4:1354" data-ratio="2.92" data-mean="0.639">B04.10　知识中心 · 知识版本回滚 · 核对范围</option>
+      <option value="B04.11" data-node="4:1419" data-ratio="2.92" data-mean="0.647">B04.11　知识中心 · 知识回滚完成 · v3 已生效</option>
+      <option value="B04.12" data-node="4:6573" data-ratio="2.05" data-mean="0.400">B04.12　知识中心 · 发布退回</option>
+      <option value="B04.13" data-node="4:13653" data-ratio="2.15" data-mean="0.393">B04.13　知识中心 · 删除前检查</option>
+      <option value="B04.14" data-node="4:13718" data-ratio="1.75" data-mean="0.333">B04.14　知识中心 · 删除结果</option>
+      <option value="B04.15" data-node="4:13771" data-ratio="2.05" data-mean="0.369">B04.15　知识中心 · 知识共享复核</option>
+      <option value="B04.16" data-node="7:150" data-ratio="2.56" data-mean="0.593">B04.16　知识中心 · 知识共享 · 申请进度</option>
+      <option value="B04.17" data-node="7:151" data-ratio="2.66" data-mean="0.547">B04.17　知识中心 · 知识共享 · 范围复核</option>
+      <option value="B04.18" data-node="7:152" data-ratio="2.58" data-mean="0.504">B04.18　知识中心 · 知识共享 · 确认授权</option>
+      <option value="B04.19" data-node="7:153" data-ratio="2.44" data-mean="0.521">B04.19　知识中心 · 知识共享 · 退回补充</option>
+      <option value="B04.20" data-node="7:154" data-ratio="2.31" data-mean="0.451">B04.20　知识中心 · 设备组只读授权</option>
+      <option value="B05.01" data-node="4:6636" data-ratio="2.27" data-mean="0.414">B05.01　资料分析 · 企业画像</option>
+      <option value="B05.02" data-node="4:6707" data-ratio="2.08" data-mean="0.386">B05.02　资料分析 · 候选核查</option>
+      <option value="B05.03" data-node="4:1493" data-ratio="2.25" data-mean="0.535">B05.03　资料分析 · 事实核对 · 开机时长</option>
+      <option value="B05.04" data-node="4:6773" data-ratio="1.91" data-mean="0.460">B05.04　资料分析 · 退回补证</option>
+      <option value="B05.05" data-node="4:6824" data-ratio="1.92" data-mean="0.365">B05.05　资料分析 · 事实快照</option>
+      <option value="B05.06" data-node="4:6885" data-ratio="2.15" data-mean="0.399">B05.06　资料分析 · 撤销影响</option>
+      <option value="B05.07" data-node="4:6949" data-ratio="1.74" data-mean="0.330">B05.07　资料分析 · 更正通知</option>
+      <option value="B05.08" data-node="4:7002" data-ratio="1.93" data-mean="0.371">B05.08　资料分析 · 文档分析</option>
+      <option value="B05.09" data-node="4:7056" data-ratio="1.78" data-mean="0.336">B05.09　资料分析 · 缺失字段</option>
+      <option value="B06.01" data-node="4:7113" data-ratio="1.89" data-mean="0.457">B06.01　数字化诊断 · 问卷范围</option>
+      <option value="B06.02" data-node="4:1569" data-ratio="2.22" data-mean="0.520">B06.02　数字化诊断 · 设备联网诊断 · 核实依据</option>
+      <option value="B06.03" data-node="4:7165" data-ratio="1.84" data-mean="0.340">B06.03　数字化诊断 · 指标复算</option>
+      <option value="B06.04" data-node="4:7226" data-ratio="2.18" data-mean="0.407">B06.04　数字化诊断 · 问题清单</option>
+      <option value="B06.05" data-node="4:1649" data-ratio="2.74" data-mean="0.693">B06.05　数字化诊断 · 提交诊断复核</option>
+      <option value="B06.06" data-node="4:7292" data-ratio="2.03" data-mean="0.380">B06.06　数字化诊断 · 独立复核</option>
+      <option value="B06.07" data-node="4:7356" data-ratio="1.69" data-mean="0.322">B06.07　数字化诊断 · 复核完成</option>
+      <option value="B06.08" data-node="4:7409" data-ratio="1.80" data-mean="0.479">B06.08　数字化诊断 · 退回问卷</option>
+      <option value="B06.09" data-node="4:7454" data-ratio="1.82" data-mean="0.330">B06.09　数字化诊断 · 无法计算</option>
+      <option value="B07.01" data-node="4:7510" data-ratio="2.05" data-mean="0.381">B07.01　建设规划 · 目标差距</option>
+      <option value="B07.02" data-node="4:1727" data-ratio="2.05" data-mean="0.470">B07.02　建设规划 · 二期建设 · 分期路线</option>
+      <option value="B07.03" data-node="4:7570" data-ratio="1.67" data-mean="0.317">B07.03　建设规划 · 预算测算</option>
+      <option value="B07.04" data-node="4:7625" data-ratio="2.00" data-mean="0.387">B07.04　建设规划 · 风险调整</option>
+      <option value="B07.05" data-node="4:7688" data-ratio="2.04" data-mean="0.390">B07.05　建设规划 · 规划复核</option>
+      <option value="B07.06" data-node="4:7739" data-ratio="1.76" data-mean="0.329">B07.06　建设规划 · 路线确认</option>
+      <option value="B08.01" data-node="4:7795" data-ratio="2.28" data-mean="0.404">B08.01　材料编写 · 材料创建</option>
+      <option value="B08.02" data-node="4:7868" data-ratio="2.32" data-mean="0.441">B08.02　材料编写 · 提纲确认</option>
+      <option value="B08.03" data-node="4:1805" data-ratio="3.07" data-mean="0.745">B08.03　材料编写 · 二期改造建设方案</option>
+      <option value="B08.04" data-node="4:7925" data-ratio="1.92" data-mean="0.362">B08.04　材料编写 · 章节生成</option>
+      <option value="B08.05" data-node="4:1877" data-ratio="2.55" data-mean="0.571">B08.05　材料编写 · 比较修改 · 3.2 建设任务</option>
+      <option value="B08.06" data-node="4:7986" data-ratio="1.73" data-mean="0.328">B08.06　材料编写 · 合并完成</option>
+      <option value="B08.07" data-node="4:1931" data-ratio="2.41" data-mean="0.557">B08.07　材料编写 · 建设方案 / 只读</option>
+      <option value="B08.08" data-node="4:1984" data-ratio="2.91" data-mean="0.673">B08.08　材料编写 · 恢复编辑 · 核对草稿</option>
+      <option value="B08.09" data-node="4:8041" data-ratio="1.90" data-mean="0.359">B08.09　材料编写 · 生成失败</option>
+      <option value="B09.01" data-node="4:8091" data-ratio="2.08" data-mean="0.570">B09.01　模板及审核 · 模板配置</option>
+      <option value="B09.02" data-node="4:8143" data-ratio="2.19" data-mean="0.384">B09.02　模板及审核 · 审核规则</option>
+      <option value="B09.03" data-node="4:8209" data-ratio="1.92" data-mean="0.468">B09.03　模板及审核 · 提交审核</option>
+      <option value="B09.04" data-node="4:2049" data-ratio="2.64" data-mean="0.691">B09.04　模板及审核 · 独立审核 · 建设方案 v10</option>
+      <option value="B09.05" data-node="4:8260" data-ratio="2.07" data-mean="0.387">B09.05　模板及审核 · 整改修订</option>
+      <option value="B09.06" data-node="4:2119" data-ratio="2.74" data-mean="0.703">B09.06　模板及审核 · 整改复审 · 确认签核</option>
+      <option value="B09.07" data-node="4:8312" data-ratio="1.91" data-mean="0.360">B09.07　模板及审核 · 签核记录</option>
+      <option value="B09.08" data-node="4:8373" data-ratio="1.99" data-mean="0.363">B09.08　模板及审核 · 签核失效</option>
+      <option value="B09.09" data-node="4:8436" data-ratio="1.88" data-mean="0.351">B09.09　模板及审核 · 独立性检查</option>
+      <option value="B10.01" data-node="4:8492" data-ratio="1.91" data-mean="0.351">B10.01　成果中心 · 成果目录</option>
+      <option value="B10.02" data-node="4:8555" data-ratio="2.06" data-mean="0.395">B10.02　成果中心 · 草稿预览</option>
+      <option value="B10.03" data-node="4:8606" data-ratio="1.91" data-mean="0.362">B10.03　成果中心 · 正式发布</option>
+      <option value="B10.04" data-node="4:2197" data-ratio="1.78" data-mean="0.496">B10.04　成果中心 · 正式成果 · 生成与授权</option>
+      <option value="B10.05" data-node="4:8669" data-ratio="1.92" data-mean="0.349">B10.05　成果中心 · 版本记录</option>
+      <option value="B10.06" data-node="4:2245" data-ratio="2.24" data-mean="0.473">B10.06　成果中心 · 作废正式成果</option>
+      <option value="B10.07" data-node="4:8727" data-ratio="1.85" data-mean="0.351">B10.07　成果中心 · 作废结果</option>
+      <option value="B10.08" data-node="4:8786" data-ratio="1.74" data-mean="0.319">B10.08　成果中心 · 发布受阻</option>
+      <option value="B10.09" data-node="4:8842" data-ratio="1.73" data-mean="0.330">B10.09　成果中心 · 下载受限</option>
+      <option value="B11.01" data-node="4:8895" data-ratio="1.89" data-mean="0.344">B11.01　记忆、技能与工具 · 偏好列表</option>
+      <option value="B11.02" data-node="4:2294" data-ratio="2.11" data-mean="0.536">B11.02　记忆、技能与工具 · 记忆与偏好 · 核查来源</option>
+      <option value="B11.03" data-node="4:8955" data-ratio="1.89" data-mean="0.337">B11.03　记忆、技能与工具 · 候选审核</option>
+      <option value="B11.04" data-node="4:9012" data-ratio="1.90" data-mean="0.347">B11.04　记忆、技能与工具 · 记忆冲突</option>
+      <option value="B11.05" data-node="4:9068" data-ratio="1.72" data-mean="0.319">B11.05　记忆、技能与工具 · 停用记录</option>
+      <option value="B11.06" data-node="4:9121" data-ratio="1.98" data-mean="0.364">B11.06　记忆、技能与工具 · 技能版本</option>
+      <option value="B11.07" data-node="4:9184" data-ratio="1.94" data-mean="0.353">B11.07　记忆、技能与工具 · 批准工具</option>
+      <option value="B11.08" data-node="4:9248" data-ratio="1.90" data-mean="0.354">B11.08　记忆、技能与工具 · 工具回执</option>
+      <option value="B11.09" data-node="4:9358" data-ratio="1.72" data-mean="0.328">B11.09　记忆、技能与工具 · 调用拒绝</option>
+      <option value="B12.01" data-node="4:9298" data-ratio="1.94" data-mean="0.366">B12.01　任务中心 · 任务队列</option>
+      <option value="B12.02" data-node="4:2357" data-ratio="2.34" data-mean="0.493">B12.02　任务中心 · 运行详情 · 设备诊断</option>
+      <option value="B12.03" data-node="4:9425" data-ratio="1.84" data-mean="0.348">B12.03　任务中心 · 重新连接</option>
+      <option value="B12.04" data-node="4:9485" data-ratio="1.88" data-mean="0.356">B12.04　任务中心 · 人工恢复</option>
+      <option value="B12.05" data-node="4:2427" data-ratio="2.06" data-mean="0.451">B12.05　任务中心 · 恢复失败的子任务</option>
+      <option value="B12.06" data-node="4:9543" data-ratio="1.71" data-mean="0.323">B12.06　任务中心 · 重试结果</option>
+      <option value="B12.07" data-node="4:9598" data-ratio="1.75" data-mean="0.325">B12.07　任务中心 · 暂停任务</option>
+      <option value="B12.08" data-node="4:9651" data-ratio="1.88" data-mean="0.334">B12.08　任务中心 · 取消任务</option>
+      <option value="B12.09" data-node="4:9707" data-ratio="1.74" data-mean="0.322">B12.09　任务中心 · 取消完成</option>
+      <option value="B12.10" data-node="4:2477" data-ratio="2.22" data-mean="0.519">B12.10　任务中心 · 核查外发回执</option>
+      <option value="B12.11" data-node="4:2545" data-ratio="2.79" data-mean="0.643">B12.11　任务中心 · 已查到外发回执</option>
+      <option value="B12.12" data-node="4:2619" data-ratio="2.71" data-mean="0.618">B12.12　任务中心 · 外发核查 · 确认未发送</option>
+      <option value="B12.13" data-node="4:2693" data-ratio="2.79" data-mean="0.698">B12.13　任务中心 · 外发核查 · 仍无回执</option>
+      <option value="B12.14" data-node="4:9760" data-ratio="1.77" data-mean="0.429">B12.14　任务中心 · 人工对账</option>
+      <option value="B12.15" data-node="4:9804" data-ratio="1.83" data-mean="0.348">B12.15　任务中心 · 运行完成</option>
+      <option value="B12.16" data-node="4:13836" data-ratio="1.85" data-mean="0.346">B12.16　任务中心 · 暂停完成</option>
+      <option value="B12.17" data-node="4:13891" data-ratio="1.91" data-mean="0.356">B12.17　任务中心 · 重新调度</option>
+      <option value="B12.18" data-node="4:13951" data-ratio="1.74" data-mean="0.329">B12.18　任务中心 · 待办过期</option>
+      <option value="B13.01" data-node="4:9865" data-ratio="2.31" data-mean="0.408">B13.01　智能体中心 · 助手列表</option>
+      <option value="B13.02" data-node="4:9934" data-ratio="2.00" data-mean="0.493">B13.02　智能体中心 · 注册助手</option>
+      <option value="B13.03" data-node="4:2771" data-ratio="2.55" data-mean="0.771">B13.03　智能体中心 · 诊断助手 · 配置与试问</option>
+      <option value="B13.04" data-node="4:2829" data-ratio="2.77" data-mean="0.621">B13.04　智能体中心 · 隔离试问未完成</option>
+      <option value="B13.05" data-node="4:2903" data-ratio="2.07" data-mean="0.458">B13.05　智能体中心 · 版本评测 · 诊断助手</option>
+      <option value="B13.06" data-node="4:9987" data-ratio="1.93" data-mean="0.373">B13.06　智能体中心 · 回归通过</option>
+      <option value="B13.07" data-node="4:10046" data-ratio="1.93" data-mean="0.354">B13.07　智能体中心 · 发布检查</option>
+      <option value="B13.08" data-node="4:10109" data-ratio="1.81" data-mean="0.335">B13.08　智能体中心 · 上线记录</option>
+      <option value="B13.09" data-node="4:10168" data-ratio="1.89" data-mean="0.336">B13.09　智能体中心 · 停用助手</option>
+      <option value="B13.10" data-node="7:155" data-ratio="2.52" data-mean="0.599">B13.10　智能体中心 · 助手发布 · 申请进度</option>
+      <option value="B13.11" data-node="7:156" data-ratio="2.69" data-mean="0.561">B13.11　智能体中心 · 助手发布 · 独立复核</option>
+      <option value="B13.12" data-node="7:157" data-ratio="2.51" data-mean="0.484">B13.12　智能体中心 · 助手发布 · 确认切换</option>
+      <option value="B13.13" data-node="7:158" data-ratio="2.45" data-mean="0.525">B13.13　智能体中心 · 助手发布 · 退回补充</option>
+      <option value="B13.14" data-node="7:159" data-ratio="2.38" data-mean="0.459">B13.14　智能体中心 · 诊断助手 · 回滚申请</option>
+      <option value="B13.15" data-node="7:160" data-ratio="2.55" data-mean="0.607">B13.15　智能体中心 · 助手回滚 · 申请进度</option>
+      <option value="B13.16" data-node="7:161" data-ratio="2.73" data-mean="0.562">B13.16　智能体中心 · 助手回滚 · 独立复核</option>
+      <option value="B13.17" data-node="7:162" data-ratio="2.54" data-mean="0.490">B13.17　智能体中心 · 助手回滚 · 确认恢复</option>
+      <option value="B13.18" data-node="7:163" data-ratio="2.46" data-mean="0.528">B13.18　智能体中心 · 助手回滚 · 退回补充</option>
+      <option value="B13.19" data-node="7:164" data-ratio="2.18" data-mean="0.443">B13.19　智能体中心 · 诊断助手 · 回滚记录</option>
+      <option value="B14.01" data-node="4:10225" data-ratio="1.95" data-mean="0.355">B14.01　工作流中心 · 流程列表</option>
+      <option value="B14.02" data-node="4:10287" data-ratio="1.91" data-mean="0.484">B14.02　工作流中心 · 创建流程</option>
+      <option value="B14.03" data-node="4:2969" data-ratio="2.03" data-mean="0.674">B14.03　工作流中心 · 节点画布 · 并行与人工确认</option>
+      <option value="B14.04" data-node="4:11315" data-ratio="2.86" data-mean="0.516">B14.04　工作流中心 · 节点目录</option>
+      <option value="B14.05" data-node="4:10336" data-ratio="2.01" data-mean="0.484">B14.05　工作流中心 · 变量映射</option>
+      <option value="B14.06" data-node="4:3056" data-ratio="2.05" data-mean="0.483">B14.06　工作流中心 · 工作流调试 · 条件分支</option>
+      <option value="B14.07" data-node="4:10387" data-ratio="1.85" data-mean="0.348">B14.07　工作流中心 · 校验通过</option>
+      <option value="B14.08" data-node="4:3138" data-ratio="2.76" data-mean="0.715">B14.08　工作流中心 · 发布检查 · 设备诊断流程</option>
+      <option value="B14.09" data-node="4:3216" data-ratio="2.80" data-mean="0.626">B14.09　工作流中心 · 版本 12 已发布</option>
+      <option value="B14.10" data-node="4:10446" data-ratio="2.04" data-mean="0.378">B14.10　工作流中心 · 版本差异</option>
+      <option value="B14.11" data-node="4:3290" data-ratio="2.92" data-mean="0.706">B14.11　工作流中心 · 确认回滚 · 设备诊断流程</option>
+      <option value="B14.12" data-node="4:3355" data-ratio="2.71" data-mean="0.753">B14.12　工作流中心 · 回滚完成 · 版本 11 已生效</option>
+      <option value="B14.13" data-node="7:165" data-ratio="2.55" data-mean="0.602">B14.13　工作流中心 · 流程发布 · 申请进度</option>
+      <option value="B14.14" data-node="7:166" data-ratio="2.73" data-mean="0.589">B14.14　工作流中心 · 流程发布 · 双人复核</option>
+      <option value="B14.15" data-node="7:167" data-ratio="2.58" data-mean="0.499">B14.15　工作流中心 · 流程发布 · 确认绑定</option>
+      <option value="B14.16" data-node="7:168" data-ratio="2.42" data-mean="0.523">B14.16　工作流中心 · 流程发布 · 退回补充</option>
+      <option value="B14.17" data-node="7:169" data-ratio="2.58" data-mean="0.608">B14.17　工作流中心 · 流程回滚 · 申请进度</option>
+      <option value="B14.18" data-node="7:170" data-ratio="2.79" data-mean="0.579">B14.18　工作流中心 · 流程回滚 · 独立复核</option>
+      <option value="B14.19" data-node="7:171" data-ratio="2.45" data-mean="0.534">B14.19　工作流中心 · 流程回滚 · 退回补充</option>
+      <option value="B14.20" data-node="7:172" data-ratio="2.41" data-mean="0.515">B14.20　工作流中心 · 发布前对比 · 版本 11 与草稿 12</option>
+      <option value="B15.01" data-node="4:10509" data-ratio="2.13" data-mean="0.382">B15.01　多智能体协同 · 选择编排</option>
+      <option value="B15.02" data-node="4:10570" data-ratio="1.98" data-mean="0.364">B15.02　多智能体协同 · 委派预览</option>
+      <option value="B15.03" data-node="4:3433" data-ratio="1.99" data-mean="0.469">B15.03　多智能体协同 · 协同计划 · 并行执行</option>
+      <option value="B15.04" data-node="4:10634" data-ratio="2.09" data-mean="0.384">B15.04　多智能体协同 · 黑板证据</option>
+      <option value="B15.05" data-node="4:10698" data-ratio="2.00" data-mean="0.513">B15.05　多智能体协同 · 人工裁定</option>
+      <option value="B15.06" data-node="4:10748" data-ratio="1.96" data-mean="0.376">B15.06　多智能体协同 · 调整计划</option>
+      <option value="B15.07" data-node="4:10810" data-ratio="1.76" data-mean="0.330">B15.07　多智能体协同 · 预算拦截</option>
+      <option value="B15.08" data-node="4:10865" data-ratio="1.85" data-mean="0.353">B15.08　多智能体协同 · 重新执行</option>
+      <option value="B15.09" data-node="4:10925" data-ratio="2.11" data-mean="0.412">B15.09　多智能体协同 · 协同汇总</option>
+      <option value="B16.01" data-node="4:11447" data-ratio="2.42" data-mean="0.439">B16.01　工业能力中心 · 资产目录</option>
+      <option value="B16.02" data-node="4:10976" data-ratio="2.00" data-mean="0.534">B16.02　工业能力中心 · 资产登记</option>
+      <option value="B16.03" data-node="4:11029" data-ratio="2.12" data-mean="0.405">B16.03　工业能力中心 · 公式版本</option>
+      <option value="B16.04" data-node="4:11082" data-ratio="2.16" data-mean="0.383">B16.04　工业能力中心 · 共享审核</option>
+      <option value="B16.05" data-node="4:3498" data-ratio="2.02" data-mean="0.488">B16.05　工业能力中心 · 工业能力 · 订阅更新</option>
+      <option value="B16.06" data-node="4:3553" data-ratio="2.82" data-mean="0.653">B16.06　工业能力中心 · 订阅更新 · 回归未通过</option>
+      <option value="B16.07" data-node="4:11148" data-ratio="1.90" data-mean="0.347">B16.07　工业能力中心 · 差异复核</option>
+      <option value="B16.08" data-node="4:11205" data-ratio="1.73" data-mean="0.329">B16.08　工业能力中心 · 回归结果</option>
+      <option value="B16.09" data-node="4:11260" data-ratio="1.66" data-mean="0.314">B16.09　工业能力中心 · 订阅生效</option>
+      <option value="B16.10" data-node="7:173" data-ratio="2.66" data-mean="0.613">B16.10　工业能力中心 · 指标共享 · 申请进度</option>
+      <option value="B16.11" data-node="7:174" data-ratio="2.85" data-mean="0.579">B16.11　工业能力中心 · 指标共享 · 许可复核</option>
+      <option value="B16.12" data-node="7:175" data-ratio="2.70" data-mean="0.520">B16.12　工业能力中心 · 指标共享 · 确认入库</option>
+      <option value="B16.13" data-node="7:176" data-ratio="2.53" data-mean="0.542">B16.13　工业能力中心 · 指标共享 · 退回补充</option>
+      <option value="B16.14" data-node="7:177" data-ratio="2.27" data-mean="0.451">B16.14　工业能力中心 · 指标共享 · 候选记录</option>
+      <option value="B16.15" data-node="7:178" data-ratio="2.52" data-mean="0.592">B16.15　工业能力中心 · 订阅升级 · 申请进度</option>
+      <option value="B16.16" data-node="7:179" data-ratio="2.76" data-mean="0.572">B16.16　工业能力中心 · 订阅升级 · 项目复核</option>
+      <option value="B16.17" data-node="7:180" data-ratio="2.53" data-mean="0.485">B16.17　工业能力中心 · 订阅升级 · 确认切换</option>
+      <option value="B16.18" data-node="7:181" data-ratio="2.47" data-mean="0.528">B16.18　工业能力中心 · 订阅升级 · 退回补充</option>
+      <option value="B17.01" data-node="4:11725" data-ratio="2.28" data-mean="0.396">B17.01　管理治理 · 运行概览</option>
+      <option value="B17.02" data-node="4:11813" data-ratio="2.13" data-mean="0.382">B17.02　管理治理 · 模型连接</option>
+      <option value="B17.03" data-node="4:11878" data-ratio="1.81" data-mean="0.346">B17.03　管理治理 · 额度策略</option>
+      <option value="B17.04" data-node="4:11547" data-ratio="2.50" data-mean="0.442">B17.04　管理治理 · 权限矩阵</option>
+      <option value="B17.05" data-node="4:3618" data-ratio="2.13" data-mean="0.483">B17.05　管理治理 · 授权审核 · 资料外发</option>
+      <option value="B17.06" data-node="4:3679" data-ratio="2.18" data-mean="0.462">B17.06　管理治理 · 审批已超时</option>
+      <option value="B17.07" data-node="4:3743" data-ratio="2.69" data-mean="0.608">B17.07　管理治理 · 重新申请外发授权</option>
+      <option value="B17.08" data-node="4:11940" data-ratio="2.17" data-mean="0.394">B17.08　管理治理 · 外发复核</option>
+      <option value="B17.09" data-node="4:12006" data-ratio="2.07" data-mean="0.394">B17.09　管理治理 · 脱敏审计</option>
+      <option value="B17.10" data-node="4:12069" data-ratio="1.79" data-mean="0.341">B17.10　管理治理 · 灰度观察</option>
+      <option value="B17.11" data-node="4:12128" data-ratio="1.85" data-mean="0.343">B17.11　管理治理 · 暂停灰度</option>
+      <option value="B17.12" data-node="4:12186" data-ratio="1.97" data-mean="0.360">B17.12　管理治理 · 治理回滚</option>
+      <option value="B17.13" data-node="7:182" data-ratio="2.65" data-mean="0.619">B17.13　管理治理 · 治理回滚 · 申请进度</option>
+      <option value="B17.14" data-node="7:183" data-ratio="2.84" data-mean="0.585">B17.14　管理治理 · 治理回滚 · 独立复核</option>
+      <option value="B17.15" data-node="7:184" data-ratio="2.67" data-mean="0.512">B17.15　管理治理 · 治理回滚 · 确认恢复</option>
+      <option value="B17.16" data-node="7:185" data-ratio="2.55" data-mean="0.543">B17.16　管理治理 · 治理回滚 · 退回补充</option>
+      <option value="B18.01" data-node="4:12247" data-ratio="2.12" data-mean="0.399">B18.01　反馈与持续改进 · 反馈队列</option>
+      <option value="B18.02" data-node="4:3810" data-ratio="2.14" data-mean="0.511">B18.02　反馈与持续改进 · 反馈复核 · 引用纠错</option>
+      <option value="B18.03" data-node="4:12311" data-ratio="2.09" data-mean="0.422">B18.03　反馈与持续改进 · 脱敏审核</option>
+      <option value="B18.04" data-node="4:12364" data-ratio="1.94" data-mean="0.366">B18.04　反馈与持续改进 · 用例入库</option>
+      <option value="B18.05" data-node="4:12425" data-ratio="1.85" data-mean="0.355">B18.05　反馈与持续改进 · 实验对比</option>
+      <option value="B18.06" data-node="4:12484" data-ratio="2.09" data-mean="0.399">B18.06　反馈与持续改进 · 失败归因</option>
+      <option value="B18.07" data-node="4:12553" data-ratio="2.13" data-mean="0.573">B18.07　反馈与持续改进 · 共享申请</option>
+      <option value="B18.08" data-node="4:12605" data-ratio="2.18" data-mean="0.394">B18.08　反馈与持续改进 · 公共回归</option>
+      <option value="B18.09" data-node="4:3859" data-ratio="2.87" data-mean="0.656">B18.09　反馈与持续改进 · 反馈追踪 · 引用纠错</option>
+      <option value="B18.10" data-node="7:186" data-ratio="2.64" data-mean="0.621">B18.10　反馈与持续改进 · 策略灰度 · 申请进度</option>
+      <option value="B18.11" data-node="7:187" data-ratio="2.87" data-mean="0.587">B18.11　反馈与持续改进 · 策略灰度 · 质量复核</option>
+      <option value="B18.12" data-node="7:188" data-ratio="2.68" data-mean="0.525">B18.12　反馈与持续改进 · 策略灰度 · 确认范围</option>
+      <option value="B18.13" data-node="7:189" data-ratio="2.54" data-mean="0.554">B18.13　反馈与持续改进 · 策略灰度 · 退回补充</option>
+      <option value="B18.14" data-node="7:2318" data-ratio="2.69" data-mean="0.627">B18.14　反馈与持续改进 · 回归用例 · 申请进度</option>
+      <option value="B18.15" data-node="7:2319" data-ratio="2.87" data-mean="0.587">B18.15　反馈与持续改进 · 回归用例 · 脱敏复核</option>
+      <option value="B18.16" data-node="7:2320" data-ratio="2.71" data-mean="0.517">B18.16　反馈与持续改进 · 回归用例 · 确认入库</option>
+      <option value="B18.17" data-node="7:2321" data-ratio="2.54" data-mean="0.543">B18.17　反馈与持续改进 · 回归用例 · 退回补充</option>
+  </select>
+  <button id="next">下一页</button>
+  <output id="metrics" aria-live="polite"></output>
+</nav>
+<section aria-label="对照模式">
+  <button data-mode="split">分屏对照</button><button data-mode="design">Ardot 原图</button>
+  <button data-mode="browser">浏览器截图</button><button data-mode="diff">像素差异</button>
+  <label id="splitter">原图 <input type="range" min="0" max="100" value="50" id="divider" aria-label="左右分界线"> 截图</label>
+  <label><input type="checkbox" id="full">原尺寸 2560 × 1392</label>
+</section>
+<p id="unavailable" hidden role="alert">本机图片不可用，请核对 web/target 下的 Ardot 原图和本轮截图目录。</p>
+<div id="viewport" tabindex="0" aria-label="设计与实测对照">
+  <figure id="frame">
+    <img id="design" alt="Ardot 原图"><img id="browser" alt="浏览器截图"><img id="diff" alt="像素差异图">
+  </figure>
+</div>
+<footer><span>红色越亮，像素通道的最大差值越大。左右方向键可翻页。</span><a target="_blank" rel="noopener" id="local">打开本机交互页面 ↗</a></footer>
+</main>
+<script>
+const get = id => document.getElementById(id)
+const pages = get('pages')
+const modes = [...document.querySelectorAll('[data-mode]')]
+const folder = '../../../target/visual-2026-12-30T05-08-34-210Z-mIDinY/'
+const images = ['design','browser','diff'].map(get)
+function render() {
+  const option = pages.selectedOptions[0]
+  const {node,ratio,mean} = option.dataset
+  const id = pages.value
+  get('previous').disabled = pages.selectedIndex === 0
+  get('next').disabled = pages.selectedIndex === pages.length-1
+  get('unavailable').hidden = true
+  get('metrics').textContent = (pages.selectedIndex + 1) + ' / ' + pages.length + '　差异像素 ' + ratio + '%　RGBA 平均绝对差 ' + mean
+  get('original').href = 'https://ardot.tencent.com/file/762439363313813?node_id=' + encodeURIComponent(node)
+  get('local').href = 'http://127.0.0.1:5174/#/' + id
+  get('design').src = '../../../target/v3-reference/' + id + '.png'
+  get('browser').src = folder + id + '-design.png'
+  get('diff').src = folder + id + '-diff.png'
+  get('viewport').scrollTo(0,0)
+  location.hash = id
+}
+function turn(step) {
+  const index = pages.selectedIndex + step
+  if (index < 0 || index >= pages.length) return
+  pages.selectedIndex = index
+  render()
+}
+function mode(key) {
+  const split = key === 'split'
+  get('frame').classList.toggle('split',split)
+  get('splitter').hidden = !split
+  for (const button of modes) button.setAttribute('aria-pressed', String(button.dataset.mode === key))
+  for (const img of images) img.hidden = split ? img.id === 'diff' : img.id !== key
+}
+function fromHash() {
+  const id = location.hash.slice(1)
+  const index = [...pages.options].findIndex(item => item.value === id)
+  if (index !== -1 && pages.selectedIndex !== index) {
+    pages.selectedIndex = index
+    render()
+  }
+}
+for (const img of images) img.onerror = () => { get('unavailable').hidden = false }
+for (const button of modes) button.onclick = () => mode(button.dataset.mode)
+pages.onchange = render
+get('next').onclick = () => turn(1)
+get('previous').onclick = () => turn(-1)
+get('full').onchange = event => get('viewport').classList.toggle('full',event.target.checked)
+get('divider').oninput = event => get('frame').style.setProperty('--divider',event.target.value + '%')
+document.addEventListener('keydown', event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.target.matches('select,input,#viewport')) return
+  if (event.key === 'ArrowRight') turn(1)
+  if (event.key === 'ArrowLeft') turn(-1)
+})
+window.addEventListener('hashchange',fromHash)
+mode('split')
+fromHash()
+render()
+</script>
+</body>
+</html>

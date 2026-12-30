@@ -8,6 +8,7 @@ import static com.industrialai.kb.knowledge.enums.KbOperation.SAVE_SETTINGS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -20,6 +21,7 @@ import com.industrialai.kb.knowledge.model.req.KbRequest;
 import com.industrialai.kb.knowledge.model.resp.SpaceResp;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -63,6 +65,35 @@ class UpstreamDataTest {
                     .isInstanceOfSatisfying(SpaceResp.class, result -> assertThat(result.name()).isEqualTo(name));
         } else {
             assertThatThrownBy(() -> UpstreamData.verify(GET_SPACE, READ, body))
+                    .isInstanceOfSatisfying(KbFailure.class,
+                            failure -> assertThat(failure.code).isEqualTo(KbFailure.Code.UPSTREAM_ERROR));
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = KbOperation.class, names = {"LIST_SESSIONS", "LIST_MESSAGES"})
+    void historyUsesActualInstantsBeforeIdsAndRejectsNonAdjacentDuplicates(KbOperation operation) {
+        boolean listSessions = operation == LIST_SESSIONS;
+        String idField = listSessions ? "sessionId" : "messageId";
+        var request = new KbRequest(KB, listSessions ? null : SESSION, null, 20, null, null);
+        var row = listSessions ? firstSession(sessions()) : message();
+        // 首项时间更晚但 ID 更小。后两项时间相同、精度写法不同，按 ID 倒序。
+        var latest = row.deepCopy().put(idField, SESSION.toString()).put("createdAt", "2026-12-26T05:00:00.000001Z");
+        var middle = row.deepCopy().put(idField, DOCUMENT.toString()).put("createdAt", "2026-12-26T05:00:00.000Z");
+        var last = row.deepCopy().put(idField, MESSAGE.toString()).put("createdAt", CREATED_AT);
+        var page = JSON.createObjectNode().putNull("nextCursor");
+        page.putArray("items").add(latest).add(middle).add(last);
+        var verified = JSON.valueToTree(UpstreamData.verify(operation, request, page));
+        assertThat(verified.path("items")).extracting(item -> item.path(idField).textValue())
+                .containsExactly(SESSION.toString(), DOCUMENT.toString(), MESSAGE.toString());
+
+        var duplicate = last.deepCopy().put(idField, SESSION.toString());
+        for (var items : List.of(
+                JSON.createArrayNode().add(middle).add(latest),
+                JSON.createArrayNode().add(latest).add(last).add(middle),
+                JSON.createArrayNode().add(latest).add(middle).add(duplicate))) {
+            page.set("items", items);
+            assertThatThrownBy(() -> UpstreamData.verify(operation, request, page))
                     .isInstanceOfSatisfying(KbFailure.class,
                             failure -> assertThat(failure.code).isEqualTo(KbFailure.Code.UPSTREAM_ERROR));
         }

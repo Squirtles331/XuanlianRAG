@@ -1,0 +1,1922 @@
+{
+  "source": "57d172e5123f353b28c590a31f8f12c7369fbe23",
+  "feature": "f69d1b3033e58eaa44e6855e45cf947d949a73a7",
+  "initialFailure": {
+    "case": "SystemHttpTest.grantsDictionaryAccessOnlyAndRevokesItImmediatelyWhenDisabled",
+    "status": 503,
+    "expected": 200,
+    "reportSha256": "E44EDCBF531E7EA2CF94F16B6BA6F32A0CE1A942D17E9DBB23188F5455AA31DF",
+    "integration": {
+      "startedUtc": "2026-12-30T06:28:44.5397991Z",
+      "status": "PASS",
+      "stage": "complete",
+      "probes": 3,
+      "requests": 20,
+      "http": {
+        "200": 8,
+        "404": 2,
+        "422": 3,
+        "201": 7
+      },
+      "checks": {
+        "spaces": {
+          "ordered": true,
+          "leadingZeroRejected": true,
+          "pages": 2,
+          "uniqueItems": 3
+        },
+        "sessions": {
+          "ordered": true,
+          "leadingZeroRejected": true,
+          "pages": 2,
+          "uniqueItems": 3
+        },
+        "sameKeyReplay": true,
+        "messages": {
+          "ordered": true,
+          "leadingZeroRejected": true,
+          "pages": 2,
+          "uniqueItems": 3
+        },
+        "otherUserIsolated": true,
+        "revokedHistoryAndReplayHidden": true,
+        "logSummary": {
+          "total": 20,
+          "success": 15,
+          "clientErrors": 5,
+          "serverErrors": 0,
+          "p95Ms": 608,
+          "maxMs": 751
+        }
+      },
+      "cleanup": {
+        "processesStopped": true,
+        "privateDirectoryRemoved": true
+      },
+      "jarSha256": "EF06521BF0FBF733C4CBFF5549231307613D7FC160D1807B7C12C05250227C0A",
+      "exitCode": 0,
+      "finishedUtc": "2026-12-30T06:29:12.5119123Z"
+    }
+  },
+  "environment": {
+    "os": "Windows 11 NTFS",
+    "java": "17.0.8",
+    "maven": "3.9.11",
+    "powershell": "7.7.0",
+    "node": "v24.9.0",
+    "encoding": "UTF-8"
+  },
+  "commands": [
+    {
+      "id": "module",
+      "directory": "java",
+      "start": "2026-12-30T14:08:11.8348571+08:00",
+      "head": "ecd2420104a563bad5a3f500edb14b824d8c000a",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> -pl kb-system -am clean test",
+      "exit": 0,
+      "elapsedSeconds": 31.7046418,
+      "results": [
+        "[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 30, Failures: 0, Errors: 0, Skipped: 0"
+      ],
+      "logSha256": "3BE83D1E258EE1E35084D03B7C7F50537CD568DCA5FF9FF1B8FEA751C38234B5"
+    },
+    {
+      "id": "module-plus",
+      "directory": "java",
+      "start": "2026-12-30T14:11:08.3177548+08:00",
+      "head": "ecd2420104a563bad5a3f500edb14b824d8c000a",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> -pl kb-system -am clean test",
+      "exit": 0,
+      "elapsedSeconds": 47.4235884,
+      "results": [
+        "[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 79, Failures: 0, Errors: 0, Skipped: 0"
+      ],
+      "logSha256": "D44BA717D8523ACD3A68D92BD98DD5C417860D7655675027E3C2A5166D48AF2A"
+    },
+    {
+      "id": "system-http",
+      "directory": "java",
+      "start": "2026-12-30T14:13:46.4562374+08:00",
+      "head": "ecd2420104a563bad5a3f500edb14b824d8c000a",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> -pl kb-server -am package '-Dsurefire.failIfNoSpecifiedTests=false' '-Dtest=SystemHttpTest,KbExposedSurfaceTest,KbDefaultsTest,KbStartupValidationTest,ProtocolJsonTest'",
+      "exit": 0,
+      "elapsedSeconds": 87.0316774,
+      "results": [
+        "[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 35, Failures: 0, Errors: 0, Skipped: 0"
+      ],
+      "logSha256": "68F6C7AD643A3145D1F95E34ABDD8355AC4C38B7691509206D9CEBCFDC7154DE"
+    },
+    {
+      "id": "local-package",
+      "directory": "java",
+      "start": "2026-12-30T14:18:20.5241405+08:00",
+      "head": "ecd2420104a563bad5a3f500edb14b824d8c000a",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> -pl kb-server -am clean package '-Dsurefire.failIfNoSpecifiedTests=false' '-Dtest=SystemHttpTest,KbExposedSurfaceTest,KbDefaultsTest,KbStartupValidationTest,ProtocolJsonTest'",
+      "exit": 0,
+      "elapsedSeconds": 96.4109822,
+      "results": [
+        "[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 36, Failures: 0, Errors: 0, Skipped: 0"
+      ],
+      "logSha256": "CEBA233F64D1788680EA975BA47C1FEC5EC07BB6C2CA197D74243978F132D1E9"
+    },
+    {
+      "id": "verify-isolated",
+      "directory": "snapshot/java",
+      "start": "2026-12-30T14:22:56.3923366+08:00",
+      "head": "f69d1b3033e58eaa44e6855e45cf947d949a73a7",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> clean verify",
+      "exit": 1,
+      "elapsedSeconds": 279.9961321,
+      "results": [
+        "[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 64, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 79, Failures: 0, Errors: 0, Skipped: 0",
+        "[ERROR] Tests run: 192, Failures: 1, Errors: 0, Skipped: 0"
+      ],
+      "logSha256": "7490F9CB3E9963E5E0D67F43E11606F3C0F3FA690A80E99676A14F2C551A4FAD"
+    },
+    {
+      "id": "worker-package",
+      "directory": "java",
+      "start": "2026-12-30T14:30:25.5194022+08:00",
+      "head": "f69d1b3033e58eaa44e6855e45cf947d949a73a7",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> -pl kb-server -am clean package '-Dsurefire.failIfNoSpecifiedTests=false' '-Dtest=PrivateRegistryTest,SystemHttpTest,KbExposedSurfaceTest,KbDefaultsTest,KbStartupValidationTest,ProtocolJsonTest'",
+      "exit": 0,
+      "elapsedSeconds": 60.642966,
+      "results": [
+        "[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 42, Failures: 0, Errors: 0, Skipped: 0"
+      ],
+      "logSha256": "8D4626EC13A7AECAC57E8D2EE8A0963AF43B55B0A7AC160A7D040951BAF93613"
+    },
+    {
+      "id": "verify-final",
+      "directory": "final-tree/java",
+      "start": "2026-12-30T14:31:57.5007635+08:00",
+      "head": "57d172e5123f353b28c590a31f8f12c7369fbe23",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> clean verify",
+      "exit": 0,
+      "elapsedSeconds": 94.7224383,
+      "results": [
+        "[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 64, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 79, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 193, Failures: 0, Errors: 0, Skipped: 0"
+      ],
+      "logSha256": "AAE6BE01FE444DEAB19F068787EADD2A692293B6ABF301D195298C85E82BCEA6"
+    }
+  ],
+  "static": {
+    "command": "python/.venv/Scripts/python.exe -X utf8 tools/validate_starter.py --self-test",
+    "exit": 0,
+    "output": [
+      "Negative fixture checks: 4",
+      "Static package PASS | modules=27 | phases=13 | work_packages=78 | steps=156 | requirements=150 | cases=368 | gates=17",
+      "仅规格静态校验通过；未执行产品代码、真实模型、真实业务和生产验收。"
+    ]
+  },
+  "builds": {
+    "archivedFiles": 101,
+    "isolatedJar": "83CCF96A78FF3119DA9085F9D5AEF8DDC1C4163DABF1B228923138BEB751E1B7",
+    "workspaceJar": "83CCF96A78FF3119DA9085F9D5AEF8DDC1C4163DABF1B228923138BEB751E1B7"
+  },
+  "junit": {
+    "totals": {
+      "total": 345.0,
+      "failed": 0.0,
+      "errors": 0.0,
+      "skipped": 0.0
+    },
+    "suites": [
+      {
+        "name": "com.industrialai.kb.common.security.PrivateRegistryTest",
+        "total": 6,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "F99D453B676F2DA737120D05FA7CE24719E7287507A452AF964863FDD6A83543"
+      },
+      {
+        "name": "com.industrialai.kb.common.util.ProtocolJsonBoundaryTest",
+        "total": 7,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "35E4F2261C14B69093C00EFCC187EC2CDB4B35481E5DF5AD58C59D3CE483164C"
+      },
+      {
+        "name": "com.industrialai.kb.common.util.ProtocolJsonTest",
+        "total": 2,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "2FE132B7BD970A0F54972C6587EA823F672A8FDCA86D597E589106656B2DE1F1"
+      },
+      {
+        "name": "com.industrialai.kb.config.KbStartupValidationTest",
+        "total": 23,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "D1D0F587144B0E7C4092575CE58784C9EC8B8FBD825127C751A524AA236049EC"
+      },
+      {
+        "name": "com.industrialai.kb.KbDefaultsTest",
+        "total": 3,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "5F54B3A73CC2EAC446200A637D2A126C15C451F7517151596116309D208C12A7"
+      },
+      {
+        "name": "com.industrialai.kb.KbHttpTest",
+        "total": 101,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "05ACFC21B69C968FDA45248797036F1E4203836AB3FEA7C48CEAE86167805B6A"
+      },
+      {
+        "name": "com.industrialai.kb.knowledge.client.PythonClientDeadlineTest",
+        "total": 1,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "F65F6AC9B83073EA603161B12DA4634BFB54CC66DD063C69246A7A14167B87AF"
+      },
+      {
+        "name": "com.industrialai.kb.knowledge.client.PythonResponseDecoderTest",
+        "total": 4,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "6FD86928FE76D422AF57E554BE2EFFB86BDAA55687A9DECDB361265D1B926751"
+      },
+      {
+        "name": "com.industrialai.kb.knowledge.client.SourceLocatorCompatibilityTest",
+        "total": 12,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "B77BDE941B64590618BAA885CF085B17EA89FB725DB4424FCF1512B98CA05EA4"
+      },
+      {
+        "name": "com.industrialai.kb.knowledge.client.SourceRankingOrderTest",
+        "total": 2,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "72603F0FCC0FB56757487BA20D328620848E6DC44EB520D6EEE2858BB672EC95"
+      },
+      {
+        "name": "com.industrialai.kb.knowledge.client.UpstreamDataTest",
+        "total": 31,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "41F848065260BC952CE631946D5AA75DBDFC43FD31C59C4E1BCA669B58C180BE"
+      },
+      {
+        "name": "com.industrialai.kb.knowledge.controller.KbAccessLoggingTest",
+        "total": 5,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "2E86715AA796652A5AA13F110FA5B372970FA99DE9E8D8F723BA4F0B94029DB7"
+      },
+      {
+        "name": "com.industrialai.kb.knowledge.controller.KbExposedSurfaceTest",
+        "total": 3,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "A91B874ACE1204B42507B62CDC310744F51B90D26047C1C3B31B56C0EB80421F"
+      },
+      {
+        "name": "com.industrialai.kb.knowledge.controller.KbHandlerBindingTest",
+        "total": 8,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "B493DC345CAA931097D152C533097AD813B2E243AD888CE37335FAFA79B50E3E"
+      },
+      {
+        "name": "com.industrialai.kb.knowledge.controller.KbProfileSurfaceTest",
+        "total": 9,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "44FE931D7AF38852A8D9F0C37F6E9354DE6CE108A7D1448D9BACE25DC468939E"
+      },
+      {
+        "name": "com.industrialai.kb.knowledge.controller.KbResponseEnvelopeShapeTest",
+        "total": 12,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "8EDE6DB0F79D50F82826F3F1C127C1A5AE30029632ABA3A7B9C37141825001A0"
+      },
+      {
+        "name": "com.industrialai.kb.knowledge.controller.KbUpstreamErrorsTest",
+        "total": 14,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "0A049646FC11BC7EF0CB1DF5F487C0BEA08252A5EEE8690984D0B56DBF84642A"
+      },
+      {
+        "name": "com.industrialai.kb.report.AccessReportCommandTest",
+        "total": 16,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "EB9DF487C4AAA0D90CF87438C18357D2F75B69C5CE77FE1AD1B36A55869ADCC8"
+      },
+      {
+        "name": "com.industrialai.kb.system.FileCenterTest",
+        "total": 23,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "C65BD795A0EE3FE07CA6FDE9F000E1FBF15019101A0CB58FADEB3AEE4E32858B"
+      },
+      {
+        "name": "com.industrialai.kb.system.LocalSystemStoreTest",
+        "total": 8,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "AED3749986EF35FD5BD56314A50B9F921D68052D0565899B4FCC8DEE6D3A0748"
+      },
+      {
+        "name": "com.industrialai.kb.system.NoticeCenterTest",
+        "total": 8,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "4E92766F352BA00C069693CB9AEBC59F87C053DC1A5B63B3D4BE2444C5FA7202"
+      },
+      {
+        "name": "com.industrialai.kb.system.SessionMonitorTest",
+        "total": 18,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "1742EF9D5C23B4AB08570774065E2EA1F3F60F68FED6EBBEBE8882048942D48B"
+      },
+      {
+        "name": "com.industrialai.kb.system.SystemExtensionsTest",
+        "total": 8,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "6F3520F105FE0BC50255ED27C6D8CDC29984F02B8F76EB3B96B7AB2C9FF21DB9"
+      },
+      {
+        "name": "com.industrialai.kb.system.SystemServiceTest",
+        "total": 14,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "E1180863F8031C358FFDEAB17A1AD572F489D4AF4FB0A8252769E971B2261C36"
+      },
+      {
+        "name": "com.industrialai.kb.SystemHttpTest",
+        "total": 7,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "0386B110A14DC422501787D6FEC23D10A948FE507079E4065C6E3377DC2B0787"
+      }
+    ]
+  },
+  "integration": {
+    "command": "pwsh -NoLogo -NoProfile -File java/scripts/Test-KbLocal.ps1",
+    "exit": 0,
+    "elapsedSeconds": 27.6908696,
+    "result": {
+      "startedUtc": "2026-12-30T06:34:30.1613027Z",
+      "status": "PASS",
+      "stage": "complete",
+      "probes": 3,
+      "requests": 20,
+      "http": {
+        "201": 7,
+        "404": 2,
+        "200": 8,
+        "422": 3
+      },
+      "checks": {
+        "spaces": {
+          "ordered": true,
+          "uniqueItems": 3,
+          "pages": 2,
+          "leadingZeroRejected": true
+        },
+        "sessions": {
+          "ordered": true,
+          "uniqueItems": 3,
+          "pages": 2,
+          "leadingZeroRejected": true
+        },
+        "sameKeyReplay": true,
+        "messages": {
+          "ordered": true,
+          "uniqueItems": 3,
+          "pages": 2,
+          "leadingZeroRejected": true
+        },
+        "otherUserIsolated": true,
+        "revokedHistoryAndReplayHidden": true,
+        "logSummary": {
+          "total": 20,
+          "success": 15,
+          "clientErrors": 5,
+          "serverErrors": 0,
+          "p95Ms": 28,
+          "maxMs": 245
+        }
+      },
+      "cleanup": {
+        "processesStopped": true,
+        "privateDirectoryRemoved": true
+      },
+      "jarSha256": "83CCF96A78FF3119DA9085F9D5AEF8DDC1C4163DABF1B228923138BEB751E1B7",
+      "exitCode": 0,
+      "finishedUtc": "2026-12-30T06:34:57.1574085Z"
+    },
+    "reportSha256": "3285D3A5B6D5CD30ED1085FCCFE23EF14AECEA4EB3D5F2D62BB9461D8C387B0E"
+  },
+  "browser": {
+    "command": "pwsh -NoProfile -File java/scripts/Start-KbSystem.ps1 -Instance check-admin-6 -Port 18576",
+    "workflow": "node java/scripts/Test-KbSystem.cjs 6 main",
+    "reload": "node java/scripts/Test-KbSystem.cjs 6 reopen",
+    "precheck": [
+      {
+        "checks": [
+          "arguments",
+          "fixture",
+          "admin-login",
+          "organization-and-menu",
+          "role-and-user",
+          "publish-to-member",
+          "member-login",
+          "inbox",
+          "dictionary-grant",
+          "profile",
+          "private-folder",
+          "upload-and-preview",
+          "download-bytes",
+          "rename-and-trash",
+          "restored-bytes",
+          "admin-isolation",
+          "settings-and-logs",
+          "kick-session",
+          "logout-and-storage"
+        ],
+        "requests": [
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ],
+          [
+            "DELETE",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "DELETE",
+            200
+          ],
+          [
+            "GET",
+            401
+          ],
+          [
+            "DELETE",
+            200
+          ]
+        ],
+        "external": 0,
+        "errors": 0,
+        "browser": "145.0.7632.6",
+        "status": "PASS"
+      },
+      {
+        "checks": [
+          "arguments",
+          "fixture",
+          "admin-login",
+          "persistent-user",
+          "member-login",
+          "inbox",
+          "dictionary-grant",
+          "profile",
+          "private-folder",
+          "restored-bytes",
+          "admin-isolation",
+          "settings-and-logs",
+          "logout-and-storage"
+        ],
+        "requests": [
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "DELETE",
+            200
+          ],
+          [
+            "DELETE",
+            200
+          ]
+        ],
+        "external": 0,
+        "errors": 0,
+        "browser": "145.0.7632.6",
+        "status": "PASS"
+      },
+      {
+        "checks": [
+          "arguments",
+          "fixture",
+          "admin-login",
+          "organization-and-menu",
+          "role-and-user",
+          "publish-to-member",
+          "member-login",
+          "inbox",
+          "dictionary-grant",
+          "profile",
+          "private-folder",
+          "upload-and-preview",
+          "download-bytes",
+          "rename-and-trash",
+          "restored-bytes",
+          "admin-isolation",
+          "settings-and-logs",
+          "kick-session",
+          "import-and-export",
+          "bulk-grant",
+          "branding-and-limits"
+        ],
+        "requests": [
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ],
+          [
+            "DELETE",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "DELETE",
+            200
+          ],
+          [
+            "GET",
+            401
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ]
+        ],
+        "external": 0,
+        "errors": 0,
+        "browser": "145.0.7632.6",
+        "status": "FAIL",
+        "stage": "restrict-sessions",
+        "line": 71
+      },
+      {
+        "checks": [
+          "arguments",
+          "fixture",
+          "admin-login",
+          "organization-and-menu",
+          "role-and-user",
+          "publish-to-member",
+          "member-login",
+          "inbox",
+          "dictionary-grant",
+          "profile",
+          "private-folder",
+          "upload-and-preview",
+          "download-bytes",
+          "rename-and-trash",
+          "restored-bytes",
+          "admin-isolation",
+          "settings-and-logs",
+          "kick-session",
+          "import-and-export",
+          "bulk-grant",
+          "branding-and-limits",
+          "restrict-sessions",
+          "logout-and-storage"
+        ],
+        "requests": [
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ],
+          [
+            "DELETE",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "DELETE",
+            200
+          ],
+          [
+            "GET",
+            401
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "DELETE",
+            200
+          ]
+        ],
+        "external": 0,
+        "errors": 0,
+        "browser": "145.0.7632.6",
+        "status": "PASS"
+      },
+      {
+        "checks": [
+          "arguments",
+          "fixture",
+          "admin-login",
+          "persistent-user",
+          "member-login",
+          "inbox",
+          "dictionary-grant",
+          "profile",
+          "private-folder",
+          "restored-bytes",
+          "admin-isolation"
+        ],
+        "requests": [
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "DELETE",
+            503
+          ]
+        ],
+        "external": 0,
+        "errors": 0,
+        "browser": "145.0.7632.6",
+        "status": "FAIL",
+        "stage": "settings-and-logs",
+        "line": 78
+      },
+      {
+        "checks": [
+          "arguments",
+          "fixture",
+          "admin-login",
+          "persistent-user",
+          "member-login",
+          "inbox",
+          "dictionary-grant",
+          "profile",
+          "private-folder",
+          "restored-bytes",
+          "admin-isolation",
+          "settings-and-logs",
+          "import-and-export",
+          "branding-and-limits",
+          "restrict-sessions",
+          "logout-and-storage"
+        ],
+        "requests": [
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "DELETE",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "DELETE",
+            200
+          ]
+        ],
+        "external": 0,
+        "errors": 0,
+        "browser": "145.0.7632.6",
+        "status": "PASS"
+      }
+    ],
+    "widths": [
+      390,
+      1380
+    ],
+    "run": {
+      "checks": [
+        "arguments",
+        "fixture",
+        "admin-login",
+        "organization-and-menu",
+        "role-and-user",
+        "publish-to-member",
+        "member-login",
+        "inbox",
+        "dictionary-grant",
+        "profile",
+        "private-folder",
+        "upload-and-preview",
+        "download-bytes",
+        "rename-and-trash",
+        "restored-bytes",
+        "admin-isolation",
+        "settings-and-logs",
+        "kick-session",
+        "import-and-export",
+        "bulk-grant",
+        "branding-and-limits",
+        "restrict-sessions",
+        "logout-and-storage"
+      ],
+      "requests": [
+        [
+          "POST",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "POST",
+          200
+        ],
+        [
+          "POST",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "POST",
+          200
+        ],
+        [
+          "PUT",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "POST",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "POST",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "POST",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "POST",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "PUT",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "POST",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "PUT",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "POST",
+          200
+        ],
+        [
+          "POST",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "PUT",
+          200
+        ],
+        [
+          "DELETE",
+          200
+        ],
+        [
+          "PUT",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "DELETE",
+          200
+        ],
+        [
+          "GET",
+          401
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "POST",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "POST",
+          200
+        ],
+        [
+          "POST",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "PUT",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "PUT",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "POST",
+          200
+        ],
+        [
+          "PUT",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "DELETE",
+          200
+        ]
+      ],
+      "external": 0,
+      "errors": 0,
+      "browser": "145.0.7632.6",
+      "status": "PASS"
+    },
+    "restart": {
+      "checks": [
+        "arguments",
+        "fixture",
+        "admin-login",
+        "persistent-user",
+        "member-login",
+        "inbox",
+        "dictionary-grant",
+        "profile",
+        "private-folder",
+        "restored-bytes",
+        "admin-isolation",
+        "settings-and-logs",
+        "import-and-export",
+        "branding-and-limits",
+        "restrict-sessions",
+        "logout-and-storage"
+      ],
+      "requests": [
+        [
+          "POST",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "POST",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "DELETE",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "DELETE",
+          200
+        ]
+      ],
+      "external": 0,
+      "errors": 0,
+      "browser": "145.0.7632.6",
+      "status": "PASS"
+    },
+    "cleanup": true,
+    "artifacts": [
+      {
+        "name": "instance-6-main-admin-files.png",
+        "sha256": "922855E5F43BE1658035337A7F5F26917EF343BEDE95E88976CF267A1A14083B"
+      },
+      {
+        "name": "instance-6-main-expired.png",
+        "sha256": "E884D52C8653CEDD0353009BCD45972608568E78BB78F2149C7695DEE402877D"
+      },
+      {
+        "name": "instance-6-main-files-mobile.png",
+        "sha256": "C8F12C2567277DE6BA18F7F83FE5BBEB26B32F4C2678F4A720B7E08C3A679996"
+      },
+      {
+        "name": "instance-6-main-files.png",
+        "sha256": "F485306A96024B9D0555BE3D0BF2BDA46C98E776AA3320EC7FD580C34B77049D"
+      },
+      {
+        "name": "instance-6-main-grant.png",
+        "sha256": "B2A5071BB90DE39A98EFFC9EC1BB28B7A40347F9A47363A1561F36E26ED7835B"
+      },
+      {
+        "name": "instance-6-main-log-detail.png",
+        "sha256": "938633A4AF3DB9DB7FEECB719BB4FCFABEEF99F06620F622FDFAFB1705F206D0"
+      },
+      {
+        "name": "instance-6-main-login-policy.png",
+        "sha256": "59201F8598D874C51F5DFBA43931EC5A25BC18CADF5DB7DDC28D1E1861428765"
+      },
+      {
+        "name": "instance-6-main-login.png",
+        "sha256": "58492E34A55D10FEA0B86294278A40A495459159F13EE97D3F219B9BF09162CE"
+      },
+      {
+        "name": "instance-6-main-logs.png",
+        "sha256": "E433E26B3D71666B44E893D0A3F50780F93375070D7770E2C748734593647A50"
+      },
+      {
+        "name": "instance-6-main-member-home.png",
+        "sha256": "8179432E86E95B82307608A21870B7A0126189BFA9C3003262280AE7A45568E1"
+      },
+      {
+        "name": "instance-6-main-message.png",
+        "sha256": "EFAD53BEE0543D114C309C4F8D8FE10556BC2DA3CA458DD156888E2CD07FC379"
+      },
+      {
+        "name": "instance-6-main-notices.png",
+        "sha256": "73F7AA6186CC774347A565E7D2A93E785495BA4D35DB836616EE6307479CC2DD"
+      },
+      {
+        "name": "instance-6-main-online.png",
+        "sha256": "939DFDD07B7D8A07285B8D7498C327677E82BA647A81C62C0F0CDC1ED4704F09"
+      },
+      {
+        "name": "instance-6-main-preview.png",
+        "sha256": "DB75044905F91E94E5460456D5D8428E91631FF4FBE162B378114AE2317A2DB3"
+      },
+      {
+        "name": "instance-6-main-profile.png",
+        "sha256": "0D7718C0DDE3901B3471D95514F1643F0C761AF0CB778D0496CC590F19CEEEAC"
+      },
+      {
+        "name": "instance-6-main-storage.png",
+        "sha256": "A5E59E71CEF7B6F2272DD97FD7A0CE1CD95B2CE4A98E7613A3974E57CC8E76E4"
+      },
+      {
+        "name": "instance-6-main-trash.png",
+        "sha256": "5052E6450A7A3429885F47D1D45C109A5CA12A8D2AF2BAAFA48143E49D8E5435"
+      },
+      {
+        "name": "instance-6-main-workbench.png",
+        "sha256": "2D1D778B27033615AD497D5AA81D02CBACAFE5D9F52A85ED0EE9DA36E59313AF"
+      },
+      {
+        "name": "instance-6-reopen-admin-files.png",
+        "sha256": "7E900BD28EF9A0C882640C9CC9B17C7E97E2056934237C50C4CD6518D729ED75"
+      },
+      {
+        "name": "instance-6-reopen-files-mobile.png",
+        "sha256": "9382F99C54BE7905F8FE2DB431DE0AF063DA322FAC643406095ABF7FCCD392F8"
+      },
+      {
+        "name": "instance-6-reopen-files.png",
+        "sha256": "00BFE38D59BDE6057FBF17776610913B80E945C24CB8F3D9C82D9B1F9F3810AB"
+      },
+      {
+        "name": "instance-6-reopen-log-detail.png",
+        "sha256": "8ABABD9136F60B7D46CDDE2992F4530797E81A75C28973D6EA36B1E777087928"
+      },
+      {
+        "name": "instance-6-reopen-login-policy.png",
+        "sha256": "E8365D41FF7491F414AF16F3DE593E8F720F1397C47728536FFC3B4599E864D2"
+      },
+      {
+        "name": "instance-6-reopen-logs.png",
+        "sha256": "CA767D8137C18331268B37AEF62A1465FFD5FC08CFA685D1AED3DBE1862CAA1D"
+      },
+      {
+        "name": "instance-6-reopen-member-home.png",
+        "sha256": "FEFB9649A21C761DB0D739FFD72546811BB515AB1753A9106B7A992BB3C3CC2A"
+      },
+      {
+        "name": "instance-6-reopen-profile.png",
+        "sha256": "8C0BBDB912386A85CD3D2883C2413FEF06500C8C884BFDF7DE682EA561EAFFAB"
+      },
+      {
+        "name": "instance-6-reopen-storage.png",
+        "sha256": "1297FD2F7B904DAA5788D2A699CB211632EADDA0CB240560B5606DD627702BF2"
+      },
+      {
+        "name": "instance-6-reopen-workbench.png",
+        "sha256": "E2EFD53AAEFEB41DDCD51447BB4E8054A917EB733322205914C83267DE108E96"
+      },
+      {
+        "name": "play-6-main.json",
+        "sha256": "E72AFC9AA5B5F6A2FF8D700AF4F02FF070806C77B33473A15155E5E595DEE3C3"
+      },
+      {
+        "name": "play-6-reopen.json",
+        "sha256": "26678878A28F375487F9E4CD4D5F40C1A4F1C6FC99B3DEA77CE6D7E0A5F99312"
+      },
+      {
+        "name": "Test-KbSystem.cjs",
+        "sha256": "3DB963CEBEA09A279DB51F89B40C0ECC75618EDF2325DDCF8AA511FA199F319F"
+      }
+    ]
+  }
+}
