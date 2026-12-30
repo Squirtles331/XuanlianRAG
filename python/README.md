@@ -124,7 +124,7 @@ STEP-089 的工作进程入口为 [ContextAssembler](src/industrial_ai/bootstrap
 
 - `ANSWER` 按断言核对引文、数字和常用单位。[原文回查](src/industrial_ai/bootstrap/citation_sources.py)复核原件、处理版本、切片摘要和字符映射。服务端生成展示编号，`AgentResult.citations` 只列实际使用的证据，`citation_details` 按编号保留版本、片段和原文位置。字面吻合不能证明语义支持，结果带 `SEMANTIC_SUPPORT_UNVERIFIED`，不作单位换算或事实确认。
 - `CONFLICT` 至少引用两个不同的证据号，已标记的冲突来源须全部列出。证据不足时可返回 `{"outcome":"NO_ANSWER","claims":[]}`。检索确认没有证据时直接拒答，跳过回答模型。
-- 引用核验失败或输出截断时丢弃候选正文，保留已有费用回执并标记部分结果。撤权、版本变化、预算不足及依赖故障单独报错。提交前在 M09 事务内复核已使用资料的访问权。
+- 引用核验失败或输出截断时丢弃候选正文，保留已有费用回执并标记部分结果。非流式结构化问答遇到 `finish_reason="length"` 时，即使 JSON 完整也不交付。缺少可靠用量时保留预占、转入待对账并返回 `EFFECT_UNKNOWN`，不自动重试。撤权、版本变化、预算不足及依赖故障单独报错。提交前在 M09 事务内复核已使用资料的访问权。
 
 [会话接口](src/industrial_ai/interfaces/qa.py)沿用运行接口的鉴权。两个 POST 都要求 `Idempotency-Key`，时间字段须包含时区。
 

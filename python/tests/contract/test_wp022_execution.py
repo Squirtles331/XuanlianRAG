@@ -1,6 +1,6 @@
 """M06 同一执行入口的独立、工作流、子运行及并行协议测试。
 
-网关仅为本地请求记录器，使用合成授权和合成输出，不代表真实推理和费用。
+普通调用使用本地请求记录器，问答使用离线传输和真实网关。授权和输出均为合成数据。
 """
 
 from concurrent.futures import ThreadPoolExecutor
@@ -9,8 +9,17 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
+from tests.unit._wp017_verify_support import (
+    _build_offline_stack,
+    _guard,
+    _json_reply,
+    _make_chat_profile,
+)
 
+from industrial_ai.contracts.chat import chat_digest, chat_payload, encode
 from industrial_ai.contracts.errors import DomainError, ErrorCode
+from industrial_ai.contracts.qa import answer_schema
+from industrial_ai.platform.model_gateway import ProviderCatalog
 from industrial_ai.platform.model_gateway.contracts import ModelResponse
 from industrial_ai.platform.security.contracts import DataLevel, Principal
 from industrial_ai.runtime.agent_registry.contracts import RevisionSpec
@@ -20,7 +29,12 @@ from industrial_ai.runtime.agent_runtime.contracts import (
     AgentSession,
     RunContext,
 )
-from industrial_ai.runtime.agent_runtime.service import AgentRuntime, PreparedContext, RuntimePorts
+from industrial_ai.runtime.agent_runtime.service import (
+    AgentRuntime,
+    ContextBinding,
+    PreparedContext,
+    RuntimePorts,
+)
 
 pytestmark = pytest.mark.contract
 
@@ -164,6 +178,88 @@ def test_execution_modes_have_one_protocol(mode):
     )
     assert result.structured_output == {"value": "fixture"} and len(result.usage_receipt_refs) == 1
     assert "status" not in result.model_dump()
+
+
+@pytest.mark.parametrize("reason", ["length", "stop"])
+def test_qa_only_verifies_complete_answers(reason):
+    """相同的合法问答结构只有正常结束时才能进入引用核验。
+
+    截断时仅交付拒答和费用回执，不能把候选正文或入选证据当作已核实的回答。
+    """
+    ctx, _, ports = _case()
+    spec = RevisionSpec.model_validate(
+        {
+            **ports.resolve(ctx).model_dump(),
+            "input_schema": _schema("question"),
+            "output_schema": answer_schema(),
+            "context_profile_ref": _ref("context"),
+            "retrieval_profile_ref": _ref("retrieval"),
+            "knowledge_bindings": [_ref("knowledge")],
+        }
+    )
+    inp = AgentInput(
+        payload={"question": "示例问题"},
+        invocation_mode="standalone",
+        expected_schema=answer_schema(),
+    )
+    prepared = ports.assemble(ctx, spec, inp)
+    profile = _make_chat_profile(profile_id=prepared.profile_id, max_input=8192).model_copy(
+        update={"provider_ref": "chat", "approved_purposes": (ctx.purpose,)}
+    )
+    catalog = ProviderCatalog.from_profiles([profile], guard=_guard())
+    provider = catalog.get(profile.provider)
+    catalog.register(
+        profile.provider, provider.model_copy(update={"approved_purposes": (ctx.purpose,)})
+    )
+    citation = {"evidence_id": str(prepared.citations[0]), "quote": "示例原文"}
+    draft = {"outcome": "ANSWER", "claims": [{"text": "候选正文", "citations": [citation]}]}
+    body = {
+        "choices": [{"message": {"content": encode(draft)}, "finish_reason": reason}],
+        "usage": {"prompt_tokens": 80, "completion_tokens": 100},
+    }
+    stack = _build_offline_stack(
+        [profile], lambda request: _json_reply(200, body), gateway_options={"catalog": catalog}
+    )
+    verified = []
+
+    def verify(data):
+        """记录核验端口收到的候选内容。
+
+        以独立展示文案区分核验结果和未核验的供应商输出。
+        """
+        verified.append(data)
+        return AgentResult(
+            answer="核验后正文", structured_output=data, citations=prepared.citations
+        )
+
+    payload = chat_payload(prepared.instructions, inp.payload, prepared.content, max_tokens=100)
+    binding = ContextBinding(
+        ref=spec.context_profile_ref,
+        task_ref=(uuid4(), "a" * 64),
+        model=profile,
+        max_tokens=100,
+        request_digest=chat_digest(payload, spec.output_schema),
+        recheck=lambda: None,
+        warnings=(),
+        verify_answer=verify,
+    )
+    bound = replace(
+        ports,
+        gateway=stack.gateway,
+        resolve=lambda c: spec,
+        assemble=lambda c, s, i: replace(prepared, binding=binding),
+    )
+    result = AgentRuntime(bound).execute(ctx, inp)
+    [receipt] = stack.rec.settles
+    assert result.usage_receipt_refs == (receipt.response_id,)
+    if reason == "length":
+        assert not verified and result.partial and result.warnings == ("PARTIAL_OUTPUT",)
+        assert result.answer == "回答引用未能完整核实，已停止交付。"
+        assert result.structured_output == {"outcome": "NO_ANSWER", "claims": []}
+        assert not result.citations and not result.citation_details
+    else:
+        assert verified == [draft] and not result.partial and result.answer == "核验后正文"
+        assert result.structured_output == draft and result.citations == prepared.citations
 
 
 def test_same_runtime_separates_agents_sessions_and_profiles():

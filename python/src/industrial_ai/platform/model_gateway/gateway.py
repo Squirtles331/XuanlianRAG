@@ -1083,6 +1083,21 @@ class ModelGateway:
             if isinstance(message, dict):
                 content = message.get("content")
             finish_reason = choices[0].get("finish_reason")
+        if (
+            request.kind == ModelKind.CHAT
+            and request.json_schema is not None
+            and finish_reason == "length"
+        ):
+            # 截断时即使碰巧得到合法 JSON 也不能交付。先舍弃候选内容，避免解析异常
+            # 导致释放已消耗的预留。用量齐全时仍走原结算流程，否则转待对账且不重试。
+            if not input_tokens or not output_tokens:
+                raise GatewayError(
+                    ErrorCode.EFFECT_UNKNOWN,
+                    "结构化对话截断且用量不完整",
+                    request.request_id,
+                    retryable=False,
+                )
+            return CapabilityModelResponse(**fields, partial=True, finish_reason=finish_reason)
         if request.kind in _CHAT_KINDS and content is None and request.json_schema is None:
             # 空响应可诊断失败，不产生假成功。
             raise GatewayError(
