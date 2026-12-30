@@ -1,5 +1,7 @@
 # M10 有界协同
 
+STEP-065 的 Blackboard 每次读写调用 verify 确认 M09 实际成员、授权结构、证据和内容引用。写入冲突返回 Publication.conflict，需正常提交后独立处置，读路径不采用候选。aggregate 仅汇总经 M09 校验的投影并保留冲突证据，材料发布仍走中央审核。用例见 test_wp033_board 与 test_wp033_collaboration。
+
 STEP-063 在同一 PostgreSQL 事务内按计划锁、实时复核、额度预留、M09 子运行创建、委派登记的顺序处理。live 端口必须核对上游、父租约、取消和实际绑定，两个写端口拒绝事务外发。部署前还需 M02/M09 正式接线。离线授权边界见 test_wp032_delegate。
 
 STEP-061 基于 M07 编译合同的独立实现。由受信装配器根据当前父运行、节点发生号、智能体祖先、已发布白名单、预算和委派权限生成 Authority。规划端只提供 CollaborationPlan 受限业务引用。compile_plan 将依赖转换成不超过四路并发的独立 N01/N03/N13/N14/N02 图，交给同一 M07 Compiler 编译。N03 的 task 端口是由受信调用方按 i 加 item_id 的十六进制键提供的字符串引用，实际受权结果统一经 M09 交付。Plans.create 在父租约事务登记同一节点的唯一首版计划，check 端口必须核准 M07 真实编译结果、决定、作用域、限额及当前工作权。
