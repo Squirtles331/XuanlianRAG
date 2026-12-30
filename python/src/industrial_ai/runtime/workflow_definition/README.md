@@ -1,5 +1,13 @@
 # M07 工作流定义
 
+## STEP-051
+
+调用 `Compiler(catalog, limits=..., resolve=...).compile(workflow_id, revision)` 生成脱离布局的 CompiledIR，包含有序拓扑、前驱、声明输出类型、节点协议与授权摘要。部署端 resolve 必须核验清单、动作、预算、用途和子调用闭包后按本次节点指纹返回 Permission，未提供时专业节点拒绝编译。正式成果必须绑定中央门禁，发布及运行仍须独立授权。
+
+表达式为封闭的 JSON 树，叶子是 ref 或 const，操作符通过 op 和 args 组合。可引用 input、vars、nodes.<id>.output 三种来源。只有先行且支配目标的输出能作为必需值。分支缺失通过 optional、use_default 及同型 default 显式处理。条件边最后必须有唯一默认边。错误以 InvalidFlow.issue 返回首个失败的节点、边、端口和字段。使用 Python 3.14 graphlib 进行有界图检环与排序，不执行节点。调研范围见本页开源调研。
+
+WP-026 的单元用例覆盖跨分支引用、递归、节点撤权、端口、恶意表达式、单写冲突和稳定摘要。编译入口及发布持久化由后续 STEP-057 对接。
+
 ## STEP-049
 
 - `NodeCatalog()` 注册全部 N01 至 N20 协议，默认启用纯输入和输出投影。组合根通过 `Registration` 明确传入受审执行器及精确版本。缺少执行器时可保存草稿，运行前必须拒绝。不得通过 DSL、导入路径或 HTTP 注册执行器。
