@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Connection
+from sqlalchemy import Connection, Engine
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.interfaces.agent_runs import Submitter
@@ -16,6 +16,7 @@ from industrial_ai.interfaces.qa import QuestionService
 from industrial_ai.platform.releases.governed import GovernedReleases
 from industrial_ai.platform.security.pg_access import PgAccess
 from industrial_ai.runtime.agent_registry.service import AgentRegistry
+from industrial_ai.runtime.agent_runtime.journal import AgentJournal, SessionTurn
 from industrial_ai.runtime.agent_runtime.workbench import Entry, Feedback, Shortcut, Workbench
 from industrial_ai.runtime.task_engine.activity import Activity, RecentRuns
 from industrial_ai.runtime.task_engine.contracts import CreateTask
@@ -25,6 +26,7 @@ from industrial_ai.runtime.workflow_definition.release import WorkflowPublisher
 from industrial_ai.runtime.workflow_definition.service import WorkflowRegistry
 
 type FeedbackTarget = Callable[[Connection, PgAccess, Feedback], bool]
+type AnswerPolicy = Callable[[Connection, PgAccess, SessionTurn, UUID | None], bool]
 
 
 def designer(registry: WorkflowRegistry, releases: GovernedReleases) -> WorkflowPublisher:
@@ -51,12 +53,15 @@ class BasicWorkbench:
 
     entries: tuple[Entry, ...]
     feedback_target: FeedbackTarget | None
+    answer_policy: AnswerPolicy | None = None
 
     def __post_init__(self) -> None:
         """在注册前固定配置，避免多个场景争用同一受理身份。
 
         不接收动态处理器路径。重新校验复制出来的模型，拒绝畸形或过大的目录。
         """
+        if self.answer_policy is not None and self.feedback_target is not None:
+            raise ValueError("反馈只能指定一种来源核验方式")
         if len(self.entries) > 128:
             raise ValueError("基础工作台最多支持 128 项入口")
         entries = tuple(Entry.model_validate(item) for item in self.entries)
@@ -66,6 +71,7 @@ class BasicWorkbench:
 
     def bind(
         self,
+        engine: Engine,
         access: PgAccess,
         registry: AgentRegistry,
         tasks: TaskService,
@@ -76,6 +82,7 @@ class BasicWorkbench:
         只读工作台不构造推理端口，提要按需取得本次身份下的问答服务。
         """
         activity = RecentRuns(tasks)
+        journal = AgentJournal(engine, access, registry)
 
         def recent(conn: Connection, subject: PgAccess, limit: int) -> Iterable[Shortcut]:
             """只提供已授权的任务定位符，不向工作台传输正文和内部状态。
@@ -103,7 +110,16 @@ class BasicWorkbench:
 
             未提供可信目标读取端口时拒绝访问。
             """
-            if self.feedback_target is None or subject is not access:
+            if subject is not access:
+                return False
+            if self.answer_policy is not None:
+                turn = journal.submitted_answer(
+                    conn, access, data.run_id, data.result_id, data.expected_revision
+                )
+                # 受信读取端在同一事务复查知识引用、派生输入和纠错对象。
+                # 目标由历史登记确定，策略只允许收窄可见性。
+                return self.answer_policy(conn, access, turn, data.correction_ref) is True
+            if self.feedback_target is None:
                 return False
             return self.feedback_target(conn, access, data) is True
 

@@ -5,23 +5,25 @@
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from uuid import UUID
 
 from fastapi import FastAPI
 from sqlalchemy import Engine
 
-from industrial_ai.bootstrap.basic import BasicWorkbench, FeedbackTarget, designer
+from industrial_ai.bootstrap.basic import AnswerPolicy, BasicWorkbench, FeedbackTarget, designer
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.engines.artifact.delivery import Delivery
+from industrial_ai.engines.artifact.planning import PlannedDelivery
 from industrial_ai.engines.fact.service import FactService
 from industrial_ai.engines.fact.snapshots import SnapshotService
-from industrial_ai.industry.assets.experience import Experiences, Ports
+from industrial_ai.industry.assets.experience import Experiences, Ports, workbench_source
 from industrial_ai.interfaces.agent_runs import Submitter
 from industrial_ai.interfaces.delivery import delivery_router
 from industrial_ai.interfaces.experience import experience_router
 from industrial_ai.interfaces.facts import fact_router
 from industrial_ai.interfaces.industrial_runs import industrial_run_router
+from industrial_ai.interfaces.planned_delivery import planned_delivery_router
 from industrial_ai.interfaces.snapshots import snapshot_router
 from industrial_ai.interfaces.workbench import workbench_router
 from industrial_ai.interfaces.workflow_releases import workflow_releases_router
@@ -53,6 +55,7 @@ class IndustrialPorts:
     workbench: Callable[[Engine, PgAccess], Workbench] | None = None
     experience: Callable[[Engine, PgAccess], Ports] | None = None
     basic_workbench: BasicWorkbench | None = None
+    planned_delivery: Callable[[Delivery], PlannedDelivery] | None = None
 
     @classmethod
     def basic(
@@ -60,6 +63,12 @@ class IndustrialPorts:
         *,
         entries: tuple[Entry, ...] = (),
         feedback_target: FeedbackTarget | None = None,
+        answer_policy: AnswerPolicy | None = None,
+        experience: Callable[[Engine, PgAccess], Ports] | None = None,
+        facts: Callable[[Engine, PgAccess], FactService] | None = None,
+        snapshots: Callable[[FactService], SnapshotService] | None = None,
+        delivery: Callable[[Engine, PgAccess], Delivery] | None = None,
+        planned_delivery: Callable[[Delivery], PlannedDelivery] | None = None,
     ) -> "IndustrialPorts":
         """用内置控制节点装配设计器及本人近期任务视图。
 
@@ -69,7 +78,12 @@ class IndustrialPorts:
         return cls(
             nodes=NodeCatalog(control_nodes()),
             publisher=designer,
-            basic_workbench=BasicWorkbench(entries, feedback_target),
+            basic_workbench=BasicWorkbench(entries, feedback_target, answer_policy),
+            experience=experience,
+            facts=facts,
+            snapshots=snapshots,
+            delivery=delivery,
+            planned_delivery=planned_delivery,
         )
 
     def __post_init__(self) -> None:
@@ -81,8 +95,17 @@ class IndustrialPorts:
             raise ValueError("工作流发布需要节点目录")
         if self.snapshots is not None and self.facts is None:
             raise ValueError("快照需要事实服务")
+        if self.planned_delivery is not None and self.delivery is None:
+            raise ValueError("规划出稿需要材料交付服务")
         if self.workbench is not None and self.basic_workbench is not None:
             raise ValueError("工作台不能同时使用两种身份工厂")
+        if (
+            self.basic_workbench
+            and self.experience
+            and self.basic_workbench.feedback_target is None
+            and self.basic_workbench.answer_policy is None
+        ):
+            raise ValueError("基础版经验候选需要工作台反馈核验")
 
 
 def install_industrial(
@@ -189,7 +212,7 @@ def install_industrial(
         """
         if basic is not None:
             agents = registry_for(access)
-            return basic.bind(access, agents, tasks_for(access, agents), runs)
+            return basic.bind(engine, access, agents, tasks_for(access, agents), runs)
         if ports.workbench is None:
             raise DomainError(ErrorCode.NODE_DISABLED, "工作台未配置")
         service = ports.workbench(engine, access)
@@ -209,13 +232,30 @@ def install_industrial(
         app.include_router(snapshot_router(bind(snapshots)))
     if ports.delivery is not None:
         app.include_router(delivery_router(bind(delivery)))
+    planned = ports.planned_delivery
+    if planned is not None:
+
+        def from_plan(access: PgAccess) -> PlannedDelivery:
+            """把规划与草稿交付固定到本次请求的同一个服务。
+
+            拒绝工厂复用先前主体的交付实例，调用端不能选择其他项目。
+            """
+            current = delivery(access)
+            service = planned(current)
+            if service.delivery is not current:
+                raise DomainError(ErrorCode.ACL_DENIED, "规划交付服务上下文不一致")
+            return service
+
+        app.include_router(planned_delivery_router(bind(from_plan)))
     if ports.workbench is not None or basic is not None:
         scenes = frozenset(e.scene for e in basic.entries) if basic else None
         app.include_router(
             workbench_router(
                 bind(workbench),
                 summaries=scenes is None or "summary" in scenes,
-                feedback_enabled=basic is None or basic.feedback_target is not None,
+                feedback_enabled=basic is None
+                or basic.feedback_target is not None
+                or basic.answer_policy is not None,
             )
         )
         if runs is not None:
@@ -224,4 +264,18 @@ def install_industrial(
             )
     experience = ports.experience
     if experience is not None:
-        app.include_router(experience_router(bind(lambda a: Experiences(a, experience(engine, a)))))
+
+        def candidates(access: PgAccess) -> Experiences:
+            """从本次工作台授权的真实纠错创建经验候选。
+
+            在业务事务内复核反馈，专业端只能补充脱敏与资产字段。
+            独立的完整装配仍由部署方提供来源端口。
+            """
+            current = experience(engine, access)
+            if basic is not None:
+                current = replace(
+                    current, source=workbench_source(workbench(access).correction, current.source)
+                )
+            return Experiences(access, current)
+
+        app.include_router(experience_router(bind(candidates)))

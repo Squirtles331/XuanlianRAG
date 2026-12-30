@@ -410,7 +410,7 @@ class Workbench:
                     if self.target(conn, self.access, data) is not True:
                         continue
                 except DomainError as exc:
-                    if exc.code != ErrorCode.ACL_DENIED:
+                    if not unavailable_in_list(exc) and exc.code != ErrorCode.EVIDENCE_REVOKED:
                         raise
                     continue
                 items.append(
