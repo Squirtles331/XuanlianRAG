@@ -41,15 +41,17 @@ def recovery(
     可替代目标必须在同一授权范围、同一结果合同内，替换仍要走后缀审批。
     """
     item = next((i for i in rev.plan.items if i.item_id == item_id), None)
-    if (
-        not item
-        or auth.fingerprint() != rev.authority_hash
-        or attempts < 1
-        or cause in ("denied", "cancelled")
-    ):
+    if not item or auth.fingerprint() != rev.authority_hash or cause in ("denied", "cancelled"):
         return "fail"
     if cause == "unknown_effect":
         return "human"
+    if (
+        type(attempts) is not int
+        or attempts < 1
+        or type(remaining_budget) is not int
+        or not 0 <= remaining_budget <= auth.budget
+    ):
+        return "fail"
     if cause not in ("transient", "unavailable", "invalid"):
         return "fail"
     if now < item.deadline and remaining_budget >= item.budget:
@@ -60,6 +62,7 @@ def recovery(
             origin = auth.candidate(item.release_id)
             if (
                 alternative != item.release_id
+                and auth.allows_path(target)
                 and target.scope == origin.scope
                 and target.schema_hash == item.schema_hash
                 and target.budget >= item.budget
@@ -168,6 +171,18 @@ class Replanner:
                     self.plans.head(conn, auth, replay)
                     return replay
         self.plans.head(conn, auth, previous)
+        # 已持有计划头行锁。先处理完全相同的幂等重放，再排除任何历史决定。
+        # 仅比较相邻版本会允许将第一版决定复用于第三版。
+        if conn.scalar(
+            text(f"""
+                SELECT EXISTS (
+                    SELECT 1 FROM plan_revision WHERE {_SCOPE}
+                    AND body->'plan'->>'decision_ref'=:decision
+                )
+            """),
+            {**params, "decision": str(new.decision_ref)},
+        ):
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "协同决定已用于历史版本")
         settled = self.checkpoint(conn, auth, previous)
         existing = issued(conn, params)
         if settled != existing.keys():
