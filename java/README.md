@@ -1,6 +1,17 @@
 # 工业知识库本地 Java BFF
 
-本机开发服务使用 Java 17、Spring Boot 3.5.16 和 Maven 3.9。浏览器经同源代理调用 [八项知识库操作](openapi.yaml)。Python 负责授权复核、检索、历史和设置版本，Java 只在请求期间持有校验及委派所需的数据。
+本机开发服务使用 Java 17、Spring Boot 3.5.16 和 Maven 3.9。浏览器经同源代理调用 [八项知识库操作](openapi.yaml)。Python 负责知识库授权复核、检索、历史和设置版本。Java 的[系统管理台](kb-system/README.md)独立保存本机管理资料，默认关闭，使用时无需启动 Python 或 Vue。
+
+## 运行系统管理台
+
+在 Windows 的 `java/` 目录运行以下命令。已有本轮 JAR 时只需第二条。
+
+```powershell
+mvn -B -ntp clean verify
+pwsh -NoProfile -File ./scripts/Start-KbSystem.ps1
+```
+
+打开 [本机管理台](http://127.0.0.1:8080/system/)，在脚本提示的私有文件内取 `users[0].browser.token` 登录。脚本每次生成新的限时虚构凭据，按 Ctrl+C 停止。相同实例再次启动会保留部门、菜单、角色、用户、字典和站点配置。详见[授权流程、接口和功能对照](kb-system/README.md)。
 
 ## 工程目录与依赖
 
@@ -10,11 +21,12 @@
 | --- | --- | --- |
 | [kb-server](kb-server/) | 保留 `com.industrialai.kb.KbApplication` 启动类。由 `config` 管理环回绑定、开发门禁与依赖装配 | 默认关闭业务、Starter 自动配置、Windows 凭据文件和真实 HTTP 请求 |
 | [kb-knowledge](kb-knowledge/) | 三个 Controller 分管知识库、会话消息和设置。统一入口校验请求，Service 验证身份，Client 调用 Python 并核对响应 | 严格解码、追踪号和设置回执校验 |
+| [kb-system](kb-system/) | 管理页面、组织和角色权限、字典选项、站点配置及本机私有存储 | 角色隔离、层级约束、并发写入、故障恢复与 NTFS 权限 |
 | [kb-common](kb-common/) | 通用响应、身份与委派、私有登记、严格 JSON 和文本校验 | 非法编码、重复字段、长度上限和标识符校验 |
 
 根 [pom.xml](pom.xml) 导入 [ContiNew Starter BOM 2.17.0](https://github.com/continew-org/continew-starter/tree/v2.17.0)，使用 Core 的应用元数据和 Validation 的快速失败校验器。分页和设置先验证输入类型，再进行数值约束校验。只保留原有的有界上游执行器，避免自动线程池改变排队和超时行为。Tomcat、HttpClient、HttpCore、Jackson、Hibernate Validator、Logback 和 Log4j 补丁继续由父工程锁定。Starter 的许可见 [LGPL-3.0](https://github.com/continew-org/continew-starter/blob/v2.17.0/LICENSE)。
 
-新增操作时先核对冻结的 OpenAPI 和授权范围。操作枚举定义上游方法与路径，`model` 定义入参和响应，`validation` 处理请求约束。所有 Controller 共用 `KbEndpoint` 返回固定错误码、追踪号和禁止缓存的响应。任何改动都要覆盖输入拒绝和错误上游返回两类用例。
+新增知识库操作时先核对冻结的 OpenAPI 和授权范围。操作枚举定义上游方法与路径，`model` 定义入参和响应，`validation` 处理请求约束。知识库 Controller 共用 `KbEndpoint` 返回固定错误码、追踪号和禁止缓存的响应。任何改动都要覆盖输入拒绝和错误上游返回两类用例。
 
 ## 构建和自测
 
