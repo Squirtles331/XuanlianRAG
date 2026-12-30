@@ -719,7 +719,7 @@
       "notes": ""
     },
     "STEP-073": {
-      "state": "ENGINEERING_PASS",
+      "state": "IMPLEMENTED",
       "evidence": [
         "evidence/20261229-s06-ce98192/report.md",
         "evidence/20261229-s06-ce98192/results.json",
@@ -733,7 +733,7 @@
         "evidence/20261230-s06-a4be4e7/contracts.json"
       ],
       "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
-      "notes": "完成知识空间和显式共享、隔离上传、原件保留和状态发布控制。代码 1d477cc，迁移 0011，装配及合同见 S06 报告。 命令、环境、退出码及复测记录见 results.json。 2026-12-30 复验 ce98192。资料接口和目录变更，WP-037 复测 149 项通过。 当前命令与结果见 ed6e82e 的 results.json。 2026-12-30 复验 ed6e82e。目录授权与接口变更，WP-037 的 152 项通过。 当前环境与命令见 a4be4e7 的 results.json。",
+      "notes": "ce21c9a 新增指定目标代际切换并修改目录状态迁移与 0015 主库约束，需重新审查。以下为旧提交的历史记录。完成知识空间和显式共享、隔离上传、原件保留和状态发布控制。代码 1d477cc，迁移 0011，装配及合同见 S06 报告。 命令、环境、退出码及复测记录见 results.json。 2026-12-30 复验 ce98192。资料接口和目录变更，WP-037 复测 149 项通过。 当前命令与结果见 ed6e82e 的 results.json。 2026-12-30 复验 ed6e82e。目录授权与接口变更，WP-037 的 152 项通过。 当前环境与命令见 a4be4e7 的 results.json。",
       "defect_refs": [
         "DEF-014",
         "DEF-015",
@@ -745,7 +745,7 @@
       ]
     },
     "STEP-074": {
-      "state": "ENGINEERING_PASS",
+      "state": "IN_PROGRESS",
       "evidence": [
         "evidence/20261229-s06-ce98192/report.md",
         "evidence/20261229-s06-ce98192/results.json",
@@ -759,7 +759,7 @@
         "evidence/20261230-s06-a4be4e7/contracts.json"
       ],
       "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
-      "notes": "六个唯一必需用例分轨通过，含五项安全反例的整改复测。全量本机 1870 项通过，无跳过。扫描和代际批准采用合成回执，未执行生产联调。 命令、环境、退出码及复测记录见 results.json。 2026-12-30 复验 ce98192。资料接口和目录变更，WP-037 复测 149 项通过。 当前命令与结果见 ed6e82e 的 results.json。 2026-12-30 复验 ed6e82e。目录授权与接口变更，WP-037 的 152 项通过。 当前环境与命令见 a4be4e7 的 results.json。",
+      "notes": "ce21c9a 变更了发布、实时权限和资料路由，重开六项工程用例，未运行。以下为旧提交的历史记录。六个唯一必需用例分轨通过，含五项安全反例的整改复测。全量本机 1870 项通过，无跳过。扫描和代际批准采用合成回执，未执行生产联调。 命令、环境、退出码及复测记录见 results.json。 2026-12-30 复验 ce98192。资料接口和目录变更，WP-037 复测 149 项通过。 当前命令与结果见 ed6e82e 的 results.json。 2026-12-30 复验 ed6e82e。目录授权与接口变更，WP-037 的 152 项通过。 当前环境与命令见 a4be4e7 的 results.json。",
       "defect_refs": [
         "DEF-014",
         "DEF-015",
@@ -771,7 +771,7 @@
       ]
     },
     "STEP-075": {
-      "state": "ENGINEERING_PASS",
+      "state": "IMPLEMENTED",
       "evidence": [
         "evidence/20261230-s06-ed6e82e/report.md",
         "evidence/20261230-s06-ed6e82e/results.json",
@@ -781,7 +781,7 @@
         "evidence/20261230-s06-a4be4e7/contracts.json"
       ],
       "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
-      "notes": "实现六格式解析、可信扫描事件消费、不可变 DocumentIR、质量查询及批量进度。迁移 0012，代码 fb4c4bd 与 ed6e82e。 命令、环境、退出码及复测见 results.json。 2026-12-30 复验 ed6e82e。共享文档合同与解析端口变更，原合同未变，WP-038 的 171 项通过。 当前环境与命令见 a4be4e7 的 results.json。",
+      "notes": "STEP-074 待复核，解析算法未改，暂不沿用工程通过。以下为旧提交的历史记录。实现六格式解析、可信扫描事件消费、不可变 DocumentIR、质量查询及批量进度。迁移 0012，代码 fb4c4bd 与 ed6e82e。 命令、环境、退出码及复测见 results.json。 2026-12-30 复验 ed6e82e。共享文档合同与解析端口变更，原合同未变，WP-038 的 171 项通过。 当前环境与命令见 a4be4e7 的 results.json。",
       "defect_refs": [
         "DEF-021",
         "DEF-022",
@@ -797,7 +797,7 @@
       ]
     },
     "STEP-076": {
-      "state": "ENGINEERING_PASS",
+      "state": "BLOCKED",
       "evidence": [
         "evidence/20261230-s06-ed6e82e/report.md",
         "evidence/20261230-s06-ed6e82e/results.json",
@@ -807,7 +807,7 @@
         "evidence/20261230-s06-a4be4e7/contracts.json"
       ],
       "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
-      "notes": "WP-038 唯一工程必需用例 6/6，含真实回环 B03-E2E。本机 2043 项通过，另测隔离入口。IN03 未提供，人工轨仍阻塞。 命令、环境、退出码及复测见 results.json。 2026-12-30 复验 ed6e82e。共享文档合同与解析端口变更，原合同未变，WP-038 的 171 项通过。 当前环境与命令见 a4be4e7 的 results.json。",
+      "notes": "待恢复前置后复测 B03-E2E 的资料发布和权限链。以下为旧提交的历史记录。WP-038 唯一工程必需用例 6/6，含真实回环 B03-E2E。本机 2043 项通过，另测隔离入口。IN03 未提供，人工轨仍阻塞。 命令、环境、退出码及复测见 results.json。 2026-12-30 复验 ed6e82e。共享文档合同与解析端口变更，原合同未变，WP-038 的 171 项通过。 当前环境与命令见 a4be4e7 的 results.json。",
       "defect_refs": [
         "DEF-021",
         "DEF-022",
@@ -823,14 +823,14 @@
       ]
     },
     "STEP-077": {
-      "state": "ENGINEERING_PASS",
+      "state": "IMPLEMENTED",
       "evidence": [
         "evidence/20261230-s06-a4be4e7/report.md",
         "evidence/20261230-s06-a4be4e7/results.json",
         "evidence/20261230-s06-a4be4e7/contracts.json"
       ],
       "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
-      "notes": "实现 m13.1 确定性清洗、原字段还原、重复来源、质量报告与异常处置。迁移 0013，代码 a4be4e7。 命令、环境、退出码及复测见 results.json。",
+      "notes": "STEP-076 待复核，清洗算法未改，暂不沿用工程通过。以下为旧提交的历史记录。实现 m13.1 确定性清洗、原字段还原、重复来源、质量报告与异常处置。迁移 0013，代码 a4be4e7。 命令、环境、退出码及复测见 results.json。",
       "defect_refs": [
         "DEF-032",
         "DEF-033",
@@ -843,14 +843,14 @@
       ]
     },
     "STEP-078": {
-      "state": "ENGINEERING_PASS",
+      "state": "BLOCKED",
       "evidence": [
         "evidence/20261230-s06-a4be4e7/report.md",
         "evidence/20261230-s06-a4be4e7/results.json",
         "evidence/20261230-s06-a4be4e7/contracts.json"
       ],
       "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
-      "notes": "WP-039 唯一工程必需用例 4/4。本机 2193 项通过，另做两进程确定性复核。缺 IN03，真实人工轨仍阻塞。 命令、环境、退出码及复测见 results.json。",
+      "notes": "待恢复前置后回归清洗到索引的共享权限链。以下为旧提交的历史记录。WP-039 唯一工程必需用例 4/4。本机 2193 项通过，另做两进程确定性复核。缺 IN03，真实人工轨仍阻塞。 命令、环境、退出码及复测见 results.json。",
       "defect_refs": [
         "DEF-032",
         "DEF-033",
@@ -863,10 +863,16 @@
       ]
     },
     "STEP-079": {
-      "state": "NOT_STARTED",
+      "state": "IMPLEMENTED",
       "evidence": [],
-      "commit": null,
-      "notes": ""
+      "commit": "a58b7a787a1bb23b1e43b0d06fba0db6515d625e",
+      "notes": "重构后基线 45ad61c，实施见 python/src/industrial_ai/knowledge/chunking/、python/src/industrial_ai/interfaces/knowledge.py 和 python/README.md。沿用数据库 0014，策略合同 m14.1 新增 boundary_revision=2。按用户要求本轮仅开发，未运行测试、迁移或 Docker。工程审查与复测待办，不沿用旧版通过记录。环境与操作见 HANDOFF.md。",
+      "defect_refs": [
+        "DEF-041",
+        "DEF-042",
+        "DEF-043",
+        "DEF-044"
+      ]
     },
     "STEP-080": {
       "state": "NOT_STARTED",
@@ -875,10 +881,10 @@
       "notes": ""
     },
     "STEP-081": {
-      "state": "NOT_STARTED",
+      "state": "IMPLEMENTED",
       "evidence": [],
-      "commit": null,
-      "notes": ""
+      "commit": "ce21c9ad0330b11dd798ee460dfc54e5d146e8ff",
+      "notes": "按用户指示在重构后的 python/ 仅作代码实施。索引、授权复用、双向对账和发布见 knowledge/indexing、bootstrap/indexing.py、bootstrap/index_embeddings.py、interfaces/knowledge.py 及迁移 0015。未运行测试、迁移、Docker 或外部模型。STEP-074 需复验，STEP-080 未执行，工程前置未通过。未进入 STEP-082。操作、影响和恢复顺序见 HANDOFF.md。"
     },
     "STEP-082": {
       "state": "NOT_STARTED",
@@ -887,10 +893,15 @@
       "notes": ""
     },
     "STEP-083": {
-      "state": "NOT_STARTED",
+      "state": "IMPLEMENTED",
       "evidence": [],
-      "commit": null,
-      "notes": ""
+      "commit": "6671d33580e844f4283a12af194666b62cc2d142",
+      "notes": "按用户指示仅实施代码。python/ 下的 knowledge/indexing、knowledge/catalog、bootstrap/indexing.py、infrastructure/outbox.py 与迁移 0016、0017 实现对账续扫、幂等修复、墓碑及受控对象清理。STEP-082 未验收，未进入 STEP-084。未运行测试、门禁、迁移、Docker 或实际清理。源码审阅问题待复测，环境与恢复次序见 HANDOFF.md。",
+      "defect_refs": [
+        "DEF-045",
+        "DEF-046",
+        "DEF-047"
+      ]
     },
     "STEP-084": {
       "state": "NOT_STARTED",
@@ -899,10 +910,15 @@
       "notes": ""
     },
     "STEP-085": {
-      "state": "NOT_STARTED",
+      "state": "IMPLEMENTED",
       "evidence": [],
-      "commit": null,
-      "notes": ""
+      "commit": "711da20da061a5911da9e6a6314d28e826b29de5",
+      "notes": "按用户指示在 python/ 下仅实施混合检索。knowledge/rag、knowledge/indexing/recall.py、qdrant.py、knowledge/catalog/service.py、platform/releases/governed.py 及 bootstrap/retrieval.py、index_embeddings.py 实现查询保护、实时授权、受限分路召回、RRF 与交付前复核。STEP-084 未通过，未进入 STEP-086。未执行测试、门禁、Docker、数据库或模型调用。源码审阅问题待复测，命令与影响见 HANDOFF.md。",
+      "defect_refs": [
+        "DEF-048",
+        "DEF-049",
+        "DEF-050"
+      ]
     },
     "STEP-086": {
       "state": "NOT_STARTED",
@@ -911,10 +927,16 @@
       "notes": ""
     },
     "STEP-087": {
-      "state": "NOT_STARTED",
+      "state": "IMPLEMENTED",
       "evidence": [],
-      "commit": null,
-      "notes": ""
+      "commit": "f6064b729c888bfacc5ba7afef6dd0ea60f0b28b",
+      "notes": "按用户要求仅实施 Python 代码。knowledge/rag、knowledge/chunking/evidence.py 与 bootstrap/retrieval.py、evidence.py、reranking.py 实现固定画像外部重排、逐片鉴权、同版父片回填、预算选片及受批 RRF 降级。旧画像的分支轨迹也要求子片读权。前置 STEP-086 未通过，未进入 STEP-088。未运行测试、门禁、Docker、数据库或外部服务。源码审阅问题待复测，影响、命令及后续顺序见 HANDOFF.md。",
+      "defect_refs": [
+        "DEF-051",
+        "DEF-052",
+        "DEF-053",
+        "DEF-054"
+      ]
     },
     "STEP-088": {
       "state": "NOT_STARTED",
@@ -2514,7 +2536,8 @@
       "defect_refs": []
     },
     "TC-037-POS": {
-      "state": "PASS",
+      "state": "NOT_RUN",
+      "notes": "ce21c9a 改动资料发布与代际授权，需重新验证。所列提交和证据只保留旧版记录，本轮未执行。",
       "evidence": [
         "evidence/20261229-s06-ce98192/report.md",
         "evidence/20261229-s06-ce98192/results.json",
@@ -2534,7 +2557,8 @@
       ]
     },
     "TC-037-NEG": {
-      "state": "PASS",
+      "state": "NOT_RUN",
+      "notes": "ce21c9a 改动资料发布与代际授权，需重新验证。所列提交和证据只保留旧版记录，本轮未执行。",
       "evidence": [
         "evidence/20261229-s06-ce98192/report.md",
         "evidence/20261229-s06-ce98192/results.json",
@@ -2554,7 +2578,8 @@
       ]
     },
     "TC-037-SECURITY-1": {
-      "state": "PASS",
+      "state": "NOT_RUN",
+      "notes": "ce21c9a 改动资料发布与代际授权，需重新验证。所列提交和证据只保留旧版记录，本轮未执行。",
       "evidence": [
         "evidence/20261229-s06-ce98192/report.md",
         "evidence/20261229-s06-ce98192/results.json",
@@ -2578,7 +2603,8 @@
       ]
     },
     "TC-037-INTEGRATION-2": {
-      "state": "PASS",
+      "state": "NOT_RUN",
+      "notes": "ce21c9a 改动资料发布与代际授权，需重新验证。所列提交和证据只保留旧版记录，本轮未执行。",
       "evidence": [
         "evidence/20261229-s06-ce98192/report.md",
         "evidence/20261229-s06-ce98192/results.json",
@@ -2700,21 +2726,30 @@
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-041",
+        "DEF-042"
+      ]
     },
     "TC-040-NEG": {
       "state": "NOT_RUN",
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-041",
+        "DEF-042",
+        "DEF-043",
+        "DEF-044"
+      ]
     },
     "TC-040-HUMAN-1": {
-      "state": "NOT_RUN",
+      "state": "BLOCKED",
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "IN03 未提供。缺少合规样本、处理授权及独立人工对照，未执行真实人工轨。"
     },
     "TC-041-POS": {
       "state": "NOT_RUN",
@@ -2731,18 +2766,20 @@
       "defect_refs": []
     },
     "TC-041-INTEGRATION-1": {
-      "state": "NOT_RUN",
+      "state": "BLOCKED",
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "按要求跳过 Docker 且不执行测试，未进行真实容器 Qdrant 联调。"
     },
     "TC-041-MODEL-2": {
-      "state": "NOT_RUN",
+      "state": "BLOCKED",
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "IN02 未提供，缺少批准的模型、精确用途授权和额度。未发出外部请求。"
     },
     "TC-042-POS": {
       "state": "NOT_RUN",
@@ -2787,18 +2824,20 @@
       "defect_refs": []
     },
     "TC-043-INTEGRATION-1": {
-      "state": "NOT_RUN",
+      "state": "BLOCKED",
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "STEP-084 尚未验收。按用户要求跳过 Docker、不执行测试，未联调真实 PostgreSQL 与 Qdrant。"
     },
     "TC-043-MODEL-2": {
-      "state": "NOT_RUN",
+      "state": "BLOCKED",
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "缺 IN02 批准模型、查询用途外发许可及额度，未发起模型调用。"
     },
     "TC-044-POS": {
       "state": "NOT_RUN",
@@ -2815,11 +2854,12 @@
       "defect_refs": []
     },
     "TC-044-MODEL-1": {
-      "state": "NOT_RUN",
+      "state": "BLOCKED",
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "缺 IN02 批准的重排模型、逐对象用途外发许可和限额，未发出请求。"
     },
     "TC-044-SECURITY-2": {
       "state": "NOT_RUN",
@@ -3873,7 +3913,8 @@
       "defect_refs": []
     },
     "M11-FUNC": {
-      "state": "PASS",
+      "state": "NOT_RUN",
+      "notes": "ce21c9a 改动资料发布与代际授权，需重新验证。所列提交和证据只保留旧版记录，本轮未执行。",
       "evidence": [
         "evidence/20261229-s06-ce98192/report.md",
         "evidence/20261229-s06-ce98192/results.json",
@@ -3894,7 +3935,8 @@
       ]
     },
     "M11-EDGE": {
-      "state": "PASS",
+      "state": "NOT_RUN",
+      "notes": "ce21c9a 改动资料发布与代际授权，需重新验证。所列提交和证据只保留旧版记录，本轮未执行。",
       "evidence": [
         "evidence/20261229-s06-ce98192/report.md",
         "evidence/20261229-s06-ce98192/results.json",
@@ -3985,14 +4027,20 @@
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-041",
+        "DEF-042"
+      ]
     },
     "M14-EDGE": {
       "state": "NOT_RUN",
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-043",
+        "DEF-044"
+      ]
     },
     "M15-FUNC": {
       "state": "NOT_RUN",
@@ -4191,7 +4239,8 @@
       "defect_refs": []
     },
     "B03-E2E": {
-      "state": "PASS",
+      "state": "NOT_RUN",
+      "notes": "ce21c9a 改动资料发布与代际授权，需重新验证。所列提交和证据只保留旧版记录，本轮未执行。",
       "evidence": [
         "evidence/20261230-s06-ed6e82e/report.md",
         "evidence/20261230-s06-ed6e82e/results.json",
