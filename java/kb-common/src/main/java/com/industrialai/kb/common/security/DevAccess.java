@@ -25,7 +25,7 @@ import com.industrialai.kb.common.util.ProtocolJson;
  * <p>每次认证读取一份本机私有登记快照，便于原子替换并即时撤权。将已验证主体和
  * 对应委派绑定给客户端调用。登记不可读、无效或活动状态失效时拒绝业务。
  */
-public final class DevAccess {
+public final class DevAccess implements AutoCloseable {
 
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{32,256}");
     private static final String PURPOSE = "kb-local-development";
@@ -35,7 +35,17 @@ public final class DevAccess {
     public DevAccess(Path directory, Path file, Clock clock) {
         this.registry = new PrivateRegistry(directory, file);
         this.clock = clock;
-        readRegistry();
+        try {
+            readRegistry();
+        } catch (RuntimeException failure) {
+            registry.close();
+            throw failure;
+        }
+    }
+
+    @Override
+    public void close() {
+        registry.close();
     }
 
     /** 仅供启动时校验管理主体的登记关系，不返回任何凭据，也不替代逐请求认证。 */
@@ -51,8 +61,9 @@ public final class DevAccess {
         if (!TOKEN.matcher(token).matches()) {
             throw new AccessFailure(AccessFailure.Reason.UNAUTHENTICATED);
         }
+        List<Entry> entries = readRegistry();
         Instant now = clock.instant();
-        for (Entry entry : readRegistry()) {
+        for (Entry entry : entries) {
             if (MessageDigest.isEqual(entry.browser.token.getBytes(StandardCharsets.US_ASCII),
                     token.getBytes(StandardCharsets.US_ASCII)) && entry.browser.validAt(now)) {
                 if (!entry.delegation.validAt(now)) {
