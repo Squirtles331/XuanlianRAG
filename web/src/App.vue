@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { provide } from 'vue'
 import { useTheme } from '@/hooks/useTheme'
 import WorkspaceLayout from '@/layout/index.vue'
 
 const theme = useTheme()
+provide('workspaceTheme', theme)
 </script>
 
 <template>

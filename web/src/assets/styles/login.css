@@ -5,6 +5,7 @@
 .login-card form {margin-top:clamp(40px,5.4vh,76px)}
 .login-card input {width:100%;height:clamp(54px,5.46vh,76px);margin:16px 0 10px;padding:0 24px}
 .login-card label {font-size:clamp(16px,.79vw,20px)}
+.login-help {display:flex;flex-wrap:wrap;gap:12px 26px;margin-top:28px;font-size:clamp(15px,.71vw,18px)}
 .login-kicker {font-size:16px;color:var(--muted);margin-bottom:14px}
 .login-submit {width:100%;font-size:clamp(18px,.88vw,22px);min-height:clamp(54px,5.32vh,74px);margin-top:clamp(24px,3vh,42px)}
 .login-boundary {border-top:1px solid var(--border);margin-top:clamp(36px,5vh,70px);padding-top:24px;font-size:clamp(14px,.7vw,18px)}

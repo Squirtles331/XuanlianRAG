@@ -36,6 +36,7 @@ async function login() {
         <ErrorPanel v-if="loginError" :error="loginError" />
         <button class="primary login-submit" :disabled="submitting">{{ submitting ? '正在验证…' : '登录' }}</button>
       </form>
+      <div class="login-help"><RouterLink to="/login/invite">邀请注册</RouterLink><RouterLink to="/login/recover">找回密码</RouterLink><RouterLink to="/login/challenge">登录验证</RouterLink></div>
       <div class="login-boundary"><strong>原文检索 · 来源可核查</strong><p>会话与设置保留在当前服务运行期，服务重启后清空。</p></div>
     </main>
   </div>

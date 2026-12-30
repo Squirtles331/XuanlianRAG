@@ -3,6 +3,7 @@ import type { RouterHistory } from 'vue-router'
 import type { Pinia } from 'pinia'
 import { useWorkspace } from '@/stores/modules/workspace'
 import { safeDestination } from './guards'
+import { workbenchRoutes } from './routes/workbench'
 import { knowledgeRoutes } from './routes/knowledge'
 
 export function createWorkspaceRouter(history: RouterHistory = createWebHistory(), pinia?: Pinia) {
@@ -11,6 +12,7 @@ export function createWorkspaceRouter(history: RouterHistory = createWebHistory(
     routes: [
       { path: '/login', name: 'login', component: () => import('@/views/login/index.vue') },
       ...knowledgeRoutes,
+      ...workbenchRoutes,
       { path: '/:pathMatch(.*)*', redirect: '/spaces' },
     ],
     scrollBehavior: () => ({ top: 0 }),
