@@ -133,7 +133,7 @@ class AssetCatalog:
                 conn.execute(text("SET LOCAL statement_timeout='10s'"))
                 self.access.authorize(conn, self.project, action, "1")
                 yield conn
-                self.access.assert_live(conn)
+                self.access.authorize(conn, self.project, action, "1")
                 self.access.audit(conn, op, resource, allowed=True, reason="ALLOW")
             return
         except DomainError as exc:
@@ -295,20 +295,27 @@ class AssetCatalog:
         with self.command("asset.append", identifier, Action.WRITE, data, key) as (conn, reply):
             asset = self._asset(conn, identifier, Action.WRITE)
             self._source(conn, data.content)
-            if not reply:
+            if reply:
+                # 回执只固定修订编号。重试必须同样经过依赖权限和覆盖白名单，
+                # 否则撤权后仍能从幂等路径获得已失效的引用。
+                item = self._read(conn, UUID(reply["id"]))
+            else:
                 if asset.row_version != data.expected_revision:
                     raise _conflict()
-                version = asset.row_version
-                rid = uuid4()
                 item = AssetRevision(
                     asset=asset,
-                    revision_id=rid,
-                    version=version,
+                    revision_id=uuid4(),
+                    version=asset.row_version,
                     content=data.content,
-                    digest=revision_digest(asset, version, data.content),
+                    digest=revision_digest(asset, asset.row_version, data.content),
                     manifest_id=None,
                 )
-                self._dependencies(conn, item, {})
+            seen: dict[UUID, AssetRevision | None] = {}
+            self._dependencies(conn, item, seen)
+            self._recheck(conn, seen)
+            self.access.authorize(conn, identifier, Action.WRITE, str(asset.row_version))
+            if not reply:
+                rid = item.revision_id
                 conn.execute(
                     text(
                         "INSERT INTO asset_revision(id,tenant_id,asset_id,version,body,"
@@ -319,7 +326,7 @@ class AssetCatalog:
                         **self.params,
                         "rid": rid,
                         "id": identifier,
-                        "version": version,
+                        "version": item.version,
                         "body": data.content.model_dump_json(),
                         "digest": item.digest,
                     },
@@ -426,6 +433,27 @@ class AssetCatalog:
             dependencies=deps,
         )
 
+    def _recheck(self, conn: Connection, seen: dict[UUID, AssetRevision | None]) -> None:
+        """在专业签核和发布端口返回后复核整个依赖闭包。
+
+        修订和资产行仍持有共享锁。旧 ACL 行上的锁无法阻止插入新策略，
+        因此重新读取当前版本的权限，避免复用遍历前半段的过期允许结果。
+        """
+        for item in seen.values():
+            if item is None:
+                raise _conflict()
+            self.access.authorize(conn, item.asset_id, Action.READ, str(item.asset.row_version))
+            self._source(conn, item.content)
+            if item.manifest_id is not None:
+                self.access.authorize(conn, item.manifest_id, Action.READ, str(item.version))
+        self.access.authorize(conn, self.project, Action.READ, "1")
+        now = datetime.now(UTC)
+        if any(
+            item is None or not item.content.valid_from <= now < item.content.valid_to
+            for item in seen.values()
+        ):
+            raise DomainError(ErrorCode.REVOKED, "资产不在有效期内")
+
     def validate(self, asset_id: UUID, revision: UUID) -> Manifest:
         """核对草稿并生成发布模板。
 
@@ -435,7 +463,11 @@ class AssetCatalog:
             entry = self._read(conn, revision)
             if entry.asset_id != asset_id:
                 raise _deny()
-            return self._template(conn, entry, {})
+            seen: dict[UUID, AssetRevision | None] = {revision: None}
+            template = self._template(conn, entry, seen)
+            seen[revision] = entry
+            self._recheck(conn, seen)
+            return template
 
     def _checked(self, conn: Connection, candidate: Manifest, manifest_id: UUID) -> None:
         """按固定清单 ID 读取有效的独立发布。
@@ -467,7 +499,9 @@ class AssetCatalog:
                     {**self.params, "manifest": data.manifest_id, "rid": item.revision_id},
                 )
                 reply["id"] = str(item.revision_id)
-            return self.resolve(conn, item.revision_id)
+            resolved = self.resolve(conn, item.revision_id)
+            self.access.authorize(conn, asset_id, Action.ADMIN, str(resolved.asset.row_version))
+            return resolved
 
     def _resolve(
         self, conn: Connection, revision: UUID, seen: dict[UUID, AssetRevision | None]
@@ -497,17 +531,26 @@ class AssetCatalog:
         调用方须保留同一事务到业务引用写入为止。
         """
         self.access.authorize(conn, self.project, Action.READ, "1")
-        item = self._resolve(conn, revision, {})
-        self.access.assert_live(conn)
+        seen: dict[UUID, AssetRevision | None] = {}
+        item = self._resolve(conn, revision, seen)
+        self._recheck(conn, seen)
         return item
 
-    def _bundle_template(self, conn: Connection, spec: BundleSpec) -> Manifest:
+    def _bundle_template(
+        self, conn: Connection, spec: BundleSpec, manifest_id: UUID | None = None
+    ) -> Manifest:
         """逐项读取明确列举的版本，并共享依赖读取缓存。
 
         缓存不跨事务或跨授权主体复用。
         """
         seen: dict[UUID, AssetRevision | None] = {}
-        return bundle_template(spec, tuple(self._resolve(conn, r, seen) for r in spec.revisions))
+        candidate = bundle_template(
+            spec, tuple(self._resolve(conn, r, seen) for r in spec.revisions)
+        )
+        if manifest_id is not None:
+            self._checked(conn, candidate, manifest_id)
+        self._recheck(conn, seen)
+        return candidate
 
     def validate_bundle(self, spec: BundleSpec) -> Manifest:
         """按照当前权限生成资产包模板。
@@ -523,8 +566,7 @@ class AssetCatalog:
         包版本唯一约束防止重复登记相同语义键的不同内容。
         """
         with self.command("bundle.bind", self.project, Action.ADMIN, data, key) as (conn, reply):
-            candidate = self._bundle_template(conn, data.spec)
-            self._checked(conn, candidate, data.manifest_id)
+            candidate = self._bundle_template(conn, data.spec, data.manifest_id)
             checksum = candidate.config["bundle_digest"]
             if not reply:
                 uid = uuid4()
@@ -569,15 +611,14 @@ class AssetCatalog:
             raise _deny()
         self.access.authorize(conn, bundle_id, Action.READ, str(row["version"]))
         spec = BundleSpec.model_validate(row["body"])
-        candidate = self._bundle_template(conn, spec)
+        candidate = self._bundle_template(conn, spec, row["manifest_id"])
         if (
             spec.version != row["version"]
             or spec.bundle_key != row["bundle_key"]
             or candidate.config["bundle_digest"] != row["digest"]
         ):
             raise _conflict()
-        self._checked(conn, candidate, row["manifest_id"])
-        self.access.assert_live(conn)
+        self.access.authorize(conn, bundle_id, Action.READ, str(row["version"]))
         return AssetBundle(
             spec=spec, manifest_id=row["manifest_id"], bundle_id=bundle_id, digest=row["digest"]
         )

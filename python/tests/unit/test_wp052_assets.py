@@ -15,6 +15,7 @@ from industrial_ai.industry.assets.contracts import (
     AssetRevision,
     BundleSpec,
     Content,
+    RegisterAsset,
     Resource,
     bundle_template,
     check_override,
@@ -106,3 +107,38 @@ def test_no_implicit_overrides_or_floating_refs() -> None:
         Resource(kind="skill", resource_key="example", version="latest")
     with pytest.raises(ValidationError):
         Content.model_validate(body.model_copy(update={"valid_to": body.valid_from}))
+
+
+@pytest.mark.parametrize("kind", [f"I{number:02d}" for number in range(1, 13)])
+def test_asset_kinds_and_fixed_identity(kind) -> None:
+    """TC-052-POS 目录覆盖十二类且批准摘要绑定归属、来源和卡片。
+
+    任何引用的增改都应触发新摘要，不能沿用原始签核。
+    """
+    item = revision()
+    asset = Asset.model_validate(item.asset.model_copy(update={"kind": kind}))
+    checksum = revision_digest(asset, 1, item.content)
+    assert asset.kind == kind
+    assert checksum != revision_digest(
+        asset.model_copy(update={"scope_id": uuid4()}), 1, item.content
+    )
+    assert checksum != revision_digest(asset, 2, item.content)
+    for diff in (
+        {"source_ref": uuid4()},
+        {"source_version": "2"},
+        {"card_ref": uuid4()},
+        {"card_digest": "b" * 64},
+        {"dependencies": (uuid4(),)},
+    ):
+        assert checksum != revision_digest(asset, 1, item.content.model_copy(update=diff))
+
+
+@pytest.mark.parametrize("extra", [{"kind": "I13"}, {"run_state": "finished"}, {"approved": True}])
+def test_registration_rejects_runtime_and_approval(extra) -> None:
+    """TC-052-NEG 目录不接管运行状态和发布批准。
+
+    未定义类型与试图通过登记提交的运行或审批字段统一拒绝。
+    """
+    command = dict(kind="I01", asset_key="terms", scope_kind="public", scope_id=uuid4())
+    with pytest.raises(ValidationError):
+        RegisterAsset.model_validate(command | extra)
