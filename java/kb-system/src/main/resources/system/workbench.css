@@ -43,8 +43,25 @@ button.wb-row { width: 100%; justify-content: flex-start; min-height: 46px; bord
 .wb-bar progress::-webkit-progress-bar { background: #eef2fa }
 .wb-bar progress::-webkit-progress-value { background: var(--blue); border-radius: 10px }
 .wb-issue { color: var(--danger) }
-.wb-identity { display: flex; align-items: center; gap: 18px; border-bottom: 1px solid var(--border); padding: 24px 26px; overflow-wrap: anywhere }
+.wb-identity { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; border-bottom: 1px solid var(--border); padding: 24px 26px; overflow-wrap: anywhere }
+.wb-identity > div:not(.wb-image-actions) { flex: 1; min-width: 130px }
 .wb-portrait { display: grid; place-items: center; width: 58px; height: 58px; flex: none; border-radius: 50%; font-size: 24px; font-weight: 600 }
+.wb-portrait img, #avatar img, .wb-image-preview img { width: 100%; height: 100%; border-radius: inherit; display: block }
+#sidebar .brand > img { width: 31px; height: 31px; flex: none; border-radius: 6px }
+#sidebar .brand > img + svg { display: none }
+.wb-brand-images { display: grid; border-top: 1px solid var(--border); gap: 20px }
+.wb-image-row, .wb-image-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px }
+.wb-image-actions { gap: 4px; margin-left: auto }
+.wb-image-preview { display: grid; place-items: center; border-radius: 8px; width: 44px; height: 44px; background: var(--nav) }
+.wb-image-preview .icon { stroke: none; fill: #fff; width: 27px; height: 27px }
+.wb-crop { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 1.2fr); align-items: center; gap: 24px }
+.wb-crop canvas { width: 100%; max-width: 210px; justify-self: center; background: #eef3fb; box-shadow: 0 0 0 1px var(--border); border-radius: 7px }
+.wb-crop .wb-round { border-radius: 50% }
+.wb-sliders { display: grid; gap: 10px }
+.wb-sliders .field { gap: 0 }
+.wb-sliders input[type="range"] { min-height: 28px; padding: 0; margin: 0; accent-color: var(--blue) }
+.wb-sliders button { justify-self: start; padding-left: 0 }
+.wb-picker { overflow: hidden }
 .wb-form { padding: 26px; max-width: 650px }
 .wb-form h2 { font-size: 16px }
 .wb-form footer { border: none; padding: 22px 0 0; justify-content: start }
@@ -66,6 +83,10 @@ button.wb-row { width: 100%; justify-content: flex-start; min-height: 46px; bord
   .wb-bar { grid-template-columns: 70px minmax(0,1fr) 42px 57px; gap: 5px; font-size: 12px }
   .wb-bar .hint { font-size: 12px }
   .wb-form, .wb-identity { padding: 17px }
+  .wb-image-actions { flex-basis: 100%; margin: 0 }
+  .wb-crop { grid-template-columns: minmax(0, 1fr); gap: 12px }
+  .wb-crop canvas { max-width: 136px }
+  .wb-sliders { gap: 5px }
   .wb-shortcuts { gap: 7px }
   .wb-shortcuts button { font-size: 12px }
   #heading { flex-wrap: wrap }

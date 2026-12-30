@@ -12,6 +12,8 @@
   };
   const pages = {
     ...sections,
+    smsLogs: ['短信日志', '', '导入并查询脱敏的服务商发送记录和回执。'],
+    accountPolicy: ['密码与登录配置', '', '设置本机管理密码的有效期、重复限制和失败保护。'],
     analytics: ['分析页', '', '按时间范围查看当前空间的访问趋势、操作结果和资源使用。'],
     clients: ['客户端配置', '', '管理不同类型客户端的登录开关和会话有效期。'],
     tenants: ['租户管理', '', '管理独立空间、管理员、套餐和有效期。'],
@@ -39,7 +41,7 @@
   const $ = id => document.getElementById(id);
   const dialog = $('editor');
   const mobile = matchMedia('(max-width: 820px)');
-  let bearer = '', session = '';
+  let bearer = '', session = '', rotation = '';
   let pending = null;
   let view = null;
   let active = '';
@@ -120,7 +122,7 @@
   function signOut(reason = '') {
     pending?.abort();
     pending = null;
-    bearer = session = '';
+    bearer = session = rotation = '';
     view = null;
     KbFiles.reset();
     KbMonitor.reset();
@@ -129,6 +131,8 @@
     KbGenerator.reset();
     KbTenancy.reset();
     KbChannels.reset();
+    KbSmsLogs.reset();
+    KbAccess.clear();
     $('workspace-name').textContent = '系统管理';
     $('workspace-name').removeAttribute('title');
     KbWorkbench.brand(null);
@@ -146,6 +150,7 @@
     document.title = '系统管理';
     $('login').hidden = false;
     $('login-error').textContent = reason;
+    if (document.visibilityState !== 'hidden') KbAccess.challenge();
     $('token').value = '';
     setBusy(false);
     $('token').focus();
@@ -186,7 +191,8 @@
   async function request(path = '', method = 'GET', body, success = '', destination = null, content = false) {
     if (pending || !bearer) return null;
     const login = path === '/login';
-    const writing = method !== 'GET' && !login && !path.startsWith('/online/');
+    const rotating = path === '/refresh';
+    const writing = method !== 'GET' && !login && !rotating && !path.startsWith('/online/');
     if (writing && stale) return null;
     const owner = new AbortController();
     let showPopup = false;
@@ -198,7 +204,8 @@
     $('notice').replaceChildren();
     try {
       const headers = { Authorization: 'Bearer ' + bearer };
-      if (!login) headers['X-System-Session'] = session;
+      if (rotating) headers['X-System-Refresh'] = rotation;
+      else if (!login) headers['X-System-Session'] = session;
       if (writing) headers['If-Match'] = '"' + view.revision + '"';
       if (body !== undefined) headers['Content-Type'] = 'application/json';
       const response = await fetch(api + path, {
@@ -209,11 +216,13 @@
       if (owner !== pending) return null;
       if (response.status === 401 || response.status === 403) {
         signOut(result?.message || '访问凭据无效或没有管理权限，请重新登录。');
+        if (result?.code === 'PASSWORD_EXPIRED') KbAccess.renew();
         return null;
       }
       if (!response.ok || result?.code !== 'OK') {
         if (!view) {
           signOut(result?.message || '登录失败，请检查服务状态。');
+          if (result?.code === 'PASSWORD_EXPIRED' || body?.replacement) KbAccess.renew();
           return null;
         }
         stale = stale || response.status === 412 || (writing && (response.status >= 500 || !result?.code));
@@ -226,9 +235,11 @@
         signOut('修改已保存，当前会话已结束，请重新登录。');
         return null;
       }
-      if (login) {
+      if (login || rotating) {
         session = response.headers.get('X-System-Session');
-        if (!session) throw new Error();
+        rotation = response.headers.get('X-System-Refresh');
+        if (!session || !rotation) throw new Error();
+        KbAccess.clear();
       }
       if (!data?.settings || !Array.isArray(data.writable) || !Number.isSafeInteger(data.revision)
           || (writing && data.revision !== view.revision + 1)) throw new Error();
@@ -252,7 +263,7 @@
       return issued ? data : null;
     } catch {
       if (owner !== pending) return null;
-      if (!view || login) signOut('无法连接本机管理服务，请稍后重试。');
+      if (!view || login || rotating) signOut('无法连接本机管理服务，请稍后重试。');
       else {
         if (writing) stale = true;
         reportError(writing ? '无法确认写入结果，请先刷新核对。' : '读取失败，请检查服务后重试。', true);
@@ -300,9 +311,11 @@
     request('', 'GET', undefined, '', { key, id });
   }
 
+  const can = action => view.actions.includes(action);
+
   function context() {
     return {
-      active, view, available, panel: $('panel'), heading: $('heading'), el, button, field, select, labeled, check,
+      active, view, available, can, panel: $('panel'), heading: $('heading'), el, button, field, select, labeled, check,
       dialogStart, openDialog, clearDialog, request, refresh, notify, stale, empty, icon, navigate,
       load: path => request(path, 'GET', undefined, '', null, true),
     };
@@ -312,6 +325,7 @@
     if (!view) return false;
     if (['plans', 'tenants'].includes(key)) return !!view.tenancy;
     if (['sms', 'mail'].includes(key)) return !!view.channels?.[key];
+    if (key === 'accountPolicy') return !!view.account?.policy;
     if (key === 'inbox') return !!view.notices;
     if (key === 'files') return !!view.files;
     if (Object.hasOwn(sections, key)) {
@@ -335,7 +349,7 @@
     $('avatar').textContent = Array.from(view.profile.nickname || displayName)[0];
     $('avatar').className = 'tone-' + view.profile.avatar;
     $('copyright').textContent = settings.copyright;
-    KbWorkbench.brand(view.branding);
+    KbWorkbench.brand(view.branding, view.images);
     const links = [];
     const nav = $('navigation');
     const scrollTop = nav.scrollTop;
@@ -364,7 +378,7 @@
       group('组织与权限', ['users', 'roles', 'departments', 'menus']);
       group('内容与配置', ['notices', 'dictionaries', 'settings', 'storage', 'sms', 'mail']);
       group('开发与调度', ['applications', 'tasks', 'taskLogs', 'generator']);
-      group('安全与监控', ['security', 'clients', 'online', 'logs']);
+      group('安全与监控', ['security', 'accountPolicy', 'clients', 'online', 'logs', 'smsLogs']);
     } else {
       const tree = byParent(view.menus);
       if (view.menus.length) nav.append(el('div', 'nav-title', '已授权菜单'));
@@ -399,6 +413,12 @@
     title.append(el('h1', '', current.label), el('p', '', pages[active][2]));
     heading.append(title);
     if (stale) reportError('数据已变更，请重新读取后再操作。', true);
+    if (active === 'smsLogs') return KbSmsLogs.render(context());
+    if (active === 'accountPolicy') return KbAccess.policy(context());
+    if (active === 'profile') {
+      KbWorkbench.render(context());
+      return KbAccess.profile(context());
+    }
     if (active === 'analytics') return KbAnalytics.render(context());
     if (active === 'clients') return KbClients.render(context());
     if (['tenants', 'plans'].includes(active)) return KbTenancy.render(context());
@@ -409,7 +429,11 @@
     if (active === 'generator') return KbGenerator.render(context());
     if (['notices', 'inbox'].includes(active)) return KbNotices.render(context());
     if (['security', 'online', 'logs'].includes(active)) return KbMonitor.render(context());
-    if (['home', 'profile', 'storage'].includes(active)) return KbWorkbench.render(context());
+    if (active === 'storage') {
+      KbWorkbench.render(context());
+      return KbObjectStore.render(context());
+    }
+    if (active === 'home') return KbWorkbench.render(context());
 
     const writable = view.writable.includes(active);
     if (!writable) heading.append(el('span', 'status', '只读'));
@@ -467,7 +491,7 @@
     const list = el('div');
     panel.append(toolbar, list);
 
-    if (writable) {
+    if (writable && (active !== 'dictionaries' || can('dictionaries.create'))) {
       const create = button('新增' + name, () => edit(), 'primary', 'plus');
       create.disabled = stale;
       $('heading').append(create);
@@ -550,7 +574,9 @@
           const modify = button('编辑', () => edit(item), 'link');
           const remove = button('删除', () => confirmRemoval(item), 'link remove');
           modify.disabled = remove.disabled = stale;
-          actions.append(modify, remove);
+          if (active !== 'dictionaries' || can('dictionaries.edit')) actions.append(modify);
+          if (active === 'users' && view.admin) actions.append(KbAccess.resetButton(context(), item));
+          if (active !== 'dictionaries' || can('dictionaries.delete')) actions.append(remove);
           cell.append(actions);
         }
       }
@@ -672,7 +698,7 @@
             if (!read.checked) write.checked = false;
           });
         }
-        ids.push({ id: menu.id, read, write });
+        ids.push({ id: menu.id, target: menu.target, read, write });
         list.append(line);
       }
     }
@@ -680,7 +706,9 @@
     if (ids.length) group.append(list, el('p', 'hint', '勾选页面授予查看权限。字典和系统配置可单独授权编辑。'));
     else group.append(el('p', 'hint', '暂无可分配页面，请先在菜单管理中添加页面。'));
     fields.append(group);
+    const access = KbAccess.role(context(), fields, row, ids);
     return () => ({
+      access: access(),
       menuIds: ids.filter(entry => entry.read.checked).map(entry => entry.id),
       writeMenuIds: ids.filter(entry => entry.read.checked && entry.write?.checked).map(entry => entry.id),
     });
@@ -776,7 +804,7 @@
     const title = field(fields, '系统名称', settings.title);
     const copyright = field(fields, '版权信息', settings.copyright, { required: false, maxLength: 100, placeholder: '选填' });
     const size = labeled(fields, '默认每页条数', select(sizes, settings.pageSize, '默认每页条数'));
-    fields.disabled = !writable || stale;
+    fields.disabled = !can('settings.edit') || stale;
     form.append(fields);
     if (writable) {
       const actions = el('footer');
@@ -784,12 +812,13 @@
       save.type = 'submit';
       const restore = button('恢复默认配置', () => confirmRemoval());
       save.disabled = restore.disabled = stale;
-      actions.append(save, restore);
+      if (can('settings.edit')) actions.append(save);
+      if (can('settings.reset')) actions.append(restore);
       form.append(actions);
     }
     form.addEventListener('submit', event => {
       event.preventDefault();
-      if (!writable || stale || pending) return;
+      if (!can('settings.edit') || stale || pending) return;
       request('/settings', 'PUT', {
         title: title.value.trim(), copyright: copyright.value.trim(), pageSize: Number(size.value),
       }, '已保存系统配置。');
@@ -803,8 +832,9 @@
     bearer = $('token').value.trim().replace(/^Bearer\s+/i, '');
     $('token').value = '';
     if (!bearer) signOut('请输入访问凭据。');
-    else request('/login', 'POST', {});
+    else request('/login', 'POST', KbAccess.login());
   });
+  KbAccess.challenge();
   $('logout').addEventListener('click', logout);
   $('account').addEventListener('click', () => navigate('profile'));
   $('edit-form').addEventListener('submit', event => {

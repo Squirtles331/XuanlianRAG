@@ -45,14 +45,22 @@ async function run() {
   ] })
   report.browser = browser.version()
   try {
+    const pendingUploads = new WeakMap()
     async function freshPage() {
       const context = await browser.newContext({
         serviceWorkers: 'block', acceptDownloads: true, viewport: { width: 1380, height: 900 },
       })
-      await context.route('**/*', route => {
-        if (new URL(route.request().url()).origin === site) return route.continue()
-        report.external++
-        return route.abort()
+      await context.route('**/*', async route => {
+        const req = route.request()
+        if (new URL(req.url()).origin !== site) {
+          report.external++
+          return route.abort()
+        }
+        // 单个路由统一处理所有请求。只在复验分片中断时暂缓当前页面的首次上传。
+        if (req.method() === 'PUT' && req.url().startsWith(api + '/uploads/') && pendingUploads.has(context)) {
+          await pendingUploads.get(context)
+        }
+        return route.continue()
       })
       const tab = await context.newPage()
       tab.setDefaultTimeout(18000)
@@ -347,8 +355,14 @@ async function run() {
       page, api, mode, results, check, nav, request, submit, field, button, shot,
     })
     const management = { page, api, mode, results, check, nav, request, submit, field, button, shot }
+    await require('./Test-KbObjectStore.cjs')(management)
+    await require('./Test-KbChunks.cjs')({ ...management, pendingUploads })
+    await require('./Test-KbPdf.cjs')(management)
+    await require('./Test-KbImages.cjs')(management)
     await require('./Test-KbChannels.cjs')(management)
+    await require('./Test-KbSmsLogs.cjs')(management)
     await require('./Test-KbTenancy.cjs')({ ...management, freshPage, systemUsers, site, ready })
+    await require('./Test-KbAccess.cjs')({ ...management, systemUsers, freshPage, site })
     check('client-policies')
     await nav('客户端配置')
     assert.equal(await page.locator('.client-row').count(), 3)
@@ -428,6 +442,9 @@ run().then(() => { report.status = 'PASS' }).catch(error => {
   process.exitCode = 1
   report.status = 'FAIL'
   report.stage = stage
+  for (const feature of ['Chunks', 'Pdf', 'Images', 'SmsLogs', 'Access', 'ObjectStore']) {
+    report[feature + 'Line'] = Number(error.stack?.match(new RegExp('Test-Kb' + feature + '[.]cjs:([0-9]+):'))?.[1]) || 0
+  }
   report.tenancyLine = Number(error.stack?.match(/Test-KbTenancy\.cjs:(\d+):\d+/)?.[1]) || 0
   report.channelsLine = Number(error.stack?.match(/Test-KbChannels\.cjs:(\d+):\d+/)?.[1]) || 0
   report.operationsLine = Number(error.stack?.match(/Test-KbOperations\.cjs:(\d+):\d+/)?.[1]) || 0

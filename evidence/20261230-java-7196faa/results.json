@@ -1,0 +1,816 @@
+{
+  "time": "2026-12-30T22:48:21.6500954+08:00",
+  "revision": "7196faa0e7d2298287fd3338cb3ab75bf17abd7b",
+  "javaTree": "5744a01fc37f3b1b07a6e02e4a9395c82c75e393",
+  "environment": {
+    "os": "Windows 11, NTFS",
+    "jdk": "17.0.8",
+    "maven": "3.9.11",
+    "node": "24.9.0",
+    "pwsh": "7.7.0",
+    "python": "3.14.5"
+  },
+  "source": "https://github.com/continew-org/continew-admin/tree/v4.2.0",
+  "data": "local fictional fixtures only",
+  "maven": [
+    {
+      "name": "module2",
+      "start": "2026-12-30T22:24:43.2366594+08:00",
+      "base": "d43f61550917705a32587e32c53620c07221b3d0",
+      "worktree": "development",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> -pl kb-system -am clean test",
+      "moduleCounts": [
+        9,
+        173
+      ],
+      "tests": 182.0,
+      "exit": 0,
+      "elapsedSeconds": 31.0616229,
+      "logSha256": "C2F0405B0BB3D142C38E09E90D2CE0653041EDFE0A5F82D328D6E926BA90A0B2",
+      "jarSha256": null
+    },
+    {
+      "name": "full-core",
+      "start": "2026-12-30T22:27:58.4309074+08:00",
+      "base": "d43f61550917705a32587e32c53620c07221b3d0",
+      "worktree": "development",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> clean verify",
+      "moduleCounts": [
+        9,
+        64,
+        198,
+        201
+      ],
+      "tests": 472.0,
+      "exit": 0,
+      "elapsedSeconds": 110.7272446,
+      "logSha256": "DFA152AF5DD0B5BEB4FF7D4C8027DF25B0710AEBF5D6A83950A11999F9F744BF",
+      "jarSha256": "09DA1FCBD264F60AEFAC559E271D260850662BC2F1EB976B317181F1A4CC88AB"
+    },
+    {
+      "name": "full-release",
+      "start": "2026-12-30T22:33:12.2915300+08:00",
+      "base": "d43f61550917705a32587e32c53620c07221b3d0",
+      "worktree": "development",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> clean verify",
+      "moduleCounts": [
+        9,
+        64,
+        201,
+        201
+      ],
+      "tests": 475.0,
+      "exit": 0,
+      "elapsedSeconds": 103.58001,
+      "logSha256": "2EDC983B8BC189F95127940944F3F5D54B9CD835594F573EEF34FE484C728E8E",
+      "jarSha256": "FDFC52C765B2AA431DE98C16379BF508F2341B0D9B682C5F6E36668EB5CC9F25"
+    },
+    {
+      "name": "full-import",
+      "start": "2026-12-30T22:40:05.5968367+08:00",
+      "base": "d43f61550917705a32587e32c53620c07221b3d0",
+      "worktree": "development",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> clean verify",
+      "moduleCounts": [
+        9,
+        64,
+        201,
+        201
+      ],
+      "tests": 475.0,
+      "exit": 0,
+      "elapsedSeconds": 100.224453,
+      "logSha256": "F091E1A3FB2E3AE6344AAB8941CB0A740D56ECE14EDB6D7D76B26C78E498B59D",
+      "jarSha256": "4C84EB842B31D3610CF087563FE9C39ACF3431186DCA77A4590145422631D186"
+    },
+    {
+      "name": "full-pdf",
+      "start": "2026-12-30T22:43:30.3085326+08:00",
+      "base": "d43f61550917705a32587e32c53620c07221b3d0",
+      "worktree": "development",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> clean verify",
+      "moduleCounts": [
+        9,
+        64,
+        202,
+        202
+      ],
+      "tests": 477.0,
+      "exit": 0,
+      "elapsedSeconds": 101.2678882,
+      "logSha256": "274FD2388EBA82F59EB10C7D2427EDA41CCEC902B3244271AF08D52A10E752D5",
+      "jarSha256": "E033F6DA06CAA329B524D85BECD8B18D3FD4C03415196FFEA801C61BDAC5293E"
+    },
+    {
+      "name": "verified",
+      "start": "2026-12-30T22:46:26.6850092+08:00",
+      "base": "7196faa0e7d2298287fd3338cb3ab75bf17abd7b",
+      "worktree": "clean checkout",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> clean verify",
+      "moduleCounts": [
+        9,
+        64,
+        202,
+        202
+      ],
+      "tests": 477.0,
+      "exit": 0,
+      "elapsedSeconds": 110.1608766,
+      "logSha256": "B474280E4FC4812302A03B7C2EA31753F6847AAB66247260F5B83FDB1242DD68",
+      "jarSha256": "E033F6DA06CAA329B524D85BECD8B18D3FD4C03415196FFEA801C61BDAC5293E"
+    }
+  ],
+  "suites": [
+    {
+      "name": "com.industrialai.kb.common.util.ProtocolJsonBoundaryTest",
+      "tests": 7,
+      "xmlSha256": "E2634B4DC7187B9D644A0454F1DE08FCF04816A0DEEA9D20C6D195E71A441039"
+    },
+    {
+      "name": "com.industrialai.kb.common.util.ProtocolJsonTest",
+      "tests": 2,
+      "xmlSha256": "5DE2CE874DABD5363CA4FDD9532233FE81ABA2F36FFBBB7F93541E44B4AAFE86"
+    },
+    {
+      "name": "com.industrialai.kb.knowledge.client.PythonClientDeadlineTest",
+      "tests": 1,
+      "xmlSha256": "FAE320D22C33BC887454720C9DCBB36E90F98449A2709C09EDBB5E32673CB822"
+    },
+    {
+      "name": "com.industrialai.kb.knowledge.client.PythonResponseDecoderTest",
+      "tests": 4,
+      "xmlSha256": "C61D7587A338233B74E1051EE5865DAD0F4BC403D008028F637E659786EEF7E0"
+    },
+    {
+      "name": "com.industrialai.kb.knowledge.client.SourceLocatorCompatibilityTest",
+      "tests": 12,
+      "xmlSha256": "AA0A3FF09BED1F8D5DBF3FA0830145C50C77A241381EA45FF847BA646D1BC24A"
+    },
+    {
+      "name": "com.industrialai.kb.knowledge.client.SourceRankingOrderTest",
+      "tests": 2,
+      "xmlSha256": "B8C2BB24B645D38F5F633802AEAEDF53912E91E2B80F6EA232F16B845AE756EE"
+    },
+    {
+      "name": "com.industrialai.kb.knowledge.client.UpstreamDataTest",
+      "tests": 31,
+      "xmlSha256": "EE3C5FC1729852BCBEA3F40399F8B9F62EE0DB09C11FB6412DDD4E6D1FEE3F4C"
+    },
+    {
+      "name": "com.industrialai.kb.knowledge.controller.KbUpstreamErrorsTest",
+      "tests": 14,
+      "xmlSha256": "AA52F862605DA60062EB2539E3996039B4CBBAEFA67123DB1C64EB7CF9901B88"
+    },
+    {
+      "name": "com.industrialai.kb.common.security.PrivateRegistryTest",
+      "tests": 6,
+      "xmlSha256": "793371E49F049C4498683624EC34FDA5C33EAEE50F7EDC8BD06ECBE95ADFE4DB"
+    },
+    {
+      "name": "com.industrialai.kb.config.KbStartupValidationTest",
+      "tests": 23,
+      "xmlSha256": "64B1534856C303A94AE950DFADDCD6DBEE4A4FE6DB271A27B40A51A103F0A1B3"
+    },
+    {
+      "name": "com.industrialai.kb.KbDefaultsTest",
+      "tests": 3,
+      "xmlSha256": "79EFD38B9DFC8A043D9E487B5BE6D2A7B62E911595DAFBC0C368C96353CAAAC9"
+    },
+    {
+      "name": "com.industrialai.kb.KbHttpTest",
+      "tests": 101,
+      "xmlSha256": "24CA534F5E62D0A26EDDE6B0C8F105FEDE3B3EF460D74207EF4DB4BBA3CB39F6"
+    },
+    {
+      "name": "com.industrialai.kb.knowledge.controller.KbAccessLoggingTest",
+      "tests": 5,
+      "xmlSha256": "2055D473AD2170F420727D8DB34C9F43432EBD78118E1E3043D05EABF1216AEF"
+    },
+    {
+      "name": "com.industrialai.kb.knowledge.controller.KbExposedSurfaceTest",
+      "tests": 3,
+      "xmlSha256": "CFBD009CEEB2E233B74AF6FF9A7CE7FC91EC6C9E4B9947FF009E118CA461F78E"
+    },
+    {
+      "name": "com.industrialai.kb.knowledge.controller.KbHandlerBindingTest",
+      "tests": 8,
+      "xmlSha256": "67B60F14D4708DC9F84685F327F27ACD66FC51978B559610D74872938F6E3C11"
+    },
+    {
+      "name": "com.industrialai.kb.knowledge.controller.KbProfileSurfaceTest",
+      "tests": 9,
+      "xmlSha256": "8D3CA1C85F5317B6CE8BE42963AA5BE0E494ADBA963EEB5598F34A32C1B1A309"
+    },
+    {
+      "name": "com.industrialai.kb.knowledge.controller.KbResponseEnvelopeShapeTest",
+      "tests": 12,
+      "xmlSha256": "67A5C3CBF0C5A5027DB974D2F93089F049D175FB9B388F522CC9F0CE1DA1C996"
+    },
+    {
+      "name": "com.industrialai.kb.report.AccessReportCommandTest",
+      "tests": 16,
+      "xmlSha256": "5B2E7482154BCD447B0BD5065EF483AA73124803A52E56BFA1B02953A7D1D955"
+    },
+    {
+      "name": "com.industrialai.kb.SystemHttpTest",
+      "tests": 16,
+      "xmlSha256": "5F918223EBAA05A0137E9AB753EC332EF4308A1A554B557C82A84CA465D72BA9"
+    },
+    {
+      "name": "com.industrialai.kb.system.AccountGuardTest",
+      "tests": 11,
+      "xmlSha256": "00D89237D5764B0F116ED7264799E1A9668B1F6ADE6F755966E5CCA17F874690"
+    },
+    {
+      "name": "com.industrialai.kb.system.ApplicationCenterTest",
+      "tests": 5,
+      "xmlSha256": "085E3D8F8281F11F48063A47B29F773FFE3CA9FE3ED63A6C7F16C2A3C413853F"
+    },
+    {
+      "name": "com.industrialai.kb.system.ChannelCenterTest",
+      "tests": 8,
+      "xmlSha256": "1C8CD46B73FA026755A28273AD80F35A2813C0FABBD72448302E1DB3279DE5B3"
+    },
+    {
+      "name": "com.industrialai.kb.system.CodeGeneratorTest",
+      "tests": 17,
+      "xmlSha256": "D7069E764B33E5974914AFA81C1CCFBA9B172FDC36B164D115966D536DA1DF46"
+    },
+    {
+      "name": "com.industrialai.kb.system.FileCenterTest",
+      "tests": 23,
+      "xmlSha256": "67A4EE2C57AA134F8428D4246C2FC9B17F7E840FC6AD494C3CFCB14EB13F418F"
+    },
+    {
+      "name": "com.industrialai.kb.system.ImageCenterTest",
+      "tests": 5,
+      "xmlSha256": "FAB20902F4EEB1B99F996D46563ABE76F20EAC8B39ECDB3D3E13DE233BC9963F"
+    },
+    {
+      "name": "com.industrialai.kb.system.LocalSystemStoreTest",
+      "tests": 8,
+      "xmlSha256": "681E2160250560E55818045CE8AB894D156D5EDA32436BFC1217310216D811F5"
+    },
+    {
+      "name": "com.industrialai.kb.system.NoticeCenterTest",
+      "tests": 8,
+      "xmlSha256": "8E59E3D5BF7C4F9B06645A4AC4CC7C48EA32FC6AF8FE87BD91508B0A3A25A48A"
+    },
+    {
+      "name": "com.industrialai.kb.system.OfficePreviewTest",
+      "tests": 4,
+      "xmlSha256": "4BB777534A242C19AF5DAB739CBA8122445961367379FD259EFD1275463EC1E1"
+    },
+    {
+      "name": "com.industrialai.kb.system.RoleAccessTest",
+      "tests": 10,
+      "xmlSha256": "CAC70DDAE3B210EBD5A3BAD20B7E8867F43FB467181203E5FB1A6E39DB37397A"
+    },
+    {
+      "name": "com.industrialai.kb.system.SessionMonitorTest",
+      "tests": 19,
+      "xmlSha256": "612BFC2FF18FCEFF49307612F9DE47CB0C2F6F6B9769C84AB4281C5C2778070C"
+    },
+    {
+      "name": "com.industrialai.kb.system.SmsLogCenterTest",
+      "tests": 8,
+      "xmlSha256": "97F70E521FBDC3D2D52833FD62344F7D5FE3D5A3E15D0A1F657445EC6BDB4DB7"
+    },
+    {
+      "name": "com.industrialai.kb.system.SystemExtensionsTest",
+      "tests": 12,
+      "xmlSha256": "E2B5E279B02047ACF97869F100FCAF6F7D4CA8891F979F8466987A169A1684B0"
+    },
+    {
+      "name": "com.industrialai.kb.system.SystemServiceTest",
+      "tests": 14,
+      "xmlSha256": "3ED840E815FBE8E82F98CEF4B64C54668B9ECAB1E659FB7C7690AB72A4F2102A"
+    },
+    {
+      "name": "com.industrialai.kb.system.TaskCenterTest",
+      "tests": 19,
+      "xmlSha256": "6885B5BC2391A5B9544E27314F8566843816B76865DB897D15C801B3D41C26BC"
+    },
+    {
+      "name": "com.industrialai.kb.system.TenantCenterTest",
+      "tests": 11,
+      "xmlSha256": "512EBD581E69306015CCD185C59FBBECE1DFA24822770C46BC174B3405E86A96"
+    },
+    {
+      "name": "com.industrialai.kb.system.TenantIsolationTest",
+      "tests": 10,
+      "xmlSha256": "FB48B9920E2177FC549EA382CE122B1ACBDDC9E468AE702889D87BA4A611523B"
+    },
+    {
+      "name": "com.industrialai.kb.system.UploadCenterTest",
+      "tests": 10,
+      "xmlSha256": "6D73E350C150AEB8FA1F7743B70752FB3A3CD90FD1E71D8CD6E643A34F208E8E"
+    }
+  ],
+  "browser": [
+    {
+      "command": "node java/scripts/Test-KbSystem.cjs 15 main",
+      "instance": "check-admin-15",
+      "final": false,
+      "time": "2026-12-30T22:42:39.5026100+08:00",
+      "exit": 0,
+      "status": "PASS",
+      "browser": "145.0.7632.6",
+      "checks": [
+        "arguments",
+        "fixture",
+        "admin-login",
+        "organization-and-menu",
+        "role-and-user",
+        "publish-to-member",
+        "member-login",
+        "inbox",
+        "dictionary-grant",
+        "profile",
+        "private-folder",
+        "upload-and-preview",
+        "download-bytes",
+        "rename-and-trash",
+        "restored-bytes",
+        "admin-isolation",
+        "settings-and-logs",
+        "kick-session",
+        "import-and-export",
+        "bulk-grant",
+        "branding-and-limits",
+        "application-keys",
+        "task-dispatch",
+        "synchronize-columns",
+        "preview-and-download",
+        "task-execution",
+        "object-store-settings",
+        "chunked-upload-cancel",
+        "chunked-upload-resume",
+        "chunked-upload-download",
+        "office-and-media-preview",
+        "avatar-crop",
+        "custom-brand-images",
+        "sms-configurations",
+        "sms-file-import",
+        "sms-local-preview",
+        "mail-configuration",
+        "mail-file-import",
+        "mail-local-preview",
+        "sms-log-import",
+        "sms-log-filter-and-export",
+        "tenant-plans",
+        "tenant-provisioning",
+        "tenant-admin-login",
+        "tenant-same-key-dictionaries",
+        "tenant-server-isolation",
+        "tenant-seat-count",
+        "tenant-plan-feature-change",
+        "tenant-plan-revocation",
+        "password-policy",
+        "rotate-session",
+        "role-scope-and-buttons",
+        "password-reset-and-first-use",
+        "password-change-and-relogin",
+        "platform-captcha",
+        "client-policies",
+        "analytics",
+        "restrict-sessions",
+        "logout-and-storage"
+      ],
+      "requests": 213,
+      "http": {
+        "200": 199,
+        "401": 6,
+        "403": 3,
+        "422": 2,
+        "409": 2,
+        "400": 1
+      },
+      "errors": 0,
+      "external": 0,
+      "sha256": "E1B86171FDD9C9FA9D399BF221B4EC573FAE16F9EC22E7C204F4F7C05B7E293D"
+    },
+    {
+      "command": "node java/scripts/Test-KbSystem.cjs 15 reopen",
+      "instance": "check-admin-15",
+      "final": false,
+      "time": "2026-12-30T22:43:16.9813922+08:00",
+      "exit": 0,
+      "status": "PASS",
+      "browser": "145.0.7632.6",
+      "checks": [
+        "arguments",
+        "fixture",
+        "admin-login",
+        "persistent-user",
+        "member-login",
+        "inbox",
+        "dictionary-grant",
+        "profile",
+        "private-folder",
+        "restored-bytes",
+        "admin-isolation",
+        "settings-and-logs",
+        "import-and-export",
+        "branding-and-limits",
+        "application-keys",
+        "task-dispatch",
+        "synchronize-columns",
+        "preview-and-download",
+        "task-execution",
+        "delete-developer-data",
+        "object-store-settings",
+        "chunked-upload-cancel",
+        "chunked-upload-resume",
+        "chunked-upload-download",
+        "office-and-media-preview",
+        "avatar-crop",
+        "custom-brand-images",
+        "sms-configurations",
+        "sms-local-preview",
+        "mail-configuration",
+        "mail-local-preview",
+        "remove-channel-configurations",
+        "sms-log-import",
+        "sms-log-filter-and-export",
+        "sms-log-delete",
+        "tenant-plans",
+        "tenant-provisioning",
+        "tenant-admin-login",
+        "tenant-same-key-dictionaries",
+        "tenant-server-isolation",
+        "tenant-seat-count",
+        "tenant-remove-private-data",
+        "tenant-remove-bindings",
+        "password-policy",
+        "rotate-session",
+        "client-policies",
+        "analytics",
+        "restrict-sessions",
+        "logout-and-storage"
+      ],
+      "requests": 133,
+      "http": {
+        "200": 127,
+        "403": 2,
+        "401": 2,
+        "400": 1,
+        "409": 1
+      },
+      "errors": 0,
+      "external": 0,
+      "sha256": "27659F26C9744D8D92780754792221B5D76761EB060DD7CFCFAABB04765D025F"
+    },
+    {
+      "command": "node java/scripts/Test-KbSystem.cjs 16 main",
+      "instance": "check-admin-16",
+      "final": true,
+      "time": "2026-12-30T22:46:07.5647128+08:00",
+      "exit": 0,
+      "status": "PASS",
+      "browser": "145.0.7632.6",
+      "checks": [
+        "arguments",
+        "fixture",
+        "admin-login",
+        "organization-and-menu",
+        "role-and-user",
+        "publish-to-member",
+        "member-login",
+        "inbox",
+        "dictionary-grant",
+        "profile",
+        "private-folder",
+        "upload-and-preview",
+        "download-bytes",
+        "rename-and-trash",
+        "restored-bytes",
+        "admin-isolation",
+        "settings-and-logs",
+        "kick-session",
+        "import-and-export",
+        "bulk-grant",
+        "branding-and-limits",
+        "application-keys",
+        "task-dispatch",
+        "synchronize-columns",
+        "preview-and-download",
+        "task-execution",
+        "object-store-settings",
+        "chunked-upload-cancel",
+        "chunked-upload-resume",
+        "chunked-upload-download",
+        "office-and-media-preview",
+        "pdf-canvas-preview",
+        "pdf-page-navigation",
+        "pdf-cleanup",
+        "avatar-crop",
+        "custom-brand-images",
+        "sms-configurations",
+        "sms-file-import",
+        "sms-local-preview",
+        "mail-configuration",
+        "mail-file-import",
+        "mail-local-preview",
+        "sms-log-import",
+        "sms-log-filter-and-export",
+        "tenant-plans",
+        "tenant-provisioning",
+        "tenant-admin-login",
+        "tenant-same-key-dictionaries",
+        "tenant-server-isolation",
+        "tenant-seat-count",
+        "tenant-plan-feature-change",
+        "tenant-plan-revocation",
+        "password-policy",
+        "rotate-session",
+        "role-scope-and-buttons",
+        "password-reset-and-first-use",
+        "password-change-and-relogin",
+        "platform-captcha",
+        "client-policies",
+        "analytics",
+        "restrict-sessions",
+        "logout-and-storage"
+      ],
+      "requests": 219,
+      "http": {
+        "200": 205,
+        "401": 6,
+        "403": 3,
+        "422": 2,
+        "409": 2,
+        "400": 1
+      },
+      "errors": 0,
+      "external": 0,
+      "sha256": "506F02BE0204F8507D36965D579214D2A1F3F81679DE0EB9533A980CBAF23938"
+    },
+    {
+      "command": "node java/scripts/Test-KbSystem.cjs 16 reopen",
+      "instance": "check-admin-16",
+      "final": true,
+      "time": "2026-12-30T22:46:47.0257871+08:00",
+      "exit": 0,
+      "status": "PASS",
+      "browser": "145.0.7632.6",
+      "checks": [
+        "arguments",
+        "fixture",
+        "admin-login",
+        "persistent-user",
+        "member-login",
+        "inbox",
+        "dictionary-grant",
+        "profile",
+        "private-folder",
+        "restored-bytes",
+        "admin-isolation",
+        "settings-and-logs",
+        "import-and-export",
+        "branding-and-limits",
+        "application-keys",
+        "task-dispatch",
+        "synchronize-columns",
+        "preview-and-download",
+        "task-execution",
+        "delete-developer-data",
+        "object-store-settings",
+        "chunked-upload-cancel",
+        "chunked-upload-resume",
+        "chunked-upload-download",
+        "office-and-media-preview",
+        "avatar-crop",
+        "custom-brand-images",
+        "sms-configurations",
+        "sms-local-preview",
+        "mail-configuration",
+        "mail-local-preview",
+        "remove-channel-configurations",
+        "sms-log-import",
+        "sms-log-filter-and-export",
+        "sms-log-delete",
+        "tenant-plans",
+        "tenant-provisioning",
+        "tenant-admin-login",
+        "tenant-same-key-dictionaries",
+        "tenant-server-isolation",
+        "tenant-seat-count",
+        "tenant-remove-private-data",
+        "tenant-remove-bindings",
+        "password-policy",
+        "rotate-session",
+        "client-policies",
+        "analytics",
+        "restrict-sessions",
+        "logout-and-storage"
+      ],
+      "requests": 133,
+      "http": {
+        "200": 127,
+        "403": 2,
+        "401": 2,
+        "400": 1,
+        "409": 1
+      },
+      "errors": 0,
+      "external": 0,
+      "sha256": "27659F26C9744D8D92780754792221B5D76761EB060DD7CFCFAABB04765D025F"
+    }
+  ],
+  "live": {
+    "command": "pwsh -NoProfile -File java/scripts/Test-KbLocal.ps1",
+    "result": {
+      "startedUtc": "2026-12-30T14:45:20.5438765Z",
+      "status": "PASS",
+      "stage": "complete",
+      "probes": 3,
+      "requests": 20,
+      "http": {
+        "201": 7,
+        "422": 3,
+        "404": 2,
+        "200": 8
+      },
+      "checks": {
+        "spaces": {
+          "leadingZeroRejected": true,
+          "uniqueItems": 3,
+          "pages": 2,
+          "ordered": true
+        },
+        "sessions": {
+          "leadingZeroRejected": true,
+          "uniqueItems": 3,
+          "pages": 2,
+          "ordered": true
+        },
+        "sameKeyReplay": true,
+        "messages": {
+          "leadingZeroRejected": true,
+          "uniqueItems": 3,
+          "pages": 2,
+          "ordered": true
+        },
+        "otherUserIsolated": true,
+        "revokedHistoryAndReplayHidden": true,
+        "logSummary": {
+          "total": 20,
+          "success": 15,
+          "clientErrors": 5,
+          "serverErrors": 0,
+          "p95Ms": 23,
+          "maxMs": 265
+        }
+      },
+      "cleanup": {
+        "processesStopped": true,
+        "privateDirectoryRemoved": true
+      },
+      "jarSha256": "E033F6DA06CAA329B524D85BECD8B18D3FD4C03415196FFEA801C61BDAC5293E",
+      "exitCode": 0,
+      "finishedUtc": "2026-12-30T14:45:35.6897742Z"
+    }
+  },
+  "guards": [
+    {
+      "id": "guard",
+      "exit": 0,
+      "output": [
+        "PASS v5 missing subject file refused. Snapshot unchanged, no identity replacement."
+      ],
+      "sha256": "0F0FF0827BBC8789684E765800162F2A59D73477153617A79399FAFA5077323C"
+    },
+    {
+      "id": "upgrade",
+      "exit": 0,
+      "output": [
+        "PASS v4: read unchanged, v5 after successful update. Departments retained: 3."
+      ],
+      "sha256": "DB22CC1870EBE77BB778CB0787EE67FBE1304D9255533C1F69E707136E83AA76"
+    },
+    {
+      "id": "scripts",
+      "exit": 0,
+      "output": [
+        "node=25 PS parse errors=0"
+      ],
+      "sha256": "CBFF420AEAF2A1D69335BEEA3AC0B95F936191C1C8583628D4FE215193DCDC76"
+    },
+    {
+      "id": "static-pre",
+      "exit": 1,
+      "output": [
+        "Negative fixture checks: 4",
+        "FAIL: STEP-035工程前置未通过",
+        "exit=1"
+      ],
+      "sha256": "624E6DC424155362AC2EA313D6A9155FB748E0D403153C4DBCAEBF406F23A0DC"
+    },
+    {
+      "id": "static-verified",
+      "exit": 0,
+      "output": [
+        "Negative fixture checks: 4",
+        "Static package PASS | modules=27 | phases=13 | work_packages=78 | steps=156 | requirements=150 | cases=368 | gates=17",
+        "仅规格静态校验通过；未执行产品代码、真实模型、真实业务和生产验收。",
+        "exit=0"
+      ],
+      "sha256": "4614E0F1E624C2F7ED95AEF8A7A969F143B9F599149A9C1868D0D8641DD407B2"
+    },
+    {
+      "id": "static-final",
+      "exit": 1,
+      "output": [
+        "Negative fixture checks: 4",
+        "FAIL: STEP-035工程前置未通过",
+        "exit=1"
+      ],
+      "sha256": "624E6DC424155362AC2EA313D6A9155FB748E0D403153C4DBCAEBF406F23A0DC"
+    }
+  ],
+  "dependency": {
+    "artifact": "org.webjars.npm:pdfjs-dist:6.5.438",
+    "license": "Apache-2.0",
+    "source": "https://github.com/mozilla/pdf.js/releases/tag/v6.5.438",
+    "repository": "https://repo.maven.apache.org/maven2/org/webjars/npm/pdfjs-dist/6.5.438/",
+    "sha256": "6F1B4F80A422C86509D0EA85ABFDFB753EAB8EBF8CDCC761BFCFF115F60F743C",
+    "command": "mvn -B -ntp -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> -pl kb-system -am test-compile",
+    "exit": 0,
+    "logSha256": "B782F2AD850D21628156D3021998785EF71E912A613C91C805F6A8F1C05EA2A3"
+  },
+  "earlierFailures": [
+    {
+      "name": "module",
+      "start": "2026-12-30T22:24:12.0110021+08:00",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> -pl kb-system -am clean test",
+      "exit": 1,
+      "logSha256": "F7EA6163521141FD43431570B9A3543BBD4C84F77C64B3056BBD08F5E44051FE",
+      "cause": "JsonNode.fields deprecated, -Werror"
+    },
+    {
+      "name": "full-console",
+      "start": "2026-12-30T22:30:28.3459796+08:00",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> clean verify",
+      "exit": 1,
+      "logSha256": "D2691449C8D6F36FC9A955F6C7E8035CAF47D365C937E9CE5689071635AAC3FE",
+      "cause": "KbExposedSurfaceTest: local identity registry initialization failed, 3 errors. Underlying reason unknown."
+    },
+    {
+      "command": "node java/scripts/Test-KbSystem.cjs 12 main",
+      "exit": 1,
+      "stage": "chunked-upload-cancel",
+      "cause": "Route is already handled!"
+    },
+    {
+      "command": "node java/scripts/Test-KbSystem.cjs 13 main",
+      "exit": 1,
+      "stage": "chunked-upload-cancel",
+      "cause": "Route is already handled!"
+    },
+    {
+      "name": "check-admin-14 focused browser diagnostics",
+      "exit": 1,
+      "stage": "password-change-and-relogin",
+      "cause": "The same password field label occurs on the hidden login page and in the dialog."
+    }
+  ],
+  "images": [
+    {
+      "name": "account-policy.png",
+      "sha256": "76C6C9101CE783B218246A7CC7BE989BB445A8CF1FC4DF76F9CB25193F7DD44C"
+    },
+    {
+      "name": "avatar-crop-mobile.png",
+      "sha256": "4EF6E6AD9C4D11BD2661B7752561CEF4BA33D940E3F24834661797D7FC5522C1"
+    },
+    {
+      "name": "avatar-crop.png",
+      "sha256": "70316180521381BDAC932643F41FE47BC851826A61B120627761E0CE5486254A"
+    },
+    {
+      "name": "brand-images.png",
+      "sha256": "83258F99D31D6B667356BBC5D109089182D5BF5ACB71FC24AFA008E7AF7F8F6A"
+    },
+    {
+      "name": "pdf-preview.png",
+      "sha256": "CA7B35EA4CC2BE5CF102A546C9BC120835C45AD58080BBB340C79B0A13EAFCBF"
+    },
+    {
+      "name": "role-access.png",
+      "sha256": "23AB3305C8DB43F366F3B6AC9F13C75612772E68F1E98B7EE2505A76A27B0463"
+    },
+    {
+      "name": "sms-logs-mobile.png",
+      "sha256": "F93DAA44C6BC27B3C4E820547B8260400F7355890D3EA7C2909EC22D95150678"
+    },
+    {
+      "name": "sms-logs.png",
+      "sha256": "2F348CDBDDDD5B6CFE349DF88614A171D60890F1784F8E60FDA25489FB87517C"
+    },
+    {
+      "name": "upload-paused.png",
+      "sha256": "431EC3E866EF4D9D703F017B042904792D17AF8511A778DD416BC9DFA45C60F0"
+    }
+  ]
+}

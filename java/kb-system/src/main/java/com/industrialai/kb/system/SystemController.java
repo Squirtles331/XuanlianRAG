@@ -43,6 +43,7 @@ final class SystemController {
 
     private static final Logger LOG = LoggerFactory.getLogger(SystemController.class);
     private static final String SESSION = "X-System-Session";
+    private static final String REFRESH = "X-System-Refresh";
     private static final String APP_KEY = "X-App-Key";
     private static final String APP_SECRET = "X-App-Secret";
     private static final String API = "/api/v1/system";
@@ -59,11 +60,17 @@ final class SystemController {
         this.service = service;
     }
 
-    @GetMapping({"/system/", "/system/console.css", "/system/console.js",
+    private static final String PDF_BUILD = "/META-INF/resources/webjars/pdfjs-dist/6.5.438/build/";
+    private static final Map<String, String> PDF_MODULES = Map.of(
+            "/system/pdf.mjs", PDF_BUILD + "pdf.min.mjs",
+            "/system/pdf.worker.mjs", PDF_BUILD + "pdf.worker.min.mjs");
+
+    @GetMapping({"/system/", "/system/pdf.mjs", "/system/pdf.worker.mjs", "/system/console.css", "/system/console.js",
             "/system/applications.js", "/system/applications.css", "/system/tasks.js", "/system/tasks.css",
             "/system/generator.js", "/system/generator.css", "/system/tenancy.js", "/system/tenancy.css",
             "/system/channels.js", "/system/channels.css", "/system/clients.js", "/system/clients.css",
-            "/system/analytics.js", "/system/analytics.css",
+            "/system/analytics.js", "/system/analytics.css", "/system/sms-logs.js", "/system/sms-logs.css",
+            "/system/access.js", "/system/access.css", "/system/object-store.js", "/system/object-store.css",
             "/system/notices.js", "/system/notices.css", "/system/files.js", "/system/files.css",
             "/system/monitor.js", "/system/monitor.css", "/system/workbench.js", "/system/workbench.css"})
     ResponseEntity<ClassPathResource> asset(HttpServletRequest request) {
@@ -71,11 +78,12 @@ final class SystemController {
             return ResponseEntity.status(403).build();
         }
         String path = request.getRequestURI();
-        if (!path.equals("/system/") && !path.matches(
-                "/system/(console|notices|files|monitor|workbench|applications|tasks|generator|tenancy|channels|clients|analytics)\\.(js|css)")) {
+        boolean pdf = PDF_MODULES.containsKey(path);
+        if (!pdf && !path.equals("/system/") && !path.matches(
+                "/system/(console|notices|files|monitor|workbench|applications|tasks|generator|tenancy|channels|clients|analytics|sms-logs|access|object-store)\\.(js|css)")) {
             return ResponseEntity.notFound().build();
         }
-        return staticFile(path.equals("/system/") ? "/system/console.html" : path);
+        return staticFile(path.equals("/system/") ? "/system/console.html" : PDF_MODULES.getOrDefault(path, path));
     }
 
     @GetMapping({"/admin/", "/admin/assets/{file}"})
@@ -98,10 +106,12 @@ final class SystemController {
         if (!resource.exists()) {
             return ResponseEntity.notFound().build();
         }
-        String type = path.endsWith(".css") ? "text/css" : path.endsWith(".js") ? "text/javascript" : "text/html";
+        boolean pdf = PDF_MODULES.containsValue(path);
+        String type = path.endsWith(".css") ? "text/css" : pdf || path.endsWith(".js") ? "text/javascript" : "text/html";
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; "
-                        + "connect-src 'self'; img-src 'self' data: blob:; frame-ancestors 'none'; form-action 'none'; "
+                .header("Content-Security-Policy", pdf ? "default-src 'none'; connect-src 'none'; frame-ancestors 'none'"
+                        : "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; "
+                        + "connect-src 'self'; img-src 'self' data: blob:; media-src blob:; frame-ancestors 'none'; form-action 'none'; "
                         + "base-uri 'none'")
                 .header("X-Content-Type-Options", "nosniff")
                 .header("Referrer-Policy", "no-referrer")
@@ -112,6 +122,16 @@ final class SystemController {
     @GetMapping(API)
     ResponseEntity<Envelope> snapshot(HttpServletRequest request) {
         return execute(request, "snapshot", null);
+    }
+
+    @GetMapping(API + "/uploads/{id}")
+    ResponseEntity<Envelope> uploadProgress(HttpServletRequest request, @PathVariable String id) {
+        return execute(request, "uploads", id);
+    }
+
+    @GetMapping(API + "/captcha")
+    ResponseEntity<Envelope> captcha(HttpServletRequest request) {
+        return execute(request, "captcha", null);
     }
 
     @GetMapping(API + "/dictionaries/{id}/options")
@@ -165,18 +185,32 @@ final class SystemController {
         long started = System.nanoTime();
         String method = request.getMethod();
         boolean login = method.equals("POST") && "login".equals(section) && id == null;
+        boolean refreshing = method.equals("POST") && "refresh".equals(section) && id == null;
         String resource = SystemChanges.known(section) || Set.of("snapshot", "login", "logout", "online", "options",
-                "preview", "archive", "open")
+                "preview", "archive", "open", "uploads", "refresh")
                 .contains(section) ? section : "unknown";
         UUID subject = null;
         SessionMonitor monitor = service.monitor();
         int status;
         Envelope result;
-        String issued = null;
+        SessionMonitor.Tokens issued = null;
         try {
             validateRequest(request, method, section, id);
             JsonNode input = body(request, method);
             List<String> sessions = headers(request, SESSION);
+            List<String> refreshHeaders = headers(request, REFRESH);
+            if (refreshing ? !sessions.isEmpty() || refreshHeaders.size() != 1 || !input.isEmpty()
+                    : !refreshHeaders.isEmpty()) {
+                throw badRequest();
+            }
+            if ("GET".equals(method) && "captcha".equals(section)) {
+                if (!sessions.isEmpty() || request.getHeader("Authorization") != null
+                        || request.getHeader(APP_KEY) != null || request.getHeader(APP_SECRET) != null) {
+                    throw badRequest();
+                }
+                return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header("X-Content-Type-Options", "nosniff")
+                        .body(new Envelope("OK", "", service.captcha(), trace));
+            }
             if ("GET".equals(method) && "open".equals(section)) {
                 // 只读应用凭据与管理台会话是两条独立入口，不接受混合身份。
                 if (!sessions.isEmpty() || request.getHeader("Authorization") != null) {
@@ -190,7 +224,7 @@ final class SystemController {
                 }
             } else {
                 if (request.getHeader(APP_KEY) != null || request.getHeader(APP_SECRET) != null
-                        || login && (!input.isEmpty() || !sessions.isEmpty())) {
+                        || login && !sessions.isEmpty()) {
                     throw badRequest();
                 }
                 if (login) {
@@ -208,16 +242,23 @@ final class SystemController {
                     }
                     String secret;
                     Object data;
-                    if (login) {
-                        View current = service.read(subject);
+                    if (!login) {
+                        service.checkPasswordExpiry(subject);
+                    }
+                    if (refreshing) {
+                        data = service.read(subject);
+                        issued = monitor.refresh(subject.toString(), identity.client(), refreshHeaders.get(0));
+                        secret = issued.access();
+                    } else if (login) {
                         // 核验登记期间其他请求可能触发全局锁定。发放租户会话时也要重新检查。
                         SessionMonitor platform = service.monitor();
                         platform.beforeLogin();
-                        issued = monitor.login(subject.toString(), current.displayName(), identity.client());
+                        View current = service.authenticate(subject, identity.client(), input);
+                        issued = monitor.issue(subject.toString(), current.displayName(), identity.client());
                         if (monitor != platform) {
                             platform.loginSucceeded();
                         }
-                        secret = issued;
+                        secret = issued.access();
                         data = current;
                     } else {
                         secret = sessions.size() == 1 ? sessions.get(0) : null;
@@ -225,7 +266,9 @@ final class SystemController {
                         data = dispatch(request, subject, secret, section, id, input);
                     }
                     if (data instanceof SystemService.Change change) {
-                        data = snapshotAfterRequest(monitor, change.view(), secret, false, change.issued());
+                        // 修改密码会撤销本人的所有会话，普通用户也只能收到写入回执。
+                        data = "password".equals(section) ? Map.of("revision", change.view().revision(), "signedOut", true)
+                                : snapshotAfterRequest(monitor, change.view(), secret, false, change.issued());
                     } else if (data instanceof View view) {
                         data = snapshotAfterRequest(monitor, view, secret, true, null);
                     }
@@ -251,14 +294,17 @@ final class SystemController {
             result = new Envelope("UNAVAILABLE", "系统管理暂不可用，请检查本机存储", null, trace);
         }
         monitor.track(subject == null ? null : subject.toString(), method, resource, result.code(),
-                trace.toString(), (System.nanoTime() - started) / 1_000_000);
+                trace.toString(), (System.nanoTime() - started) / 1_000_000,
+                new SessionMonitor.HttpInfo(status, "application/json".equalsIgnoreCase(
+                        String.valueOf(request.getContentType()).split(";", 2)[0].trim()),
+                        request.getHeader("If-Match") != null, true, true));
         LOG.info("system method={} resource={} decision={} traceId={}", method, resource, result.code(), trace);
         var response = ResponseEntity.status(status).cacheControl(CacheControl.noStore())
                 .header("X-Content-Type-Options", "nosniff");
         if (result.data() instanceof Snapshot snapshot) {
             response.eTag("\"" + snapshot.view().revision() + "\"");
             if (issued != null) {
-                response.header(SESSION, issued);
+                response.header(SESSION, issued.access()).header(REFRESH, issued.refresh());
             }
         }
         return response.body(result);
@@ -289,6 +335,9 @@ final class SystemController {
     private Object dispatch(HttpServletRequest request, UUID actor, String secret, String section, String id,
             JsonNode input) {
         String method = request.getMethod();
+        if (section.equals("uploads")) {
+            return service.uploads().execute(service, actor, secret, method.equals("GET") ? 0 : revision(request), method, id, input);
+        }
         if (method.equals("GET")) {
             return switch (section) {
                 case "files" -> service.download(actor, id);
@@ -335,6 +384,7 @@ final class SystemController {
         String path = API + "/" + section + (id == null ? "" : "/" + id);
         if ("GET".equals(method)) {
             path = switch (section) {
+                case "uploads", "captcha" -> path;
                 case "options" -> API + "/dictionaries/" + id + "/options";
                 case "files" -> path + "/content";
                 case "open" -> API + (id == null ? "/open/status" : "/open/dictionaries/" + id + "/options");
@@ -395,7 +445,11 @@ final class SystemController {
                     || type.getCharset() != null && !StandardCharsets.UTF_8.equals(type.getCharset())) {
                 throw badRequest();
             }
-            JsonNode input = request.getRequestURI().equals(API + "/files") && method.equals("POST")
+            String uri = request.getRequestURI();
+            boolean binary = method.equals("PUT") && (uri.equals(API + "/avatar")
+                    || uri.startsWith(API + "/brandImages/") || uri.startsWith(API + "/uploads/"));
+            JsonNode input = binary ? ProtocolJson.readWithFileContent(request.getInputStream(), 65_536)
+                    : uri.equals(API + "/files") && method.equals("POST")
                     ? ProtocolJson.readWithFileContent(request.getInputStream(), 512 * 1024)
                     : ProtocolJson.read(request.getInputStream(), request.getRequestURI().startsWith(API + "/imports/")
                             ? 512 * 1024 : 65_536);

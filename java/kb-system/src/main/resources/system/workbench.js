@@ -9,25 +9,147 @@
     cube: 'M20 2 37 11 20 20 3 11ZM3 15 18 23V38L3 30ZM37 15 22 23V38L37 30Z',
   };
 
-  // 图标只使用内置路径和固定色值，管理配置不接受 SVG、外链或脚本。
-  function brand(config) {
+  function image(content, alt) {
+    const img = document.createElement('img');
+    img.alt = alt;
+    img.src = 'data:image/png;base64,' + content;
+    return img;
+  }
+
+  // 接口只返回已校验的 PNG。未定制时使用内置路径和固定色值，不将用户内容拼进 SVG。
+  function brand(config, images) {
     const shell = document.getElementById('shell');
-    const link = document.getElementById('site-icon');
-    link?.remove();
+    const mark = document.querySelector('#sidebar .brand > svg');
+    document.getElementById('site-icon')?.remove();
+    document.querySelector('#sidebar .brand > img')?.remove();
+    document.querySelector('#avatar > img')?.remove();
     shell.dataset.theme = config?.theme || 'blue';
     if (!config) return;
+    if (images?.avatar) document.getElementById('avatar').replaceChildren(image(images.avatar, ''));
+    if (images?.logo) mark.before(image(images.logo, '站点标志'));
     const path = marks[config.logo];
     const symbol = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     symbol.setAttribute('fill', 'white');
     symbol.setAttribute('d', path);
-    document.querySelector('#sidebar .brand > svg').replaceChildren(symbol);
+    mark.setAttribute('viewBox', '0 0 40 40');
+    mark.replaceChildren(symbol);
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 48 48"><rect x="-4" y="-4" width="48" height="48" rx="10" fill="'
       + palette[config.theme] + '"/><path fill="white" d="' + path + '"/></svg>';
     const icon = document.createElement('link');
     icon.id = 'site-icon';
     icon.rel = 'icon';
-    icon.href = 'data:image/svg+xml,' + encodeURIComponent(svg);
+    icon.href = images?.favicon ? 'data:image/png;base64,' + images.favicon : 'data:image/svg+xml,' + encodeURIComponent(svg);
     document.head.append(icon);
+  }
+
+  const labels = { avatar: '头像', logo: '站点标志', favicon: '浏览器图标' };
+  const imagePath = key => key === 'avatar' ? '/avatar' : '/brandImages/' + key;
+
+  // 先核对文件头和像素上限，避免将任意本机文件交给图片解码器。原始文件不发往服务器。
+  async function readPng(file) {
+    if (file.size < 33 || file.size > 4 * 1024 * 1024) throw new Error();
+    const header = new DataView(await file.slice(0, 24).arrayBuffer());
+    const width = header.getUint32(16), height = header.getUint32(20);
+    if (header.getUint32(0) !== 0x89504e47 || header.getUint32(4) !== 0x0d0a1a0a
+        || header.getUint32(8) !== 13 || header.getUint32(12) !== 0x49484452
+        || !width || !height || width > 4096 || height > 4096) throw new Error();
+    return createImageBitmap(file);
+  }
+
+  function crop(ctx, key) {
+    const { el, field, labeled, button } = ctx;
+    const size = key === 'favicon' ? 48 : 96;
+    const form = ctx.dialogStart('裁剪' + labels[key], '保存图片');
+    const file = el('input', 'wb-picker');
+    file.type = 'file';
+    file.accept = 'image/png,.png';
+    file.required = true;
+    labeled(form, '选择 PNG 图片', file, '原图限 4 MiB，宽高各不超过 4096 像素。只上传 ' + size + ' × ' + size + ' 像素的裁剪结果。');
+    const cropper = el('div', 'wb-crop');
+    const preview = el('canvas', key === 'avatar' ? 'wb-round' : '');
+    preview.width = preview.height = size;
+    preview.setAttribute('aria-label', labels[key] + '裁剪预览');
+    const sliders = el('div', 'wb-sliders');
+    const zoom = field(sliders, '缩放比例', 100, { type: 'range', min: 100, max: 400 });
+    const x = field(sliders, '水平位置', 50, { type: 'range', min: 0, max: 100 });
+    const y = field(sliders, '垂直位置', 50, { type: 'range', min: 0, max: 100 });
+    sliders.append(button('重置裁剪', reset, 'link'));
+    cropper.append(preview, sliders);
+    cropper.hidden = true;
+    const status = el('p', 'hint');
+    status.setAttribute('role', 'status');
+    form.append(cropper, status);
+    const pixels = preview.getContext('2d');
+    pixels.imageSmoothingQuality = 'high';
+    let bitmap;
+    function draw() {
+      if (!bitmap) return;
+      const side = Math.min(bitmap.width, bitmap.height) * 100 / zoom.valueAsNumber;
+      const left = (bitmap.width - side) * x.valueAsNumber / 100;
+      const top = (bitmap.height - side) * y.valueAsNumber / 100;
+      x.disabled = bitmap.width === side;
+      y.disabled = bitmap.height === side;
+      pixels.clearRect(0, 0, size, size);
+      pixels.drawImage(bitmap, left, top, side, side, 0, 0, size, size);
+      status.textContent = '原图 ' + bitmap.width + ' × ' + bitmap.height + ' 像素 · 缩放 ' + zoom.value + '%';
+    }
+    function reset() {
+      zoom.value = '100';
+      x.value = y.value = '50';
+      draw();
+    }
+    sliders.oninput = draw;
+    file.onchange = async () => {
+      const current = file.files[0];
+      bitmap?.close();
+      bitmap = null;
+      cropper.hidden = true;
+      status.textContent = '';
+      const error = document.getElementById('editor-error');
+      error.textContent = '';
+      if (!current) return;
+      try {
+        const loaded = await readPng(current);
+        // 选择其他图片或退出时丢弃迟到的解码结果，防止展示、提交上一轮文件。
+        if (!file.isConnected || file.files[0] !== current) {
+          loaded.close();
+          return;
+        }
+        bitmap = loaded;
+        cropper.hidden = false;
+        error.textContent = '';
+        reset();
+      } catch {
+        if (file.isConnected && file.files[0] === current) {
+          error.textContent = '无法读取图片，请选择 4 MiB 以内、宽高不超过 4096 像素的 PNG。';
+        }
+      }
+    };
+    ctx.openDialog(() => {
+      if (!bitmap) {
+        document.getElementById('editor-error').textContent = '请先选择一张有效的 PNG 图片，等待预览完成。';
+        return;
+      }
+      const content = preview.toDataURL('image/png').split(',')[1];
+      return ctx.request(imagePath(key), 'PUT', { content }, '已更新' + labels[key] + '。');
+    });
+    document.getElementById('editor').addEventListener('close', () => bitmap?.close(), { once: true });
+  }
+
+  function imageActions(ctx, parent, key, edit, restore) {
+    const { el, button, dialogStart, openDialog, request } = ctx;
+    const name = labels[key];
+    const group = el('div', 'wb-image-actions');
+    if (edit) group.append(button('上传' + name, () => crop(ctx, key)));
+    if (restore && ctx.view.images?.[key]) {
+      group.append(button('恢复默认' + name, () => {
+        const fields = dialogStart('恢复默认' + name, '确认恢复');
+        fields.append(el('p', '', '将移除自定义' + name + '，其他设置保持不变。'));
+        openDialog(() => request(imagePath(key), 'DELETE', undefined, '已恢复默认' + name + '。'));
+      }, 'link'));
+    }
+    for (const action of group.children) action.disabled = ctx.stale;
+    if (group.childElementCount) parent.append(group);
   }
 
   function dashboard(ctx) {
@@ -118,7 +240,7 @@
     }
   }
 
-  function preferences(ctx, title, label, path, edit, writable = true) {
+  function preferences(ctx, title, label, path, edit, writable = true, resettable = writable) {
     const { el, panel, button, request, dialogStart, openDialog } = ctx;
     const form = el('form', 'wb-form');
     form.autocomplete = 'off';
@@ -128,7 +250,7 @@
     group.append(el('h2', '', title));
     const read = edit(group);
     form.append(group);
-    if (writable) {
+    if (writable || resettable) {
       const actions = el('footer');
       const save = el('button', 'primary', label);
       save.type = 'submit';
@@ -138,7 +260,8 @@
         openDialog(() => request(path, 'DELETE', undefined, '已恢复默认值。'));
       });
       save.disabled = reset.disabled = ctx.stale;
-      actions.append(save, reset);
+      if (writable) actions.append(save);
+      if (resettable) actions.append(reset);
       form.append(actions);
     }
     form.addEventListener('submit', event => {
@@ -152,10 +275,13 @@
     const { view, el, panel, field, labeled, select } = ctx;
     const who = el('div', 'wb-identity');
     const { profile, displayName } = view;
-    who.append(el('span', 'wb-portrait tone-' + profile.avatar, Array.from(profile.nickname || displayName)[0]));
+    const portrait = el('span', 'wb-portrait tone-' + profile.avatar, Array.from(profile.nickname || displayName)[0]);
+    if (view.images?.avatar) portrait.replaceChildren(image(view.images.avatar, '我的头像'));
+    who.append(portrait);
     const meta = el('div');
     meta.append(el('h2', '', displayName), el('p', 'hint', (view.department || '未分配部门') + ' · ' + (view.grantedRoles.join('、') || '暂无角色')));
     who.append(meta);
+    imageActions(ctx, who, 'avatar', true, true);
     panel.append(who);
     preferences(ctx, '个人资料', '保存资料', '/profile', group => {
       const nickname = field(group, '昵称', profile.nickname, { required: false, maxLength: 32, placeholder: displayName });
@@ -167,13 +293,34 @@
     });
   }
 
-  function appearance(ctx, writable) {
-    const { select, labeled, view } = ctx;
+  function appearance(ctx) {
+    const { select, labeled, view, el } = ctx;
+    const edit = ctx.can('branding.edit'), restore = ctx.can('branding.reset');
     preferences(ctx, '站点外观', '保存外观', '/branding', group => {
-      const logo = labeled(group, '标志和浏览器图标', select([['layers', '层叠'], ['book', '书本'], ['cube', '方块']], view.branding.logo, '标志'));
+      const logo = labeled(group, '内置标志和浏览器图标', select([['layers', '层叠'], ['book', '书本'], ['cube', '方块']], view.branding.logo, '标志'),
+        '自定义图片优先显示。移除自定义图片后，使用这里选择的图标。');
       const theme = labeled(group, '主题颜色', select(colors.slice(0, 3), view.branding.theme, '主题颜色'));
       return () => ({ logo: logo.value, theme: theme.value });
-    }, writable);
+    }, edit, restore);
+    const brandImages = el('section', 'wb-form wb-brand-images');
+    brandImages.append(el('h2', '', '自定义图片'));
+    for (const key of ['logo', 'favicon']) {
+      const row = el('div', 'wb-image-row');
+      const src = view.images?.[key];
+      const preview = el('span', 'wb-image-preview');
+      if (src) preview.append(image(src, labels[key]));
+      else {
+        const mark = document.querySelector('#sidebar .brand > svg').cloneNode(true);
+        mark.classList.add('icon');
+        preview.append(mark);
+      }
+      const info = el('div');
+      info.append(el('strong', '', labels[key]), el('p', 'hint', src ? '自定义' : '使用内置图标'));
+      row.append(preview, info);
+      imageActions(ctx, row, key, edit, restore);
+      brandImages.append(row);
+    }
+    ctx.panel.append(brandImages);
   }
 
   function storage(ctx) {

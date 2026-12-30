@@ -92,6 +92,11 @@ final class SystemPolicy {
         CodeGenerator.validate(state.generator());
         ChannelCenter.validate(state.channels());
         ClientPolicy.validate(state.clients());
+        RoleAccess.validate(state, roles.keySet(), departments.keySet());
+        ImageCenter.validate(state);
+        SmsLogCenter.validate(state.smsLogs());
+        AccountGuard.validate(state);
+        ObjectStoreProfile.validate(state.objectStores());
     }
 
     private void checkPreferences() {
@@ -262,10 +267,12 @@ final class SystemPolicy {
         boolean allows(String section) {
             return switch (section) {
                 case "users", "roles", "departments", "menus", "imports", "grants" -> features.contains("organization");
-                case "branding" -> features.contains("settings");
-                case "storage" -> features.contains("files");
+                case "branding", "brandImages" -> features.contains("settings");
+                case "storage", "objectStore" -> features.contains("files");
                 case "inbox" -> features.contains("notices");
-                case "profile", "security", "online", "logs", "clients" -> true;
+                case "smsLogs" -> features.contains("sms");
+                case "resets" -> features.contains("organization");
+                case "avatar", "password", "accountPolicy", "profile", "security", "online", "logs", "clients" -> true;
                 case "tenants", "plans" -> false;
                 default -> features.contains(section);
             };
@@ -275,6 +282,9 @@ final class SystemPolicy {
     View view(String subject, TenantScope scope, Instant now) {
         boolean admin = state.owner().equals(subject);
         Set<String> visible = new HashSet<>();
+        Set<String> actions = new HashSet<>();
+        var userScope = new RoleAccess.Selection(users.get(subject), departments);
+        var deptScope = new RoleAccess.Selection(users.get(subject), departments);
         Set<String> readable = new HashSet<>();
         Set<String> writable = new HashSet<>();
         String displayName = scope == null ? "本机管理员" : "租户管理员";
@@ -302,8 +312,21 @@ final class SystemPolicy {
                         continue;
                     }
                     readable.add(menu.target());
+                    var rule = state.roleAccess().getOrDefault(role.id(), RoleAccess.LEGACY);
+                    if (menu.target().equals("users")) {
+                        userScope.include(rule);
+                    }
+                    if (menu.target().equals("departments")) {
+                        deptScope.include(rule);
+                    }
                     if (role.writeMenuIds().contains(id)) {
-                        writable.add(menu.target());
+                        for (String action : rule.actions()) {
+                            String target = action.startsWith("dictionaries.") ? "dictionaries" : "settings";
+                            if (target.equals(menu.target())) {
+                                writable.add(target);
+                                actions.add(action);
+                            }
+                        }
                     }
                     for (String node = id; !node.isEmpty(); node = menus.get(node).parentId()) {
                         visible.add(node);
@@ -329,9 +352,14 @@ final class SystemPolicy {
         boolean sms = admin && (scope == null || scope.allows("sms"));
         boolean mail = admin && (scope == null || scope.allows("mail"));
         return new View(state.revision(), admin, displayName, SECTIONS.stream().filter(writable::contains).toList(),
-                state.settings(), readable.contains("users") ? state.users() : List.of(),
+                state.settings(), !readable.contains("users") ? List.of() : admin ? state.users()
+                        : state.users().stream().filter(userScope::user).map(user -> new User(user.id(), user.name(),
+                                readable.contains("departments") && deptScope.department(user.departmentId()) ? user.departmentId() : "",
+                                readable.contains("roles") ? user.roleIds() : List.of(), user.enabled())).toList(),
                 readable.contains("roles") ? state.roles() : List.of(),
-                readable.contains("departments") ? state.departments().stream().sorted(ORDER).toList() : List.of(),
+                readable.contains("departments") ? state.departments().stream()
+                        .filter(d -> admin || deptScope.department(d.id())).map(d -> admin ? d : deptScope.project(d))
+                        .sorted(ORDER).toList() : List.of(),
                 state.menus().stream().filter(menu -> visible.contains(menu.id())).sorted(ORDER).toList(),
                 readable.contains("dictionaries") ? state.dictionaries() : List.of(),
                 profile, department, granted, state.branding(), admin && files ? state.storage() : null,
@@ -345,7 +373,14 @@ final class SystemPolicy {
                 admin && (scope == null || scope.allows("generator")) ? state.generator() : null,
                 scope, admin && scope == null ? TenantCenter.view(state.tenancy()) : null,
                 sms || mail ? ChannelCenter.view(state.channels(), sms, mail) : null,
-                admin ? state.clients() : null);
+                admin ? state.clients() : null,
+                admin && readable.contains("roles") ? state.roleAccess() : Map.of(),
+                RoleAccess.ACTIONS.stream().filter(action -> admin
+                        ? writable.contains(action.startsWith("dictionaries.") ? "dictionaries" : "settings")
+                        : actions.contains(action)).toList(),
+                ImageCenter.view(state.images(), subject), sms ? state.smsLogs() : null,
+                AccountGuard.view(state.accounts(), subject, admin, now),
+                admin && files && !state.objectStores().isEmpty() ? state.objectStores().get(0) : null);
     }
 
     record View(int revision, boolean admin, String displayName, List<String> writable, Settings settings,
@@ -354,6 +389,8 @@ final class SystemPolicy {
             SystemState.Branding branding, SystemState.Storage storage, SessionMonitor.Settings security,
             NoticeCenter.View notices, FileCenter.View files, ApplicationCenter.View applications,
             TaskCenter.State tasks, CodeGenerator.State generator, TenantScope tenant, TenantCenter.View tenancy,
-            ChannelCenter.View channels, List<ClientPolicy> clients) {
+            ChannelCenter.View channels, List<ClientPolicy> clients,
+            Map<String, RoleAccess.Rule> roleAccess, List<String> actions, ImageCenter.View images,
+            SmsLogCenter.State smsLogs, AccountGuard.View account, ObjectStoreProfile objectStore) {
     }
 }

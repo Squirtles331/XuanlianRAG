@@ -2,6 +2,8 @@
   'use strict';
 
   const resources = {
+    accountPolicy: '密码与登录配置', password: '管理密码', resets: '重置密码', refresh: '刷新会话',
+    objectStore: '对象存储', smsLogs: '短信日志', uploads: '文件分片', avatar: '头像', brandImages: '站点图片',
     clients: '客户端配置', tenants: '租户管理', plans: '租户套餐', sms: '短信配置', mail: '邮件配置',
     applications: '应用管理', open: '应用调用', tasks: '任务管理', generator: '代码生成',
     preview: '代码预览', archive: '代码下载',
@@ -11,7 +13,7 @@
     departments: '部门管理', menus: '菜单管理', dictionaries: '字典管理', settings: '系统配置', options: '字典选项', unknown: '其他',
   };
   const actions = { GET: '查看', POST: '新增', PUT: '更新', DELETE: '删除' };
-  const auth = resource => resource === 'login' || resource === 'logout';
+  const auth = resource => ['login', 'logout', 'refresh'].includes(resource);
   const resourceName = resource => resources[resource] || '其他';
   const actionName = row => auth(row.resource) ? resourceName(row.resource)
     : row.resource === 'online' && row.method === 'DELETE' ? '强制下线'
@@ -265,6 +267,9 @@
     return {
       序号: row.sequence, 时间: local(row.time), 用户别名: row.actor, 模块: resourceName(row.resource),
       操作: actionName(row), 请求方法: row.method, 结果: resultName(row), 结果码: row.decision,
+      HTTP状态码: row.http?.status || '无', 请求类型: row.http?.json ? 'application/json' : '未指定或其他',
+      版本校验头: row.http?.versioned ? '已提供' : '未提供',
+      响应缓存控制: row.http?.noStore ? 'no-store' : '无', 响应类型保护: row.http?.nosniff ? 'nosniff' : '无',
       耗时毫秒: row.elapsedMs, 追踪号: row.traceId || '无',
     };
   }

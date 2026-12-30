@@ -109,13 +109,26 @@ class SystemHttpTest {
         assertThat(script.headers().firstValue("Content-Type").orElseThrow()).contains("javascript");
         assertThat(script.body()).contains(API);
         for (String module : List.of("notices", "files", "monitor", "workbench", "applications", "tasks", "generator",
-                "channels", "tenancy", "analytics", "clients")) {
+                "channels", "tenancy", "analytics", "clients", "access", "sms-logs", "object-store")) {
             for (String suffix : List.of(".js", ".css")) {
                 String asset = "/system/" + module + suffix;
                 assertThat(login.body()).contains(asset);
                 assertThat(send(request(asset), 200).body()).isNotBlank();
             }
         }
+    }
+
+    @Test
+    void servesOnlyTheTwoLocalPdfModules() throws Exception {
+        for (String path : List.of("/system/pdf.mjs", "/system/pdf.worker.mjs")) {
+            var src = send(request(path), 200);
+            assertThat(src.headers().firstValue("Content-Type").orElseThrow()).contains("javascript");
+            assertThat(src.headers().firstValue("Content-Security-Policy").orElseThrow()).contains("connect-src 'none'");
+            assertThat(src.body()).contains("6.5.438");
+            send(request(path + "?version=0"), 403);
+        }
+        send(request("/system/pdf.sandbox.mjs"), 404);
+        send(request("/webjars/pdfjs-dist/6.5.438/build/pdf.min.mjs"), 404);
     }
 
     @Test
@@ -530,6 +543,107 @@ class SystemHttpTest {
         write(SYSTEM_TOKEN, "DELETE", "/clients/terminal", local, null, 200);
         api(authenticated("", TERMINAL_TOKEN), 401);
         assertThat(login(TERMINAL_TOKEN).at("/clients/2/sessionMinutes").asInt()).isEqualTo(120);
+    }
+
+    @Test
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
+    void sessionRotationInvalidatesBothOldHeadersAndHonoursRevocation() throws Exception {
+        var first = send(loginRequest(ADMIN_TOKEN), 200);
+        String access = first.headers().firstValue(SESSION).orElseThrow();
+        String refresh = first.headers().firstValue("X-System-Refresh").orElseThrow();
+        assertThat(first.body()).doesNotContain(access, refresh);
+        sessions.put(ADMIN_TOKEN, access);
+        api(authenticated("", ADMIN_TOKEN).header("X-System-Refresh", refresh), 400);
+        api(refreshRequest(EDITOR_TOKEN, refresh), 403);
+        var rotated = send(refreshRequest(ADMIN_TOKEN, refresh), 200);
+        String nextAccess = rotated.headers().firstValue(SESSION).orElseThrow();
+        String nextRefresh = rotated.headers().firstValue("X-System-Refresh").orElseThrow();
+        assertThat(nextAccess).isNotEqualTo(access);
+        assertThat(nextRefresh).isNotEqualTo(refresh);
+        assertThat(rotated.body()).doesNotContain(nextAccess, nextRefresh);
+        assertThat(currentId(payload(rotated, 200))).isEqualTo(currentId(payload(first, 200)));
+        api(authenticated("", ADMIN_TOKEN), 401);
+        api(refreshRequest(ADMIN_TOKEN, refresh), 401);
+        sessions.put(ADMIN_TOKEN, nextAccess);
+        api(authenticated("/logout", ADMIN_TOKEN).DELETE(), 200);
+        api(refreshRequest(ADMIN_TOKEN, nextRefresh), 401);
+    }
+
+    private HttpRequest.Builder refreshRequest(String bearer, String refresh) {
+        return request(API + "/refresh").header("Authorization", "Bearer " + bearer)
+                .header("X-System-Refresh", refresh).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{}"));
+    }
+
+    @Test
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
+    void captchaAndLocalPasswordsSupplementTheOriginalIdentity() throws Exception {
+        int version = login(ADMIN_TOKEN).path("revision").asInt();
+        write(ADMIN_TOKEN, "POST", "/roles", version++, ROLE, 200);
+        write(ADMIN_TOKEN, "POST", "/users", version++, editor(true), 200);
+        var policy = api(authenticated("", ADMIN_TOKEN), 200).at("/account/policy").deepCopy();
+        ((ObjectNode) policy).put("captcha", true);
+        write(ADMIN_TOKEN, "PUT", "/accountPolicy", version++, policy.toString(), 200);
+        var captcha = api(request(API + "/captcha"), 200);
+        assertThat(captcha.path("png").asText()).startsWith("iVBOR");
+        assertThat(captcha.has("answer")).isFalse();
+        api(loginRequest(EDITOR_TOKEN), 422);
+        write(ADMIN_TOKEN, "DELETE", "/accountPolicy", version++, null, 200);
+        var user = login(EDITOR_TOKEN);
+        assertThat(user.at("/account/policy").isNull()).isTrue();
+        write(EDITOR_TOKEN, "PUT", "/accountPolicy", version, policy.toString(), 403);
+        String temp = token() + "A9";
+        String secret = token() + "A9";
+        var saved = write(ADMIN_TOKEN, "PUT", "/resets/" + EDITOR, version++,
+                JSON.createObjectNode().put("replacement", temp).toString(), 200);
+        assertThat(saved.toString()).doesNotContain(temp, "hashes", "salt");
+        api(authenticated("", EDITOR_TOKEN), 401);
+        api(loginRequest(EDITOR_TOKEN), 401);
+        ObjectNode form = JSON.createObjectNode().put("password", temp);
+        api(loginRequest(EDITOR_TOKEN).POST(HttpRequest.BodyPublishers.ofString(form.toString())), 422);
+        form.put("replacement", secret);
+        var changed = send(loginRequest(EDITOR_TOKEN).POST(HttpRequest.BodyPublishers.ofString(form.toString())), 200);
+        sessions.put(EDITOR_TOKEN, changed.headers().firstValue(SESSION).orElseThrow());
+        var view = payload(changed, 200);
+        assertThat(view.at("/account/configured").asBoolean()).isTrue();
+        assertThat(view.toString()).doesNotContain(temp, secret, "hashes", "salt");
+        assertThat(view.path("revision").asInt()).isEqualTo(++version);
+        write(EDITOR_TOKEN, "PUT", "/password", version,
+                JSON.createObjectNode().put("current", secret).put("replacement", temp).toString(), 422);
+        api(authenticated("", EDITOR_TOKEN), 200);
+        String next = token() + "B2";
+        var result = write(EDITOR_TOKEN, "PUT", "/password", version,
+                JSON.createObjectNode().put("current", secret).put("replacement", next).toString(), 200);
+        assertThat(result.path("signedOut").asBoolean()).isTrue();
+        assertThat(result.has("settings")).isFalse();
+        api(authenticated("", EDITOR_TOKEN), 401);
+        form.remove("replacement");
+        api(loginRequest(EDITOR_TOKEN).POST(HttpRequest.BodyPublishers.ofString(form.put("password", secret).toString())), 401);
+        send(loginRequest(EDITOR_TOKEN).POST(HttpRequest.BodyPublishers.ofString(form.put("password", next).toString())), 200);
+        var audit = api(authenticated("", ADMIN_TOKEN), 200);
+        assertThat(audit.at("/monitor/logs/0/http/json").asBoolean()).isTrue();
+        assertThat(audit.at("/monitor/logs/0/http/status").asInt()).isEqualTo(200);
+        assertThat(audit.toString()).doesNotContain(next, secret, temp, "X-System-Refresh", "Authorization");
+    }
+
+    @Test
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
+    void operationsAreEnforcedEvenWhenTheCallerKnowsTheResourceUrl() throws Exception {
+        int version = login(ADMIN_TOKEN).path("revision").asInt();
+        ObjectNode role = (ObjectNode) JSON.readTree(ROLE);
+        var permissions = role.putObject("access").put("scope", "SELF");
+        permissions.putArray("departments");
+        permissions.putArray("actions").add("dictionaries.create");
+        write(ADMIN_TOKEN, "POST", "/roles", version++, role.toString(), 200);
+        write(ADMIN_TOKEN, "POST", "/users", version++, editor(true), 200);
+        var view = login(EDITOR_TOKEN);
+        assertThat(view.path("actions")).extracting(JsonNode::textValue).containsExactly("dictionaries.create");
+        write(EDITOR_TOKEN, "POST", "/dictionaries", version++, DICTIONARY, 200);
+        write(EDITOR_TOKEN, "PUT", "/dictionaries/status", version, DICTIONARY, 403);
+        write(EDITOR_TOKEN, "DELETE", "/dictionaries/status", version, null, 403);
+        write(EDITOR_TOKEN, "POST", "/smsLogs", version, "{}", 403);
+        write(EDITOR_TOKEN, "PUT", "/brandImages/logo", version, "{}", 403);
+        assertThat(view.path("smsLogs").isNull()).isTrue();
     }
 
     private String origin() {

@@ -2,6 +2,7 @@
 
 // 复用 Test-KbSystem.cjs 的独立虚构实例、同源拦截与脱敏截图。只检查本机配置，不连接服务商。
 const assert = require('node:assert/strict')
+const fs = require('node:fs')
 
 module.exports = async function checkChannels({ page, mode, check, nav, request, submit, field, button, shot }) {
   const create = mode === 'main'
@@ -46,23 +47,76 @@ module.exports = async function checkChannels({ page, mode, check, nav, request,
     }
   }
 
+  async function importForm(kind, sample, referenceKey) {
+    check(kind + '-file-import')
+    const choose = raw => field('选择配置文件').setInputFiles({
+      name: 'fixture.json', mimeType: 'application/json', buffer: Buffer.from(raw),
+    })
+    let requests = 0
+    const count = () => requests++
+    page.on('request', count)
+    try {
+      await button('导入配置').click()
+      const [template] = await Promise.all([page.waitForEvent('download'), button('下载 JSON 模板').click()])
+      try {
+        const file = JSON.parse(fs.readFileSync(await template.path(), 'utf8'))
+        assert.equal(template.suggestedFilename(), kind + '-template.json')
+        assert.deepEqual(Object.keys(file).sort(), Object.keys(sample).sort())
+        assert.equal(file.enabled, false)
+      } finally {
+        await template.delete()
+      }
+      const raw = JSON.stringify(sample)
+      for (const value of [JSON.stringify({ ...sample, extra: 'blocked' }),
+        JSON.stringify({ ...sample, [referenceKey]: 'not-a-reference' }), raw.replace('{', '{"name":"duplicate",'),
+        raw.padEnd(16385)]) {
+        await choose(value)
+        await page.locator('#fields [role=status]').filter({ hasText: '无法导入' }).waitFor()
+        await button('预览并编辑').click()
+        assert.equal(await field('配置名称').count(), 0)
+      }
+      // 同一个 JavaScript 任务内选取文件再取消。待真实文件读取返回，原弹窗不能复活或发起保存。
+      await field('选择配置文件').evaluate((input, json) => {
+        const transfer = new DataTransfer()
+        const file = new File([json], 'cancelled.json', { type: 'application/json' })
+        transfer.items.add(file)
+        input.files = transfer.files
+        const read = input.onchange()
+        document.querySelector('#cancel-editor').click()
+        return read
+      }, raw)
+      assert.equal(await page.locator('#fields > *').count(), 0)
+      await button('导入配置').click()
+      await choose(raw)
+      await page.locator('#fields [role=status]').filter({ hasText: '已读取 1 条' }).waitFor()
+      await button('预览并编辑').click()
+      assert.equal(await field('配置名称').inputValue(), sample.name)
+      assert.equal(await page.locator('#submit-editor').textContent(), '确认保存')
+      assert.equal(requests, 0)
+    } finally {
+      page.off('request', count)
+    }
+  }
+
   check('sms-configurations')
   await nav('短信配置')
   if (create) {
     assert.equal(await rows.count(), 0)
-    for (const name of [first, second]) {
-      const tencent = name === second
-      await button('新增短信配置').click()
-      await field('配置名称').fill(name)
-      await field('短信厂商').selectOption(tencent ? 'TENCENT' : 'ALIYUN')
-      assert.equal(await field('应用编号').isVisible(), tencent)
-      if (tencent) await field('应用编号').fill('10001')
-      await field('短信签名').fill('虚构设备服务')
-      await field('模板编号').fill(tencent ? '30001' : 'SMS_20001')
-      await field('访问标识引用').fill(tencent ? 'KB_SMS_DEMO_B_ID' : 'KB_SMS_DEMO_A_ID')
-      await field('密钥引用').fill(tencent ? 'KB_SMS_DEMO_B_SECRET' : 'KB_SMS_DEMO_A_SECRET')
-      await submit('POST')
-    }
+    await button('新增短信配置').click()
+    await field('配置名称').fill(first)
+    assert.equal(await field('应用编号').isVisible(), false)
+    await field('短信签名').fill('虚构设备服务')
+    await field('模板编号').fill('SMS_20001')
+    await field('访问标识引用').fill('KB_SMS_DEMO_A_ID')
+    await field('密钥引用').fill('KB_SMS_DEMO_A_SECRET')
+    await submit('POST')
+    await importForm('sms', { name: '虚构进度提醒', provider: 'TENCENT', appId: '10001', signature: '虚构设备服务',
+      templateId: '30001', accessKeyRef: 'KB_SMS_DEMO_B_ID', secretRef: 'KB_SMS_DEMO_B_SECRET',
+      enabled: true, primary: false }, 'secretRef')
+    assert.equal(await field('短信厂商').inputValue(), 'TENCENT')
+    assert.equal(await field('应用编号').inputValue(), '10001')
+    await field('配置名称').fill(second)
+    await submit('POST')
     await primary(first)
     await button('编辑', row(first)).click()
     await field('模板编号').fill('SMS_20002')
@@ -106,14 +160,18 @@ module.exports = async function checkChannels({ page, mode, check, nav, request,
   if (create) {
     assert.equal(await rows.count(), 0)
     await button('新增邮件配置').click()
+    assert.equal(await field('端口').inputValue(), '465')
+    await close()
+    await importForm('mail', { name: '虚构通知邮箱', host: 'smtp.example.invalid', port: 465, tls: 'SSL',
+      from: 'notify@example.invalid', sender: '虚构发件人', usernameRef: 'KB_MAIL_DEMO_USER',
+      passwordRef: 'KB_MAIL_DEMO_PASSWORD', enabled: true, primary: true }, 'passwordRef')
     await field('配置名称').fill(mail)
-    await field('SMTP 服务器').fill('smtp.example.invalid')
+    assert.equal(await field('SMTP 服务器').inputValue(), 'smtp.example.invalid')
     assert.equal(await field('端口').inputValue(), '465')
     await field('加密方式').selectOption('STARTTLS')
     assert.equal(await field('端口').inputValue(), '587')
-    await field('发件邮箱').fill('notify@example.invalid')
-    await field('发件人名称').fill('虚构发件人')
-    await field('账号引用').fill('KB_MAIL_DEMO_USER')
+    assert.equal(await field('发件邮箱').inputValue(), 'notify@example.invalid')
+    assert.equal(await field('账号引用').inputValue(), 'KB_MAIL_DEMO_USER')
     await field('授权码引用').fill('KB_MAIL_DEMO_USER')
     await request('POST', () => page.locator('#submit-editor').click(), '/mail', 422)
     await page.locator('#editor-error').filter({ hasText: '不能相同' }).waitFor()

@@ -47,7 +47,11 @@ final class SessionMonitor {
     }
 
     record Event(long sequence, String time, String actor, String method, String resource, String decision,
-            String traceId, long elapsedMs) {
+            String traceId, long elapsedMs, HttpInfo http) {
+    }
+
+    /** 只保留明确允许的报文元数据，不复制请求头和响应头的原始值。 */
+    record HttpInfo(int status, boolean json, boolean versioned, boolean noStore, boolean nosniff) {
     }
 
     record View(List<Online> sessions, List<Event> logs) {
@@ -57,10 +61,11 @@ final class SessionMonitor {
     private static final Set<String> RESOURCES = Set.of("login", "logout", "online", "logs", "security", "snapshot",
             "users", "roles", "departments", "menus", "dictionaries", "settings", "profile", "branding",
             "storage", "files", "notices", "imports", "inbox", "grants", "options",
-            "applications", "open", "tasks", "generator", "preview", "archive", "plans", "tenants", "sms", "mail", "clients");
+            "applications", "open", "tasks", "generator", "preview", "archive", "plans", "tenants", "sms", "mail", "clients",
+            "uploads", "avatar", "brandImages", "smsLogs", "accountPolicy", "password", "resets", "refresh", "objectStore");
     private static final Set<String> DECISIONS = Set.of("OK", "BAD_REQUEST", "UNAUTHENTICATED", "FORBIDDEN",
             "NOT_FOUND", "CONFLICT", "REVISION_REQUIRED", "REVISION_CONFLICT", "PARAM_INVALID", "UNAVAILABLE",
-            "SESSION_EXPIRED", "RATE_LIMITED", "CAPACITY_LIMIT", "TOO_LARGE", "INTERNAL_ERROR");
+            "SESSION_EXPIRED", "PASSWORD_INVALID", "PASSWORD_EXPIRED", "CAPTCHA_REQUIRED", "RATE_LIMITED", "CAPACITY_LIMIT", "TOO_LARGE", "INTERNAL_ERROR");
     private static final int LOG_LIMIT = 500;
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -143,6 +148,17 @@ final class SessionMonitor {
     }
 
     synchronized String login(String subject, String displayName, String client) {
+        return issue(subject, displayName, client).access();
+    }
+
+    record Tokens(String access, String refresh) {
+        @Override
+        public String toString() {
+            return "Tokens[redacted]";
+        }
+    }
+
+    synchronized Tokens issue(String subject, String displayName, String client) {
         beforeLogin();
         if (!ClientPolicy.find(clients, client).enabled()) {
             throw SystemFailure.denied();
@@ -165,12 +181,28 @@ final class SessionMonitor {
             }
             aliases.put(subject, "用户 " + ++nextAlias);
         }
-        byte[] random = new byte[32];
-        RANDOM.nextBytes(random);
-        String secret = Base64.getUrlEncoder().withoutPadding().encodeToString(random);
-        sessions.add(new Session(subject, digest(secret), now, client));
+        Session session = new Session(subject, now, client);
+        Tokens tokens = session.rotate();
+        sessions.add(session);
         loginSucceeded();
-        return secret;
+        return tokens;
+    }
+
+    /** 两个令牌一起失效和轮换，同一刷新令牌并发使用时只有首次成功；不重置登录总时长。 */
+    synchronized Tokens refresh(String subject, String client, String refresh) {
+        Instant now = clock.instant();
+        expire(now);
+        if (refresh != null && refresh.length() == 43) {
+            byte[] supplied = digest(refresh);
+            for (Session session : sessions) {
+                if (session.subject.equals(subject) && session.client.equals(client)
+                        && MessageDigest.isEqual(session.refreshProof, supplied)) {
+                    session.lastActive = now;
+                    return session.rotate();
+                }
+            }
+        }
+        throw invalidSession();
     }
 
     synchronized void require(String subject, String secret) {
@@ -184,6 +216,10 @@ final class SessionMonitor {
             throw invalidSession();
         }
         session.lastActive = now;
+    }
+
+    synchronized String sessionId(String subject, String secret) {
+        return owned(subject, secret, clock.instant()).publicId;
     }
 
     synchronized void logout(String subject, String secret) {
@@ -210,6 +246,11 @@ final class SessionMonitor {
 
     /** 每次调用只接受固定词表和服务端生成的追踪号，避免把任意请求字段带入日志或导出。 */
     synchronized void track(String subject, String method, String resource, String decision, String traceId, long elapsedMs) {
+        track(subject, method, resource, decision, traceId, elapsedMs, null);
+    }
+
+    synchronized void track(String subject, String method, String resource, String decision,
+            String traceId, long elapsedMs, HttpInfo http) {
         String actor = subject == null && "open".equals(resource) && "OK".equals(decision)
                 ? "应用" : aliases.getOrDefault(subject, "未登录");
         String trace = traceId != null && !traceId.equals(subject)
@@ -217,7 +258,7 @@ final class SessionMonitor {
         logs.addFirst(new Event(++sequence, clock.instant().toString(), actor,
                 method != null && METHODS.contains(method) ? method : "UNKNOWN",
                 resource != null && RESOURCES.contains(resource) ? resource : "unknown",
-                decision != null && DECISIONS.contains(decision) ? decision : "UNKNOWN", trace, Math.max(0, elapsedMs)));
+                decision != null && DECISIONS.contains(decision) ? decision : "UNKNOWN", trace, Math.max(0, elapsedMs), http));
         if (logs.size() > LOG_LIMIT) {
             logs.removeLast();
         }
@@ -282,14 +323,27 @@ final class SessionMonitor {
         private final String publicId = UUID.randomUUID().toString();
         private final String subject;
         private final String client;
-        private final byte[] proof;
+        private byte[] proof;
+        private byte[] refreshProof;
         private final Instant started;
         private Instant lastActive;
 
-        Session(String subject, byte[] proof, Instant started, String client) {
+        private static String randomToken() {
+            byte[] random = new byte[32];
+            RANDOM.nextBytes(random);
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(random);
+        }
+
+        Tokens rotate() {
+            Tokens tokens = new Tokens(randomToken(), randomToken());
+            proof = digest(tokens.access());
+            refreshProof = digest(tokens.refresh());
+            return tokens;
+        }
+
+        Session(String subject, Instant started, String client) {
             this.client = client;
             this.subject = subject;
-            this.proof = proof;
             this.started = started;
             this.lastActive = started;
         }
