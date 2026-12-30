@@ -247,6 +247,8 @@ class QuestionTurn(_RuntimeData):
     """
 
     run_id: UUID
+    result_id: UUID
+    expected_revision: int = Field(strict=True, ge=1, lt=2**63)
     created_at: AwareDatetime
     question: str = Field(repr=False, min_length=1, max_length=2048)
     answer: _Answer = Field(repr=False)

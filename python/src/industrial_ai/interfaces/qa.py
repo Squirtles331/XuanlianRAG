@@ -46,6 +46,39 @@ class SessionReceipt(BaseModel):
     expires_at: AwareDatetime
 
 
+class SessionPage(BaseModel):
+    """可重新打开的问答会话页。
+
+    每项仅含开展后续问答所需的定位和到期信息。
+    """
+
+    items: tuple[SessionReceipt, ...]
+    next_cursor: UUID | None
+
+
+@runtime_checkable
+class SessionDirectory(Protocol):
+    """允许部署端单独提供会话目录。
+
+    已有问答服务仍能独立受理问题，未提供目录时禁止猜测会话编号。
+    """
+
+    def list_qa_sessions(
+        self,
+        agent: UUID,
+        purpose: str,
+        release: UUID,
+        *,
+        before: UUID | None = None,
+        limit: int = 20,
+    ) -> tuple[tuple[AgentSession, ...], UUID | None]:
+        """返回当前主体的有效会话和排他游标。
+
+        必须按运行服务的固定发布取值。
+        """
+        ...
+
+
 @runtime_checkable
 class QuestionService(Protocol):
     """仅接收本次鉴权产生的受信运行服务。
@@ -107,6 +140,41 @@ def qa_router(factory: Callable[[str, UUID], Submitter]) -> APIRouter:
         if not isinstance(instance, QuestionService):
             raise DomainError(ErrorCode.NODE_DISABLED, "当前服务未启用会话问答")
         return instance
+
+    @router.get("")
+    def sessions(
+        request: Request,
+        auth: Credential,
+        agent_id: UUID,
+        release_id: UUID,
+        purpose: Annotated[str, Query(min_length=1, max_length=64)],
+        cursor: UUID | None = None,
+        limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    ) -> SessionPage:
+        """从工作台选定的固定智能体入口重开本人会话。
+
+        读取每个会话的消息时仍需独立核验当前来源。
+        """
+        current = service(request, auth.credentials)
+        if not isinstance(current, SessionDirectory):
+            raise DomainError(ErrorCode.NODE_DISABLED, "当前服务不支持会话列表")
+        items, next_cursor = current.list_qa_sessions(
+            agent_id, purpose, release_id, before=cursor, limit=limit
+        )
+        return SessionPage(
+            items=tuple(
+                SessionReceipt(
+                    session_id=item.session_id,
+                    agent_id=item.agent_id,
+                    release_id=release_id,
+                    purpose=purpose,
+                    version=item.version,
+                    expires_at=item.expires_at,
+                )
+                for item in items
+            ),
+            next_cursor=next_cursor,
+        )
 
     @router.post("", status_code=201)
     def create_session(

@@ -173,6 +173,22 @@ class AgentRuns:
         self._qa_spec(agent, purpose, release)
         return self._journal.open_qa_session(agent, purpose, release, expires_at, key)
 
+    def list_qa_sessions(
+        self,
+        agent: UUID,
+        purpose: str,
+        release: UUID,
+        *,
+        before: UUID | None = None,
+        limit: int = 20,
+    ) -> tuple[tuple[AgentSession, ...], UUID | None]:
+        """按当前智能体配置复核会话列表。
+
+        只处理可用问答发布，其他任务入口不能借此枚举会话。
+        """
+        self._qa_spec(agent, purpose, release)
+        return self._journal.list_qa_sessions(agent, purpose, release, before=before, limit=limit)
+
     def submit_question(self, session_id: UUID, data: CreateTask, key: str) -> dict[str, Any]:
         """在本次会话授权范围内登记新的独立问答运行。
 

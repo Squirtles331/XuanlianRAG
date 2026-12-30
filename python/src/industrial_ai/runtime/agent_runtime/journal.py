@@ -39,6 +39,7 @@ class SessionTurn:
     result_ref: UUID
     result_digest: str
     created_at: datetime
+    revision: int
 
 
 _QA_OPEN = "qa.session.open"
@@ -50,7 +51,8 @@ _RECEIPT = """
 # 游标和历史页共用全部隔离条件。主库运行终态与登记结果同时有效时才允许回读，
 # 不能从未提交的候选对象、部分成功的回答或其他会话取得历史引用。
 _TURNS = """
-    SELECT d.tenant_id,d.run_id,d.input_ref,d.input_digest,d.result_ref,d.result_digest,r.created_at
+    SELECT d.tenant_id,d.run_id,d.input_ref,d.input_digest,d.result_ref,d.result_digest,
+           r.created_at,r.row_version AS revision
     FROM agent_run_detail d
     JOIN task_run r ON r.tenant_id=d.tenant_id AND r.id=d.run_id AND r.release_id=d.release_id
     JOIN task t ON t.tenant_id=r.tenant_id AND t.id=r.task_id AND t.owner=d.principal_id
@@ -360,6 +362,82 @@ class AgentJournal:
             raise DomainError(ErrorCode.RECOVERY_REQUIRED, "问答会话登记不完整")
         return fixed
 
+    def list_qa_sessions(
+        self,
+        agent: UUID,
+        purpose: str,
+        release: UUID,
+        *,
+        before: UUID | None = None,
+        limit: int = 20,
+    ) -> tuple[tuple[AgentSession, ...], UUID | None]:
+        """按创建时间列出本人在固定发布下仍有效的会话。
+
+        游标也必须与当前主体、项目、用途和发布完全一致，过期后需从首页重取。
+        仅返回会话定位信息，不回读历史正文或生成新会话。
+        """
+        operation = "qa.session.list"
+        with self._qa_transaction(operation, agent, Action.READ) as conn:
+            if (
+                type(limit) is not int
+                or not 1 <= limit <= 50
+                or (before is not None and not isinstance(before, UUID))
+            ):
+                raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "会话分页参数无效")
+            self._registry.resolve_for_task(conn, self._access, agent, purpose, release)
+            # 仅承认已登记的问答创建回执。通用会话即使共用同一智能体也不应返回。
+            # 创建时间可能相同，使用会话编号作第二排序键，避免并发新建时翻页重复。
+            query = """
+                SELECT s.session_id,s.tenant_id,s.project_id,s.principal_id,s.agent_id,
+                    s.version,s.expires_at,c.created_at
+                FROM agent_session s JOIN agent_command c
+                  ON c.tenant_id=s.tenant_id AND c.project_id=s.project_id
+                 AND c.actor_id=s.principal_id AND c.agent_id=s.agent_id
+                 AND c.response->>'session_id'=CAST(s.session_id AS text)
+                WHERE s.tenant_id=:tenant AND s.project_id=:project AND s.principal_id=:actor
+                  AND s.agent_id=:agent AND s.expires_at>clock_timestamp()
+                  AND c.operation=:operation
+                  AND c.response->>'purpose'=:purpose AND c.response->>'release_id'=:release
+            """
+            params: dict[str, Any] = {
+                **self._params,
+                "agent": agent,
+                "operation": _QA_OPEN,
+                "purpose": purpose,
+                "release": str(release),
+                "size": limit + 1,
+            }
+            if before is not None:
+                params["before"] = before
+                anchor = conn.execute(
+                    text(query + " AND s.session_id=:before FOR SHARE OF s,c"), params
+                ).first()
+                if anchor is None:
+                    raise DomainError(ErrorCode.ACL_DENIED, "会话游标不可用")
+                self._qa_binding(conn, self._session(conn, before, agent), purpose, release)
+                params["created"] = anchor.created_at
+                query += " AND (c.created_at,s.session_id)<(:created,:before)"
+            rows = (
+                conn.execute(
+                    text(
+                        query + " ORDER BY c.created_at DESC,s.session_id DESC"
+                        " LIMIT :size FOR SHARE OF s,c"
+                    ),
+                    params,
+                )
+                .mappings()
+                .all()
+            )
+            sessions = []
+            for row in rows[:limit]:
+                item = AgentSession.model_validate(
+                    {k: v for k, v in row.items() if k != "created_at"}
+                )
+                self._qa_binding(conn, item, purpose, release)
+                sessions.append(item)
+            self._access.audit(conn, operation, agent, allowed=True, reason="ALLOW")
+            return tuple(sessions), sessions[-1].session_id if len(rows) > limit else None
+
     def require_session(
         self,
         session_id: UUID,
@@ -409,7 +487,44 @@ class AgentJournal:
             cp.output_ref,
             cp.output_digest,
             row["created_at"],
+            row["revision"],
         )
+
+    def submitted_answer(
+        self, conn: Connection, access: "PgAccess", run: UUID, result: UUID, revision: int
+    ) -> SessionTurn:
+        """在反馈事务内回查本人当前会话中已完整提交的指定回答。
+
+        反馈的版本取自成功运行行，输入输出绑定取自检查点。普通任务的结果、
+        未完成的回答和历史会话旧版均不能用于评分或提议经验。
+        """
+        if access is not self._access or not conn.in_transaction() or type(revision) is not int:
+            raise DomainError(ErrorCode.ACL_DENIED, "无法访问该回答")
+        item, session = self._detail(conn, run)
+        if session is None:
+            raise DomainError(ErrorCode.ACL_DENIED, "无法访问该回答")
+        access.authorize(conn, session.project_id, Action.READ, "1")
+        agent, purpose, release = item["agent_id"], item["purpose"], item["release_id"]
+        self._qa_binding(conn, session, purpose, release)
+        spec = self._registry.resolve_for_task(conn, access, agent, purpose, release)
+        # 与历史页使用完全相同的成功终态约束和最后一个检查点。不能从本次
+        # 提交的结果编号反向猜测任务归属，也不能接受仍未提交的候选对象。
+        rows = _history_rows(
+            conn,
+            {
+                **self._params,
+                "session": session.session_id,
+                "version": session.version,
+                "agent": agent,
+                "purpose": purpose,
+                "release": release,
+                "before": run,
+            },
+            anchor=True,
+        )
+        if len(rows) != 1 or rows[0]["result_ref"] != result or rows[0]["revision"] != revision:
+            raise DomainError(ErrorCode.ACL_DENIED, "无法访问该回答")
+        return self._turn(conn, rows[0], release, spec["digest"])
 
     def qa_history(
         self,
