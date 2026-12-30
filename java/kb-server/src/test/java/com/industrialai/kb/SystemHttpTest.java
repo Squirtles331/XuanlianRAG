@@ -38,7 +38,7 @@ import org.springframework.test.context.DynamicPropertySource;
 /**
  * 通过真实环回 HTTP 验证本机管理台的授权、版本控制和停用。
  *
- * <p>两名虚构主体使用独立临时凭据，全部状态仅存在本次测试的 Windows 私有目录中。
+ * <p>虚构主体使用独立临时凭据，全部状态仅存在本次测试的 Windows 私有目录中。
  * 修改授权或新增开发配置的用例使用独立实例，按真实操作顺序检查同一凭据的权限变化。
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -53,6 +53,10 @@ class SystemHttpTest {
     private static final HttpClient CLIENT = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
     private static final UUID ADMIN = UUID.randomUUID();
     private static final UUID EDITOR = UUID.randomUUID();
+    private static final UUID TENANT_ADMIN = UUID.randomUUID();
+    private static final String SYSTEM_TOKEN = token();
+    private static final String MOBILE_TOKEN = token();
+    private static final String TERMINAL_TOKEN = token();
     private static final String ADMIN_TOKEN = token();
     private static final String EDITOR_TOKEN = token();
     private static final String ADMIN_DELEGATION = token();
@@ -82,7 +86,11 @@ class SystemHttpTest {
         Path registry = directory.resolve("registry.json");
         Instant now = Instant.now();
         JSON.writeValue(registry.toFile(), Map.of("users", List.of(
-                identity(ADMIN, ADMIN_TOKEN, ADMIN_DELEGATION, now), identity(EDITOR, EDITOR_TOKEN, EDITOR_DELEGATION, now))));
+                identity(ADMIN, ADMIN_TOKEN, ADMIN_DELEGATION, now), identity(EDITOR, EDITOR_TOKEN, EDITOR_DELEGATION, now)),
+                "systemUsers", List.of(Map.of("subject", TENANT_ADMIN,
+                        "browser", credential(SYSTEM_TOKEN, "kb-system", now),
+                        "mobile", credential(MOBILE_TOKEN, "kb-system-mobile", now),
+                        "terminal", credential(TERMINAL_TOKEN, "kb-system-terminal", now)))));
         properties.add("KB_DEV_ENABLED", () -> "true");
         properties.add("KB_JAVA_RUNTIME_DIR", directory::toString);
         properties.add("KB_JAVA_REGISTRY_FILE", registry::toString);
@@ -100,7 +108,8 @@ class SystemHttpTest {
         var script = send(request("/system/console.js"), 200);
         assertThat(script.headers().firstValue("Content-Type").orElseThrow()).contains("javascript");
         assertThat(script.body()).contains(API);
-        for (String module : List.of("notices", "files", "monitor", "workbench", "applications", "tasks", "generator")) {
+        for (String module : List.of("notices", "files", "monitor", "workbench", "applications", "tasks", "generator",
+                "channels", "tenancy", "analytics", "clients")) {
             for (String suffix : List.of(".js", ".css")) {
                 String asset = "/system/" + module + suffix;
                 assertThat(login.body()).contains(asset);
@@ -378,6 +387,151 @@ class SystemHttpTest {
         assertThat(finalView.path("dictionaries")).containsExactly(JSON.readTree(DICTIONARY));
     }
 
+    @Test
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
+    void tenantScopeControlsEveryRouteAndSystemOnlyAccountsCannotDelegate() throws Exception {
+        int revision = login(ADMIN_TOKEN).path("revision").intValue();
+        api(loginRequest(SYSTEM_TOKEN), 403);
+        send(request("/api/v1/kb/knowledge-spaces").header("Authorization", "Bearer " + SYSTEM_TOKEN), 401);
+        String plan = """
+                {"id":"team","name":"部门版","enabled":true,"features":["mail","sms","organization"],
+                 "description":"","maxUsers":2}
+                """;
+        String tenant = """
+                {"id":"plant","name":"测试工厂","planId":"team","enabled":true,"phone":"","contact":"",
+                 "adminId":"%s","expiresAt":"%s"}
+                """;
+        var expiry = Instant.now().plusSeconds(3600);
+        write(ADMIN_TOKEN, "POST", "/plans", revision++, plan, 200);
+        write(ADMIN_TOKEN, "POST", "/tenants", revision, tenant.formatted(UUID.randomUUID(), expiry), 422);
+        var platform = write(ADMIN_TOKEN, "POST", "/tenants", revision++, tenant.formatted(TENANT_ADMIN, expiry), 200);
+        assertThat(platform.at("/tenancy/tenants/0/members").intValue()).isOne();
+        assertThat(platform.at("/tenancy/spaces").isMissingNode()).isTrue();
+        var branch = login(SYSTEM_TOKEN);
+        assertThat(branch.at("/tenant/id").textValue()).isEqualTo("plant");
+        assertThat(branch.at("/monitor/sessions")).hasSize(1);
+        assertThat(branch.at("/monitor/logs")).isEmpty();
+        assertThat(branch.path("writable")).extracting(JsonNode::asText)
+                .containsExactly("users", "roles", "departments", "menus");
+        for (String field : List.of("tenancy", "generator", "tasks", "files", "notices", "applications")) {
+            assertThat(branch.path(field).isNull()).isTrue();
+        }
+        int local = branch.path("revision").intValue();
+        for (String path : List.of("/tenants", "/plans", "/dictionaries", "/settings", "/files",
+                "/applications", "/tasks", "/generator", "/inbox", "/notices", "/branding", "/storage")) {
+            write(SYSTEM_TOKEN, "POST", path, local, "{}", 403);
+        }
+        api(authenticated("/dictionaries/phase/options", SYSTEM_TOKEN), 403);
+        api(authenticated("/files/random/content", SYSTEM_TOKEN), 403);
+        api(authenticated("/generator/random/archive", SYSTEM_TOKEN), 403);
+        api(authenticated("", SYSTEM_TOKEN).header("X-Tenant-Id", "platform"), 400);
+        api(authenticated("", SYSTEM_TOKEN).setHeader(SESSION, sessions.get(ADMIN_TOKEN)), 401);
+        api(authenticated("/online/" + currentId(branch), ADMIN_TOKEN).DELETE(), 404);
+        api(authenticated("/online/" + currentId(platform), SYSTEM_TOKEN).DELETE(), 404);
+
+        String sms = """
+                {"name":"示例短信","provider":"ALIYUN","signature":"测试工厂","templateId":"SMS_10001",
+                 "appId":"","accessKeyRef":"KB_SMS_FACTORY_ID","secretRef":"KB_SMS_FACTORY_KEY",
+                 "enabled":true,"primary":true}
+                """;
+        String mail = """
+                {"name":"示例邮件","host":"smtp.example.com","port":465,"tls":"SSL","from":"test@example.com",
+                 "sender":"业务提醒","usernameRef":"KB_MAIL_FACTORY_USER","passwordRef":"KB_MAIL_FACTORY_PASSWORD",
+                 "enabled":true,"primary":true}
+                """;
+        write(SYSTEM_TOKEN, "POST", "/sms", local, sms.replace("secretRef", "secret"), 422);
+        write(SYSTEM_TOKEN, "POST", "/mail", local, mail.replace("passwordRef", "password"), 422);
+        var saved = write(SYSTEM_TOKEN, "POST", "/sms", local++, sms, 200);
+        var smsId = saved.at("/channels/sms/0/id").textValue();
+        var configured = write(SYSTEM_TOKEN, "POST", "/mail", local++, mail, 200);
+        assertThat(configured.at("/channels/mail/0/primary").booleanValue()).isTrue();
+        var root = api(authenticated("", ADMIN_TOKEN), 200);
+        assertThat(root.at("/channels/mail")).isEmpty();
+        assertThat(root.toString()).doesNotContain("KB_MAIL_FACTORY", "KB_SMS_FACTORY", "示例短信");
+        write(ADMIN_TOKEN, "DELETE", "/sms/" + smsId, revision, null, 404);
+        write(ADMIN_TOKEN, "PUT", "/plans/team", revision++, plan.replace("\"mail\",", ""), 200);
+        var reduced = api(authenticated("", SYSTEM_TOKEN), 200);
+        assertThat(reduced.at("/channels/mail").isMissingNode()).isTrue();
+        assertThat(reduced.at("/channels/sms")).hasSize(1);
+        assertThat(reduced.path("revision").intValue()).isEqualTo(local + 1);
+        write(SYSTEM_TOKEN, "DELETE", "/sms/" + smsId, local, null, 412);
+        write(SYSTEM_TOKEN, "POST", "/mail", local + 1, mail, 403);
+        write(ADMIN_TOKEN, "PUT", "/plans/team", revision++, plan.replace("true", "false"), 200);
+        api(authenticated("", SYSTEM_TOKEN), 403);
+        write(ADMIN_TOKEN, "PUT", "/plans/team", revision, plan, 200);
+        api(authenticated("", SYSTEM_TOKEN), 401);
+        assertThat(login(SYSTEM_TOKEN).at("/channels/mail/0/name").textValue()).isEqualTo("示例邮件");
+    }
+
+    @Test
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
+    void tenantSessionsResetPlatformFailuresWithoutDelegatingTheGlobalLock() throws Exception {
+        registerNorthTenant();
+        for (int i = 0; i < 4; i++) {
+            api(loginRequest(null), 401);
+        }
+        var tenant = login(SYSTEM_TOKEN);
+        int local = tenant.path("revision").intValue();
+        ObjectNode policy = tenant.path("security").deepCopy();
+        assertThat(policy).hasSize(3);
+        assertThat(policy.has("failureLimit") || policy.has("lockSeconds")).isFalse();
+        write(SYSTEM_TOKEN, "PUT", "/security", local, policy.deepCopy().put("failureLimit", 3).toString(), 422);
+        write(SYSTEM_TOKEN, "PUT", "/security", local, policy.deepCopy().put("lockSeconds", 10).toString(), 422);
+        policy.put("idleMinutes", 7);
+        var updated = write(SYSTEM_TOKEN, "PUT", "/security", local++, policy.toString(), 200);
+        assertThat(updated.path("security")).isEqualTo(policy);
+        var defaults = write(SYSTEM_TOKEN, "DELETE", "/security", local, null, 200);
+        assertThat(defaults.path("security")).isEqualTo(tenant.path("security"));
+        for (int i = 0; i < 5; i++) {
+            api(loginRequest(null), 401);
+        }
+        api(loginRequest(MOBILE_TOKEN), 429);
+        api(loginRequest(ADMIN_TOKEN), 429);
+        api(authenticated("", SYSTEM_TOKEN), 200);
+    }
+
+    private void registerNorthTenant() throws Exception {
+        int revision = login(ADMIN_TOKEN).path("revision").intValue();
+        write(ADMIN_TOKEN, "POST", "/plans", revision++, """
+                {"id":"small","name":"基础版","enabled":true,"features":["settings"],
+                 "description":"","maxUsers":3}
+                """, 200);
+        write(ADMIN_TOKEN, "POST", "/tenants", revision, """
+                {"id":"north","name":"北厂","planId":"small","enabled":true,"phone":"","contact":"",
+                 "adminId":"%s","expiresAt":"%s"}
+                """.formatted(TENANT_ADMIN, Instant.now().plusSeconds(3600)), 200);
+    }
+
+    @Test
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
+    void serverBoundClientPoliciesApplyImmediatelyToTheSelectedTenantOnly() throws Exception {
+        registerNorthTenant();
+        var browser = login(SYSTEM_TOKEN);
+        int local = browser.get("revision").intValue();
+        var mobile = login(MOBILE_TOKEN);
+        var terminal = login(TERMINAL_TOKEN);
+        assertThat(mobile.at("/monitor/sessions/1/client").asText()).isEqualTo("mobile");
+        assertThat(terminal.at("/monitor/sessions/2/client").asText()).isEqualTo("terminal");
+        for (String alternate : List.of(MOBILE_TOKEN, TERMINAL_TOKEN)) {
+            send(request("/api/v1/kb/knowledge-spaces").header("Authorization", "Bearer " + alternate), 401);
+            api(authenticated("", alternate).setHeader(SESSION, sessions.get(SYSTEM_TOKEN)), 401);
+        }
+        String block = """
+                {"id":"terminal","enabled":false,"idleMinutes":1,"sessionMinutes":2}
+                """;
+        write(SYSTEM_TOKEN, "PUT", "/clients/web", local, block.replace("terminal", "web"), 422);
+        write(SYSTEM_TOKEN, "PUT", "/clients/terminal", local, block.replace("\"sessionMinutes\":2", "\"sessionMinutes\":0"), 422);
+        var blocked = write(SYSTEM_TOKEN, "PUT", "/clients/terminal", local++, block, 200);
+        assertThat(blocked.at("/monitor/sessions")).hasSize(2);
+        assertThat(api(authenticated("", ADMIN_TOKEN), 200).at("/clients/2/enabled").asBoolean()).isTrue();
+        api(authenticated("", MOBILE_TOKEN), 200);
+        api(authenticated("", TERMINAL_TOKEN), 401);
+        api(loginRequest(TERMINAL_TOKEN), 403);
+        write(SYSTEM_TOKEN, "DELETE", "/clients/terminal", local, null, 200);
+        api(authenticated("", TERMINAL_TOKEN), 401);
+        assertThat(login(TERMINAL_TOKEN).at("/clients/2/sessionMinutes").asInt()).isEqualTo(120);
+    }
+
     private String origin() {
         return "http://127.0.0.1:" + port;
     }
@@ -465,7 +619,8 @@ class SystemHttpTest {
         assertThat(response.headers().firstValue("Authorization").isEmpty()).isTrue();
         assertThat(response.headers().firstValue("Set-Cookie").isEmpty()).isTrue();
         // 凭据比较只断言布尔结果，避免失败消息打印临时凭据。
-        for (String credential : List.of(ADMIN_TOKEN, EDITOR_TOKEN, ADMIN_DELEGATION, EDITOR_DELEGATION)) {
+        for (String credential : List.of(ADMIN_TOKEN, EDITOR_TOKEN, SYSTEM_TOKEN,
+                MOBILE_TOKEN, TERMINAL_TOKEN, ADMIN_DELEGATION, EDITOR_DELEGATION)) {
             checkNotEchoed(response, credential);
         }
         for (String secret : outgoing.headers().allValues(SESSION)) {

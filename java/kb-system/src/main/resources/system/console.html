@@ -13,6 +13,14 @@
   <link rel="stylesheet" href="/system/applications.css">
   <link rel="stylesheet" href="/system/tasks.css">
   <link rel="stylesheet" href="/system/generator.css">
+  <link rel="stylesheet" href="/system/tenancy.css">
+  <link rel="stylesheet" href="/system/channels.css">
+  <link rel="stylesheet" href="/system/clients.css">
+  <link rel="stylesheet" href="/system/analytics.css">
+  <script src="/system/analytics.js" defer></script>
+  <script src="/system/clients.js" defer></script>
+  <script src="/system/tenancy.js" defer></script>
+  <script src="/system/channels.js" defer></script>
   <script src="/system/workbench.js" defer></script>
   <script src="/system/notices.js" defer></script>
   <script src="/system/files.js" defer></script>
@@ -37,6 +45,12 @@
     <symbol id="tasks" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8.5"/><path d="M12 8.5V13l3.5 2M10 2h4m-2 0v2.5M20.5 5l-2 2"/></symbol>
     <symbol id="taskLogs" viewBox="0 0 24 24"><path d="M3 5h17M3 11h9M3 17h6m4 0 3 3 6-8"/></symbol>
     <symbol id="generator" viewBox="0 0 24 24"><path d="m7 6-5 6 5 6m10-12 5 6-5 6M14 3l-4 18"/></symbol>
+    <symbol id="analytics" viewBox="0 0 24 24"><path d="M3 3v18h18M7 16v-4m5 4V6m5 10V9"/></symbol>
+    <symbol id="clients" viewBox="0 0 24 24"><rect x="2" y="4" width="15" height="12" rx="2"/><path d="M9 16v4m-4 0h8"/><rect x="14" y="9" width="8" height="12" rx="2"/></symbol>
+    <symbol id="tenants" viewBox="0 0 24 24"><path d="M3 21h18M5 21V4h10v17m0-12h5v12M9 8h2m-2 4h2m-2 4h2"/></symbol>
+    <symbol id="plans" viewBox="0 0 24 24"><path d="m3 7 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 17l9 5 9-5"/></symbol>
+    <symbol id="sms" viewBox="0 0 24 24"><path d="M5 3h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V5a2 2 0 0 1 2-2Zm2 5h10M7 12h6"/></symbol>
+    <symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></symbol>
     <symbol id="mark" viewBox="0 0 40 40">
       <path fill="#5b95ff" d="M1 26 20 16 39 26 20 36Z"/>
       <path fill="#92cbff" d="M1 19 20 9 39 19 20 29Z"/>
@@ -131,7 +145,7 @@
     <div id="content">
       <header>
         <button class="plain mobile" type="button" id="show-menu" aria-controls="sidebar" aria-expanded="false" aria-label="打开导航"><svg class="icon" aria-hidden="true"><use href="#menu"/></svg></button>
-        <span>系统管理</span>
+        <span id="workspace-name">系统管理</span>
         <button type="button" class="plain account" id="account" aria-label="查看个人资料"><span id="avatar"></span><span id="display-name"></span></button>
         <button class="plain" type="button" id="logout"><svg class="icon" aria-hidden="true"><use href="#exit"/></svg>退出</button>
       </header>

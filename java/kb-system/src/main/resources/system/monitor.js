@@ -2,6 +2,7 @@
   'use strict';
 
   const resources = {
+    clients: '客户端配置', tenants: '租户管理', plans: '租户套餐', sms: '短信配置', mail: '邮件配置',
     applications: '应用管理', open: '应用调用', tasks: '任务管理', generator: '代码生成',
     preview: '代码预览', archive: '代码下载',
     login: '登录', logout: '退出', snapshot: '读取概览', online: '在线用户', logs: '系统日志', security: '登录策略',
@@ -62,8 +63,12 @@
     number('sessionMinutes', '单次登录总时长（分钟）', 5, 480, '达到时限后必须重新登录，凭据提前失效时立即停止访问。');
     number('maxSessions', '每人最多在线会话数', 1, 10, '超过上限时，最早登录的会话会下线。');
     fields.append(el('h2', '', '连续登录失败保护'));
-    number('failureLimit', '连续失败次数', 3, 10, '达到上限时，暂停整个本机管理台的新登录。');
-    number('lockSeconds', '暂停登录时长（秒）', 10, 300, '已登录的会话和知识库访问不受影响。');
+    if (view.tenant) {
+      fields.append(el('p', 'hint', '登录前尚未确定租户，连续失败次数和暂停登录时长由平台统一管理。'));
+    } else {
+      number('failureLimit', '连续失败次数', 3, 10, '达到上限时，暂停整个本机管理台的新登录。');
+      number('lockSeconds', '暂停登录时长（秒）', 10, 300, '已登录的会话和知识库访问不受影响。');
+    }
     const footer = el('footer');
     const submit = el('button', 'primary', '保存策略');
     submit.type = 'submit';
@@ -187,7 +192,7 @@
       const table = el('table');
       table.setAttribute('aria-label', logging ? (filters.login ? '登录日志' : '操作日志') : '在线用户');
       const labels = logging ? ['用户别名', '时间', '模块', '操作', '结果', '耗时', '详情']
-        : ['用户别名', '登录时间', '最后活动', '到期时间', '操作'];
+        : ['用户别名', '客户端', '登录时间', '最后活动', '到期时间', '操作'];
       const head = table.createTHead().insertRow();
       for (const name of labels) {
         const th = el('th', '', name);
@@ -203,6 +208,7 @@
           td.append(content);
         }
         cell(item.actor);
+        if (!logging) cell(({web: 'Web 浏览器', mobile: '移动端', terminal: '终端'})[item.client] || '未知');
         if (logging) {
           cell(local(item.time));
           cell(resourceName(item.resource));

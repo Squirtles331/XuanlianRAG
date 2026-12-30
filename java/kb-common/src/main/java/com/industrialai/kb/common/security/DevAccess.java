@@ -31,8 +31,14 @@ public final class DevAccess implements AutoCloseable {
     private static final String PURPOSE = "kb-local-development";
     private final PrivateRegistry registry;
     private final Clock clock;
+    private final boolean systemEnabled;
 
     public DevAccess(Path directory, Path file, Clock clock) {
+        this(directory, file, clock, false);
+    }
+
+    public DevAccess(Path directory, Path file, Clock clock, boolean systemEnabled) {
+        this.systemEnabled = systemEnabled;
         this.registry = new PrivateRegistry(directory, file);
         this.clock = clock;
         try {
@@ -50,10 +56,33 @@ public final class DevAccess implements AutoCloseable {
 
     /** 仅供启动时校验管理主体的登记关系，不返回任何凭据，也不替代逐请求认证。 */
     public boolean registered(UUID subject) {
+        return readRegistry().stream().anyMatch(entry -> entry.delegation != null && entry.subject.equals(subject));
+    }
+
+    /** 管理台专属身份没有委派，不能被 authenticate 方法返回给知识库客户端。 */
+    public SystemIdentity systemIdentity(List<String> values) {
+        Entry entry = authenticateEntry(values, true);
+        return new SystemIdentity(entry.subject, entry.client);
+    }
+
+    /** 客户端类型取自受信任的登记项，不接受浏览器申报的类型。 */
+    public record SystemIdentity(UUID subject, String client) {
+        @Override
+        public String toString() {
+            return "SystemIdentity[redacted]";
+        }
+    }
+
+    public boolean systemRegistered(UUID subject) {
         return readRegistry().stream().anyMatch(entry -> entry.subject.equals(subject));
     }
 
     public Identity authenticate(List<String> values) {
+        Entry entry = authenticateEntry(values, false);
+        return new Identity(entry.subject, entry.delegation.token);
+    }
+
+    private Entry authenticateEntry(List<String> values, boolean systemRequest) {
         if (values.size() != 1 || !values.get(0).regionMatches(true, 0, "Bearer ", 0, 7)) {
             throw new AccessFailure(AccessFailure.Reason.UNAUTHENTICATED);
         }
@@ -66,10 +95,13 @@ public final class DevAccess implements AutoCloseable {
         for (Entry entry : entries) {
             if (MessageDigest.isEqual(entry.browser.token.getBytes(StandardCharsets.US_ASCII),
                     token.getBytes(StandardCharsets.US_ASCII)) && entry.browser.validAt(now)) {
-                if (!entry.delegation.validAt(now)) {
+                if (entry.delegation == null && !systemRequest) {
+                    throw new AccessFailure(AccessFailure.Reason.UNAUTHENTICATED);
+                }
+                if (entry.delegation != null && !entry.delegation.validAt(now)) {
                     throw new AccessFailure(AccessFailure.Reason.UNAVAILABLE);
                 }
-                return new Identity(entry.subject, entry.delegation.token);
+                return entry;
             }
         }
         throw new AccessFailure(AccessFailure.Reason.UNAUTHENTICATED);
@@ -80,7 +112,8 @@ public final class DevAccess implements AutoCloseable {
         try {
             payload = registry.read();
             JsonNode data = ProtocolJson.read(new ByteArrayInputStream(payload), PrivateRegistry.LIMIT);
-            if (!data.isObject() || data.size() != 1 || !data.path("users").isArray()
+            boolean extended = systemEnabled && data.has("systemUsers");
+            if (!data.isObject() || data.size() != (extended ? 2 : 1) || !data.path("users").isArray()
                     || data.path("users").size() != 2) {
                 throw new IllegalArgumentException();
             }
@@ -98,7 +131,34 @@ public final class DevAccess implements AutoCloseable {
                         || delegation.expiresAt.isAfter(browser.expiresAt)) {
                     throw new IllegalArgumentException();
                 }
-                entries.add(new Entry(subject, browser, delegation));
+                entries.add(new Entry(subject, browser, delegation, "web"));
+            }
+            if (extended) {
+                // 新登记只面向管理台，不认可委派字段。两类主体和全部令牌共用唯一性约束。
+                JsonNode extras = data.get("systemUsers");
+                if (!extras.isArray() || extras.isEmpty() || extras.size() > 32) {
+                    throw new IllegalArgumentException();
+                }
+                for (JsonNode user : extras) {
+                    String id = text(user, "subject");
+                    UUID subject = ProtocolJson.uuid(id);
+                    Credential browser = credential(user.path("browser"), "kb-system");
+                    boolean multiple = user.has("mobile") && user.has("terminal");
+                    if (!user.isObject() || user.size() != (multiple ? 4 : 2) || !subject.toString().equals(id)
+                            || !subjects.add(subject) || !tokens.add(browser.token)) {
+                        throw new IllegalArgumentException();
+                    }
+                    entries.add(new Entry(subject, browser, null, "web"));
+                    if (multiple) {
+                        for (String client : List.of("mobile", "terminal")) {
+                            var alternate = credential(user.get(client), "kb-system-" + client);
+                            if (!tokens.add(alternate.token)) {
+                                throw new IllegalArgumentException();
+                            }
+                            entries.add(new Entry(subject, alternate, null, client));
+                        }
+                    }
+                }
             }
             return entries;
         } catch (IOException | RuntimeException failedRegistry) {
@@ -150,7 +210,7 @@ public final class DevAccess implements AutoCloseable {
         }
     }
 
-    private record Entry(UUID subject, Credential browser, Credential delegation) {
+    private record Entry(UUID subject, Credential browser, Credential delegation, String client) {
     }
 
     private record Credential(String token, Instant notBefore, Instant expiresAt, boolean active) {

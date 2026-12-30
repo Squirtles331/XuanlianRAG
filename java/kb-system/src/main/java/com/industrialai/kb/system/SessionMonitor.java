@@ -22,13 +22,28 @@ import java.util.UUID;
  */
 final class SessionMonitor {
 
-    record Policy(int idleMinutes, int sessionMinutes, int maxSessions, int failureLimit, int lockSeconds) {
+    sealed interface Settings permits Policy, TenantSettings {
+    }
+
+    /** 只有平台管理匿名登录保护，租户管理员只能读写自己空间的会话限制。 */
+    record TenantSettings(int idleMinutes, int sessionMinutes, int maxSessions) implements Settings {
+        Policy policy() {
+            Policy defaults = Policy.defaults();
+            return new Policy(idleMinutes, sessionMinutes, maxSessions, defaults.failureLimit(), defaults.lockSeconds());
+        }
+    }
+
+    record Policy(int idleMinutes, int sessionMinutes, int maxSessions, int failureLimit, int lockSeconds) implements Settings {
+        TenantSettings tenantSettings() {
+            return new TenantSettings(idleMinutes, sessionMinutes, maxSessions);
+        }
+
         static Policy defaults() {
             return new Policy(30, 480, 5, 5, 60);
         }
     }
 
-    record Online(String publicId, String actor, String loginAt, String lastActiveAt, String expiresAt, boolean current) {
+    record Online(String publicId, String actor, String loginAt, String lastActiveAt, String expiresAt, boolean current, String client) {
     }
 
     record Event(long sequence, String time, String actor, String method, String resource, String decision,
@@ -42,7 +57,7 @@ final class SessionMonitor {
     private static final Set<String> RESOURCES = Set.of("login", "logout", "online", "logs", "security", "snapshot",
             "users", "roles", "departments", "menus", "dictionaries", "settings", "profile", "branding",
             "storage", "files", "notices", "imports", "inbox", "grants", "options",
-            "applications", "open", "tasks", "generator", "preview", "archive");
+            "applications", "open", "tasks", "generator", "preview", "archive", "plans", "tenants", "sms", "mail", "clients");
     private static final Set<String> DECISIONS = Set.of("OK", "BAD_REQUEST", "UNAUTHENTICATED", "FORBIDDEN",
             "NOT_FOUND", "CONFLICT", "REVISION_REQUIRED", "REVISION_CONFLICT", "PARAM_INVALID", "UNAVAILABLE",
             "SESSION_EXPIRED", "RATE_LIMITED", "CAPACITY_LIMIT", "TOO_LARGE", "INTERNAL_ERROR");
@@ -54,6 +69,7 @@ final class SessionMonitor {
     private final Deque<Event> logs = new ArrayDeque<>();
     private final Map<String, String> aliases = new HashMap<>();
     private Policy policy = Policy.defaults();
+    private List<ClientPolicy> clients = ClientPolicy.DEFAULTS;
     private Instant lockedUntil;
     private int consecutiveFailures;
     private long sequence;
@@ -74,13 +90,19 @@ final class SessionMonitor {
 
     /** 只接受完整策略。新上限立即作用于已有会话，放宽时限不能恢复此前已过期的会话。 */
     synchronized void configure(Policy updated) {
+        configure(updated, clients);
+    }
+
+    synchronized void configure(Policy updated, List<ClientPolicy> clientPolicies) {
         validate(updated);
+        ClientPolicy.validate(clientPolicies);
         Instant now = clock.instant();
         expire(now);
-        if (policy.equals(updated)) {
+        if (policy.equals(updated) && clients.equals(clientPolicies)) {
             return;
         }
         policy = updated;
+        clients = List.copyOf(clientPolicies);
         expire(now);
         Map<String, Integer> counts = new HashMap<>();
         for (int i = sessions.size() - 1; i >= 0; i--) {
@@ -105,6 +127,10 @@ final class SessionMonitor {
         }
     }
 
+    synchronized void loginSucceeded() {
+        consecutiveFailures = 0;
+    }
+
     synchronized void loginFailed() {
         // 仅由入口在身份验证失败后调用，限流期间的新请求不能延长已有锁定。
         if (lockedUntil == null && ++consecutiveFailures >= policy.failureLimit) {
@@ -113,7 +139,14 @@ final class SessionMonitor {
     }
 
     synchronized String login(String subject, String displayName) {
+        return login(subject, displayName, "web");
+    }
+
+    synchronized String login(String subject, String displayName, String client) {
         beforeLogin();
+        if (!ClientPolicy.find(clients, client).enabled()) {
+            throw SystemFailure.denied();
+        }
         if (subject == null || subject.isBlank()) {
             throw invalidSession();
         }
@@ -135,18 +168,30 @@ final class SessionMonitor {
         byte[] random = new byte[32];
         RANDOM.nextBytes(random);
         String secret = Base64.getUrlEncoder().withoutPadding().encodeToString(random);
-        sessions.add(new Session(subject, digest(secret), now));
-        consecutiveFailures = 0;
+        sessions.add(new Session(subject, digest(secret), now, client));
+        loginSucceeded();
         return secret;
     }
 
     synchronized void require(String subject, String secret) {
+        require(subject, secret, "web");
+    }
+
+    synchronized void require(String subject, String secret, String client) {
         Instant now = clock.instant();
-        owned(subject, secret, now).lastActive = now;
+        Session session = owned(subject, secret, now);
+        if (!session.client.equals(client)) {
+            throw invalidSession();
+        }
+        session.lastActive = now;
     }
 
     synchronized void logout(String subject, String secret) {
         sessions.remove(owned(subject, secret, clock.instant()));
+    }
+
+    synchronized void endSessions() {
+        sessions.clear();
     }
 
     synchronized void revoke(String subject) {
@@ -183,7 +228,7 @@ final class SessionMonitor {
         Session current = find(currentSecret, clock.instant());
         var online = sessions.stream().map(session -> new Online(session.publicId, aliases.get(session.subject),
                 session.started.toString(), session.lastActive.toString(), expiresAt(session).toString(),
-                current == session)).toList();
+                current == session, session.client)).toList();
         return new View(online, List.copyOf(logs));
     }
 
@@ -222,23 +267,27 @@ final class SessionMonitor {
 
     private void expire(Instant now) {
         // 本机时钟回拨时不延长会话。准确到达任一截止时刻就不再接受请求。
-        sessions.removeIf(session -> now.isBefore(session.lastActive) || !now.isBefore(expiresAt(session)));
+        sessions.removeIf(session -> !ClientPolicy.find(clients, session.client).enabled()
+                || now.isBefore(session.lastActive) || !now.isBefore(expiresAt(session)));
     }
 
     private Instant expiresAt(Session session) {
-        Instant idle = session.lastActive.plusSeconds(policy.idleMinutes * 60L);
-        Instant absolute = session.started.plusSeconds(policy.sessionMinutes * 60L);
+        var client = ClientPolicy.find(clients, session.client);
+        Instant idle = session.lastActive.plusSeconds(Math.min(policy.idleMinutes, client.idleMinutes()) * 60L);
+        Instant absolute = session.started.plusSeconds(Math.min(policy.sessionMinutes, client.sessionMinutes()) * 60L);
         return idle.isBefore(absolute) ? idle : absolute;
     }
 
     private static final class Session {
         private final String publicId = UUID.randomUUID().toString();
         private final String subject;
+        private final String client;
         private final byte[] proof;
         private final Instant started;
         private Instant lastActive;
 
-        Session(String subject, byte[] proof, Instant started) {
+        Session(String subject, byte[] proof, Instant started, String client) {
+            this.client = client;
             this.subject = subject;
             this.proof = proof;
             this.started = started;

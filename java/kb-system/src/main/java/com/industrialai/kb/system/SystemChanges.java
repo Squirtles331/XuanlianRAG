@@ -22,7 +22,7 @@ final class SystemChanges {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Set<String> PERSONAL = Set.of("profile", "inbox", "files");
     private static final Set<String> ADMIN = Set.of("security", "storage", "notices", "imports", "grants",
-            "applications", "tasks", "generator");
+            "applications", "tasks", "generator", "tenants", "plans", "sms", "mail", "clients");
 
     private SystemChanges() {
     }
@@ -35,6 +35,9 @@ final class SystemChanges {
     static void authorize(View current, String section) {
         if (!known(section)) {
             throw SystemFailure.missing();
+        }
+        if (current.tenant() != null && !current.tenant().allows(section)) {
+            throw SystemFailure.denied();
         }
         if (!current.admin() && !PERSONAL.contains(section)
                 && !current.writable().contains(section.equals("branding") ? "settings" : section)) {
@@ -49,16 +52,23 @@ final class SystemChanges {
         }
     }
 
-    static Candidate apply(SystemState state, String actor, String method, String section, String id, JsonNode input) {
+    static Candidate apply(SystemState state, String actor, String method, String section, String id, JsonNode input,
+            Instant now) {
         ObjectNode next = JSON.valueToTree(state);
         ApplicationCenter.Issued issued = null;
         switch (section) {
+            case "clients" -> next.set(section, JSON.valueToTree(
+                    ClientPolicy.change(state.clients(), method, id, input)));
+            case "tenants", "plans" -> next.set("tenancy",
+                    JSON.valueToTree(TenantCenter.change(state.tenancy(), method, section, id, input, now)));
+            case "sms", "mail" -> next.set("channels",
+                    JSON.valueToTree(ChannelCenter.change(state.channels(), method, section, id, input)));
             case "applications" -> {
-                var change = ApplicationCenter.change(state, method, id, input, Instant.now());
+                var change = ApplicationCenter.change(state, method, id, input, now);
                 next.set(section, JSON.valueToTree(change.state()));
                 issued = change.issued();
             }
-            case "tasks" -> next.set(section, JSON.valueToTree(TaskCenter.change(state, method, id, input, Instant.now())));
+            case "tasks" -> next.set(section, JSON.valueToTree(TaskCenter.change(state, method, id, input, now)));
             case "generator" -> next.set(section, JSON.valueToTree(CodeGenerator.change(state.generator(), method, id, input)));
             case "settings" -> singleton(next, section, method, id, input, SystemState.DEFAULTS);
             case "branding" -> singleton(next, section, method, id, input, SystemState.DEFAULT_BRANDING);
@@ -72,9 +82,9 @@ final class SystemChanges {
                 }
             }
             case "files" -> next.set("files", JSON.valueToTree(FileCenter.change(
-                    state.files(), state, actor, method, id, input, Instant.now())));
+                    state.files(), state, actor, method, id, input, now)));
             case "notices", "inbox" -> next.set("notices", JSON.valueToTree(NoticeCenter.change(
-                    state.notices(), state, actor, state.owner().equals(actor), method, section, id, input, Instant.now())));
+                    state.notices(), state, actor, state.owner().equals(actor), method, section, id, input, now)));
             case "imports" -> importRows(next, method, id, input);
             case "grants" -> assign(next, state, method, id, input);
             default -> {
@@ -177,16 +187,26 @@ final class SystemChanges {
             return tree;
         }
         int schema = tree.get("schema").intValue();
-        if (schema == 2) {
+        if (schema == 2 || schema == 3) {
+            if (previous.has("tenancy") || previous.has("channels") || previous.has("clients")) {
+                throw SystemFailure.invalid("旧版快照中不能包含租户或通信配置");
+            }
+            ObjectNode updated = previous.deepCopy();
+            updated.set("tenancy", JSON.valueToTree(TenantCenter.State.empty()));
+            updated.set("clients", JSON.valueToTree(ClientPolicy.DEFAULTS));
+            updated.set("channels", JSON.valueToTree(ChannelCenter.State.empty()));
+            updated.put("schema", SystemState.SCHEMA);
+            if (schema == 3) {
+                return updated;
+            }
             // 仅补入本次引入的三个空集合。任何伪装成旧版本的新字段都拒绝，旧字段仍须完整校验。
             if (previous.has("applications") || previous.has("tasks") || previous.has("generator")) {
                 throw SystemFailure.invalid("旧版快照存在不兼容的功能数据");
             }
-            ObjectNode updated = previous.deepCopy();
             updated.set("applications", JSON.valueToTree(ApplicationCenter.State.empty()));
             updated.set("tasks", JSON.valueToTree(TaskCenter.State.empty()));
             updated.set("generator", JSON.valueToTree(CodeGenerator.State.empty()));
-            return updated.put("schema", SystemState.SCHEMA);
+            return updated;
         }
         if (schema != 1) {
             return tree;
