@@ -1,0 +1,80 @@
+"""受控 PG 中的显式订阅和影响矩阵。
+
+使用合成资源、回归授权逻辑夹具，不代表真实授权或验收。
+"""
+
+from uuid import uuid4
+
+import pytest
+
+from industrial_ai.contracts.errors import DomainError, ErrorCode
+from industrial_ai.industry.assets.contracts import BindBundle, BundleSpec
+from industrial_ai.industry.assets.service import AssetCatalog, AssetPorts
+from industrial_ai.industry.assets.strategy import OptIn, StrategyService, Subscription
+from tests.integration.test_wp019_registry import fx as fx
+from tests.integration.test_wp052_assets import publish
+
+pytestmark = pytest.mark.integration
+
+
+def test_subscription(fx) -> None:
+    """A 升级不能改变 B，未完成全量回归前不能升级。
+
+    订阅回放重新验证授权，回退保留历史版本。
+    """
+    c = AssetCatalog(
+        fx.engine,
+        fx.access,
+        AssetPorts(
+            fx.m04,
+            lambda c, a, r, op: r.scope_id == a.project_id,
+            lambda *_: False,
+            lambda c, a, r: r.kind == "I01",
+        ),
+    )
+    base = publish(fx, c, "base")
+    members = [uuid4(), uuid4()]
+    proofs = set()
+    release_id = uuid4()
+    service = StrategyService(
+        c,
+        lambda _, a, s, op: s.agent_id in members and s.release_id == release_id,
+        lambda _, a, agent, fp, proof: (agent, fp, proof) in proofs,
+    )
+    for agent in members:
+        fx.grant(agent)
+    for version in (1, 2):
+        spec = BundleSpec(bundle_key="common", version=version, revisions=(base.revision_id,))
+        manifest = fx.manifest(
+            c.validate_bundle(spec).model_dump(mode="json"), expected=version - 1
+        )
+        bundle = c.bind_bundle(BindBundle(spec=spec, manifest_id=manifest), str(version))
+        fx.grant(bundle.bundle_id)
+        for agent in members if version == 1 else members[:1]:
+            sub = Subscription(
+                agent_id=agent,
+                release_id=release_id,
+                bundle_id=bundle.bundle_id,
+                expected_revision=version - 1,
+                private=(),
+            )
+            impact = service.analyze(sub)
+            data = OptIn(proposal=sub, fingerprint=impact.fingerprint, proof_id=uuid4())
+            key = f"{version}.{agent}"
+            proofs.add((agent, impact.fingerprint, data.proof_id))
+            if version == 2:
+                assert set(impact.subscribers) == set(members)
+                with pytest.raises(DomainError) as exc:
+                    service.subscribe(data, key)
+                assert exc.value.code == ErrorCode.APPROVAL_REQUIRED
+            proofs.update((a, impact.fingerprint, data.proof_id) for a in impact.subscribers)
+            binding = service.subscribe(data, key)
+            assert binding == service.subscribe(data, key)
+            assert binding.revision == version
+    with fx.engine.begin() as conn:
+        assert service.resolve(conn, members[1], 1).selection.proposal.bundle_id != bundle.bundle_id
+        assert service.resolve(conn, members[0], 2).selection.proposal.bundle_id == bundle.bundle_id
+    fx.remove(members[0])
+    with pytest.raises(DomainError) as exc:
+        service.subscribe(data, key)
+    assert exc.value.code == ErrorCode.ACL_DENIED

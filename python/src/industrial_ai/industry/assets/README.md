@@ -1,5 +1,11 @@
 # 工业资产目录
 
+## STEP-107 显式升级与兼容节点
+
+迁移 0027 接在 0024 后，新增按项目和智能体保留历史的 strategy_binding。组合根用 `StrategyService(catalog, review, regression)` 绑定 M05 固定发布复核、M26 独立回归凭证。先 `analyze(Subscription)` 获取影响摘要和变更清单，按摘要取得受信回归证据，再 `subscribe(OptIn, key)`。只影响选中订阅者。回退同样重新审批并追加版本。运行时用 `resolve(conn,agent,revision)` 实时复核，M09 仍管理运行。没有受审服务时禁止装配。离线用例覆盖层级隔离和执行器撤权，PG 用例另行执行。
+
+2026-12-30 查阅 [pluggy 1.6.0 注册机制](https://github.com/pytest-dev/pluggy/blob/1.6.0/src/pluggy/_manager.py)。只需两个固定受审处理器，无需动态插件发现，沿用 M07 的 Registration。由 `node_registrations(Registration, approved, skill, tool)` 注册 N10 与 N11。处理器分别是获准调用 M19 与 M20 的 M09 适配器，必须核对固定标识、预算、角色、实时权限与副作用键，审批缺失时节点不启用。
+
 ## STEP-105 专业卡与签核
 
 专业卡用 `cards.py` 的 I01–I12 封闭合同，按 `digest(card.model_dump(mode="json"))` 保存到受控对象存储。草稿通过 STEP-103 登记固定的原件、专业卡摘要和依赖。禁止填写企业演示数据代替批准的真实方法。`AssetPorts.review` 绑定 `reviewer(read, authority)`。内容读取端必须校验原件和卡片身份，授权端须从真实签核记录验签并核对职责、所有引用、授权、脱敏和签核独立性。签核绑定整个修订摘要，过期和撤销立即失效。`load_card(conn,catalog,revision_id,read)` 读取可用的强类型业务对象，调用者仍须单独确认当前行业及场景适用。
