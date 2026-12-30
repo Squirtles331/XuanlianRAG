@@ -10,6 +10,23 @@
     </parent>
     <artifactId>kb-system</artifactId>
     <name>本机系统管理</name>
+    <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- 独立构建的管理台仅经同源控制器提供，禁止把开发源码和映射文件打进应用。 -->
+            <resource>
+                <directory>${project.basedir}/../../web/admin/dist</directory>
+                <targetPath>admin-ui</targetPath>
+                <includes>
+                    <include>index.html</include>
+                    <include>assets/*.js</include>
+                    <include>assets/*.css</include>
+                </includes>
+            </resource>
+        </resources>
+    </build>
     <dependencies>
         <dependency>
             <groupId>com.industrialai</groupId>
