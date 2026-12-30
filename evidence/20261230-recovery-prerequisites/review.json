@@ -1,0 +1,121 @@
+{
+  "016": {
+    "reviewed": true,
+    "summary": "M03 真实回环传输和鉴权、计量、流中断及结构化输出反例复验，IN02 仍阻塞。",
+    "passed": [
+      "TC-016-POS",
+      "TC-016-NEG",
+      "TC-016-SECURITY-2"
+    ]
+  },
+  "017": {
+    "reviewed": true,
+    "summary": "向量及重排协议、维度、异常索引、固定修订、退避与计费复核，外部模型轨另计。",
+    "passed": [
+      "TC-017-POS",
+      "TC-017-NEG",
+      "TC-017-INTEGRATION-2",
+      "M03-FUNC",
+      "M03-EDGE"
+    ]
+  },
+  "018": {
+    "reviewed": true,
+    "summary": "M04 事务发布与在途固定依赖，复核全部传递审批到期、撤权与回滚。",
+    "passed": [
+      "TC-018-POS",
+      "TC-018-NEG",
+      "TC-018-INTEGRATION-1",
+      "TC-018-SECURITY-2",
+      "M04-FUNC",
+      "M04-EDGE"
+    ]
+  },
+  "019": {
+    "reviewed": true,
+    "summary": "M05 双智能体、版本与别名固定、项目撤权、命令重放和跨项目隔离。",
+    "passed": [
+      "TC-019-POS",
+      "TC-019-NEG",
+      "TC-019-INTEGRATION-1",
+      "M05-FUNC",
+      "M05-EDGE"
+    ]
+  },
+  "020": {
+    "reviewed": true,
+    "summary": "运行状态、CAS、终态、并发幂等与损坏回执拒绝。",
+    "passed": [
+      "TC-020-POS",
+      "TC-020-NEG",
+      "TC-020-INTEGRATION-1"
+    ]
+  },
+  "021": {
+    "reviewed": true,
+    "summary": "真实子进程、隔离 PG 连接中断与 Redis 重投，验证租约、迟到、参数绑定、撤销与未知结果。",
+    "passed": [
+      "TC-021-POS",
+      "TC-021-NEG",
+      "TC-021-RECOVERY-1",
+      "X-EFFECT-UNKNOWN",
+      "X-FENCE-LATE"
+    ]
+  },
+  "022": {
+    "reviewed": true,
+    "summary": "独立与子任务协议，提交重读预算与会话，候选登记和错误传播。",
+    "passed": [
+      "TC-022-POS",
+      "TC-022-NEG",
+      "TC-022-CONTRACT-1"
+    ]
+  },
+  "023": {
+    "reviewed": true,
+    "summary": "SSE 断连重放与历史撤权、人工决定与过期、状态机和取消恢复。",
+    "passed": [
+      "TC-023-POS",
+      "TC-023-NEG",
+      "TC-023-INTEGRATION-1",
+      "TC-023-SECURITY-2",
+      "M09-FUNC",
+      "M09-EDGE",
+      "X-SSE-REVOKE"
+    ]
+  },
+  "037": {
+    "reviewed": true,
+    "summary": "目录 ACL、跨租户同名、对象完整性、发布前实时签核和检索末端复核。",
+    "passed": [
+      "TC-037-POS",
+      "TC-037-NEG",
+      "TC-037-SECURITY-1",
+      "TC-037-INTEGRATION-2",
+      "M11-FUNC",
+      "M11-EDGE"
+    ]
+  },
+  "038": {
+    "reviewed": true,
+    "summary": "解析和安全限制，真实回环 B03 上传、发布、权限与文档流程。",
+    "passed": [
+      "TC-038-POS",
+      "TC-038-NEG",
+      "TC-038-INTEGRATION-1",
+      "M12-FUNC",
+      "M12-EDGE",
+      "B03-E2E"
+    ]
+  },
+  "039": {
+    "reviewed": true,
+    "summary": "清洗结构、数值与表格保护，质量拒绝、重复执行与撤销。",
+    "passed": [
+      "TC-039-POS",
+      "TC-039-NEG",
+      "M13-FUNC",
+      "M13-EDGE"
+    ]
+  }
+}
