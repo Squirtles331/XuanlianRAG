@@ -354,7 +354,9 @@ def test_tc040_cancel_then_replay_has_no_partial_state() -> None:
     assert build_chunks(source).model_dump_json() == build_chunks(chunk_input(ir)).model_dump_json()
 
 
-@pytest.mark.parametrize("limit", ["MAX_CHUNKS", "MAX_SPANS", "MAX_TEXT_BYTES", "MAX_WINDOW_PARTS"])
+@pytest.mark.parametrize(
+    "limit", ["MAX_CHUNKS", "MAX_SPANS", "MAX_TEXT_BYTES", "MAX_WINDOW_PARTS", "MAX_RECORD_BYTES"]
+)
 def test_tc040_aggregate_limits_abort_before_delivery(
     limit: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
