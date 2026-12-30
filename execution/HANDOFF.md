@@ -72,3 +72,11 @@
 - 原始基线 `97d412a`。已拆分三个 Maven 模块及 Vue 工程目录，保留六页界面、八项 API 和原启动地址。源码树、失败与复测见[工程报告](../evidence/kb-continew-97d412a.md)。
 - 在 Windows 上从 `services/java` 执行 `mvn -B -ntp clean verify`。在 `web` 使用 Node 22.23.4 执行 `npm ci`、`npm run lint`、`npm test`、`npm run build`。Java 27 项、Web 270 项通过。后续若调整布局或授权链路，重新运行浏览器对比和本机三端联调。
 - 本次未推进 Python 执行图。接续前以实时 LEDGER 和并行工作区为准。企业身份与真实外部输入仍按原规则核验，远程 CI 和正式验收未执行。
+
+## 玄链知库首页文档
+
+- 基于 `45ad61c` 整理[中文首页](../README.md)及[英文首页](../README_EN.md)，页首可双向切换语言，原有架构专题保留在[平台架构与业务设计](../docs/architecture/platform-design.md)。[五张预览图](../docs/previews/)取自虚构设计场景 B02.04、B04.03、B05.03、B14.03、B08.05，两版保留相同的中文界面。架构总览、检索、协作和三幅功能示意图各有中英文版本。冻结清单只更新 README.md 的摘要。
+- 首页采用用户选定的「玄链知库（XuanLink）」名称与蓝色旋纹，提供[横版 SVG](../docs/brand/xuanlink.svg)、[独立图标](../docs/brand/mark.svg)和[透明 PNG](../docs/previews/brand.png)。两份 SVG 和[架构总览](../docs/diagrams/platform-overview.svg)均适配浅色、深色背景。五张截图在隔离的预览页面替换标志及名称后采集，保留应用源码和设计验收基准。
+- 首页以企业级知识库、智能体和可视化工作流介绍平台。第二部分「UI 展示」仅放置五张可打开原图的截图，第三部分「功能概览」按领域概述设计要点，另表列出组件与格式。第四部分「架构设计」先展示总览图，检索与协作细节可展开查看。第五部分「主要功能展示」用虚构资料配合[问答引用](../docs/diagrams/feature-knowledge-qa.svg)、[多智能体协作](../docs/diagrams/feature-agent-team.svg)、[可视化工作流](../docs/diagrams/feature-workflow.svg)三张示意图说明设计。第六部分「技术栈」独立列出组件、技术选型和主要用途。检索示例 `HR-001 年假` 已用 `lexical_terms` 核对。本次调整仅涉及文档，业务规格和验收范围不变。
+- 本机问答与 RAG 设计分开说明。中文与编号混合检索示例经 [lexical_terms](../python/src/industrial_ai/kb_slice/corpus.py) 核对。在 `python/` 运行 `.\.venv\Scripts\python.exe -X utf8 -m pytest -q tests/unit/kb_slice/test_kb_state.py::test_lexical_sources_limits_and_no_match tests/contract/kb_slice/test_kb_http.py::test_eight_operations_extract_history_and_topk`，2 项通过。产线、指标和引用之间的关联按事实核对设计描述。
+- 本地核对相对路径、图片原图和 320、390、1024 像素宽度的 Markdown 渲染。根目录复查命令为 `.\.venv\Scripts\python.exe -X utf8 tools/validate_starter.py --self-test` 和 `.\.venv\Scripts\python.exe -X utf8 tools/check_evidence.py`。本次文档变更不影响业务用例，未更改台账。合并基线中 STEP-048 仍受容器环境阻塞，独立工作按台账复核 STEP-079。IN01、IN02、IN03 的限制不变，接续前核对当前分支台账。
