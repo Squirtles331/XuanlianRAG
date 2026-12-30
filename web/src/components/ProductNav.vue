@@ -50,8 +50,11 @@ const modules = computed(() => navigation.items.map(item => ({
 .product-navigation .profile {margin:0 20px 13px;width:calc(100% - 40px);height:59px;border-top:1px solid var(--border);flex:none;padding:5px}
 @media (min-width:2560px) and (min-height:1392px) {
   .product-logo {padding-bottom:2px;line-height:33px}
+  .product-logo strong {transform:translateY(-2px)}
+  .product-navigation .new-question span {transform:translateY(-1px)}
+  .domains button[aria-current]::before {height:26px}
   .domains button span {width:194px;text-align:left;flex:none}
-  .product-navigation .profile {padding-top:11px}
+  .product-navigation .profile {padding-top:11px;border-color:light-dark(#e6e6e6,var(--border));color:light-dark(#475465,var(--text))}
   .product-navigation .profile span {white-space:pre}
 }
 @media (min-width:768px) and (max-width:1199px){

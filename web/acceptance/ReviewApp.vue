@@ -175,10 +175,12 @@ onBeforeUnmount(()=>{window.removeEventListener('hashchange',sync);window.remove
     <header v-if="!login" class="window-bar">
       <button class="menu-switch" @click="navOpen=!navOpen" aria-label="切换功能导航" v-if="business">☰</button>
       <button class="file-menu" aria-label="全部功能" title="全部功能（/） · Alt + ↑ ↓ 切换画框" @click="openIndex">
-        <img src="@/assets/v3/logo.svg" alt="" width="17" height="17"><span>{{ '知库助手       文件       编辑       视图       帮助' }}</span>
+        <img src="./assets/window.svg" alt="" width="17" height="17"><span>{{ '知库助手       文件       编辑       视图       帮助' }}</span>
       </button>
       <span>{{ scene?.reviewer ? '星桥工厂     /     一期复盘' : '星桥工厂     /     二期改造' }}</span>
-      <img src="@/assets/v3/controls.svg" class="window-tools" alt="">
+      <div class="window-tools" aria-hidden="true">
+        <img src="./assets/minimize.svg" alt=""><img src="./assets/maximize.svg" alt=""><img src="./assets/close.svg" alt="">
+      </div>
     </header>
     <button v-else class="login-menu" title="全部功能（/）" aria-label="全部功能" @click="openIndex"><span>设计验收 · 请勿输入真实凭据</span>　☰</button>
     <button v-if="navOpen" aria-label="收起导航" class="shade" @click="navOpen=false"></button>
