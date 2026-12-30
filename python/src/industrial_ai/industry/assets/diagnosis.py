@@ -224,6 +224,11 @@ class Diagnosis:
         if not isinstance(card, Method):
             raise DomainError(ErrorCode.APPROVAL_REQUIRED, "方案缺少已批准方法")
         inputs = self.read_current(conn, c.access, scope, card.model_copy(deep=True))
+        # 读取事实快照时可能发生方法撤签或工厂访问权收回。
+        # 只允许按同一已核验的原始方法生成候选。
+        if load_card(conn, c, scope.method_revision, self.read) != card:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "诊断方法已变化")
+        c.access.authorize(conn, scope.factory_id, Action.READ, "1")
         return _score(scope, card, inputs)
 
     def candidate(self, scope: Scope) -> Candidate:
