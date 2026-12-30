@@ -1,10 +1,22 @@
 # 智能工厂知识库与多智能体平台
 
-面向智能工厂顾问的 Python 后端，目标是让问答能追溯到原始资料，让诊断报告里的每个关键数字都能找到依据和确认记录。平台向已有 Java / Vue 系统提供接口，本仓库只开发 Python 服务。
+面向智能工厂顾问的知识库与多智能体平台。顾问通过 Web 工作台提问，Java 校验身份并委派请求，Python 执行授权复核、检索与问答。平台的目标是让答案能追溯到原始资料，让诊断报告中的关键数字都有依据和确认记录。
 
 [快速开始](#快速开始) · [系统架构](#系统架构) · [技术栈](#技术栈) · [Agent 机制](#agent-机制) · [Skill 与工具](#skill-与工具) · [RAG 工作流](#rag-工作流) · [成果交付](#从证据到正式成果) · [研发导航](#研发导航)
 
-> **V3.0 开发中** · S00 选型审计和 S01 工程底座已通过工程门禁。当前可以启动 API、检查数据库连通性并运行测试。下文的 Agent、Skill、知识问答与正式交付是目标设计，尚未开放端到端业务接口。进度以[执行台账](execution/LEDGER.json)和[验证证据](evidence/)为准。
+## 工程导航
+
+一个 Git 仓库管理三个独立构建的工程。进入对应目录安装依赖、启动服务和运行测试。
+
+| 目录 | 职责 | 本机开发入口 |
+| --- | --- | --- |
+| [python/](python/README.md) | FastAPI、Celery，负责知识库、工作流、智能体与模型网关 | [API 健康检查](http://127.0.0.1:8000/healthz) |
+| [java/](java/README.md) | Spring Boot，负责浏览器请求校验、身份委派和[八项知识库操作](java/openapi.yaml) | [BFF 健康检查](http://127.0.0.1:8080/actuator/health) |
+| [web/](web/README.md) | Vue 3、TypeScript、Vite，提供业务工作台与独立的设计验收入口 | [工作台登录](http://127.0.0.1:5173/login) |
+| [docker/](docker/README.md) | 容器镜像、环境隔离与服务编排规划 | 暂缓实施 |
+| [docs/](docs/) | 跨端架构、决策与技术调研 | [接口约定](docs/architecture/api-contract-kb.md) · [分支与合并](docs/auto-merge.md) |
+
+> **V3.0 开发中** · 本机知识库联调使用虚构资料和临时登记，业务入口默认关闭。下文展示平台的目标设计。各项工程进度、正式验收与外部授权以[执行台账](execution/LEDGER.json)和[验证证据](evidence/)为准。
 
 **架构专题** · [多租户权限](#多租户隔离与授权传递) · [工作流节点](#工作流节点与-dsl-编译) · [工业资产](#工业领域十二类资产) · [记忆](#memory-写入与遗忘) · [上下文](#prompt-与-context-编排) · [评测闭环](#agent-反馈与持续评测)
 
@@ -23,22 +35,32 @@
 
 ## 快速开始
 
-在仓库根目录使用 Python 3.14 和 [uv](https://docs.astral.sh/uv/)。以下命令按锁文件安装依赖，运行静态自检与探针测试，然后在本机启动 API。默认测试配置使用 SQLite，无需模型密钥。
+在仓库根目录打开终端，使用 Python 3.14 和 [uv](https://docs.astral.sh/uv/) 验证 Python 服务。默认测试配置使用内存 SQLite，无需模型密钥。
 
 ```bash
-uv sync --locked --python 3.14 --inexact
-uv run --locked python tools/validate_starter.py --self-test
+cd python
+uv sync --locked --python 3.14
+uv run --locked python ../tools/validate_starter.py --self-test
 uv run --locked pytest tests/unit/test_health.py -q
-uv run --locked uvicorn industrial_ai.bootstrap.app:create_app --factory --host 127.0.0.1 --port 8000
+uv run --locked uvicorn industrial_ai.bootstrap.app:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
 打开 [GET /healthz](http://127.0.0.1:8000/healthz) 应得到 `{"status":"alive"}`。再访问 [GET /readyz](http://127.0.0.1:8000/readyz)，数据库查询成功时返回 `{"status":"ready"}`，连接失败时返回 HTTP 503。探针只验证进程与数据库，不能据此判断模型、检索或业务验收状态。
 
-[应用入口](src/industrial_ai/bootstrap/app.py) · [环境配置](src/industrial_ai/bootstrap/settings.py) · [开发服务编排](docker-compose.dev.yml) · [探针测试](tests/unit/test_health.py)
+再开两个终端，分别从仓库根目录进入 `java/` 和 `web/`。
+
+| 工程 | 安装与构建 | 启动 |
+| --- | --- | --- |
+| Java 17、Maven 3.9 | `mvn -B -ntp clean verify` | `java -jar target/kb-bff-1.0.0.jar` |
+| Node 22.23.4、npm | `npm ci` | `npm run dev` |
+
+完整本机问答联调需要 Windows 和受限的本机凭据文件。先阅读[三端联调约定](docs/adr/ADR-KB-0208-workspace.md)，按 [Python](python/README.md) 和 [Java](java/README.md) 说明分别配置开发登记，再按 Python → Java → Web 的顺序启动。浏览器仅通过同源代理访问 Java。单独查看界面可在 `web/` 运行 `npm run design`。
+
+仓库级 [tools/](tools/) 负责规格、台账与历史证据核验。[python/tools/](python/tools/) 负责 Python 专属检查。冻结规格中的 `src/`、`tests/`、`migrations/` 以 `python/` 为工程根。历史报告保留当时的命令和路径。
 
 ## 系统架构
 
-采用**模块化单体**。27 个逻辑模块共享一套 Python 代码和依赖锁，API、Worker、调度与对账进程可以分别运行。下图展示目标系统的职责与数据流。
+Python 服务采用**模块化单体**。27 个逻辑模块共享一套 Python 代码和依赖锁，API、Worker、调度与对账进程可以分别运行。下图展示目标系统的职责与数据流。
 
 ![系统架构图，展示 27 个模块、外部模型网关、数据存储与质量保障](docs/diagrams/architecture.png)
 
@@ -145,7 +167,7 @@ M01 从经过验证的凭据取得身份。资源查询和关联都要限定租�
 | 外部模型 | HTTPX、M03 模型网关 | 统一接入获批的生成、嵌入和重排 API，禁止本地推理 |
 | 工程质量 | OpenTelemetry、pytest、Hypothesis、Ruff、mypy | 观测、测试、静态检查 |
 
-依赖声明见 [pyproject.toml](pyproject.toml)，解析版本见 [uv.lock](uv.lock)。依赖已锁定不代表对应服务已完成联调。
+Python 依赖见 [pyproject.toml](python/pyproject.toml) 和 [uv.lock](python/uv.lock)。Java 模块与版本见 [pom.xml](java/pom.xml)，前端依赖见 [package.json](web/package.json) 和 [package-lock.json](web/package-lock.json)。
 
 ## Agent 机制
 

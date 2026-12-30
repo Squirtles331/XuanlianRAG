@@ -41,3 +41,4 @@
 |DEF-037|高|STEP-078/M13-EDGE|共享公式从属格的缓存文本会被去掉空格并增加单位提示|只识别有公式文本的主格|a4be4e7 rules.py、structure.py|存在公式或缓存均按字面保留，不改缓存也不重新求值|[compare-1 → compare-2](../evidence/20261230-s06-a4be4e7/results.json)|已关闭|
 |DEF-038|中|STEP-078/M13-FUNC|键或值尾部空格导致矛盾误报和漏报|在排版清洗前判断冲突|a4be4e7 rules.py|先规范排版再比较字段，保留正负号和原有精度|[conflict-1 → conflict-2](../evidence/20261230-s06-a4be4e7/results.json)|已关闭|
 |DEF-039|低|STEP-078/TC-039-NEG|共享主体集成反例在发布合成版本前出现 NameError|漏导入受版本约束的命令夹具|a4be4e7 test_wp039_cleaning.py|导入原命令夹具并执行真实授权与共享撤销断言|[combined-2 → conflict-2 与 final-pg](../evidence/20261230-s06-a4be4e7/results.json)|已关闭|
+|DEF-040|中|目录迁移 / Java 跨端兼容测试|从 java/ 执行 Maven clean verify，来源定位与排序共 6 项找不到 sample_corpus.json|测试仍引用旧仓库根的 src/，Java 聚合工程也上移一级|341aebe SourceLocatorCompatibilityTest、SourceRankingOrderTest|Java 测试从相邻 python/ 工程读取原虚构语料，保留全部断言|[两次完整构建各 227 项通过](../evidence/20261230-monorepo-341aebe/results.json)|已关闭|

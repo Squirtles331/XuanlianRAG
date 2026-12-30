@@ -79,6 +79,10 @@ for (const [reason, change] of Object.entries({
   migration: ({ files }) => { files[0].filename = 'migrations/versions/new.py' },
   registry: ({ files }) => { files[0].filename = 'PrivateRegistry.java' },
   'renamed contract': ({ files }) => { files[0].previous_filename = 'src/contracts/identity.py' },
+  'Python migration': ({ files }) => { files[0].filename = 'python/migrations/versions/new.py' },
+  'Python contract': ({ files }) => { files[0].filename = 'python/src/industrial_ai/contracts/document.py' },
+  'Java API contract': ({ files }) => { files[0].filename = 'java/openapi.yaml' },
+  'moved legacy API contract': ({ files }) => { files[0].previous_filename = 'services/java/openapi.yaml' },
 })) {
   test('holds PR: ' + reason, async () => {
     const item = fixture()

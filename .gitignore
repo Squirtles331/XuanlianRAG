@@ -19,11 +19,12 @@ __pycache__/
 # ==================================================
 # 2. 允许提交的工程目录
 # ==================================================
-!/src/
+!/python/
+!/java/
+!/web/
+!/docker/
 !/assets/
 !/configs/
-!/migrations/
-!/tests/
 !/evaluations/
 !/scripts/
 !/deploy/
@@ -33,12 +34,6 @@ __pycache__/
 !/evidence/
 !/tools/
 
-# KB-0119：允许前端与 Java 工程，其他 services 子项继续默认忽略。
-!/web/
-!/services/
-/services/*
-!/services/java/
-
 # ==================================================
 # 3. 允许提交的工程配置文件
 # ==================================================
@@ -46,12 +41,6 @@ __pycache__/
 !/.gitattributes
 !/.python-version
 !/.env.example
-!/pyproject.toml
-!/uv.lock
-!/alembic.ini
-!/Dockerfile
-!/docker-compose.yml
-!/.dockerignore
 !/.pre-commit-config.yaml
 
 # ==================================================
@@ -68,6 +57,7 @@ __pycache__/
 # 5. CI/CD 配置
 # ==================================================
 !/.github/
+!/.workflow/
 !/.gitlab-ci.yml
 !/.gitee/
 
@@ -188,7 +178,22 @@ __pycache__/
 **/*.pth
 **/*.ckpt
 
-# KB-0119：模块规则尚未合入时也排除依赖、缓存、产物及本机配置。
+# 工程级构建输出、本机配置与测试报告。
+/python/target/
+/python/reports/
+/python/supply/
+/python/coverage.sqlite*
+/python/coverage.json
+/python/*-tests.xml
+/python/evidence-digests.json
+/python/**/.env*
+!/python/**/.env.example
+/docker/**/.env*
+!/docker/**/.env.example
+/docker/**/data/
+/docker/**/volumes/
+/docker/**/*.jks
+/docker/**/*.keystore
 /web/**/node_modules/
 /web/**/.npm/
 /web/**/.vite/
@@ -198,13 +203,13 @@ __pycache__/
 /web/**/.run/
 /web/**/.env*
 !/web/**/.env.example
-/services/java/**/node_modules/
-/services/java/**/.m2/
-/services/java/**/.gradle/
-/services/java/**/.cache/
-/services/java/**/target/
-/services/java/**/.run/
-/services/java/**/.env*
-!/services/java/**/.env.example
-/services/java/**/*.jks
-/services/java/**/*.keystore
+/java/**/node_modules/
+/java/**/.m2/
+/java/**/.gradle/
+/java/**/.cache/
+/java/**/target/
+/java/**/.run/
+/java/**/.env*
+!/java/**/.env.example
+/java/**/*.jks
+/java/**/*.keystore

@@ -27,7 +27,7 @@ stages:
         mavenVersion: "3.9.11"
         commands: |
           set -eu
-          cd services/java
+          cd java
           mvn -B verify
 triggers:
   trigger: auto

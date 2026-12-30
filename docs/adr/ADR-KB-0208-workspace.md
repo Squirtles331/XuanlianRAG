@@ -1,6 +1,6 @@
 ﻿# ADR-KB-0208 · 六页知识库工作台复用本机三层契约
 
-2026-12-26 · A08 · CR-20261226-02 · 待 G2 评审。A01 已核准 R 三稿。架构基线 `1c8fdacc`，前端 `7b78784`，Java `babb61f`，Python `f9f675d`。本轮冻结既有八项业务操作、字段、状态码与时限，新增页面只组合这些操作。无新契约、无新表、无迁移。[上一版 ADR](ADR-KB-0108-local-knowledge-bff.md) 与[文字契约](../architecture/api-contract-kb.md)继续适用，机器契约见 KB-0112 的 `services/java/openapi.yaml`。
+2026-12-26 · A08 · CR-20261226-02 · 待 G2 评审。A01 已核准 R 三稿。架构基线 `1c8fdacc`，前端 `7b78784`，Java `babb61f`，Python `f9f675d`。本轮冻结既有八项业务操作、字段、状态码与时限，新增页面只组合这些操作。无新契约、无新表、无迁移。[上一版 ADR](ADR-KB-0108-local-knowledge-bff.md) 与[文字契约](../architecture/api-contract-kb.md)继续适用，机器契约见 KB-0112 的 [`java/openapi.yaml`](../../java/openapi.yaml)。
 
 ## 三层边界与部署
 

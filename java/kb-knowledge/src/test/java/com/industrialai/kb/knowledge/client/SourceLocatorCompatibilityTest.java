@@ -33,7 +33,7 @@ class SourceLocatorCompatibilityTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
-    private static final Path CORPUS = Path.of("../../../src/industrial_ai/kb_slice/sample_corpus.json");
+    private static final Path CORPUS = Path.of("../../python/src/industrial_ai/kb_slice/sample_corpus.json");
     private static final UUID SESSION = UUID.fromString("40000000-0000-4000-8000-000000000001");
     private static final UUID KEY = UUID.fromString("50000000-0000-4000-8000-000000000001");
     private static final String COOLING = "20000000-0000-4000-8000-000000000001";

@@ -47,13 +47,13 @@ industrial-scheduler = "industrial_ai.bootstrap.scheduler:main"
 
 [tool.ruff]
 # 冻结校验工具（manifest 哈希管理）不参与格式化，防止哈希漂移。
-extend-exclude = ["tools/validate_starter.py"]
+extend-exclude = ["../tools/validate_starter.py"]
 line-length = 100
 target-version = "py313"
-src = ["src", "tests", "tools"]
+src = ["src", "tests", "tools", "../tools"]
 
 [tool.ruff.lint.per-file-ignores]
-"tools/validate_starter.py" = ["E741", "E501"]
+"../tools/validate_starter.py" = ["E741", "E501"]
 
 [tool.ruff.lint]
 # RUF001/002/003 关闭：中文工程注释/文档使用全角标点属规范用法，

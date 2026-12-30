@@ -10,7 +10,7 @@
 5. 迁移脚本目录 migrations/ 豁免（生成文件可经审查豁免形式）。
 
 用法:
-    python tools/check_comments.py [路径...]   # 默认检查 src tests tools
+    python tools/check_comments.py [路径...]   # 在 python/ 下检查 src tests tools ../tools
 退出码: 0 全部通过；1 存在违规（逐条列出 文件:行号+规则）。
 """
 
@@ -24,7 +24,7 @@ import tokenize
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_TARGETS = ("src", "tests", "tools")
+DEFAULT_TARGETS = ("src", "tests", "tools", "../tools")
 # 迁移与缓存目录豁免（生成文件）。
 EXCLUDED_PARTS = {
     "migrations",
@@ -36,7 +36,7 @@ EXCLUDED_PARTS = {
 }
 # 冻结校验工具（manifest 哈希管理）豁免：其注释形态在 S00 已验收，
 # 禁止为满足本门禁而改动冻结文件（DECISIONS D-001/D-004）。
-FROZEN_FILES = {"validate_starter.py"}
+FROZEN_VALIDATOR = ROOT.parent / "tools" / "validate_starter.py"
 
 # 中文字符判定（CJK 统一表意文字范围）。
 CJK = re.compile(r"[\u4e00-\u9fff]")
@@ -70,7 +70,7 @@ def check_file(path: Path) -> None:
     参数:
         path: 目标文件路径。
     """
-    rel = path.relative_to(ROOT).as_posix()
+    rel = path.relative_to(ROOT.parent, walk_up=True).as_posix()
     try:
         source = path.read_text(encoding="utf-8")
         tree = ast.parse(source, filename=rel)
@@ -178,18 +178,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("paths", nargs="*", default=list(DEFAULT_TARGETS))
     args = parser.parse_args(argv)
     for target in args.paths:
-        base = ROOT / target
+        base = (ROOT / target).resolve()
         # 显式指定 fixture 目录为门禁自测路径时不得被默认排除拦截。
         explicit_fixture = "gate_violations" in base.parts
         if not base.exists():
             VIOLATIONS.append(f"{target}: 检查目标不存在")
             continue
+        scanned = 0
         for py in [base] if base.is_file() else sorted(base.rglob("*.py")):
             if not explicit_fixture and (
-                any(part in EXCLUDED_PARTS for part in py.parts) or py.name in FROZEN_FILES
+                any(part in EXCLUDED_PARTS for part in py.parts) or py == FROZEN_VALIDATOR
             ):
                 continue
             check_file(py)
+            scanned += 1
+        if not scanned:
+            VIOLATIONS.append(f"{target}: 未检查到 Python 文件")
     if VIOLATIONS:
         print(f"FAIL: {len(VIOLATIONS)} 处注释规范违规")
         for v in VIOLATIONS:

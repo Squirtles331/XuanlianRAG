@@ -30,7 +30,7 @@ class SourceRankingOrderTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
-    private static final Path CORPUS = Path.of("../../../src/industrial_ai/kb_slice/sample_corpus.json");
+    private static final Path CORPUS = Path.of("../../python/src/industrial_ai/kb_slice/sample_corpus.json");
     private static final String QUESTION = "冷却 过滤 外观 日期";
     private static final UUID KB = UUID.fromString("10000000-0000-4000-8000-000000000001");
     private static final UUID SESSION = UUID.fromString("40000000-0000-4000-8000-000000000001");

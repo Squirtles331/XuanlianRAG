@@ -35,6 +35,22 @@ def _run(script: str, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+@pytest.mark.parametrize(
+    "script", ["check_architecture.py", "check_comments.py", "check_secrets.py"]
+)
+@pytest.mark.parametrize("missing", [False, True])
+def test_empty_scan_fails(script: str, missing: bool, tmp_path: Path) -> None:
+    """工程路径错误时必须拒绝空扫描。
+
+    旧目录可能仍有缓存或已被移走，两种情况都不能产生通过记录。
+    """
+    target = tmp_path / "old_source" if missing else tmp_path
+    result = _run(script, str(target))
+    assert result.returncode == 1
+    assert "FAIL" in result.stdout
+    assert "未检查到 Python 文件" in result.stdout or "检查目标不存在" in result.stdout
+
+
 class TestCommentsGate:
     """中文注释门禁自测：正例与四类违规反例。
 

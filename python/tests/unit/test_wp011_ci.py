@@ -13,6 +13,7 @@ import pytest
 
 pytestmark = pytest.mark.unit
 ROOT = Path(__file__).resolve().parents[2]
+REPOSITORY = ROOT.parent
 
 
 def _run(script: str, option: str, path: Path, *, ok: bool = False) -> None:
@@ -20,8 +21,11 @@ def _run(script: str, option: str, path: Path, *, ok: bool = False) -> None:
 
     隔离工作目录，避免开发机上非项目输入改变结果。
     """
+    # 证据校验依赖仓库历史和根级台账，其他门禁与 Python 工程共享依赖锁。
+    # 子进程工作目录刻意保留为临时目录，避免依赖调用方的当前路径。
+    tools = (REPOSITORY if script == "check_evidence.py" else ROOT) / "tools"
     result = subprocess.run(
-        [sys.executable, "-X", "utf8", str(ROOT / "tools" / script), option, str(path)],
+        [sys.executable, "-X", "utf8", str(tools / script), option, str(path)],
         cwd=path.parent,
         capture_output=True,
         encoding="utf-8",
@@ -48,7 +52,7 @@ def test_invalid_evidence_fails(tmp_path: Path, field: str, value: object) -> No
 
     保留原仓库台账与证据不变，验证失败能阻止 CI 继续。
     """
-    ledger = json.loads((ROOT / "execution/LEDGER.json").read_text(encoding="utf-8"))
+    ledger = json.loads((REPOSITORY / "execution/LEDGER.json").read_text(encoding="utf-8"))
     ledger["steps"]["STEP-001"][field] = value
     path = tmp_path / "ledger.json"
     path.write_text(json.dumps(ledger), encoding="utf-8")
