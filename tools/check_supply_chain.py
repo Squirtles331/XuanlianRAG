@@ -80,10 +80,15 @@ def _license(name: str, version: str) -> str:
         if item.startswith("License :: OSI Approved ::")
     ]
     label = meta.get("License-Expression") or " OR ".join(classifiers) or meta.get("License")
-    # ADR-S00-001 仅记录了原样使用 psycopg 驱动的例外，不能扩展至任意包。
-    if label not in BASELINE and not (
-        name in {"psycopg", "psycopg-binary"} and label == "LGPL-3.0-only"
-    ):
+    # ADR-S00-001 仅涉及原样使用的数据库驱动。M12 新增的传递依赖
+    # cffi 单独核对发行包的 MIT No Attribution 文本，限定到已核验版本。
+    approved_driver = name in {"psycopg", "psycopg-binary"} and label == "LGPL-3.0-only"
+    # cryptography 的发行包包含可选用的两份许可证，分别与基线条款一致。
+    reviewed = {
+        ("cffi", "2.1.1", "MIT-0"),
+        ("cryptography", "51.0.1", "Apache-2.0 OR BSD-3-Clause"),
+    }
+    if label not in BASELINE and not approved_driver and (name, version, label) not in reviewed:
         raise ValueError(f"{name} 的许可证缺失或超出已有基线，需复核")
     return label
 

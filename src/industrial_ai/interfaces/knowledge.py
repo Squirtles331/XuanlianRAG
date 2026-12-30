@@ -25,9 +25,11 @@ from industrial_ai.knowledge.catalog.contracts import (
     Upload,
     VersionCommand,
 )
+from industrial_ai.knowledge.parser.contracts import ParseQuality
 
 if TYPE_CHECKING:
     from industrial_ai.knowledge.catalog.service import Catalog
+    from industrial_ai.knowledge.parser.service import ParserService
 
 
 class _BoundedRequest(Request):
@@ -107,7 +109,9 @@ class _KnowledgeRoute(ProtectedRoute):
         return _bounded
 
 
-def knowledge_router(factory: Callable[[str, UUID], "Catalog"]) -> APIRouter:
+def knowledge_router(
+    factory: Callable[[str, UUID], "Catalog"], parser: Callable[[str, UUID], "ParserService"]
+) -> APIRouter:
     """公开知识目录的同步操作。
 
     服务按请求创建。授权、幂等、版本控制、扫描和发布检查由目录服务执行。
@@ -229,6 +233,16 @@ def knowledge_router(factory: Callable[[str, UUID], "Catalog"]) -> APIRouter:
         客户端没有直接清理存储路径的权限。
         """
         return factory(auth.credentials, request.state.http_trace).delete(document_id, data, key)
+
+    @router.get("/documents/{document_id}/quality")
+    def quality(
+        request: Request, auth: Credential, document_id: UUID, version_id: UUID
+    ) -> ParseQuality:
+        """检查指定原版的解析警告、结构计数和抽样位置。
+
+        不解析新文档，不返回正文。未经扫描、原件已撤销或没有结果时明确拒绝。
+        """
+        return parser(auth.credentials, request.state.http_trace).quality(document_id, version_id)
 
     @router.get("/documents/{document_id}/versions/{version_id}")
     def describe(

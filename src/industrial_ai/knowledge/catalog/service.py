@@ -5,7 +5,8 @@ PG 决定版本与状态，私有存储只保存不可变字节。扫描、分�
 """
 
 import hashlib
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
@@ -498,6 +499,59 @@ class Catalog(Spaces):
         validate_upload(row["filename"], row["media_type"], data)
         original = self._original(row)
         return verified_scan(original, self._scanner(original, data))
+
+    def ready_event(self, event_id: UUID) -> tuple[UUID, UUID]:
+        """从真实的扫描完成命令定位待解析原版。
+
+        消息只提供定位。工作进程还需按原主体重新取得受信凭据，不能把队列当授权。
+        """
+        with self._transaction("knowledge.parse.event", event_id, Action.READ) as conn:
+            row = conn.execute(
+                text("""
+                SELECT resource_id,version_id FROM knowledge_command
+                WHERE tenant_id=:tenant AND project_id=:project AND actor_id=:actor
+                AND id=:event AND operation='knowledge.ready'
+            """),
+                {**self._scope, "event": event_id},
+            ).first()
+            if row is None:
+                raise denied()
+            self._get(conn, row.resource_id, row.version_id, Action.WRITE)
+            return row.resource_id, row.version_id
+
+    @contextmanager
+    def processing_source(
+        self, document_id: UUID, version_id: UUID, operation: str, access: "PgAccess"
+    ) -> Iterator[tuple[Connection, Original, DocumentVersion, bytes]]:
+        """向受信下游提供同一事务中的授权原件、来源和分类。
+
+        获取原件和登记解析结果分别使用短事务，解析期间不持锁。对授权和保留
+        的复核持续至结果写入之后，撤权或到期会使跨模块写入与成功审计一并回滚。
+        """
+        if access is not self._access or operation not in {
+            "parse.prepare",
+            "parse.commit",
+            "parse.read",
+        }:
+            raise denied()
+        write = operation != "parse.read"
+        with self._transaction(operation, version_id, Action.READ) as conn:
+            row = self._get(conn, document_id, version_id, Action.READ)
+            require_readable(State(row["state"]), row["classification"], row["generation_id"], None)
+            if write:
+                self._access.authorize(conn, self._project, Action.WRITE, "1")
+                self._get(conn, document_id, version_id, Action.WRITE)
+            if row["state"] == State.PUBLISHED:
+                self._generation(conn, row)
+            data = self._bytes(row)
+            self._recheck(conn, document_id, version_id, Action.READ)
+            yield conn, self._original(row), _view(row), data
+            if row["state"] == State.PUBLISHED:
+                self._generation(conn, row)
+            if write:
+                self._access.authorize(conn, self._project, Action.WRITE, "1")
+                self._get(conn, document_id, version_id, Action.WRITE)
+            self._recheck(conn, document_id, version_id, Action.READ)
 
     def describe(self, document_id: UUID, version_id: UUID) -> DocumentVersion:
         """按精确版本读取可见的原版元数据。

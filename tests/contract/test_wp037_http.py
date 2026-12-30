@@ -192,6 +192,7 @@ def test_knowledge_openapi_exposes_only_protected_catalog_actions() -> None:
         (_DOC + "/process", "post"): ("VersionCommand", "200", "DocumentVersion"),
         (_DOC + "/publish", "post"): ("VersionCommand", "200", "DocumentVersion"),
         (_DOC + "/revoke", "post"): ("VersionCommand", "200", "DocumentVersion"),
+        (_DOC + "/quality", "get"): (None, "200", "ParseQuality"),
         (_DOC, "delete"): ("VersionCommand", "200", "DocumentVersion"),
         (_VERSION, "get"): (None, "200", "DocumentVersion"),
         (_VERSION + "/content", "get"): (None, "200", None),
