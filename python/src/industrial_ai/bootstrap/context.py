@@ -361,6 +361,19 @@ class ContextAssembler:
             if not decision.allowed or decision.grant_id != grant.grant_id:
                 raise DomainError(ErrorCode.EGRESS_DENIED, "上下文对象未获外发批准")
 
+    def _snapshot(
+        self, conn: Connection, run: RunContext, spec: RevisionSpec, inp: AgentInput
+    ) -> tuple[ContextInput, tuple[ObjectVersion, ...], str]:
+        """读取并绑定本轮授权的任务、固定版本和各槽位内容。
+
+        发送前和提交前使用同一摘要算法。正文相同的不同对象也必须分别授权，
+        因此将对象身份、版本与实际组装的消息一起纳入摘要。
+        """
+        data, fixed = self._input(conn, run, spec, inp)
+        digest = sha256(data.model_dump_json().encode())
+        digest.update(encode([(str(key), version) for key, version in fixed]).encode())
+        return data, fixed, digest.hexdigest()
+
     def _resolve(
         self,
         run: RunContext,
@@ -381,10 +394,7 @@ class ContextAssembler:
                 conn.execute(text("SET LOCAL lock_timeout='3s'"))
                 conn.execute(text("SET LOCAL statement_timeout='10s'"))
                 self.access.authorize(conn, run.project_id, Action.READ, "1")
-                data, fixed = self._input(conn, run, spec, inp)
-                digest = sha256(data.model_dump_json().encode())
-                digest.update(encode([(str(key), version) for key, version in fixed]).encode())
-                stamp = digest.hexdigest()
+                data, fixed, stamp = self._snapshot(conn, run, spec, inp)
                 if expected is not None and stamp != expected:
                     raise DomainError(ErrorCode.VERSION_CONFLICT, "上下文来源已变化")
                 plan = plan_context(data)
@@ -470,16 +480,38 @@ class ContextAssembler:
             warnings=checked.warnings,
         )
 
-    def _guard_commit(self, conn: Connection, run: RunContext, batch: ContextBatch) -> None:
+    def _guard_commit(
+        self,
+        conn: Connection,
+        run: RunContext,
+        batch: ContextBatch,
+        spec: RevisionSpec,
+        inp: AgentInput,
+        expected: str,
+    ) -> None:
         """在 M09 已持有的连接中复核实际入模原版、代际、审批及父子片读权。
 
         此阶段只锁主库记录。原件字节和字符位置已在授权回查时核对，
         禁止在提交锁内请求外部存储、计费或模型服务。
         """
-        if self.catalog is None or conn.engine is not self.engine:
-            raise DomainError(ErrorCode.ACL_DENIED, "问答提交与原文目录不一致")
+        if conn.engine is not self.engine or not conn.in_transaction():
+            raise DomainError(ErrorCode.ACL_DENIED, "上下文提交与授权事务不一致")
         if datetime.now(UTC) >= run.deadline:
-            raise DomainError(ErrorCode.DEADLINE_EXCEEDED, "问答提交已到期")
+            raise DomainError(ErrorCode.DEADLINE_EXCEEDED, "上下文提交已到期")
+        # 在候选写入后，提交可能与记忆删除、会话撤权、事实换版并发。只回读
+        # 此事务的主库来源，不再次检索、预占费用或获取另一个工作租约。
+        self.access.authorize(conn, run.project_id, Action.READ, "1")
+        try:
+            _, _, stamp = self._snapshot(conn, run, spec, inp)
+        except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "提交时上下文来源已失效") from None
+        if stamp != expected:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "提交时上下文来源已变化")
+        if not batch.citations:
+            self.access.assert_live(conn)
+            return
+        if self.catalog is None:
+            raise DomainError(ErrorCode.NODE_DISABLED, "未配置引用原文目录")
         versions = set()
         resources = set()
         for ref in sorted(batch.citations, key=lambda entry: entry.document_id):
@@ -592,6 +624,6 @@ class ContextAssembler:
                 recheck=recheck,
                 warnings=batch.usage.warnings,
                 verify_answer=verify if qa else None,
-                guard_commit=(lambda conn: self._guard_commit(conn, run, batch)) if qa else None,
+                guard_commit=lambda conn: self._guard_commit(conn, run, batch, spec, inp, stamp),
             ),
         )

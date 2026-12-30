@@ -412,6 +412,42 @@ def test_truncated_chat_missing_usage_stays_pending(usage: dict[str, int]) -> No
     assert len(calls) == 1 and reservation_states(budget) == ["pending"]
 
 
+@pytest.mark.parametrize(
+    "content",
+    [
+        '{"answer":"旧版","answer":"新版"}',
+        '{"answer":{"evidence_id":"甲","evidence_id":"乙"}}',
+        '{"answer":NaN}',
+        '{"answer":Infinity}',
+        '{"answer":-Infinity}',
+        '{"answer":1e9999}',
+        '{"answer":' + "1" * 5000 + "}",
+        '{"answer":' + "[" * 1500 + "]" * 1500 + "}",
+    ],
+    ids=["duplicate", "nested", "nan", "infinity", "negative", "overflow", "digits", "deep"],
+)
+def test_ambiguous_structured_reply_is_rejected(content: str) -> None:
+    """重复字段和不可表示的数字不能绕过结构化输出的信任边界。
+
+    即使发布仅规定根对象，也必须拒绝歧义并隐藏供应商返回的内容。
+    """
+    profile = make_profile()
+    raw = _ok_response()
+    raw["choices"][0]["message"]["content"] = content
+    gateway, _, _, _, _, calls = build_stack(
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        lambda req: httpx.Response(200, json=raw),
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
+    )
+    with pytest.raises(DomainError) as exc:
+        gateway.invoke(_chat_request(profile.profile_id, json_schema={"type": "object"}))
+    assert exc.value.code == ErrorCode.MODEL_SCHEMA_INVALID
+    assert not exc.value.retryable and len(calls) == 1
+    assert content not in str(exc.value)
+
+
 def test_structured_schema_fail_no_value_leak() -> None:
     """TC-016-NEG：结构化输出违反 schema → MODEL_SCHEMA_INVALID，明细不含实例值。
 

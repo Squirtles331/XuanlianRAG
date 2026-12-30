@@ -373,10 +373,10 @@ class AgentRuns:
                 cp.input_digest,
             ):
                 raise DomainError(ErrorCode.VERSION_CONFLICT, "上下文任务与运行检查点不一致")
-            if not isinstance(prepared, NoEvidence) and spec.output_schema == answer_schema():
-                if prepared.binding is None or prepared.binding.guard_commit is None:
+            if not isinstance(prepared, NoEvidence):
+                guard_commit = prepared.binding.guard_commit if prepared.binding else None
+                if spec.output_schema == answer_schema() and guard_commit is None:
                     raise DomainError(ErrorCode.NODE_DISABLED, "问答未绑定提交前授权核验")
-                guard_commit = prepared.binding.guard_commit
             return prepared
 
         ports = replace(

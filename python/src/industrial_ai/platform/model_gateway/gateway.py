@@ -60,6 +60,7 @@ from industrial_ai.platform.model_gateway.endpoints import (
 )
 from industrial_ai.platform.model_gateway.routing import RoutePolicy
 from industrial_ai.platform.model_gateway.schema_validation import (
+    MAX_DEPTH,
     SchemaValidationError,
     validate_instance,
 )
@@ -1203,15 +1204,58 @@ class ModelGateway:
                 retryable=False,
             )
         text = self._repair_json_once(content.strip())
+
+        def unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+            """在每层对象合并前检查解码后的字段名。
+
+            重复键会让不同解析器选中不同的引用或断言，不能让最后一项覆盖前一项。
+            """
+            result: dict[str, Any] = {}
+            for key, value in pairs:
+                if key in result:
+                    raise ValueError("结构化输出字段重复")
+                result[key] = value
+            return result
+
+        def finite_number(token: str) -> float:
+            """统一处理特殊常量和指数过大的普通 JSON 数字。
+
+            Schema 可能只限制根对象，嵌套的无穷值也必须在反序列化边界拒绝。
+            """
+            value = float(token)
+            if not math.isfinite(value):
+                raise ValueError("结构化输出数值非有限")
+            return value
+
+        def bound_depth(value: Any, depth: int = 0) -> None:
+            """即使 Schema 允许额外字段也核对这些字段的实际深度。
+
+            使用与网关规则相同的上限，避免不同解释器递归上限影响处理结果。
+            """
+            if depth > MAX_DEPTH:
+                raise ValueError("结构化输出嵌套过深")
+            if isinstance(value, dict | list):
+                for child in value.values() if isinstance(value, dict) else value:
+                    bound_depth(child, depth + 1)
+
         try:
-            return json.loads(text)
-        except json.JSONDecodeError as exc:
+            parsed = json.loads(
+                text,
+                object_pairs_hook=unique_object,
+                parse_constant=finite_number,
+                parse_float=finite_number,
+            )
+            bound_depth(parsed)
+            return parsed
+        except (ValueError, OverflowError, RecursionError):
+            # 数字转换限制和嵌套过深同样属于无效 JSON。原始解析异常可能携带
+            # 整份模型回答，不得通过异常链或调试日志传给上游。
             raise GatewayError(
                 ErrorCode.MODEL_SCHEMA_INVALID,
                 "结构化输出 JSON 解析失败",
                 request.request_id,
                 retryable=False,
-            ) from exc
+            ) from None
 
     def _repair_json_once(self, text: str) -> str:
         """限制一次修正：剥离 markdown 代码围栏与首尾空白（不改变语义）。
