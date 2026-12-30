@@ -119,6 +119,15 @@ class SystemHttpTest {
     }
 
     @Test
+    void adminAssetsOnlyAcceptLocalRequestsAndPackagedFiles() throws Exception {
+        send(request("/admin/").header("Origin", "http://example.invalid"), 403);
+        send(request("/admin/assets/application.js").header("Sec-Fetch-Site", "cross-site"), 403);
+        send(request("/admin/?debug=1"), 403);
+        send(request("/admin/assets/console.js.map"), 404);
+        send(request("/admin/assets/not-packaged.js"), 404);
+    }
+
+    @Test
     void rejectsMissingCredentialsForeignOriginAndForgedRoles() throws Exception {
         api(request(API), 401);
         api(authenticated("", ADMIN_TOKEN), 401);

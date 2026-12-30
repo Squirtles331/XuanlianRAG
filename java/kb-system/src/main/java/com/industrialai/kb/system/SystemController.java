@@ -75,6 +75,29 @@ final class SystemController {
                 "/system/(console|notices|files|monitor|workbench|applications|tasks|generator|tenancy|channels|clients|analytics)\\.(js|css)")) {
             return ResponseEntity.notFound().build();
         }
+        return staticFile(path.equals("/system/") ? "/system/console.html" : path);
+    }
+
+    @GetMapping({"/admin/", "/admin/assets/{file}"})
+    ResponseEntity<ClassPathResource> adminAsset(HttpServletRequest request) {
+        if (!sameOrigin(request) || request.getQueryString() != null) {
+            return ResponseEntity.status(403).build();
+        }
+        String path = request.getRequestURI();
+        if (path.equals("/admin/")) {
+            return staticFile("/admin-ui/index.html");
+        }
+        if (!path.matches("/admin/assets/[a-zA-Z0-9_-]+\\.(js|css)")) {
+            return ResponseEntity.notFound().build();
+        }
+        return staticFile("/admin-ui/" + path.substring("/admin/".length()));
+    }
+
+    private static ResponseEntity<ClassPathResource> staticFile(String path) {
+        var resource = new ClassPathResource(path);
+        if (!resource.exists()) {
+            return ResponseEntity.notFound().build();
+        }
         String type = path.endsWith(".css") ? "text/css" : path.endsWith(".js") ? "text/javascript" : "text/html";
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; "
@@ -83,7 +106,7 @@ final class SystemController {
                 .header("X-Content-Type-Options", "nosniff")
                 .header("Referrer-Policy", "no-referrer")
                 .contentType(MediaType.parseMediaType(type + ";charset=UTF-8"))
-                .body(new ClassPathResource(path.equals("/system/") ? "/system/console.html" : path));
+                .body(resource);
     }
 
     @GetMapping(API)
