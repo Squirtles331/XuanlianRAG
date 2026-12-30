@@ -137,6 +137,11 @@ public static class PrivateRegistryReader {
     // 同一进程只接收固定的单字节读取指令。每次重新打开全部句柄并复核权限，
     // 释放句柄后才回传长度和字节。负数为错误状态，不回传任何失败请求的数据。
     public static int Serve(string directory, string file, Stream input, Stream output) {
+        // 路径在进程启动后不再改变。越界时须立即拒绝，不能等调用方写入第一条指令。
+        // 实际读取仍由 Read 逐次复核路径、文件句柄和权限。
+        if (!String.Equals(Path.GetDirectoryName(file), directory, StringComparison.OrdinalIgnoreCase)) {
+            return 64;
+        }
         int command;
         while ((command = input.ReadByte()) != -1) {
             if (command != 1) {
