@@ -171,6 +171,9 @@ def test_tc040_long_continuous_text_exact_count_and_overlap(letter: str, percent
         "10±0.25 mm",
         "≤100 kPa",
         "≥25.01℃",
+        "≤ 100 kPa",
+        "10 ± 0.25 mm",
+        "AX‑007/B05",
     ],
 )
 def test_m14_literal_survives_candidate_cuts(atom: str) -> None:
