@@ -1,0 +1,567 @@
+{
+  "implementation": "341aebe6fcd23001c4a3be7936580ff2fe3be4af",
+  "baseline": "a4b656ce5788279cdfd486b7ee02d34dac567da9",
+  "manifest_sha256": "7db5bc543c01f0918fdaefdc5987d91cb4c635eb4e561e680bc23d4ed103081a",
+  "fixture": "仓内合成数据，独立本机回环进程，无真实客户或模型调用",
+  "environment": {
+    "os": "Windows 11",
+    "python": "3.14.5",
+    "uv": "0.11.20",
+    "jdk": "17.0.8",
+    "maven": "3.9.11",
+    "node": "22.23.4",
+    "npm": "11.6.0",
+    "postgresql": "16.14",
+    "redis": "5.0.14.1"
+  },
+  "inventory": {
+    "baseline_files": 768,
+    "moved": 417,
+    "unchanged_content": 747,
+    "changed_files": [
+      ".gitattributes",
+      ".github/auto-merge/policy.mjs",
+      ".github/auto-merge/policy.test.mjs",
+      ".github/workflows/ci.yml",
+      ".gitignore",
+      ".workflow/web-java-ci.yml",
+      "PACKAGE_MANIFEST.sha256",
+      "README.md",
+      "docs/adr/ADR-KB-0108-local-knowledge-bff.md",
+      "docs/adr/ADR-KB-0208-workspace.md",
+      "docs/auto-merge.md",
+      "java/README.md",
+      "java/kb-knowledge/src/test/java/com/industrialai/kb/knowledge/client/SourceLocatorCompatibilityTest.java",
+      "java/kb-knowledge/src/test/java/com/industrialai/kb/knowledge/client/SourceRankingOrderTest.java",
+      "python/pyproject.toml",
+      "python/tests/unit/test_gates.py",
+      "python/tests/unit/test_wp011_ci.py",
+      "python/tools/check_architecture.py",
+      "python/tools/check_comments.py",
+      "python/tools/check_secrets.py",
+      "web/README.md"
+    ],
+    "new_files": [
+      "docker/README.md",
+      "python/README.md"
+    ],
+    "ignored": 23,
+    "allowed": 10,
+    "links": 160
+  },
+  "python": {
+    "cwd": "python",
+    "quality": [
+      {
+        "cmd": "uv lock --check",
+        "exit": 0
+      },
+      {
+        "cmd": "uv run --no-sync ruff check --config pyproject.toml src tests tools migrations ../tools",
+        "exit": 0
+      },
+      {
+        "cmd": "uv run --no-sync ruff format --check --config pyproject.toml src tests tools migrations ../tools",
+        "exit": 0
+      },
+      {
+        "cmd": "uv run --no-sync python tools/check_comments.py",
+        "exit": 0
+      },
+      {
+        "cmd": "uv run --no-sync python tools/check_architecture.py",
+        "exit": 0
+      },
+      {
+        "cmd": "uv run --no-sync python tools/check_secrets.py",
+        "exit": 0
+      },
+      {
+        "cmd": "uv run --no-sync python tools/check_supply_chain.py --output-dir supply",
+        "exit": 0
+      },
+      {
+        "cmd": "uv run --no-sync python ../tools/verify_s00_test_baseline.py",
+        "exit": 0
+      },
+      {
+        "cmd": "uv run --no-sync mypy",
+        "exit": 0
+      }
+    ],
+    "quality_log_sha256": "be6bc318fd2daed9fcc9bc4d5b20c62f1edfae9d979467ae80e71e2322dd4055",
+    "WP-011": {
+      "cases": [
+        "TC-011-POS",
+        "TC-011-NEG"
+      ],
+      "track": "OFFLINE",
+      "cmd": "uv run --offline --locked -m pytest -q tests/unit/test_gates.py tests/unit/test_wp011_ci.py --junitxml=<out>/wp011.xml",
+      "exit": 0,
+      "tests": 32,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "duration_seconds": 11.211,
+      "junit_sha256": "cc12eb20c15aac262a55fb536f31dfbff1af863797e9617cdcc398f8361b7fd7",
+      "passed_names": [
+        "test_empty_scan_fails[False-check_architecture.py]",
+        "test_empty_scan_fails[False-check_comments.py]",
+        "test_empty_scan_fails[False-check_secrets.py]",
+        "test_empty_scan_fails[True-check_architecture.py]",
+        "test_empty_scan_fails[True-check_comments.py]",
+        "test_empty_scan_fails[True-check_secrets.py]",
+        "test_real_codebase_passes",
+        "test_violation_fixture_fails",
+        "test_real_src_passes",
+        "test_bad_layer_import_fails",
+        "test_future_import_fails",
+        "test_real_codebase_passes",
+        "test_invalid_evidence_fails[commit-HEAD]",
+        "test_invalid_evidence_fails[commit-0000000000000000000000000000000000000000]",
+        "test_invalid_evidence_fails[state-NA]",
+        "test_invalid_evidence_fails[evidence-value3]",
+        "test_invalid_evidence_fails[evidence-value4]",
+        "test_invalid_evidence_fails[evidence-value5]",
+        "test_invalid_evidence_fails[defect_refs-value6]",
+        "test_junit_required_cases[<testsuite tests=\"1\"><testcase/></testsuite>-True]",
+        "test_junit_required_cases[<testsuite tests=\"0\"/>-False]",
+        "test_junit_required_cases[<testsuite tests=\"2\"><testcase/></testsuite>-False]",
+        "test_junit_required_cases[<testsuite tests=\"1\"><testcase><skipped/></testcase></testsuite>-False]",
+        "test_junit_required_cases[<testsuite tests=\"1\"><testcase><error/></testcase></testsuite>-False]",
+        "test_junit_required_cases[<testsuite tests=\"1\" failures=\"1\"><testcase/></testsuite>-False]",
+        "test_incomplete_coverage_fails[False]",
+        "test_incomplete_coverage_fails[True]",
+        "test_lock_sbom_and_license_rejections",
+        "test_audit_incomplete_or_vulnerable_fails[missing]",
+        "test_audit_incomplete_or_vulnerable_fails[skipped]",
+        "test_audit_incomplete_or_vulnerable_fails[vulnerable]",
+        "test_audit_incomplete_or_vulnerable_fails[drift]"
+      ]
+    },
+    "local": {
+      "cmd": "uv run --offline --no-sync coverage run -m pytest -o \"addopts=-ra --strict-markers\" tests/unit tests/contract tests/security tests/integration/kb_slice tests/wp037 -q --junitxml=<out>/windows-tests.xml",
+      "exit": 0,
+      "tests": 2248,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "duration_seconds": 141.936,
+      "junit_sha256": "800d9d3bc97837020bb4f58d8a9b1f7c75fcbee3e99b990de595605e644d88c4",
+      "by_group": {
+        "unit": 872,
+        "contract": 656,
+        "security": 427,
+        "integration": 3,
+        "wp037": 290
+      }
+    },
+    "migrations": {
+      "cmd": [
+        "python -m alembic upgrade head",
+        "python -m alembic current --check-heads"
+      ],
+      "exit": [
+        0,
+        0
+      ],
+      "head": "0014"
+    },
+    "integration": {
+      "cmd": "python -m coverage run -m pytest -o \"addopts=-ra --strict-markers\" tests/integration --ignore=tests/integration/kb_slice -q --junitxml=<out>/integration/integration-tests.xml",
+      "exit": 0,
+      "tests": 339,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "duration_seconds": 214.728,
+      "junit_sha256": "3377dd9dcebf2cf90d75ea773291bd99d7c719be1fe8f308cb857855e1ecff46",
+      "by_group": {
+        "integration": 339
+      }
+    },
+    "coverage": {
+      "num_statements": 12687,
+      "covered_lines": 11972,
+      "num_branches": 4440,
+      "covered_branches": 3922
+    },
+    "coverage_checks": [
+      "以下覆盖率建议值尚未获企业批准，仅报告差距",
+      "整体行 11972/12687 (94.36%)，未命中 715，建议 ≥85%，差 0.00 个百分点",
+      "整体分支 3922/4440 (88.33%)，未命中 518，建议 ≥75%，差 0.00 个百分点",
+      "授权分支 135/152 (88.82%)，未命中 17，建议 ≥90%，差 1.18 个百分点",
+      "状态机分支 2/4 (50.00%)，未命中 2，建议 ≥90%，差 40.00 个百分点",
+      "预算分支 171/216 (79.17%)，未命中 45，建议 ≥90%，差 10.83 个百分点",
+      "对账分支 63/92 (68.48%)，未命中 29，建议 ≥90%，差 21.52 个百分点",
+      "联合发布分支 653/764 (85.47%)，未命中 111，建议 ≥90%，差 4.53 个百分点",
+      "正式成果发布 M25 尚无独立覆盖率，不能以联合发布 M04 的数据替代"
+    ],
+    "wheel": {
+      "cmd": "uv build --wheel --offline --out-dir <out>/wheel-<run>",
+      "exit": [
+        0,
+        0
+      ],
+      "sha256": [
+        "53bc5a1e277a4e9c65d55eedc30608ac774f085dd6d460b0c2070c4a2a0b136e",
+        "53bc5a1e277a4e9c65d55eedc30608ac774f085dd6d460b0c2070c4a2a0b136e"
+      ]
+    },
+    "commands": [
+      "uv sync --locked --python 3.14 --offline",
+      "uv run --no-sync coverage combine --keep <out>/coverage.sqlite.windows <out>/integration/coverage.sqlite.integration",
+      "uv run --no-sync coverage json -o <out>/coverage.json",
+      "uv run --no-sync python tools/check_ci_reports.py --coverage <out>/coverage.json"
+    ],
+    "command_exits": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "quality_log_excerpt": [
+      "All checks passed!",
+      "351 files already formatted",
+      "注释规范检查 PASS（模块/公开对象多行中文 Docstring，无伪注释/占位）",
+      "分层架构检查 PASS（domain 纯净/contracts 无ORM/interfaces 不触infra/infrastructure 不触interfaces/全包 PEP649）",
+      "密钥扫描 PASS（未发现硬编码密钥；secret 均经外部注入引用）",
+      "已核对锁、SBOM 和许可证，共 96 个公开包，未执行 CVE 查询",
+      "S00 测试基线核验全部通过；真实阈值批准前保持 BLOCKED，不以候选冒充实测。",
+      "Success: no issues found in 135 source files"
+    ]
+  },
+  "java": {
+    "cwd": "java",
+    "cmd": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> clean verify",
+    "initial_errors": [
+      {
+        "exit": 1,
+        "phase": "default offline cache",
+        "reason": "Jackson BOM 2.21.10 unavailable in default cache"
+      },
+      {
+        "exit": 1,
+        "phase": "kb-knowledge",
+        "reason": "6 missing corpus file errors in SourceLocatorCompatibilityTest and SourceRankingOrderTest"
+      }
+    ],
+    "runs": [
+      {
+        "exit": 0,
+        "module_counts": [
+          9,
+          62,
+          156
+        ],
+        "tests": 227,
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0,
+        "duration_seconds": 186,
+        "log_sha256": "4e077b77975f12127200ae9ab294ce7264a314912cc8f893d958288d635866b6"
+      },
+      {
+        "exit": 0,
+        "module_counts": [
+          9,
+          62,
+          156
+        ],
+        "tests": 227,
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0,
+        "duration_seconds": 166,
+        "log_sha256": "b513f5d2e0a7860bae2c0f91fbd815a1c54d2eae707adc6f9c5fcaec73917504"
+      }
+    ],
+    "jar_sha256": "a92076336a561734e0278e1287f20d886bcc6a82804af11aca039fd67edfc125",
+    "identical_jar_builds": 2,
+    "api_operations": 8,
+    "openapi_sha256": "3cbc4f3bdcc7cb09dcdd1fb6babfd32bdc6ce73e32003982cfdc8151d8dfd31a"
+  },
+  "web": {
+    "cwd": "web",
+    "commands": [
+      {
+        "command": "node --version",
+        "exit": 0,
+        "time_utc": "2026-12-30T04:26:17.0215691Z",
+        "elapsed_sec": 0.07
+      },
+      {
+        "command": "npm --version",
+        "exit": 0,
+        "time_utc": "2026-12-30T04:26:17.1354132Z",
+        "elapsed_sec": 0.23
+      },
+      {
+        "command": "Verify direct dependencies against package-lock.json and node_modules",
+        "exit": 0,
+        "time_utc": "2026-12-30T04:26:17.3661850Z",
+        "elapsed_sec": 0.09
+      },
+      {
+        "command": "npm run lint",
+        "exit": 0,
+        "time_utc": "2026-12-30T04:26:17.4562377Z",
+        "elapsed_sec": 4.72
+      },
+      {
+        "command": "npm test",
+        "exit": 0,
+        "time_utc": "2026-12-30T04:26:22.1775460Z",
+        "elapsed_sec": 8.5
+      },
+      {
+        "command": "npm run build",
+        "exit": 0,
+        "time_utc": "2026-12-30T04:26:30.6860824Z",
+        "elapsed_sec": 18.35
+      },
+      {
+        "command": "npm run build (repeat)",
+        "exit": 0,
+        "time_utc": "2026-12-30T04:26:49.1404351Z",
+        "elapsed_sec": 10.92
+      },
+      {
+        "command": "npm run build:design",
+        "exit": 0,
+        "time_utc": "2026-12-30T04:27:00.0964635Z",
+        "elapsed_sec": 10.49
+      },
+      {
+        "command": "node qa/check-build.mjs",
+        "exit": 0,
+        "time_utc": "2026-12-30T04:27:10.5942750Z",
+        "elapsed_sec": 0.14
+      },
+      {
+        "command": "npm run test:product -- --screenshots",
+        "exit": 0,
+        "time_utc": "2026-12-30T04:27:10.7363927Z",
+        "elapsed_sec": 18.21
+      }
+    ],
+    "passed": 286,
+    "files": 15,
+    "same_dist_files": 13,
+    "build_inventory_sha256": "edd03fc78c3370b8c1fc2e8e7191b61a1dc275aa8bcc652284c9a2e97ddb9ca2",
+    "browser_fixture": {
+      "version": "145.0.7632.6",
+      "screens": 13,
+      "widths": [
+        2560,
+        1440,
+        1200,
+        1199,
+        768,
+        375,
+        320
+      ],
+      "screenshot_comparisons": 40,
+      "mismatches": 0
+    },
+    "live_trials": [
+      {
+        "started": "2026-12-30T04:35:12.2614181Z",
+        "finished": "2026-12-30T04:36:18.4106260Z",
+        "status": "FAIL",
+        "stage": "java",
+        "cleanup": true,
+        "sha256": "a5f1d68c41c56f6c32274b327063b649d91396911b4ec044254035213c7a2b33"
+      },
+      {
+        "started": "2026-12-30T04:36:24.5616168Z",
+        "finished": "2026-12-30T04:37:04.2068736Z",
+        "status": "FAIL",
+        "stage": "browser",
+        "cleanup": true,
+        "sha256": "aaeb5bc51ed72036faed0c1fdd608469bd6cd387a9efff49463a9011901d8592"
+      },
+      {
+        "started": "2026-12-30T04:37:21.3684655Z",
+        "finished": "2026-12-30T04:38:05.7733314Z",
+        "status": "PASS",
+        "stage": "complete",
+        "cleanup": true,
+        "sha256": "bd17221d0c91975d6c02d2eb934dd497b08dc0b72b930f42e972e8b23c6519dc"
+      }
+    ],
+    "live": {
+      "cmd": "pwsh -File <out>/browser/run-live.ps1",
+      "exit": 0,
+      "checks": [
+        {
+          "loopback": true,
+          "path": "/healthz",
+          "port": 8000,
+          "status": "alive",
+          "owner": true,
+          "http": 200
+        },
+        {
+          "loopback": true,
+          "path": "/readyz",
+          "port": 8000,
+          "status": "ready",
+          "owner": true,
+          "http": 200
+        },
+        {
+          "loopback": true,
+          "path": "/actuator/health",
+          "port": 8080,
+          "status": "UP",
+          "owner": true,
+          "http": 200
+        },
+        {
+          "loopback": true,
+          "path": "/login",
+          "port": 18543,
+          "status": "",
+          "owner": true,
+          "http": 200
+        }
+      ],
+      "browser": {
+        "version": "145.0.7632.6",
+        "status": "PASS",
+        "pages": [
+          "login",
+          "spaces",
+          "detail",
+          "settings",
+          "chat",
+          "history"
+        ],
+        "assertions": [
+          "A: topK=2, PUT confirmed by GET",
+          "A: live topK=2, two authorized source citations",
+          "A: history restored from live GET",
+          "A: empty form, no answers, cookies or local storage after logout",
+          "B: view-only user in the same space has no A history",
+          "B: direct A session GET denied with HTTP 404 and no data",
+          "All eight public operations and six pages verified without mock responses"
+        ],
+        "pageErrors": 0,
+        "forbiddenRequests": 0,
+        "calls": [
+          {
+            "action": "listSpaces",
+            "status": 200
+          },
+          {
+            "action": "getSpace",
+            "status": 200
+          },
+          {
+            "action": "getSpace",
+            "status": 200
+          },
+          {
+            "action": "getSettings",
+            "status": 200
+          },
+          {
+            "action": "saveSettings",
+            "status": 200
+          },
+          {
+            "action": "getSettings",
+            "status": 200
+          },
+          {
+            "action": "getSpace",
+            "status": 200
+          },
+          {
+            "action": "createSession",
+            "status": 201
+          },
+          {
+            "action": "getSpace",
+            "status": 200
+          },
+          {
+            "action": "listMessages",
+            "status": 200
+          },
+          {
+            "action": "askQuestion",
+            "status": 201
+          },
+          {
+            "action": "getSpace",
+            "status": 200
+          },
+          {
+            "action": "listSessions",
+            "status": 200
+          },
+          {
+            "action": "getSpace",
+            "status": 200
+          },
+          {
+            "action": "listMessages",
+            "status": 200
+          },
+          {
+            "action": "listSpaces",
+            "status": 200
+          },
+          {
+            "action": "getSpace",
+            "status": 200
+          },
+          {
+            "action": "getSpace",
+            "status": 200
+          },
+          {
+            "action": "listSessions",
+            "status": 200
+          },
+          {
+            "action": "listMessages",
+            "status": 404
+          }
+        ]
+      }
+    }
+  },
+  "automation": {
+    "cmd": "node --test .github/auto-merge/policy.test.mjs .github/auto-merge/cleanup.test.mjs",
+    "exit": 0,
+    "passed": 40,
+    "workflow_checks": "3 YAML files parsed, 7 CI jobs, 20 distinct relative run targets verified"
+  },
+  "pre_archive_checks": {
+    "exit": [
+      0,
+      0
+    ],
+    "commands": [
+      "python ../tools/validate_starter.py --self-test",
+      "python ../tools/check_evidence.py --output <out>/evidence-digests.json"
+    ],
+    "stdout": [
+      "Negative fixture checks: 4",
+      "Static package PASS | modules=27 | phases=13 | work_packages=78 | steps=156 | requirements=150 | cases=368 | gates=17",
+      "仅规格静态校验通过；未执行产品代码、真实模型、真实业务和生产验收。",
+      "台账证据核查通过，核对 48 份归档"
+    ],
+    "digest_inventory_sha256": "1d245be0412becc173f4306595778e8aed080a2c6163e2c006fbfa72c926f991"
+  },
+  "not_run": [
+    "remote CI",
+    "Docker",
+    "online CVE query",
+    "real customers or model APIs",
+    "production deployment"
+  ]
+}

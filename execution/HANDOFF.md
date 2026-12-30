@@ -1,5 +1,12 @@
 # Python 开发交接（2026-12-30）
 
+## 单仓三端目录迁移（2026-12-30）
+
+- 基线 `a4b656c`，代码 `341aebe`。现在从 [python/](../python/README.md)、[java/](../java/README.md)、[web/](../web/README.md) 独立启动和测试。根级 `tools/` 保留冻结校验、历史证据和测试基线工具。旧交接命令记录其执行时的目录。Docker 仅有[规划](../docker/README.md)。
+- [验证报告](../evidence/20261230-monorepo-341aebe/report.md)与[命令、退出码和摘要](../evidence/20261230-monorepo-341aebe/results.json)记录本次结果。Python 2,248 项和独占库集成 339 项通过，含 WP-011 专项复验 32 项。Java 227 项、Web 286 项、自动合并 40 项通过。浏览器已验证六页和八个业务操作。独立空库实测迁移头为 `0014`，未对原有数据库执行迁移。
+- 接续时先在仓库根目录检查 `git status --short --branch`。进入 `python/` 后依次执行 `uv sync --locked --python 3.14`、`uv run --locked python ../tools/validate_starter.py --self-test`、`uv run --locked python ../tools/check_evidence.py` 和 `uv run --locked pytest tests/unit/test_gates.py tests/unit/test_wp011_ci.py -q`。完整分组和隔离要求见 [CI](../.github/workflows/ci.yml) 和本次报告。
+- 执行图和正式状态未推进。STEP-048、TC-024-E2E-1、G-S03-E 保持 BLOCKED，STEP-049 仍有前置阻塞。S06 下一步为 STEP-079，当前 Git 已有父子切片实现和 0014 迁移，先按台账核对 WP-040 的实现和验收证据。IN01、IN02、IN03 仍待提供。远程 CI 和在线漏洞查询未执行。
+
 ## S06 清洗质量已通过工程验收
 
 - STEP-077、STEP-078 已工程通过。代码 a4be4e7，证据与交接前 HEAD 为 6435e32。见 [WP-039 工程报告](../evidence/20261230-s06-a4be4e7/report.md)、[测试与复测](../evidence/20261230-s06-a4be4e7/results.json)、[清洗协议、资料 API 和实际表结构](../evidence/20261230-s06-a4be4e7/contracts.json)。前置 WP-037 和 WP-038 受共享文档合同、授权及接口变化影响，相关 152 和 171 项全部复验通过，DocumentIR 结构保持一致。

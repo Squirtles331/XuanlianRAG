@@ -198,10 +198,12 @@
         "evidence/20261229-s02-a4fd64b/report.md",
         "evidence/20261229-s02-a4fd64b/results.json",
         "evidence/20261230-s06-ed6e82e/report.md",
-        "evidence/20261230-s06-ed6e82e/results.json"
+        "evidence/20261230-s06-ed6e82e/results.json",
+        "evidence/20261230-monorepo-341aebe/report.md",
+        "evidence/20261230-monorepo-341aebe/results.json"
       ],
-      "commit": "ed6e82eeb94706abb7213b5de3fcf74fdcc03c50",
-      "notes": "2026-12-29 复核。7a0dbeb、4e0e20f、1164b1f、7585068 补 AST 与词法检查、供应链、覆盖率和证据门禁。命令、环境和退出码见 results.json。重开并复测原 f93a7c6 记录。原记录为「WP-011 实施完成：check_comments/check_architecture/check_secrets/expand_docstrings + 负例 fixture + CI 配置」 2026-12-30 复验 a4fd64b。依赖锁和许可校验变更，WP-011 及基础门禁 26 项通过。 当前命令与结果见 ed6e82e 的 results.json。",
+      "commit": "341aebe6fcd23001c4a3be7936580ff2fe3be4af",
+      "notes": "2026-12-29 复核。7a0dbeb、4e0e20f、1164b1f、7585068 补 AST 与词法检查、供应链、覆盖率和证据门禁。命令、环境和退出码见 results.json。重开并复测原 f93a7c6 记录。原记录为「WP-011 实施完成：check_comments/check_architecture/check_secrets/expand_docstrings + 负例 fixture + CI 配置」 2026-12-30 复验 a4fd64b。依赖锁和许可校验变更，WP-011 及基础门禁 26 项通过。 当前命令与结果见 ed6e82e 的 results.json。 2026-12-30 目录迁移 341aebe。重开并复验 WP-011 本地路径和门禁，32 项专项测试通过。历史证据保留，远程 CI 和在线漏洞查询未运行。",
       "defect_refs": [
         "DEF-006",
         "DEF-026",
@@ -216,10 +218,12 @@
         "evidence/20261229-s02-a4fd64b/report.md",
         "evidence/20261229-s02-a4fd64b/results.json",
         "evidence/20261230-s06-ed6e82e/report.md",
-        "evidence/20261230-s06-ed6e82e/results.json"
+        "evidence/20261230-s06-ed6e82e/results.json",
+        "evidence/20261230-monorepo-341aebe/report.md",
+        "evidence/20261230-monorepo-341aebe/results.json"
       ],
-      "commit": "ed6e82eeb94706abb7213b5de3fcf74fdcc03c50",
-      "notes": "2026-12-29 复核。违规注释反例曾失败。复测 test_gates 和 test_wp011_ci 共 26 项通过。本地 pip-audit 只做 dry-run，未查询漏洞库或运行远程 CI。命令、环境和退出码见 results.json。重开并复测原 f93a7c6 记录。原记录为「WP-011 验证通过：门禁正例+反例子进程真实验证（含 DEF-004 整改闭环）」 2026-12-30 复验 a4fd64b。依赖锁和许可校验变更，WP-011 及基础门禁 26 项通过。 当前命令与结果见 ed6e82e 的 results.json。",
+      "commit": "341aebe6fcd23001c4a3be7936580ff2fe3be4af",
+      "notes": "2026-12-29 复核。违规注释反例曾失败。复测 test_gates 和 test_wp011_ci 共 26 项通过。本地 pip-audit 只做 dry-run，未查询漏洞库或运行远程 CI。命令、环境和退出码见 results.json。重开并复测原 f93a7c6 记录。原记录为「WP-011 验证通过：门禁正例+反例子进程真实验证（含 DEF-004 整改闭环）」 2026-12-30 复验 a4fd64b。依赖锁和许可校验变更，WP-011 及基础门禁 26 项通过。 当前命令与结果见 ed6e82e 的 results.json。 2026-12-30 目录迁移 341aebe。重开并复验 WP-011 本地路径和门禁，32 项专项测试通过。历史证据保留，远程 CI 和在线漏洞查询未运行。",
       "defect_refs": [
         "DEF-006",
         "DEF-026",
@@ -1590,9 +1594,11 @@
         "evidence/20261229-s02-a4fd64b/report.md",
         "evidence/20261229-s02-a4fd64b/results.json",
         "evidence/20261230-s06-ed6e82e/report.md",
-        "evidence/20261230-s06-ed6e82e/results.json"
+        "evidence/20261230-s06-ed6e82e/results.json",
+        "evidence/20261230-monorepo-341aebe/report.md",
+        "evidence/20261230-monorepo-341aebe/results.json"
       ],
-      "commit": "ed6e82eeb94706abb7213b5de3fcf74fdcc03c50",
+      "commit": "341aebe6fcd23001c4a3be7936580ff2fe3be4af",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-004",
@@ -1609,9 +1615,11 @@
         "evidence/20261229-s02-a4fd64b/report.md",
         "evidence/20261229-s02-a4fd64b/results.json",
         "evidence/20261230-s06-ed6e82e/report.md",
-        "evidence/20261230-s06-ed6e82e/results.json"
+        "evidence/20261230-s06-ed6e82e/results.json",
+        "evidence/20261230-monorepo-341aebe/report.md",
+        "evidence/20261230-monorepo-341aebe/results.json"
       ],
-      "commit": "ed6e82eeb94706abb7213b5de3fcf74fdcc03c50",
+      "commit": "341aebe6fcd23001c4a3be7936580ff2fe3be4af",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-004",
@@ -4601,10 +4609,12 @@
         "evidence/20261229-s02-a4fd64b/report.md",
         "evidence/20261229-s02-a4fd64b/results.json",
         "evidence/20261230-s06-ed6e82e/report.md",
-        "evidence/20261230-s06-ed6e82e/results.json"
+        "evidence/20261230-s06-ed6e82e/results.json",
+        "evidence/20261230-monorepo-341aebe/report.md",
+        "evidence/20261230-monorepo-341aebe/results.json"
       ],
       "approval_ref": null,
-      "commit": "ed6e82eeb94706abb7213b5de3fcf74fdcc03c50",
+      "commit": "341aebe6fcd23001c4a3be7936580ff2fe3be4af",
       "defect_refs": [
         "DEF-004",
         "DEF-005",
@@ -4614,7 +4624,7 @@
         "DEF-027",
         "DEF-030"
       ],
-      "notes": "工程必需用例 15/15，仅工程门禁。S01 调度、质量、环境相关用例重开后复验。 2026-12-30 复验 a4fd64b。依赖锁和许可校验变更，WP-011 及基础门禁 26 项通过。 当前命令与结果见 ed6e82e 的 results.json。"
+      "notes": "工程必需用例 15/15，仅工程门禁。S01 调度、质量、环境相关用例重开后复验。 2026-12-30 复验 a4fd64b。依赖锁和许可校验变更，WP-011 及基础门禁 26 项通过。 当前命令与结果见 ed6e82e 的 results.json。 2026-12-30 目录迁移 341aebe。重开并复验 WP-011 本地路径和门禁，32 项专项测试通过。历史证据保留，远程 CI 和在线漏洞查询未运行。"
     },
     "G-S02-E": {
       "state": "PASS",
