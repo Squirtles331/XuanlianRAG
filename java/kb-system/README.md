@@ -1,5 +1,7 @@
 # Java 本机系统管理台
 
+本页介绍原有 `/system/`。新版 Vue 管理台使用同一组接口和权限，需先[构建 web/admin](../../web/admin/README.md)，再执行 Maven 打包。启动后可通过 `/admin/` 访问。
+
 ## 启动与试用
 
 环境为 Windows、NTFS、JDK 17、PowerShell 7.2 及以上。在 `java/` 构建后启动 [Start-KbSystem.ps1](../scripts/Start-KbSystem.ps1)。
