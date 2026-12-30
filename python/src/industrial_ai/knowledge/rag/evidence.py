@@ -217,10 +217,10 @@ def _select(
     best: tuple[Piece, ...] = ()
     score = (0, 0, 0, 0)
     feasible = False
-    for groups in product(*choices):
+    for combination in product(*choices):
         seen = used = terms = ranks = parents = 0
-        for group in groups:
-            for piece in group:
+        for subset in combination:
+            for piece in subset:
                 bit, size, coverage, matched, filled = stats[piece.citation.evidence_id]
                 if not seen & bit:
                     seen |= bit
@@ -236,7 +236,7 @@ def _select(
         value = (ranks.bit_count(), ranks, parents.bit_count(), parents)
         if value > score:
             score = value
-            best = tuple(piece for group in groups for piece in group)
+            best = tuple(piece for subset in combination for piece in subset)
     if not best:
         return (), ("EVIDENCE_BUDGET_EXCEEDED" if feasible else "REQUIRED_TERMS_MISSING",)
     return best, ()

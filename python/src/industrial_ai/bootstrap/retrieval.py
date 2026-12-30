@@ -229,14 +229,18 @@ class _Worker:
             )
             if version.space_id != b.knowledge_space_id or version.classification is None:
                 raise DomainError(ErrorCode.ACL_DENIED, "原版与知识绑定不一致")
-            origin = IndexOrigin(
-                tenant_id=principal.tenant_id,
-                project_id=run.project_id,
-                knowledge_space_id=b.knowledge_space_id,
-                document_id=b.document_id,
-                version_id=b.version_id,
-                chunk_set_id=b.chunk_set_id,
-                classification=version.classification.value,
+            # 目录分级还包括禁止处理的 D4。与建索引时一样，由索引合同
+            # 校验原版分级，不能把未经验证的字符串当作可检索的分级。
+            origin = IndexOrigin.model_validate(
+                dict(
+                    tenant_id=principal.tenant_id,
+                    project_id=run.project_id,
+                    knowledge_space_id=b.knowledge_space_id,
+                    document_id=b.document_id,
+                    version_id=b.version_id,
+                    chunk_set_id=b.chunk_set_id,
+                    classification=version.classification.value,
+                )
             )
             generation, current = fetch(conn, origin, b.generation_id)
             if generation.state != "VERIFIED":
