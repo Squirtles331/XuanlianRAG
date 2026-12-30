@@ -178,7 +178,7 @@ def _join(
     FIRST_VALID 只对编译时已显式声明的非关键分支生效，以 M09 事件顺序仲裁，
     已发生的费用和回执即使发出取消建议也始终由 M09 保存。
     """
-    if not parents:
+    if not parents or all(p.status == StepStatus.SKIPPED for p in parents.values()):
         return "skip", {}, ()
     strategy = MergePolicy(str(node.config["strategy"]))
     unfinished = tuple(sorted(k for k, v in parents.items() if v.status not in _DONE))
@@ -189,9 +189,11 @@ def _join(
         winners = [k for k, v in parents.items() if v.status == StepStatus.SUCCEEDED]
         if not winners:
             return ("wait" if unfinished else "fail"), {}, ()
-        if any(parents[k].completion_order is None for k in winners):
-            raise DomainError(ErrorCode.RECOVERY_REQUIRED, "缺少首个成功分支的事件序号")
-        winner = min(winners, key=lambda k: (parents[k].completion_order or 0, k))
+        # 序号属于 M09 事件，缺失或重复时不能按节点名字虚构先后顺序。
+        orders = {parents[k].completion_order for k in winners}
+        if None in orders or len(orders) != len(winners):
+            raise DomainError(ErrorCode.RECOVERY_REQUIRED, "分支完成事件序号缺失或冲突")
+        winner = min(winners, key=lambda k: parents[k].completion_order or 0)
         parents = {winner: parents[winner]}
     elif unfinished:
         return "wait", {}, ()
@@ -279,6 +281,9 @@ def decide(ir: CompiledIR, snapshot: Snapshot, *, check: CheckPayload) -> Execut
             if parent.status == StepStatus.SKIPPED or (
                 parent.edge_id and edge.edge_id != parent.edge_id
             ):
+                # 非命中边也要保留在全终态汇合的审计结果中，且不得携带源节点值。
+                if node.type_key == "merge" and node.config["strategy"] == MergePolicy.TERMINAL:
+                    parents[edge.source] = StepView(status=StepStatus.SKIPPED)
                 continue
             parents[edge.source] = parent
         if node.type_key == "merge":

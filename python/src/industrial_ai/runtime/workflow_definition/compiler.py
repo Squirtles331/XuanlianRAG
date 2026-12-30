@@ -199,6 +199,7 @@ class Compiler:
         for chain in granted.child_paths:
             if (
                 not chain
+                or any(not resource.int for resource in chain)
                 or len(chain) >= limits.max_depth
                 or len(set(chain)) != len(chain)
                 or workflow_id in chain
@@ -212,6 +213,8 @@ class Compiler:
         每条边都必须使业务节点从唯一入口可达并可到达唯一出口。
         在无环图中该条件可由唯一入度零、出度零和所有端口基数共同保证。
         """
+        if not isinstance(workflow_id, UUID) or not workflow_id.int:
+            _fail("工作流身份未绑定", field="workflow_id")
         raw = WorkflowRevision.model_validate(revision)
         graph = WorkflowRevision.model_validate(raw.semantic())
         limits = graph.limits
@@ -414,6 +417,21 @@ class Compiler:
             for port, binding in node.input_bindings.items():
                 try:
                     kind = resolve(binding.ref, binding.optional)
+                    # 合并结果以分支为证据来源，不能用另一分支的输出或赋值冒名。
+                    # 两路共用的上游数据仍可引用，判断范围限于本分支及其祖先。
+                    if node.type_key == "merge":
+                        source = path(binding.ref)
+                        producer = None
+                        if source[0] == "nodes":
+                            producer = source[1]
+                        elif source[0] == "vars":
+                            producer = writers.get(source[1])
+                        if (
+                            producer is not None
+                            and producer != port
+                            and producer not in ancestors[port]
+                        ):
+                            _fail("合并数据来源与分支不一致", key, port=port)
                     if (
                         (port in required and not compatible(required[port], kind))
                         or (

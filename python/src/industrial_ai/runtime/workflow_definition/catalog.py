@@ -4,6 +4,7 @@
 不支持客户端上传脚本、任意模块路径和动态发现。
 """
 
+import inspect
 from collections.abc import Callable, Iterable, Mapping
 from copy import deepcopy
 from dataclasses import dataclass
@@ -336,10 +337,19 @@ class NodeCatalog:
         self._handlers: dict[str, Handler] = {"start": _boundary, "end": _boundary}
         for registration in registrations:
             spec = self._types.get(registration.key)
+            # M08 只接受一次同步调用产生的业务映射。登记时不执行处理器，
+            # 同时检查函数和可调用对象，防止协程或惰性迭代器混进已启用目录。
+            handler = registration.handler
             if (
                 spec is None
                 or spec.key in self._handlers
-                or not callable(registration.handler)
+                or not callable(handler)
+                or any(
+                    inspect.iscoroutinefunction(fn)
+                    or inspect.isgeneratorfunction(fn)
+                    or inspect.isasyncgenfunction(fn)
+                    for fn in (handler, type(handler).__call__)
+                )
                 or registration.version != spec.version
                 or registration.executor_key != spec.executor_key
                 or registration.executor_version != spec.executor_version

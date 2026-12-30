@@ -109,6 +109,23 @@ def prepare(
     frame = Frame.model_validate(frame)
     prepared = NodeInputSnapshot.model_validate(prepared)
     payload = Output.model_validate(payload)
+    # 零 UUID 不是已登记的身份、对象或动作，不能进入授权或预算预留。
+    refs = (
+        frame.tenant_id,
+        frame.project_id,
+        frame.principal_id,
+        frame.root_run_id,
+        frame.lease.run_id,
+        frame.lease.step_id,
+        frame.lease.attempt_id,
+        frame.checkpoint.release_id,
+        frame.checkpoint.input_ref,
+        *frame.identities,
+        payload.ref,
+        intent_ref,
+    )
+    if not all(isinstance(ref, UUID) and ref.int for ref in refs):
+        raise DomainError(ErrorCode.STALE_FENCE, "调用身份、输入或意图未绑定")
     if frame.checkpoint.ir_digest != ir.fingerprint() or frame.identities[-1] != ir.workflow_id:
         raise DomainError(ErrorCode.VERSION_CONFLICT, "工作流检查点不匹配")
     if datetime.now(UTC) >= min(frame.lease.expires_at, frame.deadline):
@@ -201,7 +218,8 @@ def follow(
         raise DomainError(ErrorCode.VERSION_CONFLICT, "等待状态与节点调用类型不一致")
     linked = LinkView.model_validate(read(command.model_copy(deep=True)))
     if (
-        linked.parent_run_id != command.parent_run_id
+        not linked.link_id.int
+        or linked.parent_run_id != command.parent_run_id
         or linked.step_id != command.step_id
         or linked.effect_key != command.effect_key
         or linked.target_ref != command.target_ref

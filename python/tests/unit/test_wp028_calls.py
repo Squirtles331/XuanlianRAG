@@ -227,6 +227,35 @@ def test_zero_receipt_never_resumes_llm(field: str) -> None:
     assert result.action == "reconcile" and result.receipt is None
 
 
+@pytest.mark.parametrize(
+    "field", ["tenant_id", "principal_id", "root_run_id", "payload", "intent_ref"]
+)
+def test_missing_call_identity_denied_before_authorization(field: str) -> None:
+    """身份、输入和意图的空引用不得进入授权回调。
+
+    避免未绑定的调用占用实际预算并产生重复动作。
+    """
+    ir, parent, prepared, payload = scenario("agent")
+    empty = UUID(int=0)
+    intent = uuid4()
+    if field == "payload":
+        payload = payload.model_copy(update={"ref": empty})
+    elif field == "intent_ref":
+        intent = empty
+    else:
+        parent = parent.model_copy(update={field: empty})
+    with pytest.raises(DomainError) as error:
+        prepare(
+            ir,
+            parent,
+            prepared,
+            payload=payload,
+            intent_ref=intent,
+            authorize=lambda *_: pytest.fail("空引用不能申请预算"),
+        )
+    assert error.value.code == ErrorCode.STALE_FENCE
+
+
 def test_expired_during_authorization(monkeypatch) -> None:
     """准备动作时即使授权回调成功也要核对返回时的工作权。
 

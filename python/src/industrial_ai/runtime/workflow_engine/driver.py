@@ -246,6 +246,9 @@ class WorkflowDriver:
         nodes = {n.node_id: n for n in ir.graph.nodes}
         local = {}
         calls = []
+        parent: Frame | None = None
+        intents: set[UUID] = set()
+        steps: set[UUID] = set()
         services = []
         for item in decision.ready:
             node = nodes[item.node_id]
@@ -263,6 +266,22 @@ class WorkflowDriver:
                     or frame.checkpoint.input_digest != digest(view.snapshot.inputs)
                 ):
                     raise DomainError(ErrorCode.STALE_FENCE, "调用工作权过期或来源不一致")
+                # 同批预留可有独立租约和期限，但父身份、祖先与原始输入必须相同。
+                # 在授权该路调用前拒绝混用，避免把其他租户的预算并入当前提交。
+                if parent is not None and (
+                    frame.tenant_id != parent.tenant_id
+                    or frame.project_id != parent.project_id
+                    or frame.principal_id != parent.principal_id
+                    or frame.root_run_id != parent.root_run_id
+                    or frame.identities != parent.identities
+                    or frame.checkpoint.input_ref != parent.checkpoint.input_ref
+                ):
+                    raise DomainError(ErrorCode.STALE_FENCE, "并发预留不属于同一父运行")
+                if intent.intent_ref in intents or frame.lease.step_id in steps:
+                    raise DomainError(ErrorCode.STALE_FENCE, "并发预留不能复用工作权或意图")
+                parent = frame
+                intents.add(intent.intent_ref)
+                steps.add(frame.lease.step_id)
                 calls.append(
                     prepare(
                         ir,
@@ -312,8 +331,6 @@ class WorkflowDriver:
             ):
                 raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "结果与工作流输出合同不符")
             local[node.node_id] = output
-        if len({c.step_id for c in calls}) != len(calls):
-            raise DomainError(ErrorCode.STALE_FENCE, "并发节点不能重用步骤工作权")
         return self._apply(
             Proposal(
                 pin=view.pin,

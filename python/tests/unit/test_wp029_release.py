@@ -105,6 +105,7 @@ def test_manifest_pins_exact_artifact() -> None:
     check_manifest(artifact, published, tenant)
     now = datetime.now(UTC)
     for invalid in (
+        {"manifest_id": UUID(int=0)},
         {"approved_at": now + timedelta(hours=1)},
         {"approved_at": now.replace(tzinfo=None)},
         {"approved_by": UUID(int=0)},

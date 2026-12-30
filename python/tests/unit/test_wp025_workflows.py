@@ -109,6 +109,39 @@ def test_disabled_and_registration() -> None:
         NodeCatalog([Registration("skill", "1", "M19.skill", "2", dict)])
 
 
+def test_sync_registry_refuses_async_or_lazy_handlers() -> None:
+    """目录不应将只会返回协程或迭代器的执行器标记为可用。
+
+    即使版本完全匹配，登记校验也不能调用未认证的实现。
+    """
+
+    async def coroutine(_):
+        """用异步函数描述错误的服务端装配。
+
+        登记过程不执行其函数体。
+        """
+        return {}
+
+    def generator(_):
+        """用惰性迭代器描述错误的返回合同。
+
+        标准执行器需要直接返回映射。
+        """
+        yield {}
+
+    spec = next(s for s in NodeCatalog().types() if s.key == "skill")
+    for callback in (coroutine, generator):
+        with pytest.raises(DomainError) as error:
+            NodeCatalog(
+                [
+                    Registration(
+                        spec.key, spec.version, spec.executor_key, spec.executor_version, callback
+                    )
+                ]
+            )
+        assert error.value.code == ErrorCode.FLOW_INVALID
+
+
 def test_reject_ambiguity_and_no_executor_registration_api() -> None:
     """拒绝重复节点和布局伪装的执行器配置。
 
