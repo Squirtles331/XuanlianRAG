@@ -336,6 +336,48 @@ class GovernedReleases:
 
         return self._manifest("resolve_published", Action.READ, manifest_id, _resolve, conn=conn)
 
+    def resolve_dependencies(
+        self,
+        manifest_id: UUID,
+        kinds: frozenset[str],
+        *,
+        conn: Connection,
+    ) -> tuple[ReleaseManifest, ...]:
+        """在调用方事务中批量取回指定种类的已发布直接依赖。
+
+        全闭包仍逐项授权并核实摘要，但不能把间接依赖当作智能体显式绑定。
+        所有结果共享同一份受锁发布状态，不通过活动别名重新选择版本。
+        """
+
+        def _resolve(s: ReleaseService, m: ReleaseManifest) -> tuple[ReleaseManifest, ...]:
+            """核对直接依赖与固定记录，并拒绝当前已失效的审批。
+
+            缺失、撤销、暂停和内容漂移都必须阻断本次解析。
+            """
+            s._assert_manifest_live(m)
+            pins = {(p.resource_kind, p.resource_key, p.version): p for p in m.pinned_closure}
+            items = []
+            for dep in m.dependencies:
+                if dep.resource_kind not in kinds:
+                    continue
+                pin = pins.get((dep.resource_kind, dep.resource_key, dep.required_version))
+                if pin is None:
+                    raise ReleaseError(ErrorCode.VERSION_CONFLICT, "发布缺少固定依赖")
+                item = s.get(pin.manifest_id, tenant_id=m.tenant_id)
+                if item.content_digest != pin.content_digest:
+                    raise ReleaseError(ErrorCode.VERSION_CONFLICT, "固定依赖摘要漂移")
+                s._assert_manifest_live(item)
+                items.append(item)
+            now = datetime.now(UTC)
+            if any(
+                x.approval_expires_at is not None and x.approval_expires_at <= now
+                for x in (m, *items)
+            ):
+                raise ReleaseError(ErrorCode.APPROVAL_REQUIRED, "发布或依赖审批已过期")
+            return tuple(items)
+
+        return self._manifest("resolve_dependencies", Action.READ, manifest_id, _resolve, conn=conn)
+
     def start_rollout(
         self,
         manifest_id: UUID,

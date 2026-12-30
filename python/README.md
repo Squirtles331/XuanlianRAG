@@ -67,6 +67,23 @@ uv run --locked uvicorn industrial_ai.bootstrap.app:create_app --factory --host 
 
 撤销保留原件。整份删除且保留期届满后，只有具备处置能力的存储端口才可由 `Catalog.purge_retired_blob(tombstone_id, authorize=...)` 清理原件。批准端口还须核实合法保全、跨模块引用和当前工作权。本机隔离存储清空正文后保留与处置意图绑定的零字节标记，丢失、异常副本和内容不符均阻断。未登记上传对象继续使用 `collect_orphans` 的宽限期和引用复核。
 
+## 混合检索
+
+STEP-085 的入口为 [build_retriever](src/industrial_ai/bootstrap/retrieval.py)。受信工作进程按本次运行装配服务，调用 `retrieve()` 得到 [RagResult](src/industrial_ai/knowledge/rag/contracts.py)。默认应用没有新增公开查询接口，不会自动启动外部模型。
+
+| 由服务端提供的输入 | 约束 |
+| --- | --- |
+| 运行与问题 | `RunContext`、同一主体的 `PgAccess`、`AgentRegistry`、已接入索引审批的目录、`policy` 和 M09 的 `checkpoint`。`read_question(conn, run)` 必须先核实任务和会话归属，再返回固定的 `Question`，包括对象号、版本、分级、原问及可选的受信改写。 |
+| 检索画像 | 智能体固定的 `retrieval_profile` 清单配置符合 `RetrievalProfile`，必填 `space_id`。默认 `hybrid`，可显式发布 `dense` 或 `lexical`。中文词表用 `dictionary`，单向同义改写用 `synonyms` 的词对。每个智能体可以固定不同词表、策略和候选数。 |
+| 知识范围 | 每个直接依赖的 `knowledge_generation` 清单固定 `knowledge_space_id`、`document_id`、`version_id`、`chunk_set_id`、`generation_id`、`space_id`。同一查询最多 128 个原版，必须属于同一向量空间。撤权、墓碑、审批过期或切换代际均会阻断旧引用。 |
+| 向量能力 | 稠密或混合模式需要 `QdrantProjection`、[GatewayQueryEmbeddings](src/industrial_ai/bootstrap/index_embeddings.py) 和 M09 的 `begin(run, "query_embedding")`。查询按问题独立授权，票据核对根运行、用途、智能体、输入摘要及批准集。原问和改写在一个已计入预算的动作内提交，结果未知时先对账。 |
+
+[查询规划](src/industrial_ai/knowledge/rag/planning.py) 保留原问，最多接纳三条改写。受保护的编号、条款、日期、量值及单位须逐项保留。词法按已发布词表最长匹配，未分词中文按连续字面检索。混合模式并行执行稠密和 PostgreSQL 全文、精确检索。每路最多取 40 个不同子片，同一路多个改写命中只计一次。[RRF 融合](src/industrial_ai/knowledge/rag/fusion.py) 按各路名次累加 `1 / (60 + rank)`，同分按子片编号排序，最多交付 40 个候选。
+
+仅当混合画像指定 `lexical_fallback_ref` 且 `approve_fallback` 在交付前确认相应评测和审批仍有效时，可重试的向量服务故障才允许退回词法结果，并标记 `LEXICAL_FALLBACK` 及原因。权限、主库、分级、预算、回执不确定和索引漂移均不能据此放行。
+
+返回前对所有命中回查主库和原件。输出含各路分数、耗时和名次，原问及改写仅供本次授权工作使用，禁止将完整结果写入日志。空结果为 `NO_EVIDENCE`，不得据此生成答案。重排和父片回填留给 STEP-087。
+
 ## 开发验证
 
 仓库级工具读取根目录的规格、执行台账和历史证据。工程级工具在本目录读取 Python 源码和依赖锁。

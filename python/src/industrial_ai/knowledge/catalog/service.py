@@ -162,6 +162,7 @@ class Catalog(Spaces):
         *,
         lock: bool = False,
         tombstone: bool = False,
+        retrieval_agent: UUID | None = None,
     ) -> RowMapping:
         """前置租户和项目过滤，锁住文档后定位指定原版或当前最新版本。
 
@@ -185,6 +186,9 @@ class Catalog(Spaces):
         if document is None or (document["deleted_at"] is not None and not tombstone):
             raise denied()
         space = self._space(conn, document["space_id"], action)
+        # 操作者即使同时管理多个智能体，也不能为本次检索借用另一智能体的私有空间。
+        if retrieval_agent is not None and space.agent_id not in (None, retrieval_agent):
+            raise denied()
         row = (
             conn.execute(
                 text(
@@ -252,6 +256,39 @@ class Catalog(Spaces):
         return verified_generation(
             original, level, result, row["generation_id"], row["approval_id"]
         )
+
+    def retrieval_version(
+        self,
+        conn: Connection,
+        access: "PgAccess",
+        agent_id: UUID,
+        document_id: UUID,
+        version_id: UUID,
+        generation_id: UUID,
+        *,
+        verify_bytes: bool,
+    ) -> tuple[DocumentVersion, UUID]:
+        """在检索事务内核准一个明确发布的原版及其当前审批。
+
+        候选、草稿和已失效版本一律不可检索。交付命中编号前独立核实原件，
+        避免仅依赖主库记录继续使用已经丢失或被替换的对象。
+        """
+        if (
+            access is not self._access
+            or conn.engine is not self._engine
+            or not conn.in_transaction()
+            or not isinstance(agent_id, UUID)
+            or not agent_id.int
+        ):
+            raise denied()
+        self._access.authorize(conn, self._project, Action.READ, "1")
+        row = self._get(conn, document_id, version_id, Action.READ, retrieval_agent=agent_id)
+        if row["state"] != State.PUBLISHED or row["generation_id"] != generation_id:
+            raise denied()
+        binding = self._generation(conn, row)
+        if verify_bytes:
+            self._bytes(row)
+        return _view(row), binding.approval_id
 
     def upload(self, data: Upload, key: str) -> DocumentVersion:
         """创建新文档并隔离首版。

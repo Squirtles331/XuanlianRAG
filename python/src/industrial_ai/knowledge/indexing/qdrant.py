@@ -1,4 +1,4 @@
-"""Qdrant 派生向量的远程写入、全量枚举、可见性抽查及按点清理。
+"""Qdrant 派生向量的远程写入、受权检索、全量枚举、可见性抽查及按点清理。
 
 主库负责授权、代际栅栏及发布。本适配器只发送数值向量和固定的引用字段，
 不接收检索原文、模型配置或用户指定的集合名。没有删除或覆盖集合的入口。
@@ -10,14 +10,18 @@ from itertools import batched
 from math import isfinite
 from uuid import UUID
 
+from httpx import NetworkError, TimeoutException
 from qdrant_client import QdrantClient, models
-from qdrant_client.http.exceptions import UnexpectedResponse
+from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.knowledge.indexing.contracts import (
     EmbeddingSpace,
+    IndexGeneration,
+    IndexOrigin,
     PointPage,
     PointPayload,
+    Vector,
     VectorPoint,
 )
 
@@ -29,10 +33,11 @@ _METRICS = {
 }
 _MAX_BATCH = 512
 _DELETE_BATCH = 16
+_FLOAT32_MAX = float.fromhex("0x1.fffffep127")
 
 
 @contextmanager
-def _remote(*, writing: bool = False) -> Iterator[None]:
+def _remote(*, writing: bool = False, query: bool = False) -> Iterator[None]:
     """阻止依赖异常携带网络地址、凭据、向量或原始响应进入错误协议。
 
     写请求发送后没有明确回执时只能报告结果未知，交给主库对账。
@@ -47,13 +52,22 @@ def _remote(*, writing: bool = False) -> Iterator[None]:
             raise DomainError(ErrorCode.INDEX_NOT_READY, "向量集合尚未就绪") from None
         if exc.status_code == 429:
             raise DomainError(ErrorCode.RATE_LIMIT, "向量服务限流") from None
-        if exc.status_code in (400, 401, 403, 422):
+        if exc.status_code in (400, 401, 403, 422) or (
+            query and exc.status_code not in (408, 500, 502, 503, 504)
+        ):
             raise DomainError(
                 ErrorCode.DEPENDENCY_UNAVAILABLE, "向量服务拒绝请求", retryable=False
             ) from None
         raise _unavailable(writing) from None
-    except Exception:
+    except Exception as exc:
         # REST 和 gRPC 抛出的底层异常类型不同，均不得向上暴露服务返回内容。
+        # 查询结果可能被用于降级决策。解析失败、未知传输错误或权限异常不能
+        # 冒充暂时离线，只有明确的网络中断或超时才允许走已批准的备选路径。
+        cause = exc.source if isinstance(exc, ResponseHandlingException) else exc
+        if query and not isinstance(
+            cause, (NetworkError, TimeoutException, TimeoutError, ConnectionError)
+        ):
+            raise DomainError(ErrorCode.RECOVERY_REQUIRED, "向量查询回执无法确认") from None
         raise _unavailable(writing) from None
 
 
@@ -94,6 +108,76 @@ def _generation(generation_id: UUID) -> models.FieldCondition:
     return models.FieldCondition(
         key="generation_id", match=models.MatchValue(value=str(generation_id))
     )
+
+
+def _search_filter(
+    space: EmbeddingSpace, generations: tuple[IndexGeneration, ...]
+) -> models.Filter:
+    """仅允许查询同一租户、项目和向量空间的已核验代际。
+
+    每个授权原版独立构成一组必须同时成立的条件，再在组间取并集。
+    拆成各字段的独立白名单会错误地放行其他文档和集合的组合。
+    """
+    if not isinstance(generations, tuple) or not 1 <= len(generations) <= 64:
+        raise DomainError(ErrorCode.ACL_DENIED, "无有效的检索范围")
+    branches: list[models.Condition] = []
+    versions: set[UUID] = set()
+    identifiers: set[UUID] = set()
+    for generation in generations:
+        if (
+            not isinstance(generation, IndexGeneration)
+            or generation.state != "VERIFIED"
+            or generation.verification_ref is None
+            or generation.actual_count != generation.expected_count
+        ):
+            raise DomainError(ErrorCode.INDEX_NOT_READY, "检索代际尚未核验")
+        if generation.space_id != space.space_id:
+            raise DomainError(ErrorCode.EMBED_SPACE_MISMATCH, "检索代际不属于目标空间")
+        if (
+            generation.tenant_id != generations[0].tenant_id
+            or generation.project_id != generations[0].project_id
+        ):
+            raise DomainError(ErrorCode.ACL_DENIED, "检索范围跨越授权域")
+        if generation.version_id in versions or generation.generation_id in identifiers:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "检索原版或代际重复")
+        versions.add(generation.version_id)
+        identifiers.add(generation.generation_id)
+        fields = generation.model_dump(
+            mode="json", include={*IndexOrigin.model_fields, "generation_id", "space_id"}
+        )
+        fields["security_domain"] = str(space.security_domain)
+        conditions: list[models.Condition] = [
+            models.FieldCondition(key=key, match=models.MatchValue(value=value))
+            for key, value in fields.items()
+        ]
+        branches.append(models.Filter(must=conditions))
+    return models.Filter(should=branches)
+
+
+def _finite_float32(value: object) -> bool:
+    """只接受单精度范围内的普通数值。
+
+    排除布尔值、字符串和嵌套向量，先比较范围以免超大整数在浮点转换时溢出。
+    """
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return False
+    return abs(value) <= _FLOAT32_MAX and isfinite(value)
+
+
+def _search_vector(space: EmbeddingSpace, vector: Vector) -> list[float]:
+    """在发送前拒绝错误维数、非有限数、越界分量及无方向的余弦查询。
+
+    只交付已经通过受权网关返回的数值。最小单精度正值为二的负一百四十九次方，
+    绝对值不超过其一半的分量舍入后均为零。
+    """
+    if (
+        not isinstance(vector, tuple)
+        or len(vector) != space.dimensions
+        or not all(_finite_float32(value) for value in vector)
+        or (space.metric == "cosine" and not any(abs(value) > 2**-150 for value in vector))
+    ):
+        raise DomainError(ErrorCode.EMBED_SPACE_MISMATCH, "查询向量与空间不符")
+    return [float(value) for value in vector]
 
 
 def _validate(space: EmbeddingSpace, point: VectorPoint) -> None:
@@ -270,13 +354,13 @@ class QdrantProjection:
             return
         self.check_space(space)
 
-    def check_space(self, space: EmbeddingSpace) -> None:
+    def check_space(self, space: EmbeddingSpace, *, query: bool = False) -> None:
         """只读回查目标集合，要求与登记的稠密向量配置完全匹配。
 
         核验期间集合丢失必须直接失败，禁止新建空集合掩盖投影丢失。
         """
         distance = _distance(space)
-        with _remote():
+        with _remote(query=query):
             config = self._client.get_collection(_collection(space)).config.params.vectors
         if (
             not isinstance(config, models.VectorParams)
@@ -315,6 +399,80 @@ class QdrantProjection:
             )
             if result.status != models.UpdateStatus.COMPLETED:
                 raise _unavailable(True)
+
+    def search(
+        self,
+        space: EmbeddingSpace,
+        generations: tuple[IndexGeneration, ...],
+        vector: Vector,
+        *,
+        limit: int,
+    ) -> tuple[tuple[VectorPoint, float], ...]:
+        """在主库已授权且固定的原版集合中召回稠密候选，保留远端原始分值。
+
+        查询前强制作用域过滤，返回后独立核对每个点的完整范围。调用方还须
+        在交付证据前回查主库当前权限、发布绑定、切片摘要及向量回执。
+        """
+        if type(limit) is not int or not 1 <= limit <= 40:
+            raise DomainError(ErrorCode.DOC_LIMIT, "稠密召回数量无效")
+        scope = _search_filter(space, generations)
+        query = _search_vector(space, vector)
+        self.check_space(space, query=True)
+        with _remote(query=True):
+            response = self._client.query_points(
+                collection_name=_collection(space),
+                query=query,
+                query_filter=scope,
+                limit=limit,
+                with_payload=True,
+                with_vectors=True,
+                consistency=models.ReadConsistencyType.ALL,
+                timeout=self._timeout,
+            )
+        rows = getattr(response, "points", None)
+        if not isinstance(rows, list) or len(rows) > limit:
+            raise DomainError(ErrorCode.RECOVERY_REQUIRED, "稠密召回数量异常")
+        allowed = {g.generation_id: g for g in generations}
+        seen: set[UUID] = set()
+        hits: list[tuple[VectorPoint, float]] = []
+        distance = space.metric in ("euclid", "manhattan")
+        for row in rows:
+            if (
+                not isinstance(row, models.ScoredPoint)
+                or not _finite_float32(row.score)
+                or (distance and row.score < 0)
+                # 余弦归一化和点积均采用单精度，边界附近保留舍入余量。
+                or (space.metric == "cosine" and abs(row.score) > 1.0001)
+            ):
+                raise DomainError(ErrorCode.RECOVERY_REQUIRED, "稠密检索分值无效")
+            if (
+                not isinstance(row.vector, list)
+                or len(row.vector) != space.dimensions
+                or not all(_finite_float32(value) for value in row.vector)
+            ):
+                raise DomainError(ErrorCode.RECOVERY_REQUIRED, "稠密检索向量无效")
+            point = _decode(space, None, row)
+            item = point.payload
+            generation = allowed.get(item.generation_id)
+            if generation is None or any(
+                getattr(item, field) != getattr(generation, field)
+                for field in IndexOrigin.model_fields
+            ):
+                raise DomainError(ErrorCode.ACL_DENIED, "召回点超出授权范围")
+            if point.point_id in seen or item.ordinal > generation.expected_count:
+                raise DomainError(ErrorCode.RECOVERY_REQUIRED, "召回点重复或超出来源范围")
+            seen.add(point.point_id)
+            hits.append((point, row.score))
+        # 欧氏和曼哈顿距离越小越好，其余为相似度。只调整排序方向，
+        # 原始值留给融合轨迹；同分时按子片编号稳定排序。
+        hits.sort(
+            key=lambda hit: (
+                hit[1] if distance else -hit[1],
+                hit[0].payload.chunk_id,
+                hit[0].point_id,
+            )
+        )
+        return tuple(hits)
 
     def lookup(self, space: EmbeddingSpace, point_ids: tuple[UUID, ...]) -> dict[UUID, VectorPoint]:
         """按给定点号回读真实向量和完整标签，不按期望代际预过滤。
