@@ -33,3 +33,11 @@
 |DEF-029|低|STEP-076/B03-E2E|整份索引代际缺失的反例误期望审批错误|没有将代际核验与审批条件分开|ed6e82e test_wp038_b03.py|分别断言 INDEX_NOT_READY 与 APPROVAL_REQUIRED|[progress-1 → progress-2](../evidence/20261230-s06-ed6e82e/results.json)|已关闭|
 |DEF-030|低|STEP-022/TC-011-POS|开发期类型校验发现 Office 局部代码位置错误、文本块类型过宽及批次映射缺少类型|局部变量作用域和类型约束不完整|ed6e82e office.py、text.py、catalog/service.py|修正作用域并明确类型，完整复测两个平台目标|[office-mypy-1 与 text-mypy1 → final-gates mypy](../evidence/20261230-s06-ed6e82e/results.json)|已关闭|
 |DEF-031|低|STEP-076/TC-038-NEG|独立进程补测将无行尾的请求头误期望为损坏文件|请求头分帧上限与文件内容错误的断言混用|ed6e82e 本机补测脚本|按入口合同分别断言未分帧 DOC_LIMIT 与乱码 DOC_CORRUPT|[worker_smoke 首次失败 → 8 项复测](../evidence/20261230-s06-ed6e82e/results.json)|已关闭|
+|DEF-032|中|STEP-078/M13-EDGE|复合单位部分命中，发动机密封件被误报机密|未检查单位分母边界和敏感标识上下文|a4be4e7 normalize.py|限制复合量纲边界和敏感标签语境，不推测未知单位|[norm-1 → norm-3](../evidence/20261230-s06-a4be4e7/results.json)|已关闭|
+|DEF-033|高|STEP-078/M13-FUNC|固定边缘的纯单位被当成重复页眉，年度标题未识别|保护词漏掉单独单位，度字条件过宽|a4be4e7 structure.py|覆盖独立单位及量纲并收紧日期标题判断|[structure-1、structure-2 → structure-6](../evidence/20261230-s06-a4be4e7/results.json)|已关闭|
+|DEF-034|中|STEP-078/TC-039-NEG|相同宽度但整行错列未产生告警|只比对总列数|a4be4e7 structure.py|按合并区域列端点差分检查错位，保持原始定位|[structure-2 → structure-6](../evidence/20261230-s06-a4be4e7/results.json)|已关闭|
+|DEF-035|高|STEP-078/M13-EDGE|跨工作表复用同一逻辑表号触发无效表头引用|解析合同以表号挂接，清洗签名以工作表拆分|a4be4e7 structure.py|比较前检查同一表号的工作表归属，冲突返回 DOC_CORRUPT|[structure-5 → structure-6](../evidence/20261230-s06-a4be4e7/results.json)|已关闭|
+|DEF-036|高|STEP-078/M13-EDGE|篡改值与重算摘要、伪造提示、删告警或把正文当页边仍能通过合同|最初只核对可逆性与局部哈希|a4be4e7 contracts.py、rules.py|还原解析修订后重演本版规则，逐项校验字段、映射和警告|[transform-1 → transform-3](../evidence/20261230-s06-a4be4e7/results.json)|已关闭|
+|DEF-037|高|STEP-078/M13-EDGE|共享公式从属格的缓存文本会被去掉空格并增加单位提示|只识别有公式文本的主格|a4be4e7 rules.py、structure.py|存在公式或缓存均按字面保留，不改缓存也不重新求值|[compare-1 → compare-2](../evidence/20261230-s06-a4be4e7/results.json)|已关闭|
+|DEF-038|中|STEP-078/M13-FUNC|键或值尾部空格导致矛盾误报和漏报|在排版清洗前判断冲突|a4be4e7 rules.py|先规范排版再比较字段，保留正负号和原有精度|[conflict-1 → conflict-2](../evidence/20261230-s06-a4be4e7/results.json)|已关闭|
+|DEF-039|低|STEP-078/TC-039-NEG|共享主体集成反例在发布合成版本前出现 NameError|漏导入受版本约束的命令夹具|a4be4e7 test_wp039_cleaning.py|导入原命令夹具并执行真实授权与共享撤销断言|[combined-2 → conflict-2 与 final-pg](../evidence/20261230-s06-a4be4e7/results.json)|已关闭|

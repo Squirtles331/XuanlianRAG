@@ -1,5 +1,13 @@
 # Python 开发交接（2026-12-30）
 
+## S06 清洗质量已通过工程验收
+
+- STEP-077、STEP-078 已工程通过。代码 a4be4e7，证据与交接前 HEAD 为 6435e32。见 [WP-039 工程报告](../evidence/20261230-s06-a4be4e7/report.md)、[测试与复测](../evidence/20261230-s06-a4be4e7/results.json)、[清洗协议、资料 API 和实际表结构](../evidence/20261230-s06-a4be4e7/contracts.json)。前置 WP-037 和 WP-038 受共享文档合同、授权及接口变化影响，相关 152 和 171 项全部复验通过，DocumentIR 结构保持一致。
+- WP-039 唯一工程用例 4/4。合成资料在 Windows、Python 3.14.5 上完成全量回归，1867 项离线及回环切片、326 项集成，零失败、零跳过。整体行覆盖 94.10%，分支 87.96%。DEF-032 至 DEF-039 已关闭。全项目 368 个验收 Case 中 100 个通过、7 个阻塞、261 个未执行。
+- 迁移 0013，规则 m13.1。工作进程重建原主体授权后用 build_cleaner 和 consume 处理 knowledge.parsed。CleanIR.body 隐藏高置信重复页边，blocks 保留所有位置，restore 还原解析修订。GET cleaning 返回分级授权后的报告，字段对照和人工处置另需 APPROVE。已阅或要求更正均保留警告，不构成正式批准。
+- TC-039-HUMAN-1、TC-038-HUMAN-2 仍待 IN03 授权、合规样本和人工对照。IN01、IN02 未提供，常驻调度和企业端口仍需接入。未使用真实客户资料、模型服务或生产系统。按用户要求暂缓 Docker，STEP-048、TC-024-E2E-1、G-S03-E 保持阻塞，STEP-049 前置未满足。S06 三个工作包工程通过，G-S06-E 仍未执行。下一可执行项为 STEP-079 父子切片，保留原始位置、清洗修订和表头锚点。
+- 临时回环服务已停止。复测时激活 .venv，按报告配置专用回环 PostgreSQL 测试库与 Redis。执行 `python -m alembic upgrade head` 到 0013，再执行 `python -m pytest -o "addopts=-ra --strict-markers" -q tests/contract/test_wp039_normalize.py tests/contract/test_wp039_structure.py tests/contract/test_wp039_transform.py tests/integration/test_wp039_cleaning.py`。完整命令及环境见报告。下文为历史记录，当前状态以 LEDGER 为准。
+
 ## S06 多格式文档解析已通过工程验收
 
 - STEP-075、STEP-076 工程通过。实现 fb4c4bd，最终代码 ed6e82e，归档 bfc16d8，交接前 HEAD 为 bfc16d8。见 [WP-038 报告](../evidence/20261230-s06-ed6e82e/report.md)、[测试及缺陷复测](../evidence/20261230-s06-ed6e82e/results.json)、[DocumentIR、OpenAPI 和实库合同](../evidence/20261230-s06-ed6e82e/contracts.json)。
