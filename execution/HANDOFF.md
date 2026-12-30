@@ -67,6 +67,13 @@
 - 架构补充覆盖共享资产与独立发布、上下文与记忆边界、事实变更及成果复审。新增 profiles、delivery 两组图。静态校验与本地链接、图源检查通过，未执行产品验收。
 - README 增补工作流编译、多租户授权、记忆、上下文、反馈评测和工业资产六个设计专题及六组 PNG/SVG。核对全部 20 种节点、12 类资产、15 组图和页内链接。复测 .venv\Scripts\python.exe -X utf8 tools/validate_starter.py --self-test，工程进度与 STEP-025 前置条件未变。
 
+## Java 操作日志、分页与系统管理（2026-12-30）
+
+- 本机 Java 分支独立于 Python 工作包。分页 `2a561a6`、离线看板 `d4e384d`、Windows 日志编码 `bde7f02` 及双用户脚本 `813aa43` 的[复验记录](../evidence/20261230-java-bde7f02/report.md)包含 251 项串行测试与 20 次本机业务请求。
+- 系统管理 `7b251cc` 增加用户、角色、菜单、部门、字典及站点参数，见[功能对照和接口](../java/kb-system/README.md)。[管理台复验](../evidence/20261230-java-7b251cc/report.md)记录独立构建 284 项全通过，工作区定向重建 55 项全通过，两个 JAR 摘要一致。默认不开启，独立验证采用本机虚构主体，未调整八项知识库接口或 Python 台账。
+- 从 `java/` 运行 `mvn -B -ntp clean verify`，随后运行 `pwsh -NoProfile -File ./scripts/Start-KbSystem.ps1`。使用终端提示的私有凭据在 `/system/` 验证，退出后可单独执行 `pwsh -NoProfile -File ./scripts/Test-KbLocal.ps1`。避免 IDE 与 Maven 同时写 target。重改权限、存储或接口后需复跑 SystemServiceTest、LocalSystemStoreTest、SystemHttpTest、KbExposedSurfaceTest 与浏览器双用户流程。
+- 可继续补本机站内公告和个人中心。企业身份仍缺 IN01，不将本机管理角色映射为正式权限。未触发外发、收费、远程 CI 或生产部署。
+
 ## 知识库 Java 与 Web 工程重构（独立于 Python 阶段）
 
 - 原始基线 `97d412a`。已拆分三个 Maven 模块及 Vue 工程目录，保留六页界面、八项 API 和原启动地址。源码树、失败与复测见[工程报告](../evidence/kb-continew-97d412a.md)。
