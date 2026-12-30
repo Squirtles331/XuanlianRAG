@@ -38,7 +38,7 @@ class ReviewFinding(Value):
     severity: Literal["block", "warning"]
     reason: Literal["missing", "sensitive", "unverified", "semantic", "evidence"]
     chapter: str = Field(max_length=64)
-    paragraph: int | None = Field(default=None, ge=0)
+    paragraph: int | None = Field(default=None, ge=0, strict=True)
     owner: UUID
 
 
@@ -331,14 +331,7 @@ class ReviewGate:
                 ),
             )
             # 并发重复命令由唯一约束收敛。凭据、报告和命令的任意替换均不得复用。
-            if not conn.scalar(
-                text("""
-                SELECT 1 FROM review_decision WHERE report_id=:r AND command_id=:c
-                AND digest=:d FOR SHARE
-            """),
-                dict(r=report_id, c=command or report_id, d=decision.digest()),
-            ):
-                raise DomainError(ErrorCode.VERSION_CONFLICT, "签核命令与原决定冲突")
+            self._registered(conn, report_id, decision, command=command or report_id)
             self.access.audit(
                 conn,
                 "material.decision",
@@ -399,18 +392,37 @@ class ReviewGate:
         ):
             raise DomainError(ErrorCode.REVIEW_BLOCKED, "审核依据已变化或签核已到期")
 
-    def _registered(self, conn: Connection, report_id: UUID, decision: ReviewDecision) -> None:
+    def _registered(
+        self,
+        conn: Connection,
+        report_id: UUID,
+        decision: ReviewDecision,
+        *,
+        command: UUID | None = None,
+    ) -> None:
         """确保独立签核已落库且没有被替换。
 
         在同一签核报告下无法重复提交不同的决定。
         """
+        # 同一行可能保留旧摘要但凭据、签署人或审批动作已不一致。
+        # 登记重放与交付读取必须用同一组权威字段和当前外部决定逐一比较。
+        row = conn.execute(
+            text("""
+            SELECT command_id,digest,proof_ref,reviewer,action FROM review_decision
+            WHERE report_id=:r FOR SHARE
+            """),
+            dict(r=report_id),
+        ).first()
         if (
-            conn.scalar(
-                text("SELECT digest FROM review_decision WHERE report_id=:r FOR SHARE"),
-                dict(r=report_id),
-            )
-            != decision.digest()
+            row is None
+            or row.digest != decision.digest()
+            or row.proof_ref != decision.proof.ref
+            or row.reviewer != decision.reviewer
+            or row.action != decision.action
+            or (command is not None and row.command_id != command)
         ):
+            if command is not None:
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "签核命令与原决定冲突")
             raise DomainError(ErrorCode.REVIEW_BLOCKED, "签核没有按原版本登记")
 
     def require(self, conn: Connection, doc: MaterialIR, report_id: UUID, proof: Reference) -> str:
