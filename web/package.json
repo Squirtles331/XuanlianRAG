@@ -3,16 +3,28 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.12.0" },
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings 0",
-    "test": "vitest run"
+    "test": "vitest run",
+    "design": "vite --config config/vite/acceptance.ts",
+    "build:design": "vue-tsc --noEmit && vite build --config config/vite/acceptance.ts",
+    "test:product": "node qa/product.mjs",
+    "test:flows": "node qa/flows.mjs",
+    "test:visual": "node qa/visual.mjs"
   },
-  "dependencies": { "pinia": "3.0.4", "vue": "3.5.48", "vue-router": "4.6.4" },
+  "dependencies": {
+    "pinia": "3.0.4",
+    "vue": "3.5.48",
+    "vue-router": "4.6.4"
+  },
   "devDependencies": {
+    "@playwright/test": "1.58.2",
     "@types/node": "22.20.8",
     "@vitejs/plugin-vue": "6.0.4",
     "@vue/server-renderer": "3.5.48",

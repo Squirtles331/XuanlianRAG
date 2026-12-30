@@ -13,7 +13,7 @@ const store = useWorkspace()
 const route = useRoute()
 const router = useRouter()
 const navigation = ref<HTMLDialogElement | null>(null)
-const collapsed = ref(false)
+
 const links = computed(() => workspaceLinks(route.params.kbId))
 let navigationOpener: HTMLElement | null = null
 
@@ -47,10 +47,10 @@ watch(() => store.authenticated, value => {
 
 <template>
   <LoginView v-if="!store.authenticated" />
-  <div v-else class="app-layout" :class="{ 'nav-collapsed': collapsed }">
-    <WorkspaceSidebar :links="links" :collapsed="collapsed" @toggle="collapsed = !collapsed" />
+  <div v-else class="app-layout">
+    <WorkspaceSidebar :links="links" />
     <div class="app-body">
-      <WorkspaceHeader @open-navigation="openNavigation" @logout="logout" />
+      <WorkspaceHeader :links="links" @open-navigation="openNavigation" @logout="logout" />
       <main id="main" class="main-content" tabindex="-1"><RouterView :key="route.fullPath" /></main>
     </div>
     <dialog ref="navigation" class="navigation-dialog" aria-label="主导航" @cancel.prevent="closeNavigation">

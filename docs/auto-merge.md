@@ -5,7 +5,7 @@
 ## 操作方法
 
 1. 需要继续开发时，将 PR 标记为草稿。准备合并时，选择 **Ready for review** 触发检查。
-2. 在 PR 中查看 `quality`、`integration`、`Web CI` 和 `Java CI`。四项均须成功，任何缺失、跳过或失败的检查都会阻止自动合并。
+2. 在 PR 中查看 `quality`、`windows-tests`、`supply-chain`、`integration`、`coverage`、`Web CI` 和 `Java CI`。七项均须成功，任何缺失、跳过或失败的检查都会阻止自动合并。
 3. 在 [Auto-merge to master](https://github.com/Squirtles331/XuanlianRAG/actions/workflows/auto-merge.yml) 的合并步骤查看结果。只有 PR 仍然打开、无冲突、没有待处理的评审请求或修改意见，且两端提交与测试时一致，才会合并。
 
 ## PR 仍然处于打开状态时

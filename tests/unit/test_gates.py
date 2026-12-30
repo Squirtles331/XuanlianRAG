@@ -63,6 +63,9 @@ class TestCommentsGate:
         assert "缺少多行中文 Docstring" in out
         assert "伪注释" in out
         assert "占位实现" in out
+        assert "escaped.py:7: 公开对象 escaped_only 缺少多行中文 Docstring" in out
+        assert "函数 escaped_only 仅有占位实现" in out
+        assert "函数 not_implemented_yet 仅有占位实现" in out
 
 
 class TestArchitectureGate:

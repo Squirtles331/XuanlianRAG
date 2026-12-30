@@ -1,8 +1,7 @@
 """DS-0058（R3 终验；源自 DS-0053/DS-0048/DS-0043）STEP-036 WP-018 独立验证（INTEGRATION 轨）。
 
 独立编写，期望值取自冻结规格 M04-R01/R02、specs/contracts/05 与
-execution/TEST_CASES.json。在**真实 PostgreSQL**（独占隔离库 ds0058_wp018，
-alembic 0006 单 head）与**真实 Redis**（A16 自启独占实例 127.0.0.1:16412）上验证：两连接并发 CAS、
+execution/TEST_CASES.json。在显式指定的独占 PostgreSQL 和 Redis 上验证两连接并发 CAS、
 missing refs、撤销复用、在途固定版本、权限活检；以本轨真实执行结果为准，
 不以离线/合同轨代替。
 """
@@ -13,6 +12,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 import pytest
@@ -74,7 +74,7 @@ def _redis_client():
     """连接隔离 Redis db 并 PING；不可达显式失败（BLOCKED，不静默 skip）。
 
     返回:
-        redis.Redis: 指向 A16 独占 Redis 实例（16412/0）的真实客户端。
+        redis.Redis: 指向当前测试实例的真实客户端。
     """
     import redis as redis_lib
 
@@ -113,11 +113,20 @@ def _published(
 
 
 def test_tc018_integration_1_real_pg_and_redis_environment_fingerprint() -> None:
-    """TC-018-INTEGRATION-1：确认真实 PostgreSQL 独占库（0006）与独占 Redis。
+    """TC-018-INTEGRATION-1：确认真实 PostgreSQL 独占库（0007 继承 0006）与独占 Redis。
 
     独立断言数据库方言/版本、当前库名、alembic 单 head、六张 WP-018 新表
-    存在、Redis PING 成功且客户端指向 A16 自启独占实例（不是离线替身/其他轨）。
+    存在、Redis PING 成功且端点和库均与本次测试指定的隔离实例匹配。
     """
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    cfg = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
+    scripts = ScriptDirectory.from_config(cfg)
+    head = scripts.get_current_head()
+    assert head is not None
+    assert "0007" in {node.revision for node in scripts.iterate_revisions(head, "base")}
+    assert scripts.get_revision("0007").down_revision == "0006"
     engine = _engine()
     try:
         assert engine.dialect.name == "postgresql"
@@ -125,11 +134,14 @@ def test_tc018_integration_1_real_pg_and_redis_environment_fingerprint() -> None
             version_text = conn.execute(sa.text("SELECT version()")).scalar_one()
             assert "PostgreSQL" in version_text
             database_name = conn.execute(sa.text("SELECT current_database()")).scalar_one()
-            assert database_name == "ds0058_wp018"
+            expected = sa.engine.make_url(PG_URL)
+            assert expected.host in {"127.0.0.1", "localhost", "::1"}
+            assert database_name == expected.database
+            assert database_name == "ds0058_wp018" or "test" in database_name
             alembic_version = conn.execute(
                 sa.text("SELECT version_num FROM alembic_version")
             ).scalar_one()
-            assert alembic_version == "0006"
+            assert alembic_version == head
             tables = {
                 row[0]
                 for row in conn.execute(
@@ -168,7 +180,11 @@ def test_tc018_integration_1_real_pg_and_redis_environment_fingerprint() -> None
         client = _redis_client()
         try:
             assert client.ping() is True
-            assert client.connection_pool.connection_kwargs.get("db") == 0
+            endpoint = urlsplit(REDIS_URL)
+            assert endpoint.hostname in {"127.0.0.1", "localhost", "::1"}
+            options = client.connection_pool.connection_kwargs
+            assert options["host"] == endpoint.hostname and options["port"] == endpoint.port
+            assert options["db"] == 0
         finally:
             client.close()
     finally:

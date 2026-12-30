@@ -1623,7 +1623,10 @@ class ReleaseService:
             resource_kind,
             resource_key,
             traffic_key=traffic_key,
-            now=now,
+            # 外层已从可信时钟取得固定时刻。内层只需独立验证当前可用性，
+            # 不能把刚读取的时刻当作客户端覆盖值再与下一次系统读数比较。
+            # 否则真实时钟前进一个微秒也会拒绝首次固定。
+            now=None,
             correlation_id=correlation_id,
         )
         self._run_pins[key] = RunReleasePin(

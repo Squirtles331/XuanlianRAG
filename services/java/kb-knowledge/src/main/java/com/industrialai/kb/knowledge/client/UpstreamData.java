@@ -33,7 +33,9 @@ import com.industrialai.kb.knowledge.model.resp.SpaceResp;
  */
 final class UpstreamData {
 
-    private static final Pattern SYSTEM_PATH = Pattern.compile("(?:^|\\s)(?:[A-Za-z]:[\\\\/]|/|\\\\\\\\)");
+    // 定位中的绝对路径也可能紧跟左括号、引号或标签分隔符。
+    private static final Pattern SYSTEM_PATH = Pattern.compile(
+            "(?:^|[\\p{javaWhitespace}\\p{Zs}\\p{Ps}\\p{Pi}\"'=:：,，;；])(?:[A-Za-z]:[\\\\/]|/|\\\\\\\\)");
 
     private UpstreamData() {
     }

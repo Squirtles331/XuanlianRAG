@@ -127,7 +127,19 @@ public final class PythonClient implements AutoCloseable {
 
     private Object exchange(KbOperation operation, KbRequest input, UUID trace, HttpUriRequestBase request) {
         try {
-            return http.execute(request, response -> PythonResponseDecoder.decode(operation, input, trace, response));
+            return http.execute(request, response -> {
+                try {
+                    return PythonResponseDecoder.decode(operation, input, trace, response);
+                } catch (IOException | RuntimeException failed) {
+                    /*
+                     * 保留已判定的响应错误，避免 HttpClient 在关闭时继续读取未完成的响应体。
+                     * 解析阶段由响应处理器持有流，先中止尚未回收的连接，再由库关闭响应。
+                     * 已读到 EOF 的连接已交还连接池，不受此请求的取消影响。
+                     */
+                    request.cancel();
+                    throw failed;
+                }
+            });
         } catch (SocketTimeoutException timeout) {
             throw new KbFailure(UPSTREAM_TIMEOUT);
         } catch (ClientProtocolException invalidResponse) {

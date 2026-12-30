@@ -12,7 +12,7 @@
 | [kb-knowledge](kb-knowledge/) | 三个 Controller 分管知识库、会话消息和设置。统一入口校验请求，Service 验证身份，Client 调用 Python 并核对响应 | 严格解码、追踪号和设置回执校验 |
 | [kb-common](kb-common/) | 通用响应、身份与委派、私有登记、严格 JSON 和文本校验 | 非法编码、重复字段、长度上限和标识符校验 |
 
-根 [pom.xml](pom.xml) 导入 [ContiNew Starter BOM 2.17.0](https://github.com/continew-org/continew-starter/tree/v2.17.0)，使用 Core 的应用元数据和 Validation 的快速失败校验器。分页和设置先验证输入类型，再进行数值约束校验。只保留原有的有界上游执行器，避免自动线程池改变排队和超时行为。Tomcat、HttpClient、HttpCore、Jackson、Logback 和 Log4j 补丁继续由父工程锁定。Starter 的许可见 [LGPL-3.0](https://github.com/continew-org/continew-starter/blob/v2.17.0/LICENSE)。
+根 [pom.xml](pom.xml) 导入 [ContiNew Starter BOM 2.17.0](https://github.com/continew-org/continew-starter/tree/v2.17.0)，使用 Core 的应用元数据和 Validation 的快速失败校验器。分页和设置先验证输入类型，再进行数值约束校验。只保留原有的有界上游执行器，避免自动线程池改变排队和超时行为。Tomcat、HttpClient、HttpCore、Jackson、Hibernate Validator、Logback 和 Log4j 补丁继续由父工程锁定。Starter 的许可见 [LGPL-3.0](https://github.com/continew-org/continew-starter/blob/v2.17.0/LICENSE)。
 
 新增操作时先核对冻结的 OpenAPI 和授权范围。操作枚举定义上游方法与路径，`model` 定义入参和响应，`validation` 处理请求约束。所有 Controller 共用 `KbEndpoint` 返回固定错误码、追踪号和禁止缓存的响应。任何改动都要覆盖输入拒绝和错误上游返回两类用例。
 
@@ -23,9 +23,24 @@ mvn -B -ntp clean verify
 mvn -B -ntp dependency:tree
 ```
 
-在本目录运行。完整测试需要 Windows、NTFS 和 Windows PowerShell 5.1，GitHub Java 作业采用 Windows 运行器。使用 HTTPS Maven Central 解析依赖。编译开启 `-Xlint:all` 和 `-Werror`。HTTP 测试通过真实本机端口进入 Java，测试中的上游协议夹具只验证转发行为。检索联调另行接入本机 Python 开发切片。
+在本目录运行。Enforcer 在 `validate` 阶段检查 Java 17、Maven 3.6.3 及以上版本与依赖收敛。完整测试需要 Windows、NTFS 和 Windows PowerShell 5.1，GitHub Java 作业采用 Windows 运行器。使用 HTTPS Maven Central 解析依赖。编译开启 `-Xlint:all` 和 `-Werror`。HTTP 测试通过真实本机端口进入 Java，测试中的上游协议夹具只验证转发行为。检索联调另行接入本机 Python 开发切片。
 
 只有 `kb-server` 生成可执行制品。聚合根目录的 `target/kb-bff-1.0.0.jar` 包含唯一的 `openapi.yaml`、私有登记校验脚本和配置资源。默认启动可用 `java -jar target/kb-bff-1.0.0.jar`，检查 `GET /actuator/health` 返回 200，并确认知识库业务路径返回 404。
+
+### 定向自测和健康探针
+
+完整构建通过且本机已有全部依赖后，可在聚合根目录离线重跑启动、日志、分页、接口定义和探针检查。下列命令只选择指定测试，完整回归仍使用上方的 `clean verify`。
+
+```powershell
+mvn -o -B -ntp -pl kb-server -am test '-Dsurefire.failIfNoSpecifiedTests=false' '-Dtest=KbStartupValidationTest,KbAccessLoggingTest,KbHttpTest#pagination*+openApiMatchesAllEightRegisteredBusinessOperations+healthDoesNotUseCredentialsOrCallPython'
+```
+
+在独立终端启动探针，另开终端执行 `curl.exe --fail http://127.0.0.1:8080/actuator/health`。
+
+```powershell
+$env:KB_DEV_ENABLED = 'false'
+java -jar target/kb-bff-1.0.0.jar
+```
 
 ## 开启开发模式
 
@@ -66,6 +81,8 @@ java -jar target/kb-bff-1.0.0.jar
 curl.exe --fail-with-body http://127.0.0.1:8080/actuator/health
 ```
 
-默认地址为 Java `127.0.0.1:8080`、Python `127.0.0.1:8000`、浏览器同源代理 `127.0.0.1:5173`。若端口冲突，由本机操作者同步调整 Java `SERVER_PORT`、`KB_PYTHON_PORT` 或 `KB_BROWSER_PORT` 以及对应进程配置。Java 主机固定为 IPv4 环回。生产 profile 与业务开关同时启用会拒绝启动。
+默认地址为 Java `127.0.0.1:8080`、Python `127.0.0.1:8000`、浏览器同源代理 `127.0.0.1:5173`。若端口冲突，由本机操作者同步调整 Java `SERVER_PORT`、`KB_PYTHON_PORT` 或 `KB_BROWSER_PORT` 以及对应进程配置。本机测试可以设置 `SERVER_PORT=0` 让系统分配端口，Python 和浏览器端口限定为 1–65535。Java 主机固定为 IPv4 环回，健康探针共用监听。开发开关缺省关闭，只接受不区分大小写的 `true` 或 `false`。开启时必须指定 `dev`，与 `prod` 或 `production` 并用会拒绝启动。
+
+`com.industrialai.kb.knowledge.controller.KbAccessLog` 只记录固定服务名、业务操作、决定、服务端生成的 traceId 和耗时。通过 traceId 关联客户端错误和上游调用，禁止记录请求头、路径参数、正文或异常对象。上游响应按操作校验允许的错误码，限流之外的错误不转发等待提示。
 
 浏览器只提交自己的 Bearer。同源代理转发 `/api/v1/kb/**`。临时凭据只在进程内存和私有运行文件内使用，停服后清除。Python 进程结束清除本轮知识库问答状态。

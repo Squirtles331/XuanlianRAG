@@ -140,10 +140,16 @@ class RunStateCAS:
         """
         if target not in RunStateCAS.ALLOWED.get(expected, set()):
             return False
+        # 已纳入 M09 的运行必须与检查点、事件和投递在同一事务提交。
+        # 底层无授权上下文的单状态 CAS 只能处理未进入该协议的旧行。
         stmt = (
             update(TaskRun)
-            .where(TaskRun.id == UUID(str(run_id)), TaskRun.status == expected)
-            .values(status=target)
+            .where(
+                TaskRun.id == UUID(str(run_id)),
+                TaskRun.status == expected,
+                TaskRun.trace_id.is_(None),
+            )
+            .values(status=target, row_version=TaskRun.row_version + 1)
         )
         result = session.execute(stmt)
         # CursorResult.rowcount：UPDATE 命中行数（0 表示乐观锁未命中）。

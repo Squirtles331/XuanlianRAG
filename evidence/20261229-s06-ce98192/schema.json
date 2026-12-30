@@ -1,0 +1,1087 @@
+{
+  "knowledge_space": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "tenant_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "project_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "owner_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "trace_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "agent_id",
+        "type": "UUID",
+        "nullable": true,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "name",
+        "type": "VARCHAR(128)",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "kind",
+        "type": "TEXT",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "revision",
+        "type": "BIGINT",
+        "nullable": false,
+        "default": "1",
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "schema_version",
+        "type": "INTEGER",
+        "nullable": false,
+        "default": "1",
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "created_at",
+        "type": "TIMESTAMP",
+        "nullable": false,
+        "default": "now()",
+        "autoincrement": false,
+        "comment": null
+      }
+    ],
+    "pk": {
+      "constrained_columns": [
+        "id"
+      ],
+      "name": "knowledge_space_pkey",
+      "comment": null,
+      "dialect_options": {
+        "postgresql_include": []
+      }
+    },
+    "fk": [],
+    "unique": [
+      {
+        "column_names": [
+          "tenant_id",
+          "project_id",
+          "id"
+        ],
+        "name": "knowledge_space_tenant_id_project_id_id_key",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      }
+    ],
+    "checks": [
+      {
+        "name": "knowledge_space_check",
+        "sqltext": "(kind = 'agent'::text) = (agent_id IS NOT NULL)",
+        "comment": null
+      },
+      {
+        "name": "knowledge_space_kind_check",
+        "sqltext": "kind = ANY (ARRAY['public'::text, 'enterprise'::text, 'project'::text, 'personal'::text, 'agent'::text])",
+        "comment": null
+      },
+      {
+        "name": "knowledge_space_name_check",
+        "sqltext": "length(TRIM(BOTH FROM name)) > 0",
+        "comment": null
+      },
+      {
+        "name": "knowledge_space_revision_check",
+        "sqltext": "revision > 0",
+        "comment": null
+      }
+    ],
+    "indexes": [
+      {
+        "name": "knowledge_space_tenant_id_project_id_id_key",
+        "unique": true,
+        "column_names": [
+          "tenant_id",
+          "project_id",
+          "id"
+        ],
+        "duplicates_constraint": "knowledge_space_tenant_id_project_id_id_key",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      }
+    ]
+  },
+  "knowledge_binding": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "tenant_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "project_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "space_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "subject_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "actor_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "trace_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "revision",
+        "type": "BIGINT",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "active",
+        "type": "BOOLEAN",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "approval_id",
+        "type": "UUID",
+        "nullable": true,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "created_at",
+        "type": "TIMESTAMP",
+        "nullable": false,
+        "default": "now()",
+        "autoincrement": false,
+        "comment": null
+      }
+    ],
+    "pk": {
+      "constrained_columns": [
+        "id"
+      ],
+      "name": "knowledge_binding_pkey",
+      "comment": null,
+      "dialect_options": {
+        "postgresql_include": []
+      }
+    },
+    "fk": [
+      {
+        "name": "knowledge_binding_tenant_id_project_id_space_id_fkey",
+        "constrained_columns": [
+          "tenant_id",
+          "project_id",
+          "space_id"
+        ],
+        "referred_schema": null,
+        "referred_table": "knowledge_space",
+        "referred_columns": [
+          "tenant_id",
+          "project_id",
+          "id"
+        ],
+        "options": {},
+        "comment": null
+      }
+    ],
+    "unique": [
+      {
+        "column_names": [
+          "tenant_id",
+          "project_id",
+          "space_id",
+          "revision"
+        ],
+        "name": "knowledge_binding_tenant_id_project_id_space_id_revision_key",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      }
+    ],
+    "checks": [
+      {
+        "name": "knowledge_binding_check",
+        "sqltext": "active = (approval_id IS NOT NULL)",
+        "comment": null
+      },
+      {
+        "name": "knowledge_binding_check1",
+        "sqltext": "subject_id <> actor_id",
+        "comment": null
+      },
+      {
+        "name": "knowledge_binding_revision_check",
+        "sqltext": "revision > 1",
+        "comment": null
+      }
+    ],
+    "indexes": [
+      {
+        "name": "ix_kb_binding_latest",
+        "unique": false,
+        "column_names": [
+          "tenant_id",
+          "project_id",
+          "space_id",
+          "subject_id",
+          "revision"
+        ],
+        "column_sorting": {
+          "revision": [
+            "desc"
+          ]
+        },
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "knowledge_binding_tenant_id_project_id_space_id_revision_key",
+        "unique": true,
+        "column_names": [
+          "tenant_id",
+          "project_id",
+          "space_id",
+          "revision"
+        ],
+        "duplicates_constraint": "knowledge_binding_tenant_id_project_id_space_id_revision_key",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      }
+    ]
+  },
+  "knowledge_command": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "tenant_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "project_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "actor_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "trace_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "operation",
+        "type": "VARCHAR(64)",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "key_hash",
+        "type": "VARCHAR(64)",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "request_hash",
+        "type": "VARCHAR(64)",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "resource_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "version_id",
+        "type": "UUID",
+        "nullable": true,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "revision",
+        "type": "BIGINT",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "created_at",
+        "type": "TIMESTAMP",
+        "nullable": false,
+        "default": "now()",
+        "autoincrement": false,
+        "comment": null
+      }
+    ],
+    "pk": {
+      "constrained_columns": [
+        "id"
+      ],
+      "name": "knowledge_command_pkey",
+      "comment": null,
+      "dialect_options": {
+        "postgresql_include": []
+      }
+    },
+    "fk": [],
+    "unique": [
+      {
+        "column_names": [
+          "tenant_id",
+          "project_id",
+          "actor_id",
+          "operation",
+          "key_hash"
+        ],
+        "name": "knowledge_command_tenant_id_project_id_actor_id_operation_k_key",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      }
+    ],
+    "checks": [
+      {
+        "name": "knowledge_command_revision_check",
+        "sqltext": "revision > 0",
+        "comment": null
+      }
+    ],
+    "indexes": [
+      {
+        "name": "knowledge_command_tenant_id_project_id_actor_id_operation_k_key",
+        "unique": true,
+        "column_names": [
+          "tenant_id",
+          "project_id",
+          "actor_id",
+          "operation",
+          "key_hash"
+        ],
+        "duplicates_constraint": "knowledge_command_tenant_id_project_id_actor_id_operation_k_key",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      }
+    ]
+  },
+  "document": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "tenant_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "project_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "space_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "owner_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "trace_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "revision",
+        "type": "BIGINT",
+        "nullable": false,
+        "default": "1",
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "latest",
+        "type": "BIGINT",
+        "nullable": false,
+        "default": "1",
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "deleted_at",
+        "type": "TIMESTAMP",
+        "nullable": true,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "created_at",
+        "type": "TIMESTAMP",
+        "nullable": false,
+        "default": "now()",
+        "autoincrement": false,
+        "comment": null
+      }
+    ],
+    "pk": {
+      "constrained_columns": [
+        "id"
+      ],
+      "name": "document_pkey",
+      "comment": null,
+      "dialect_options": {
+        "postgresql_include": []
+      }
+    },
+    "fk": [
+      {
+        "name": "document_tenant_id_project_id_space_id_fkey",
+        "constrained_columns": [
+          "tenant_id",
+          "project_id",
+          "space_id"
+        ],
+        "referred_schema": null,
+        "referred_table": "knowledge_space",
+        "referred_columns": [
+          "tenant_id",
+          "project_id",
+          "id"
+        ],
+        "options": {},
+        "comment": null
+      }
+    ],
+    "unique": [
+      {
+        "column_names": [
+          "tenant_id",
+          "project_id",
+          "id"
+        ],
+        "name": "document_tenant_id_project_id_id_key",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      }
+    ],
+    "checks": [
+      {
+        "name": "document_check",
+        "sqltext": "latest > 0 AND latest <= revision",
+        "comment": null
+      },
+      {
+        "name": "document_revision_check",
+        "sqltext": "revision > 0",
+        "comment": null
+      }
+    ],
+    "indexes": [
+      {
+        "name": "document_tenant_id_project_id_id_key",
+        "unique": true,
+        "column_names": [
+          "tenant_id",
+          "project_id",
+          "id"
+        ],
+        "duplicates_constraint": "document_tenant_id_project_id_id_key",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      }
+    ]
+  },
+  "document_version": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "tenant_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "project_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "document_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "version",
+        "type": "BIGINT",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "blob_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "trace_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "owner_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "filename",
+        "type": "VARCHAR(255)",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "media_type",
+        "type": "VARCHAR(128)",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "source_ref",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "retain_until",
+        "type": "TIMESTAMP",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "classification",
+        "type": "TEXT",
+        "nullable": true,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "scan_id",
+        "type": "UUID",
+        "nullable": true,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "generation_id",
+        "type": "UUID",
+        "nullable": true,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "approval_id",
+        "type": "UUID",
+        "nullable": true,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "state",
+        "type": "TEXT",
+        "nullable": false,
+        "default": "'QUARANTINED'::text",
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "schema_version",
+        "type": "INTEGER",
+        "nullable": false,
+        "default": "1",
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "created_at",
+        "type": "TIMESTAMP",
+        "nullable": false,
+        "default": "now()",
+        "autoincrement": false,
+        "comment": null
+      }
+    ],
+    "pk": {
+      "constrained_columns": [
+        "id"
+      ],
+      "name": "document_version_pkey",
+      "comment": null,
+      "dialect_options": {
+        "postgresql_include": []
+      }
+    },
+    "fk": [
+      {
+        "name": "document_version_tenant_id_project_id_document_id_blob_id_fkey",
+        "constrained_columns": [
+          "tenant_id",
+          "project_id",
+          "document_id",
+          "blob_id"
+        ],
+        "referred_schema": null,
+        "referred_table": "document_blob_ref",
+        "referred_columns": [
+          "tenant_id",
+          "project_id",
+          "document_id",
+          "id"
+        ],
+        "options": {},
+        "comment": null
+      }
+    ],
+    "unique": [
+      {
+        "column_names": [
+          "blob_id"
+        ],
+        "name": "document_version_blob_id_key",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      },
+      {
+        "column_names": [
+          "tenant_id",
+          "project_id",
+          "document_id",
+          "version"
+        ],
+        "name": "document_version_tenant_id_project_id_document_id_version_key",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      }
+    ],
+    "checks": [
+      {
+        "name": "document_version_check",
+        "sqltext": "retain_until > created_at",
+        "comment": null
+      },
+      {
+        "name": "document_version_check1",
+        "sqltext": "(classification IS NULL) = (scan_id IS NULL)",
+        "comment": null
+      },
+      {
+        "name": "document_version_check2",
+        "sqltext": "(generation_id IS NULL) = (approval_id IS NULL)",
+        "comment": null
+      },
+      {
+        "name": "document_version_check3",
+        "sqltext": "generation_id IS NULL OR scan_id IS NOT NULL",
+        "comment": null
+      },
+      {
+        "name": "document_version_check4",
+        "sqltext": "state <> 'QUARANTINED'::text OR scan_id IS NULL",
+        "comment": null
+      },
+      {
+        "name": "document_version_check5",
+        "sqltext": "state <> 'READY'::text OR scan_id IS NOT NULL AND generation_id IS NULL",
+        "comment": null
+      },
+      {
+        "name": "document_version_check6",
+        "sqltext": "state <> 'PUBLISHED'::text OR generation_id IS NOT NULL",
+        "comment": null
+      },
+      {
+        "name": "document_version_classification_check",
+        "sqltext": "classification = ANY (ARRAY['D1_public'::text, 'D2_internal'::text, 'D3_restricted'::text, 'D4_prohibited'::text])",
+        "comment": null
+      },
+      {
+        "name": "document_version_state_check",
+        "sqltext": "state = ANY (ARRAY['QUARANTINED'::text, 'READY'::text, 'PUBLISHED'::text, 'REVOKED'::text, 'DELETED'::text])",
+        "comment": null
+      },
+      {
+        "name": "document_version_version_check",
+        "sqltext": "version > 0",
+        "comment": null
+      }
+    ],
+    "indexes": [
+      {
+        "name": "document_version_blob_id_key",
+        "unique": true,
+        "column_names": [
+          "blob_id"
+        ],
+        "duplicates_constraint": "document_version_blob_id_key",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      },
+      {
+        "name": "document_version_tenant_id_project_id_document_id_version_key",
+        "unique": true,
+        "column_names": [
+          "tenant_id",
+          "project_id",
+          "document_id",
+          "version"
+        ],
+        "duplicates_constraint": "document_version_tenant_id_project_id_document_id_version_key",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      }
+    ]
+  },
+  "document_blob_ref": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "tenant_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "project_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "document_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "trace_id",
+        "type": "UUID",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "digest",
+        "type": "VARCHAR(64)",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "size",
+        "type": "BIGINT",
+        "nullable": false,
+        "default": null,
+        "autoincrement": false,
+        "comment": null
+      },
+      {
+        "name": "created_at",
+        "type": "TIMESTAMP",
+        "nullable": false,
+        "default": "now()",
+        "autoincrement": false,
+        "comment": null
+      }
+    ],
+    "pk": {
+      "constrained_columns": [
+        "id"
+      ],
+      "name": "document_blob_ref_pkey",
+      "comment": null,
+      "dialect_options": {
+        "postgresql_include": []
+      }
+    },
+    "fk": [
+      {
+        "name": "document_blob_ref_tenant_id_project_id_document_id_fkey",
+        "constrained_columns": [
+          "tenant_id",
+          "project_id",
+          "document_id"
+        ],
+        "referred_schema": null,
+        "referred_table": "document",
+        "referred_columns": [
+          "tenant_id",
+          "project_id",
+          "id"
+        ],
+        "options": {},
+        "comment": null
+      }
+    ],
+    "unique": [
+      {
+        "column_names": [
+          "tenant_id",
+          "project_id",
+          "document_id",
+          "id"
+        ],
+        "name": "document_blob_ref_tenant_id_project_id_document_id_id_key",
+        "comment": null,
+        "dialect_options": {
+          "postgresql_include": [],
+          "postgresql_nulls_not_distinct": false
+        }
+      }
+    ],
+    "checks": [
+      {
+        "name": "document_blob_ref_digest_check",
+        "sqltext": "digest::text ~ '^[0-9a-f]{64}$'::text",
+        "comment": null
+      },
+      {
+        "name": "document_blob_ref_size_check",
+        "sqltext": "size > 0 AND size <= 8388608",
+        "comment": null
+      }
+    ],
+    "indexes": [
+      {
+        "name": "document_blob_ref_tenant_id_project_id_document_id_id_key",
+        "unique": true,
+        "column_names": [
+          "tenant_id",
+          "project_id",
+          "document_id",
+          "id"
+        ],
+        "duplicates_constraint": "document_blob_ref_tenant_id_project_id_document_id_id_key",
+        "dialect_options": {
+          "postgresql_include": []
+        }
+      }
+    ]
+  }
+}

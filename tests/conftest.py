@@ -39,6 +39,9 @@ def offline_network_guard(monkeypatch: pytest.MonkeyPatch) -> None:
     参数: monkeypatch: pytest.MonkeyPatch。 异常与事务/幂等约束见模块级说明与冻结契约。
     """
     monkeypatch.setattr(socket, "socket", _GuardedSocket)
+    # 开发机的 .env 可能指向持久服务。测试只使用显式测试环境变量和夹具，
+    # 不允许开发者的数据库地址、凭据或开关悄悄改变测试目标。
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
 
 
 @pytest.fixture()

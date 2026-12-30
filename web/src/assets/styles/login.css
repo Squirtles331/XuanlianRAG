@@ -1,39 +1,22 @@
-.login-layout{min-height:100vh;
-display:flex;
-flex-direction:column;
-align-items:center;
-padding:48px 24px;
-background:var(--bg)}
-.login-brand{display:flex;
-align-items:center;
-gap:12px;
-color:var(--muted);
-font-size:11px;
-letter-spacing:1px;
-margin-bottom:48px}
-.login-card{width:440px;
-max-width:100%;
-background:var(--surface);
-border:1px solid var(--border);
-border-radius:8px;
-padding:32px;
-box-shadow:0 12px 48px rgb(0 0 0 / .03)}
-.login-card h1{font-size:26px;
-margin-bottom:12px}
-.login-card>.badge{margin-bottom:24px}
-.login-card form{margin-top:32px}
-.login-card input{width:100%;
-margin-top:8px}
-.login-card form .small{margin-top:8px}
-.login-submit{width:100%;
-margin-top:8px}
-.login-boundary{border-top:1px solid var(--border);
-padding-top:20px;
-margin-top:24px;
-font-size:12px;
-color:var(--muted)}
-.login-boundary strong{font-weight:500}
-.login-boundary p{margin:8px 0 0}
-.login-footer{font-size:12px;
-color:var(--muted);
-margin-top:24px}
+.login-layout {display:grid;grid-template-columns:45% 55%;min-height:100dvh}
+.login-card {width:min(76%,764px);margin:auto;padding-block:88px 64px;outline:none}
+.login-card h1 {font-size:clamp(32px,1.875vw,48px);line-height:1.5;margin:0 0 20px}
+.login-card .muted {font-size:clamp(16px,.82vw,21px)}
+.login-card form {margin-top:clamp(40px,5.4vh,76px)}
+.login-card input {width:100%;height:clamp(54px,5.46vh,76px);margin:16px 0 10px;padding:0 24px}
+.login-card label {font-size:clamp(16px,.79vw,20px)}
+.login-kicker {font-size:16px;color:var(--muted);margin-bottom:14px}
+.login-submit {width:100%;font-size:clamp(18px,.88vw,22px);min-height:clamp(54px,5.32vh,74px);margin-top:clamp(24px,3vh,42px)}
+.login-boundary {border-top:1px solid var(--border);margin-top:clamp(36px,5vh,70px);padding-top:24px;font-size:clamp(14px,.7vw,18px)}
+.login-boundary p {color:var(--muted);margin-top:8px}
+.login-layout .error-panel {margin-top:18px}
+body:has(.login-layout) .theme-control {top:24px;right:24px}
+body:has(.login-layout) .theme-control select {background:var(--surface)}
+@media(max-width:767px){
+  .login-layout {display:block}
+  .login-card {padding:clamp(38px,9vw,60px) 22px;width:100%;max-width:540px}
+  .login-card h1 {font-size:28px}
+  .login-card form {margin-top:32px}
+  body:has(.login-layout) .theme-control {position:absolute;top:22px;right:16px}
+  body:has(.login-layout) .theme-control select {color:white;background:#16273f}
+}

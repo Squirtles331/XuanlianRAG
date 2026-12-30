@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 
-const gates = ['quality', 'integration', 'Web CI', 'Java CI']
+const gates = ['quality', 'windows-tests', 'supply-chain', 'integration', 'coverage', 'Web CI', 'Java CI']
 // 共享契约、迁移和注册表须先评审。门禁本身及冻结文件只能人工合并。
 const manual = [
   /(^|\/)(\.github|specs|contracts?|migrations?)(\/|\.|$)/i,

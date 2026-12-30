@@ -1,0 +1,167 @@
+{
+  "component": "4:4072",
+  "items": [
+    {
+      "id": "B01",
+      "name": "工作台",
+      "icon": "4:4082",
+      "label": "4:4084",
+      "iconTop": 216,
+      "titleTop": 213,
+      "color": "#475465"
+    },
+    {
+      "id": "B02",
+      "name": "智能问答",
+      "icon": "4:4085",
+      "label": "4:4087",
+      "iconTop": 271,
+      "titleTop": 268,
+      "color": "#475465"
+    },
+    {
+      "id": "B03",
+      "name": "资料空间",
+      "icon": "4:4104",
+      "label": "4:4090",
+      "iconTop": 326,
+      "titleTop": 323,
+      "color": "#475465"
+    },
+    {
+      "id": "B04",
+      "name": "知识中心",
+      "icon": "4:4091",
+      "label": "4:4093",
+      "iconTop": 381,
+      "titleTop": 378,
+      "color": "#475465"
+    },
+    {
+      "id": "B05",
+      "name": "资料分析",
+      "icon": "4:4094",
+      "label": "4:4106",
+      "iconTop": 436,
+      "titleTop": 433,
+      "color": "#475465"
+    },
+    {
+      "id": "B06",
+      "name": "数字化诊断",
+      "icon": "4:4107",
+      "label": "4:4109",
+      "iconTop": 491,
+      "titleTop": 488,
+      "color": "#475465"
+    },
+    {
+      "id": "B07",
+      "name": "建设规划",
+      "icon": "4:4110",
+      "label": "4:4112",
+      "iconTop": 546,
+      "titleTop": 543,
+      "color": "#475465"
+    },
+    {
+      "id": "B08",
+      "name": "材料编写",
+      "icon": "4:4113",
+      "label": "4:4115",
+      "iconTop": 601,
+      "titleTop": 598,
+      "color": "#475465"
+    },
+    {
+      "id": "B09",
+      "name": "模板及审核",
+      "icon": "4:4116",
+      "label": "4:4118",
+      "iconTop": 656,
+      "titleTop": 653,
+      "color": "#475465"
+    },
+    {
+      "id": "B10",
+      "name": "成果中心",
+      "icon": "4:4119",
+      "label": "4:4121",
+      "iconTop": 711,
+      "titleTop": 708,
+      "color": "#475465"
+    },
+    {
+      "id": "B11",
+      "name": "记忆、技能与工具",
+      "icon": "4:4122",
+      "label": "4:4124",
+      "iconTop": 766,
+      "titleTop": 763,
+      "color": "#475465"
+    },
+    {
+      "id": "B12",
+      "name": "任务中心",
+      "icon": "4:4125",
+      "label": "4:4127",
+      "iconTop": 888,
+      "titleTop": 885,
+      "color": "#475465"
+    },
+    {
+      "id": "B13",
+      "name": "智能体中心",
+      "icon": "4:4128",
+      "label": "4:4130",
+      "iconTop": 943,
+      "titleTop": 940,
+      "color": "#475465"
+    },
+    {
+      "id": "B14",
+      "name": "工作流中心",
+      "icon": "4:4131",
+      "label": "4:4133",
+      "iconTop": 998,
+      "titleTop": 995,
+      "color": "#475465"
+    },
+    {
+      "id": "B15",
+      "name": "多智能体协同",
+      "icon": "4:4134",
+      "label": "4:4136",
+      "iconTop": 1053,
+      "titleTop": 1050,
+      "color": "#475465"
+    },
+    {
+      "id": "B16",
+      "name": "工业能力中心",
+      "icon": "4:4137",
+      "label": "4:4139",
+      "iconTop": 1108,
+      "titleTop": 1105,
+      "color": "#475465"
+    },
+    {
+      "id": "B17",
+      "name": "管理治理",
+      "icon": "4:4140",
+      "label": "4:4142",
+      "iconTop": 1163,
+      "titleTop": 1160,
+      "color": "#475465"
+    },
+    {
+      "id": "B18",
+      "name": "反馈与持续改进",
+      "icon": "4:4143",
+      "label": "4:4145",
+      "iconTop": 1218,
+      "titleTop": 1215,
+      "color": "#475465"
+    }
+  ]
+}

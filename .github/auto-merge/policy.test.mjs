@@ -14,7 +14,8 @@ function fixture() {
     number: 9, state: 'open', draft: false, mergeable: true, mergeable_state: 'clean',
     head: { ...head }, base: { ...base }, requested_reviewers: [], requested_teams: [], changed_files: 1,
   }
-  const jobs = ['quality', 'integration', 'Web CI', 'Java CI'].map(name => ({ name, conclusion: 'success' }))
+  const jobs = ['quality', 'windows-tests', 'supply-chain', 'integration', 'coverage', 'Web CI', 'Java CI']
+    .map(name => ({ name, conclusion: 'success' }))
   const files = [{ filename: 'web/src/App.vue' }]
   const reviews = []
   const writes = []
@@ -53,6 +54,9 @@ for (const [reason, change] of Object.entries({
   'failed CI': ({ run }) => { run.conclusion = 'failure' },
   'skipped job': ({ jobs }) => { jobs[1].conclusion = 'skipped' },
   'missing job': ({ jobs }) => jobs.pop(),
+  'missing coverage': ({ jobs }) => jobs.splice(jobs.findIndex(job => job.name === 'coverage'), 1),
+  'missing supply-chain': ({ jobs }) => jobs.splice(jobs.findIndex(job => job.name === 'supply-chain'), 1),
+  'missing windows-tests': ({ jobs }) => jobs.splice(jobs.findIndex(job => job.name === 'windows-tests'), 1),
   'ambiguous PR': ({ run }) => run.pull_requests.push({ number: 10 }),
   fork: ({ pr }) => { pr.head.repo = { id: 2 } },
   draft: ({ pr }) => { pr.draft = true },
