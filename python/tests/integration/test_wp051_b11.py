@@ -13,11 +13,11 @@ from uuid import UUID, uuid4
 import httpx
 import pytest
 import uvicorn
-from industrial_ai.capabilities.skills.service import SkillPorts
 
 from industrial_ai.bootstrap.app import create_app
 from industrial_ai.bootstrap.settings import Settings
 from industrial_ai.bootstrap.tool_receipts import tool_receipt_reader
+from industrial_ai.capabilities.skills.service import SkillPorts
 from industrial_ai.capabilities.tools.contracts import fingerprint
 from industrial_ai.capabilities.tools.invocation import (
     Adapter,

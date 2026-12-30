@@ -8,6 +8,7 @@
 
 - `InvocationPorts.admit` 绑定原工具注册表的实时准入。调用前、发起记录提交后、交付前各查一次。
 - `receipt(conn, call, review)` 由 M09 经授权读取。正常调用核对租约、意图及效果键。对账时必须重新核对当前操作主体、证据读取、发布、限额、查询外发权和对响应引用的读取权。不得用历史许可替代。
+- 单智能体工作进程通过 `bootstrap.tool_receipts.tool_receipt_reader(runtime, lease, access, effect, authorize_budget=...)` 创建该端口。预算回调在同一事务内复核本次运行、额度引用及当前用途。到期租约不可派发。已提交结果可按读取权限对账。工作流和多步骤运行仍需相应的 M09 调度入口。
 - `output(conn, call, result)` 核实实际返回对象范围和权限。M20 同时检查来源对象 ACL、分级、参数指纹和输出结构。
 - `reconcile` 只读。M09 已提交则返回其结果引用。M09 未确认时只允许按原幂等键查询供应方记录。找到记录只返回证据指纹，仍由 M09 或人工对账决定处理。无回查能力时保持未确认。
 
@@ -41,4 +42,4 @@
 
 2026-12-30 查阅 [MCP Python SDK 发布](https://github.com/modelcontextprotocol/python-sdk/releases)、[v1.26.0 ToolManager](https://github.com/modelcontextprotocol/python-sdk/blob/v1.26.0/src/mcp/server/fastmcp/tools/tool_manager.py) 及[工具服务用例](https://github.com/modelcontextprotocol/python-sdk/blob/v1.26.0/tests/server/fastmcp/test_server.py)。[mcp v2.4.1](https://github.com/modelcontextprotocol/python-sdk/blob/v2.4.1/pyproject.toml) 声明 MIT，要求 Python 3.11 及以上。参考按名称登记、未知工具拒绝的思路。当前无需协议传输或动态执行，目录本身无法替代本项目的精确版本、权限、事务和 M09 动作权威。沿用已锁定的 Pydantic、SQLAlchemy、FastAPI 和标准库，未引入新依赖。
 
-离线行为及安全反例位于 `tests/unit/test_wp050_tools.py`。专用 PG 的 ACL、幂等、审批绑定与撤权用例位于 `tests/integration/test_wp050_tools.py`。本分支开发者未自行执行测试，集中运行结果以主线实际证据为准。正式集成等 STEP-026、028、036、042 的工程前置恢复。
+离线行为及安全反例位于 `tests/unit/test_wp050_tools.py`。专用 PG 的 ACL、幂等、审批绑定与撤权用例位于 `tests/integration/test_wp050_tools.py`。使用 `create_app(tool_catalog=...)` 和受信身份端口开放管理入口。跨模块回环、租约失效、预算拒绝及对账撤权见 `tests/integration/test_wp051_b11.py`。
