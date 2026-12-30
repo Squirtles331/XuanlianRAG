@@ -378,7 +378,20 @@ class WorkerRuntime:
             run, step, last, cp = self._locked(conn, lease)
             output = Output.model_validate(output)
             self._svc._access.authorize(conn, output.ref, Action.READ, output.digest)
-            commit_effect(conn, self._tenant, step["id"], effect_key, output)
+
+            def check_intent(intent: Effect) -> None:
+                """在写入回执前重新锁定原意图的当前授权。
+
+                调用可能跨越权限撤销。不能重放预算准入或再次执行动作，
+                也不能把已失权的候选标为成功。
+                """
+                self._svc._access.authorize(
+                    conn, intent.intent_ref, Action.EXECUTE, intent.args_digest
+                )
+
+            commit_effect(
+                conn, self._tenant, step["id"], effect_key, output, authorize=check_intent
+            )
             if record is not None:
                 # 领域详情与检查点共享最终栅栏。晚到、撤权或过期时二者均回滚。
                 record(conn, run["id"], output.ref, output.digest)

@@ -680,6 +680,32 @@ class Registration:
         )
         self.digest = hashlib.sha256(identity.encode()).hexdigest()
 
+    def authorize_replay(
+        self, conn: Connection, access: "PgAccess", run: UUID, task: CreateTask
+    ) -> None:
+        """使用锁定的原始登记核对回执，拒绝会话换版和已撤销的预算。
+
+        任务服务已经核对请求指纹和当前输入授权，但会话和预算属运行登记范围，
+        不得通过相同的幂等键跳过。只读复核不向额度账发起新预占。
+        """
+        journal = self._journal
+        if access is not journal._access:
+            raise DomainError(ErrorCode.ACL_DENIED, "重放上下文不匹配")
+        item, session = journal._detail(conn, run)
+        if (
+            item["budget_ref"] != self._budget
+            or session != self._session
+            or item["agent_id"] != task.agent_id
+            or item["release_id"] != task.release_id
+            or item["purpose"] != task.purpose
+            or item["input_ref"] != task.input_ref
+            or item["input_digest"] != task.input_digest
+        ):
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "原始登记与请求范围不一致")
+        access.authorize(conn, self._budget, Action.EXECUTE, "1")
+        if session:
+            journal._qa_binding(conn, session, task.purpose, task.release_id, optional=True)
+
     def __call__(self, conn: Connection, access: "PgAccess", run: UUID, task: CreateTask) -> None:
         """把运行关联写入任务事务，失败时拒绝整笔新任务。
 

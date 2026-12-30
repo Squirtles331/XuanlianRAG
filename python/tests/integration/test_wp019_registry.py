@@ -274,6 +274,49 @@ def test_project_acl_idempotency_pagination_retirement_and_audit(fx):
         assert len(rows) >= 12 and "private-name" not in repr(rows) and "same-key" not in repr(rows)
 
 
+@pytest.mark.security
+def test_project_revocation_blocks_agent_objects_and_command_replay(fx):
+    """只有项目和对象同意才允许读取、写入、解析或重放。
+
+    只撤项目授权，故意保留智能体和发布清单的对象权限。
+    """
+    fx.dependencies()
+    agent = fx.agent("project_private")
+    release = fx.release(agent, _revision())
+    service = fx.service
+    current = service.resolve(agent, "fixture", release)
+    revision = UUID(current["revision_id"])
+    data = _revision("large", "extractor", 1)
+    saved = service.add_revision(agent, data, "revision-replay")
+    fx.remove(fx.project)
+    assert service.list_agents(None, 20) == {"items": [], "next_cursor": None}
+    for operation in (
+        lambda: service.get_revision(agent, revision),
+        lambda: service.list_releases(agent),
+        lambda: service.validate(agent, revision),
+        lambda: service.add_revision(agent, data, "revision-replay"),
+        lambda: service.retire(agent, RetireAgent(expected_revision=saved["row_version"]), "stop"),
+        lambda: service.resolve(agent, "fixture", release),
+    ):
+        with pytest.raises(DomainError) as error:
+            operation()
+        assert error.value.code == ErrorCode.ACL_DENIED
+    fx.grant(fx.project, [Action.READ])
+    assert service.get_revision(agent, revision)["version"] == 1
+    with pytest.raises(DomainError) as error:
+        service.resolve(agent, "fixture", release)
+    assert error.value.code == ErrorCode.ACL_DENIED
+    fx.remove(fx.project)
+    fx.grant(fx.project, [Action.EXECUTE])
+    with pytest.raises(DomainError) as hidden:
+        service.resolve(agent, "fixture", release)
+    assert hidden.value.code == ErrorCode.ACL_DENIED
+    fx.remove(fx.project)
+    fx.grant(fx.project)
+    assert service.add_revision(agent, data, "revision-replay") == saved
+    assert service.resolve(agent, "fixture", release) == current
+
+
 def test_two_agents_independent_aliases_fixed_ids_and_live_revocation(fx):
     """两个不同策略、输入契约的智能体同时解析时不能串用清单或授权。
 

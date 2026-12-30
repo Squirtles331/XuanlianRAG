@@ -175,6 +175,9 @@ class AgentRegistry:
 
         读锁保证注销和执行解析有明确顺序，写锁串行化同一定义的版本分配。
         """
+        # 对象授权不能替代项目授权。历史命令重放和下游任务解析同样经过这里，
+        # 在锁定定义前复核当前项目权限，避免撤销后沿用残留的对象 ACL。
+        self._access.authorize(conn, self._project, action, "1")
         lock = "FOR UPDATE" if write else "FOR SHARE"
         row = (
             conn.execute(
@@ -344,6 +347,8 @@ class AgentRegistry:
         with self._transaction("agent.list", self._project) as conn:
             if type(limit) is not int or not 1 <= limit <= 100:
                 raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "分页大小无效")
+            if not self._visible(conn, self._project, "1"):
+                return {"items": [], "next_cursor": None}
             items: list[_Object] = []
             while True:
                 rows = (
@@ -603,6 +608,7 @@ class AgentRegistry:
         agent = self._agent(conn, agent_id, Action.EXECUTE)
         _active(agent)
         # 此入口会返回完整定义，执行权限不能扩大为隐式查看权限。
+        self._access.authorize(conn, self._project, Action.READ, "1")
         self._access.authorize(conn, agent_id, Action.READ, str(agent["row_version"]))
         if release_id is None:
             manifest = self._releases.resolve_active("agent", agent["agent_key"], conn=conn)
