@@ -53,7 +53,7 @@ from industrial_ai.platform.releases.contracts import (
     RunReleasePin,
     closure_digest,
 )
-from industrial_ai.platform.releases.errors import ReleaseError
+from industrial_ai.platform.releases.errors import ReleaseError, SuspendedRelease
 
 __all__ = [
     "ActiveBinding",
@@ -323,6 +323,8 @@ class ReleaseService:
                         )
                     # 先递归探测更深的环，再对当前依赖做状态/兼容校验。
                     visit(target)
+                    if target.state == ReleaseState.SUSPENDED:
+                        raise SuspendedRelease(correlation_id=correlation_id)
                     if target.state != ReleaseState.PUBLISHED:
                         raise self._error(
                             ErrorCode.VERSION_CONFLICT,
@@ -448,11 +450,7 @@ class ReleaseService:
                 correlation_id=correlation_id,
             )
         if manifest.state == ReleaseState.SUSPENDED:
-            raise self._error(
-                ErrorCode.VERSION_CONFLICT,
-                "版本已暂停，不可用于新运行",
-                correlation_id=correlation_id,
-            )
+            raise SuspendedRelease(correlation_id=correlation_id)
         if manifest.state != ReleaseState.PUBLISHED:
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,

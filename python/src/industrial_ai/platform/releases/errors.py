@@ -57,3 +57,32 @@ class ReleaseError(DomainError):
         problem = dict(super().to_problem())
         problem["correlation_id"] = self.correlation_id
         return problem
+
+
+class SuspendedRelease(ReleaseError):
+    """可恢复的发布暂停，沿用对外版本冲突协议。
+
+    只有确认清单或其固定依赖处于暂停状态才构造该类型，不按异常消息匹配。
+    """
+
+    def __init__(self, *, correlation_id: str | None = None) -> None:
+        """保留冻结错误码及追踪号，不携带清单或依赖标识。
+
+        列表可以跳过暂停项，点查和写入仍须明确拒绝。
+        """
+        super().__init__(
+            ErrorCode.VERSION_CONFLICT, "发布或依赖已暂停", correlation_id=correlation_id
+        )
+
+
+def unavailable_in_list(exc: DomainError) -> bool:
+    """识别授权列表中允许按项隐去的发布和资源。
+
+    版本漂移、检查点损坏和基础设施异常必须继续抛出，不能把整页故障当成空结果。
+    """
+    return isinstance(exc, SuspendedRelease) or exc.code in {
+        ErrorCode.ACL_DENIED,
+        ErrorCode.REVOKED,
+        ErrorCode.APPROVAL_REQUIRED,
+        ErrorCode.NODE_DISABLED,
+    }
