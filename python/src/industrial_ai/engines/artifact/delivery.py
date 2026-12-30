@@ -5,6 +5,7 @@
 """
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime
 from hashlib import sha256
 from typing import Self
@@ -68,6 +69,20 @@ class ArtifactManifest(ArtifactRequest):
         if self.mime != MIME[self.format]:
             raise ValueError("成果格式与媒体类型不一致")
         return self
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class PreparedArtifact:
+    """服务端已校验的候选文件与一次登记操作。
+
+    只在工作进程内传递，不从外部载荷反序列化，不授予读取或发布权限。
+    进程丢失时以相同命令重新准备，由对象端和数据库共同保证去重。
+    """
+
+    id: UUID
+    content_hash: str
+    document: MaterialIR
+    register: Callable[[Connection], ArtifactManifest]
 
 
 class ArtifactPage(Value):
@@ -276,28 +291,49 @@ class Delivery:
         doc = self.store.current(material_id)
         if request.revision != doc.revision:
             raise DomainError(ErrorCode.VERSION_CONFLICT, "材料版本不匹配")
-        return self._produce(doc, request.format, command, None, None)
+        prepared = self._prepare(doc, request.format, command, None, None)
+        with self.engine.begin() as conn:
+            return prepared.register(conn)
 
     def publish(self, draft_id: UUID, request: Publication, command: UUID) -> ArtifactManifest:
         """从指定草稿生成新的正式对象，不修改或重新标识原文件。
 
         发布必须同时具有单独发布权限及绑定到当前版本的有效独立签核。
         """
+        prepared = self.prepare_publication(draft_id, request, command)
+        with self.engine.begin() as conn:
+            return prepared.register(conn)
+
+    def prepare_publication(
+        self,
+        draft_id: UUID,
+        request: Publication,
+        command: UUID,
+        *,
+        check_source: Callable[[Connection, MaterialIR, Format], None] | None = None,
+    ) -> PreparedArtifact:
+        """准备已签核版式的不可变文件，最终登记交由调用方的短事务完成。
+
+        工作流通过 check_source 在上传前核对派发、版本和格式。已生成的候选
+        不会直接出现在成果查询中，登记时仍须重新经过当前权限和中央审核。
+        """
+        request = Publication.model_validate(request)
         # 成果以权威材料重新渲染。草稿登记后原对象缺失或损坏时，先阻断并对账。
         draft, _ = self.download(draft_id)
         doc = self.store.current(draft.material_id)
         if draft.formal or draft.revision != doc.revision:
             raise DomainError(ErrorCode.VERSION_CONFLICT, "发布来源已变化")
-        return self._produce(doc, draft.format, command, draft_id, request)
+        return self._prepare(doc, draft.format, command, draft_id, request, check_source)
 
-    def _produce(
+    def _prepare(
         self,
         doc: MaterialIR,
         fmt: Format,
         key: UUID,
         draft_id: UUID | None,
         request: Publication | None,
-    ) -> ArtifactManifest:
+        check_source: Callable[[Connection, MaterialIR, Format], None] | None = None,
+    ) -> PreparedArtifact:
         """在事务外渲染、不可变写入并回读，再复核授权及当前版本。
 
         上传成功但数据库失败时只有同一命令可以重用该候选对象。
@@ -307,6 +343,8 @@ class Delivery:
         identity = _request_hash(doc, fmt, draft_id, request)
         params = {**self.scope, "id": key, "actor": self.store.actor, "h": identity}
         with self.engine.begin() as conn:
+            if check_source is not None:
+                check_source(conn, doc, fmt)
             self._check(conn, doc, action)
             approval = (
                 self.gate.require(conn, doc, request.report_id, request.proof) if request else None
@@ -314,7 +352,21 @@ class Delivery:
             if formal:
                 self._check(conn, doc, action)
             if conn.scalar(text("SELECT 1 FROM artifact WHERE id=:id"), params):
-                return self._replay(conn, doc, key, identity)
+                saved = self._replay(conn, doc, key, identity)
+
+                def replay(current: Connection) -> ArtifactManifest:
+                    """复用现有登记，重新检查发布许可和撤销状态。
+
+                    准备和回传之间可能发生撤权，禁止返回缓存的历史清单。
+                    """
+                    self._transaction(current)
+                    self._check(current, doc, action)
+                    view = self._replay(current, doc, key, identity)
+                    if view != saved:
+                        raise DomainError(ErrorCode.RECOVERY_REQUIRED, "历史登记已变化")
+                    return view
+
+                return PreparedArtifact(key, saved.content_hash, doc, replay)
             # 每份报告每种版式只能登记一次。撤销后必须重新审核，换命令号也不能恢复。
             if request and conn.scalar(
                 text("""
@@ -336,7 +388,13 @@ class Delivery:
             raise DomainError(ErrorCode.RECOVERY_REQUIRED, "成果对象待对账") from None
         except OSError:
             raise DomainError(ErrorCode.EFFECT_UNKNOWN, "上传结果待对账") from None
-        with self.engine.begin() as conn:
+
+        def register(conn: Connection) -> ArtifactManifest:
+            """在调用者已有事务登记候选对象，失败时与任务提交一起回滚。
+
+            对象存储访问全部在进入该事务前结束。不从调用者接收替换后的文件引用。
+            """
+            self._transaction(conn)
             self._check(conn, doc, action)
             if (
                 request
@@ -368,7 +426,10 @@ class Delivery:
                 ),
             )
             if not created:
-                return self._replay(conn, doc, key, identity)
+                replayed = self._replay(conn, doc, key, identity)
+                if replayed.content_hash != digest:
+                    raise DomainError(ErrorCode.RECOVERY_REQUIRED, "并发登记文件摘要不一致")
+                return replayed
             if request:
                 publication = conn.scalar(
                     text("""
@@ -397,6 +458,16 @@ class Delivery:
                 version=digest,
             )
             return _manifest(self._row(conn, key))
+
+        return PreparedArtifact(key, digest, doc, register)
+
+    def _transaction(self, conn: Connection) -> None:
+        """登记必须与当前授权上下文使用同一主库上的活跃事务。
+
+        防止候选在另一连接隐式提交，绕开调用方的最终提交栅栏。
+        """
+        if conn.engine is not self.engine or not conn.in_transaction():
+            raise DomainError(ErrorCode.STALE_FENCE, "成果登记缺少原库事务")
 
     def _replay(
         self, conn: Connection, doc: MaterialIR, key: UUID, identity: str
