@@ -20,7 +20,8 @@ from industrial_ai.engines.artifact.delivery import (
 )
 from industrial_ai.engines.review.gate import ReviewReport
 from industrial_ai.engines.writing.editing import CandidatePatch, MaterialEditor
-from industrial_ai.engines.writing.material import MaterialIR, Reference, Value
+from industrial_ai.engines.writing.material import MaterialIR, Reference, RevisionComparison, Value
+from industrial_ai.engines.writing.store import RevisionSummary
 from industrial_ai.interfaces.http import Credential, IdempotencyKey, ProtectedRoute
 
 
@@ -101,6 +102,48 @@ def delivery_router(factory: Callable[[str, UUID], Delivery]) -> APIRouter:
         来源失效时不返回部分正文。
         """
         return factory(auth.credentials, request.state.http_trace).store.current(material_id)
+
+    @router.get("/materials/{material_id}/revisions")
+    def history(
+        material_id: UUID,
+        request: Request,
+        auth: Credential,
+        before: Annotated[int | None, Query(ge=1, le=2**63 - 1)] = None,
+        limit: Annotated[int, Query(ge=1, le=20)] = 10,
+    ) -> tuple[RevisionSummary, ...]:
+        """按修订号倒序查看版本摘要及改动章节。
+
+        下一页使用最后一项的修订号作为 before。
+        """
+        svc = factory(auth.credentials, request.state.http_trace)
+        return svc.store.history(material_id, before=before, limit=limit)
+
+    @router.get("/materials/{material_id}/revisions/{revision}")
+    def revision(
+        material_id: UUID, revision: int, request: Request, auth: Credential
+    ) -> MaterialIR:
+        """读取仍有权限的历史正文。
+
+        回看不恢复旧审核签名，也不修改当前修订。
+        """
+        return factory(auth.credentials, request.state.http_trace).store.revision(
+            material_id, revision
+        )
+
+    @router.get("/materials/{material_id}/compare")
+    def compare(
+        material_id: UUID,
+        request: Request,
+        auth: Credential,
+        base_revision: Annotated[int, Query(ge=1, le=2**63 - 1)],
+        target_revision: Annotated[int, Query(ge=1, le=2**63 - 1)],
+    ) -> RevisionComparison:
+        """比较两次保存中变化的章节及段落锁。
+
+        每次都检查新旧正文权限，拒绝跨材料比较。
+        """
+        svc = factory(auth.credentials, request.state.http_trace)
+        return svc.store.compare(material_id, base_revision, target_revision)
 
     @router.patch("/materials/{material_id}/chapters/{chapter}")
     def edit(

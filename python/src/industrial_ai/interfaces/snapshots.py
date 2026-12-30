@@ -8,7 +8,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Request
 
-from industrial_ai.engines.fact.snapshots import Freeze, Frozen, SnapshotService
+from industrial_ai.engines.fact.snapshots import Freeze, Frozen, SnapshotService, SnapshotView
 from industrial_ai.interfaces.http import Credential, IdempotencyKey, ProtectedRoute
 
 
@@ -31,5 +31,13 @@ def snapshot_router(factory: Callable[[str, UUID], SnapshotService]) -> APIRoute
         返回编号及摘要供后续复核。
         """
         return factory(auth.credentials, request.state.http_trace).freeze(data, key)
+
+    @router.get("/fact-snapshots/{snapshot_id}")
+    def inspect(snapshot_id: UUID, request: Request, auth: Credential) -> SnapshotView:
+        """查看材料引用的当前有效事实快照。
+
+        只返回当前可读的事实和来源，不向请求方返回内部签核。
+        """
+        return factory(auth.credentials, request.state.http_trace).inspect(snapshot_id)
 
     return router
