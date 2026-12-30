@@ -340,9 +340,17 @@ class Compiler:
                 required = {"value": variables[str(node.config["variable"])].type}
                 produced = {"value": required["value"]}
             if grant:
-                for ports, approved in ((required, grant.inputs), (produced, grant.outputs)):
-                    if any(name in ports and ports[name] != typ for name, typ in approved.items()):
-                        _fail("已发布的端口类型与目录不符", key)
+                # 清单可补足动态端口，但不能扩大固定节点的封闭协议。
+                # 分别按输入、输出的目录声明检查，避免放宽一侧时连带另一侧。
+                for ports, approved, schema in (
+                    (required, grant.inputs, spec.input_schema),
+                    (produced, grant.outputs, spec.output_schema),
+                ):
+                    for name, typ in sorted(approved.items()):
+                        if name not in ports and schema.get("additionalProperties") is not True:
+                            _fail("固定节点不允许追加端口", key, port=name)
+                        if name in ports and ports[name] != typ:
+                            _fail("已发布的端口类型与目录不符", key, port=name)
                     ports.update(approved)
             if node.output_ports and node.output_ports != produced:
                 _fail("输出端口声明与合同不一致", key, field="output_ports")

@@ -230,3 +230,41 @@ def test_expression_distinguishes_null_and_missing() -> None:
     assert not expression({"op": "exists", "args": [{"ref": "input.missing"}]}, unused, root)
     with pytest.raises(DomainError):
         expression({"op": "is_null", "args": [{"ref": "input.missing"}]}, unused, root)
+
+
+@pytest.mark.parametrize("bad_port", ["inputs", "outputs"])
+def test_fixed_ports_cannot_be_extended_by_a_permission(bad_port):
+    """已登记的静态节点不能通过授权快照偷偷增加端口。
+
+    用同一解析节点的原始端口完成一次有效编译，确保失败位置来自端口扩张。
+    """
+    workflow = uuid4()
+    raw = example()
+    raw["nodes"].append(
+        {
+            "node_id": "parse",
+            "type_key": "parser",
+            "type_version": "1",
+            "input_bindings": {"document_version": {"ref": "input.q"}},
+        }
+    )
+    raw["edges"] = [
+        {"edge_id": "a", "source": "entry", "target": "parse"},
+        {"edge_id": "b", "source": "parse", "target": "done"},
+    ]
+    ports = {"inputs": {"document_version": "string"}, "outputs": {"document_ir": "string"}}
+    compiler = Compiler(
+        enabled(),
+        resolve=lambda _, node: Permission(
+            node_digest=digest(node.model_dump(mode="json")), approval_digest="b" * 64, **ports
+        ),
+    )
+    original = compiler.compile(workflow, WorkflowRevision.model_validate(raw))
+    assert original.output_types["parse"] == {"document_ir": "string"}
+    ports[bad_port]["shadow"] = "string"
+    if bad_port == "inputs":
+        raw["nodes"][-1]["input_bindings"]["shadow"] = {"ref": "input.q"}
+    with pytest.raises(InvalidFlow) as err:
+        compiler.compile(workflow, WorkflowRevision.model_validate(raw))
+    assert err.value.issue.node_id == "parse"
+    assert err.value.issue.port == "shadow"
