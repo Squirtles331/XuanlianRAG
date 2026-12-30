@@ -8,6 +8,8 @@ from uuid import uuid4
 
 import pytest
 from fastapi import FastAPI
+from pydantic import ValidationError
+
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.interfaces.workflows import workflows_router
 from industrial_ai.runtime.workflow_definition.catalog import NodeCatalog, Registration
@@ -15,7 +17,6 @@ from industrial_ai.runtime.workflow_definition.contracts import (
     Node,
     WorkflowRevision,
 )
-from pydantic import ValidationError
 
 pytestmark = pytest.mark.unit
 
