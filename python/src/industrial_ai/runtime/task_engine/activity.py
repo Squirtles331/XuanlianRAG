@@ -12,6 +12,7 @@ from uuid import UUID
 from sqlalchemy import Connection, text
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
+from industrial_ai.platform.releases.errors import unavailable_in_list
 from industrial_ai.platform.security.contracts import Action
 from industrial_ai.runtime.task_engine.service import _RUN, TaskService
 
@@ -71,12 +72,7 @@ class RecentRuns:
         try:
             self.tasks._snapshot(conn, row)
         except DomainError as exc:
-            if exc.code not in {
-                ErrorCode.ACL_DENIED,
-                ErrorCode.REVOKED,
-                ErrorCode.APPROVAL_REQUIRED,
-                ErrorCode.NODE_DISABLED,
-            }:
+            if not unavailable_in_list(exc):
                 raise
             self.tasks._access.audit(
                 conn, "task.filter", row["id"], allowed=False, reason=exc.code.value

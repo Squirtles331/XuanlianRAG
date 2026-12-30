@@ -17,6 +17,7 @@ from sqlalchemy import Connection, RowMapping, text
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.contracts.qa import answer_schema
+from industrial_ai.platform.releases.errors import unavailable_in_list
 from industrial_ai.platform.security.contracts import Action
 from industrial_ai.runtime.agent_registry.contracts import RevisionSpec
 from industrial_ai.runtime.task_engine.contracts import CreateTask
@@ -210,12 +211,7 @@ class Workbench:
         try:
             self._check(conn, entry)
         except DomainError as exc:
-            if exc.code not in {
-                ErrorCode.ACL_DENIED,
-                ErrorCode.REVOKED,
-                ErrorCode.NODE_DISABLED,
-                ErrorCode.APPROVAL_REQUIRED,
-            }:
+            if not unavailable_in_list(exc):
                 raise
             return False
         return True

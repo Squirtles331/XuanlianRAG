@@ -72,7 +72,7 @@ def test_read_activity_retry_and_revoke(setup_task):
         assert client.get(DASH).status_code == 403
 
 
-@pytest.mark.parametrize("withdraw", ["agent", "release"])
+@pytest.mark.parametrize("withdraw", ["agent", "release", "suspended"])
 def test_submit_once_from_registered_scene(setup_task, withdraw):
     """提交受理即能回到工作台查看同一任务。
 
@@ -102,6 +102,15 @@ def test_submit_once_from_registered_scene(setup_task, withdraw):
         assert client.post(url, json=body, headers=headers).json() == reply.json()
         (shortcut,) = client.get(DASH).json()["items"]
         assert shortcut["run_id"] == reply.json()["run_id"] and not runner.requests
+        if withdraw == "suspended":
+            fx.m04.suspend(task.release_id)
+            hidden = client.get(DASH)
+            assert hidden.status_code == 200
+            assert hidden.json()["items"] == hidden.json()["entries"] == []
+            assert client.post(url, json=body, headers=headers).status_code == 409
+            fx.m04.resume(task.release_id)
+            assert client.get(DASH).json()["items"] == [shortcut]
+            return
         if withdraw == "release":
             fx.m04.revoke(task.release_id)
         else:
