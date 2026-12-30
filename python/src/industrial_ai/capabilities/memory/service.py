@@ -12,10 +12,6 @@ from hashlib import sha256
 from typing import TYPE_CHECKING, Any, Protocol
 from uuid import UUID, uuid4
 
-from sqlalchemy import Connection, Engine, RowMapping, text
-from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
-
 from industrial_ai.capabilities.memory.contracts import (
     Correction,
     Decision,
@@ -32,6 +28,9 @@ from industrial_ai.capabilities.memory.contracts import (
 from industrial_ai.contracts.errors import DomainError, ErrorCode, ErrorDetail
 from industrial_ai.infrastructure.outbox import OutboxRelay
 from industrial_ai.platform.security.contracts import Action
+from sqlalchemy import Connection, Engine, RowMapping, text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 if TYPE_CHECKING:
     from industrial_ai.platform.security.pg_access import PgAccess
@@ -638,9 +637,7 @@ class MemoryService:
             visible, key = _OPEN, "c.candidate_id"
         else:
             source = "JOIN memory_revision v USING(memory_id,revision)"
-            fields = (
-                "v.state,v.binding,v.valid_from,v.valid_to,v.revision_hash,v.decision_id,v.candidate_id"
-            )
+            fields = "v.state,v.binding,v.valid_from,v.valid_to,v.revision_hash,v.decision_id,v.candidate_id"
             visible, key = _ACTIVE, "r.memory_id"
         after = f"AND {key}>:cursor" if cursor is not None else ""
         # 动态部分只由内部固定片段组成。所有客户端输入均绑定参数。

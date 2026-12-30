@@ -8,15 +8,14 @@ import re
 from dataclasses import dataclass
 from fractions import Fraction
 from hashlib import sha256
-from typing import Literal, Self
+from typing import Self
 from uuid import UUID
-
-from pydantic import Field, model_validator
 
 from industrial_ai.capabilities.memory.contracts import Digest, MemoryScope, _Data
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.knowledge.context.contracts import ContextSlot
 from industrial_ai.knowledge.indexing.contracts import Vector
+from pydantic import Field, model_validator
 
 
 class RecallProfile(_Data):

@@ -9,7 +9,6 @@ from uuid import uuid4
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
 from industrial_ai.bootstrap.memory import install_memory
 from industrial_ai.platform.security.pg_access import PgAccess
 

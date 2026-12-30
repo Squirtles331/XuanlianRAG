@@ -7,11 +7,8 @@
 from collections.abc import Callable
 from datetime import UTC, timedelta
 from hashlib import sha256
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 from uuid import UUID
-
-from pydantic import Field
-from sqlalchemy import Connection, RowMapping, text
 
 from industrial_ai.capabilities.memory.contracts import (
     MemoryRevision,
@@ -32,6 +29,8 @@ from industrial_ai.infrastructure.outbox import payload_hash_of
 from industrial_ai.knowledge.context.contracts import ContextSlot, Level
 from industrial_ai.knowledge.indexing.contracts import Vector
 from industrial_ai.platform.security.contracts import Action
+from pydantic import Field
+from sqlalchemy import Connection, RowMapping, text
 
 if TYPE_CHECKING:
     from industrial_ai.platform.security.pg_access import PgAccess

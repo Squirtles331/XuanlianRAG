@@ -9,13 +9,13 @@ from hashlib import sha256
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import text
-
 from industrial_ai.capabilities.memory.contracts import Decision
 from industrial_ai.capabilities.memory.ranking import Embedding, RecallProfile
 from industrial_ai.capabilities.memory.retrieval import MemoryRetrieval
 from industrial_ai.capabilities.memory.service import scope_hash
 from industrial_ai.contracts.errors import DomainError, ErrorCode
+from sqlalchemy import text
+
 from tests.integration.test_wp047_memory import memory as memory
 
 pytestmark = pytest.mark.integration
@@ -118,7 +118,7 @@ def test_unseen_event_after_delete_and_bad_checksum(memory):
 
     摘要异常不会提交幂等回执，后续正确事件仍可处理。
     """
-    fx, svc, p = memory
+    _fx, svc, p = memory
     body = "以表格展示"
     reader = _reader(svc, p.scope, body)
     saved = _confirm(svc, p, body)

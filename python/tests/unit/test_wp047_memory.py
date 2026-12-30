@@ -9,8 +9,6 @@ from uuid import uuid4
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from pydantic import ValidationError
-
 from industrial_ai.capabilities.memory.contracts import (
     Correction,
     Decision,
@@ -24,6 +22,7 @@ from industrial_ai.capabilities.memory.contracts import (
 from industrial_ai.capabilities.memory.service import scope_hash
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.interfaces.memory import memory_router
+from pydantic import ValidationError
 
 
 def _value() -> MemoryValue:

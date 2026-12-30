@@ -7,9 +7,8 @@ from datetime import datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
-
 from industrial_ai.contracts.errors import DomainError, ErrorCode
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 type MemoryKind = Literal["session", "project", "preference", "long_term"]
 type MemoryState = Literal["active", "disabled", "deleted"]
