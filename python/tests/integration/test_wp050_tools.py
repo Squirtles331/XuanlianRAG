@@ -16,7 +16,8 @@ from industrial_ai.capabilities.tools.contracts import (
 )
 from industrial_ai.capabilities.tools.service import ToolRegistry
 from industrial_ai.contracts.errors import DomainError, ErrorCode
-from tests.integration.test_wp019_registry import _RegistryFixture, fx as fx
+from tests.integration.test_wp019_registry import _RegistryFixture
+from tests.integration.test_wp019_registry import fx as fx
 from tests.unit.test_wp050_tools import call, catalog, sample_connector
 
 pytestmark = pytest.mark.integration
