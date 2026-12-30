@@ -1,5 +1,7 @@
 # M10 有界协同
 
+STEP-063 在同一 PostgreSQL 事务内按计划锁、实时复核、额度预留、M09 子运行创建、委派登记的顺序处理。live 端口必须核对上游、父租约、取消和实际绑定，两个写端口拒绝事务外发。部署前还需 M02/M09 正式接线。离线授权边界见 test_wp032_delegate。
+
 STEP-061 基于 M07 编译合同的独立实现。由受信装配器根据当前父运行、节点发生号、智能体祖先、已发布白名单、预算和委派权限生成 Authority。规划端只提供 CollaborationPlan 受限业务引用。compile_plan 将依赖转换成不超过四路并发的独立 N01/N03/N13/N14/N02 图，交给同一 M07 Compiler 编译。N03 的 task 端口是由受信调用方按 i 加 item_id 的十六进制键提供的字符串引用，实际受权结果统一经 M09 交付。Plans.create 在父租约事务登记同一节点的唯一首版计划，check 端口必须核准 M07 真实编译结果、决定、作用域、限额及当前工作权。
 
 2026-12-30 核对 [CPython 3.14 拓扑工具](https://github.com/python/cpython/blob/v3.14.0/Lib/graphlib.py)和[循环检测用例](https://github.com/python/cpython/blob/v3.14.0/Lib/test/test_graphlib.py)。采用标准库 graphlib（PSF 许可）处理有限任务依赖，复用仓库的 M07 编译、Pydantic 和 SQLAlchemy。无新增运行引擎或模型调用。离线覆盖见 test_wp031_plans，专业节点、父租约与真实发布装配仍需恢复工程前置。
