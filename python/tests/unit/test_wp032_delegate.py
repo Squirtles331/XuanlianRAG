@@ -4,11 +4,12 @@
 """
 
 from uuid import uuid4
+
 import pytest
+from tests.unit.test_wp031_plans import fixture
 
 from industrial_ai.contracts.errors import DomainError
 from industrial_ai.runtime.collaboration.delegation import grant, intersect
-from tests.unit.test_wp031_plans import fixture
 
 
 def test_scope_intersection():

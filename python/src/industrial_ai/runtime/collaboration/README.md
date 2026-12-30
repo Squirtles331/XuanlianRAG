@@ -1,5 +1,7 @@
 # M10 有界协同
 
+STEP-067 由 M09 在受控检查点调用 Replanner 追加修订。受信端口复查未决副作用、预算余额和决定，返回已终结项。原始限额和完整波次前缀被冻结，最多两次重规划。重算新建逻辑项，改变既有输入的请求拒绝。recovery 只建议处置策略。离线与 PG 用例见 test_wp034_replan。
+
 STEP-065 的 Blackboard 每次读写调用 verify 确认 M09 实际成员、授权结构、证据和内容引用。写入冲突返回 Publication.conflict，需正常提交后独立处置，读路径不采用候选。aggregate 仅汇总经 M09 校验的投影并保留冲突证据，材料发布仍走中央审核。用例见 test_wp033_board 与 test_wp033_collaboration。
 
 STEP-063 在同一 PostgreSQL 事务内按计划锁、实时复核、额度预留、M09 子运行创建、委派登记的顺序处理。live 端口必须核对上游、父租约、取消和实际绑定，两个写端口拒绝事务外发。部署前还需 M02/M09 正式接线。离线授权边界见 test_wp032_delegate。

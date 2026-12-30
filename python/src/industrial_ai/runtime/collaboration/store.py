@@ -108,7 +108,8 @@ class Plans:
         """
         conn.execute(
             text("""
-            INSERT INTO plan_revision(tenant_id,project_id,plan_id,revision,digest,ir_hash,body,trace_id)
+            INSERT INTO plan_revision(
+                tenant_id,project_id,plan_id,revision,digest,ir_hash,body,trace_id)
             VALUES (:tenant,:project,:plan,:rev,:hash,:ir,CAST(:body AS jsonb),:trace)
         """),
             {

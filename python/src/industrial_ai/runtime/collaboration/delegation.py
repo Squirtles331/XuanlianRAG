@@ -12,7 +12,7 @@ from sqlalchemy import Connection, text
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.runtime.collaboration.plans import Authority, Hash, Item, PlanRevision, Scope
-from industrial_ai.runtime.collaboration.store import Plans, _SCOPE
+from industrial_ai.runtime.collaboration.store import _SCOPE, Plans
 from industrial_ai.runtime.workflow_definition.contracts import Contract, digest
 
 
@@ -153,7 +153,8 @@ class Delegator:
             text("""
           INSERT INTO assignment(tenant_id,project_id,plan_id,revision,item_id,child_run,effect,
             release_id,budget_ref,budget,body,trace_id)
-          VALUES (:tenant,:project,:plan,:rev,:item,:child,:effect,:agent,:ref,:amount,CAST(:body AS jsonb),:trace)
+          VALUES (:tenant,:project,:plan,:rev,:item,:child,:effect,:agent,:ref,
+                  :amount,CAST(:body AS jsonb),:trace)
         """),
             {
                 **params,

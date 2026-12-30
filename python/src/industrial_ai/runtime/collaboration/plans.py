@@ -209,7 +209,7 @@ def stages(
         sorter.prepare()
     except CycleError:
         raise DomainError(ErrorCode.FLOW_INVALID, "协同依赖成环") from None
-    result = []
+    result: list[tuple[UUID, ...]] = []
     width = limits.max_parallel
     while sorter.is_active():
         ready = sorted(sorter.get_ready())
@@ -234,7 +234,7 @@ def compile_plan(
     waves = stages(plan, auth, now)
     lookup = {i.item_id: i for i in plan.items}
     nodes = [Node(type_key="start", type_version="1", node_id="start")]
-    edges = []
+    edges: list[Edge] = []
     previous = "start"
 
     def edge(left: str, right: str) -> None:

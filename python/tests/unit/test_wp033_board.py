@@ -7,12 +7,12 @@ from uuid import uuid4
 
 import pytest
 from pydantic import ValidationError
+from tests.unit.test_wp031_plans import fixture
 
 from industrial_ai.contracts.errors import DomainError
 from industrial_ai.runtime.collaboration.aggregate import Finding, Outcome, aggregate
 from industrial_ai.runtime.collaboration.board import BlackboardEntry
 from industrial_ai.runtime.collaboration.plans import compile_plan
-from tests.unit.test_wp031_plans import fixture
 
 
 def outcomes(plan):
