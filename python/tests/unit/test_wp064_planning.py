@@ -20,6 +20,7 @@ from industrial_ai.industry.assets.contracts import digest
 from industrial_ai.industry.assets.planning import (
     Blueprint,
     Initiative,
+    Materials,
     Roadmap,
     WritingRequest,
     _outline,
@@ -242,3 +243,59 @@ def test_outline(kind) -> None:
         _outline(req, template.model_copy(update={"demonstration": True}), (section,))
     with pytest.raises(ValidationError):
         WritingRequest.model_validate(req.model_copy(update={"snapshot_digest": "f" * 64}))
+
+
+@pytest.mark.parametrize("change", ["same", "human_edit", "same_revision", "boolean"])
+def test_review_is_bound_to_current_material(change) -> None:
+    """依赖检查期间人工修改章节或换版，旧内容不能进入审核。
+
+    版本号为布尔值时不能被当作首版。
+    """
+    request = WritingRequest(
+        run_id=uuid4(),
+        material_id=uuid4(),
+        industry="fixture",
+        kind="application",
+        template_revision=uuid4(),
+        template_digest="a" * 64,
+        snapshot_id=uuid4(),
+        snapshot_digest="b" * 64,
+        requested_format="md",
+    )
+    document = SimpleNamespace(material_id=request.material_id, revision=1, text="原文")
+    document.model_dump = lambda: dict(
+        material_id=document.material_id, revision=document.revision, text=document.text
+    )
+    recorded = []
+
+    def changed(*_):
+        """模拟编辑端在核对模板快照时提交。
+
+        复用同一对象，用来发现仅比较对象身份的错误。
+        """
+        if change in ("human_edit", "same_revision"):
+            document.text = "修改"
+        if change == "human_edit":
+            document.revision = 2
+        return True
+
+    service = Materials(
+        SimpleNamespace(plan=lambda _: {}),
+        lambda _: SimpleNamespace(model_dump=lambda: None),
+        None,
+        None,
+        None,
+        None,
+        lambda _: document,
+        changed,
+        lambda d, ref: recorded.append(ref),
+    )
+    report = uuid4()
+    if change == "same":
+        service.submit_review(request, 1, report)
+        assert recorded == [report]
+    else:
+        with pytest.raises(DomainError) as exc:
+            service.submit_review(request, True if change == "boolean" else 1, report)
+        assert exc.value.code == ErrorCode.VERSION_CONFLICT
+        assert not recorded

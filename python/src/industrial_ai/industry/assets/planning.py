@@ -227,13 +227,22 @@ class Materials[O: BaseModel, F, M: BaseModel, R: BaseModel, T]:
 
         人工编辑、并发换版、规划或模板变化后，旧审核请求必须失效。
         """
+        data = WritingRequest.model_validate(data)
         current = self.current(data.material_id)
         fields = current.model_dump()
         if (
-            fields.get("material_id") != data.material_id
+            type(expected) is not int
+            or expected < 1
+            or type(fields.get("revision")) is not int
+            or fields.get("material_id") != data.material_id
             or fields.get("revision") != expected
             or self.matches(data, current) is not True
             or fields.get("outline") != self.outline(self.planning.plan(data)).model_dump()
         ):
             raise DomainError(ErrorCode.VERSION_CONFLICT, "当前材料或依据已变化")
-        return self.record(current, report_id)
+        # 获取依据和模板时可能发生人工改稿。复核全部章节及锁信息，
+        # 即使错误的存储端复用了修订号也不能送审被替换的内容。
+        latest = self.current(data.material_id)
+        if latest.model_dump() != fields:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "送审期间材料已变化")
+        return self.record(latest, report_id)
