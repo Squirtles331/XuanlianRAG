@@ -78,6 +78,16 @@ java -jar target/kb-bff-1.0.0.jar access-report $log "target/rejected-$run.json"
 
 三个列表的 `limit` 只接受 1 到 100 的十进制正整数，省略时取 20。带前导零的值直接返回 422。知识库按规范 UUID 文本升序，会话和消息按 UTC 创建时刻倒序，同刻按各自 ID 倒序。页内重复 ID 或顺序不符时返回 502，整页数据和游标都不下发。Java 保持上游顺序，不缓存历史页，跨页授权与游标仍由 Python 核验。
 
+### 本机双用户联调
+
+在 Windows 上完成 Maven 构建，并按 [Python 说明](../python/README.md) 准备好 `python/.venv` 后，从 `java/` 运行 [Test-KbLocal.ps1](scripts/Test-KbLocal.ps1)。需要 PowerShell 7.2 及以上、NTFS 和空闲的本机端口 8000、18546。请与构建分开运行。
+
+```powershell
+pwsh -NoProfile -File ./scripts/Test-KbLocal.ps1
+```
+
+脚本为两名虚构用户创建本次专用的受限登记，启动本机 Python 切片及 Java JAR。它检查三类列表的两页数据、同键重放、跨用户隔离、撤权后的历史与回执，并用 `access-report` 对照操作计数。退出时只关闭本次进程并清理临时登记及报告。结果以 JSON 输出，任一检查或清理失败均返回非零。
+
 ## 开启开发模式
 
 默认只提供环回健康探针。Windows 上为 Java 凭据指定专用本机运行目录及其直接子文件，两者都只给当前进程用户访问权限，目录选用本机固定盘绝对路径。按 A13 runbook 单独装配 Python 登记。使用本轮生成的两名虚构用户和四枚独立随机凭据。
