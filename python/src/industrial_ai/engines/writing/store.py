@@ -1,0 +1,224 @@
+"""材料登记与章节恢复的主库边界。
+
+所有对象先在受控存储写为候选，读取和提交均复核真实快照、模板与版本。
+外部存储端口只在数据库事务外取回正文。
+"""
+
+from collections.abc import Callable
+from uuid import UUID
+
+from sqlalchemy import Connection, Engine, text
+
+from industrial_ai.contracts.errors import DomainError, ErrorCode
+from industrial_ai.engines.writing.material import MaterialIR, Reference
+from industrial_ai.platform.security.contracts import Action
+from industrial_ai.platform.security.pg_access import PgAccess
+
+type CheckSources = Callable[[Connection, PgAccess, MaterialIR, Action], bool]
+type ReadDraft = Callable[[PgAccess, Reference], MaterialIR]
+
+
+class MaterialStore:
+    """每个请求使用独立的认证与来源复核端口。
+
+    check 必须回查模板、事实快照、引文、任务、生成者及候选对象的当前授权。
+    """
+
+    def __init__(
+        self, engine: Engine, access: PgAccess, check: CheckSources, read: ReadDraft
+    ) -> None:
+        """绑定服务器端配置，不接受请求体指定的角色或委派。
+
+        项目与租户是固定的查询条件，资料库不能跨请求共享身份。
+        """
+        if access.project_id is None:
+            raise DomainError(ErrorCode.ACL_DENIED, "缺少材料项目")
+        self.engine, self.access, self.check, self.read = engine, access, check, read
+        self.project = access.project_id
+        self.actor = access.principal.principal_id
+        self._params = dict(
+            t=access.principal.tenant_id, p=self.project, a=self.actor, tr=access.trace_id
+        )
+
+    def _load(self, ref: Reference) -> MaterialIR:
+        """通过受控读取端取候选并复算正文摘要。
+
+        旧版本和新版本不得共用相同对象号下已变化的正文。
+        """
+        value = MaterialIR.model_validate(self.read(self.access, ref))
+        if ref.digest_hex != value.digest():
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "材料正文与引用不符")
+        return value
+
+    def _authorize(self, conn: Connection, doc: MaterialIR, ref: Reference, action: Action) -> None:
+        """按精确版本确认当前可读性及操作权限。
+
+        依赖失效时连同衍生的材料版本一起阻断。
+        """
+        self.access.authorize(conn, self.project, action, "1")
+        self.access.authorize(conn, doc.material_id, action, str(doc.revision))
+        self.access.authorize(conn, ref.ref, Action.READ, ref.digest_hex)
+        if self.check(conn, self.access, doc, action) is not True:
+            raise DomainError(ErrorCode.EVIDENCE_REVOKED, "材料来源未获批准或已经撤销")
+
+    def current(self, material_id: UUID) -> MaterialIR:
+        """从当前指针恢复受控正文，拒绝并发换版。
+
+        读取外部对象前后分别复核，避免持锁等待对象存储。
+        """
+        params = {**self._params, "m": material_id}
+        query = text("""
+            SELECT m.revision,r.content_ref,r.content_hash FROM material m
+            JOIN material_revision r ON r.material_id=m.id AND r.revision=m.revision
+            WHERE m.id=:m AND m.tenant_id=:t AND m.project_id=:p FOR SHARE
+        """)
+        with self.engine.begin() as conn:
+            self.access.authorize(conn, self.project, Action.READ, "1")
+            row = conn.execute(query, params).first()
+            if not row:
+                raise DomainError(ErrorCode.ACL_DENIED, "材料不可见")
+            ref = Reference(ref=row.content_ref, digest_hex=row.content_hash)
+            self.access.authorize(conn, material_id, Action.READ, str(row.revision))
+            self.access.authorize(conn, ref.ref, Action.READ, ref.digest_hex)
+        doc = self._load(ref)
+        with self.engine.begin() as conn:
+            if (
+                doc.material_id != material_id
+                or doc.revision != row.revision
+                or conn.execute(query, params).first() != row
+            ):
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "材料已经变更")
+            self._authorize(conn, doc, ref, Action.READ)
+            self.access.audit(
+                conn,
+                "material.read",
+                material_id,
+                allowed=True,
+                reason="ALLOW",
+                version=ref.digest_hex,
+            )
+        return doc
+
+    def create(self, ref: Reference, command_id: UUID) -> int:
+        """登记初版提纲和全部初始章节，重放时核对原文摘要。
+
+        后续编辑必须从已保存章节走单独的版本比较。
+        """
+        with self.engine.begin() as conn:
+            self.access.authorize(conn, self.project, Action.WRITE, "1")
+            self.access.authorize(conn, ref.ref, Action.READ, ref.digest_hex)
+        doc = self._load(ref)
+        if doc.revision != 1 or any(
+            c.revision != 1 or c.editor != self.actor for c in doc.chapters
+        ):
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "初始章节版本或作者不符")
+        return self._save(doc, ref, command_id, None)
+
+    def _save(
+        self, doc: MaterialIR, ref: Reference, command: UUID, prior: MaterialIR | None
+    ) -> int:
+        """以写锁和前版摘要保护当前指针，原子提交材料和发生变化的章节。
+
+        版本写入和审计使用原连接，不能只保存一部分章节后再返回成功。
+        """
+        params = {
+            **self._params,
+            "m": doc.material_id,
+            "v": doc.revision,
+            "base": doc.revision - 1,
+            "ref": ref.ref,
+            "hash": ref.digest_hex,
+            "template": doc.outline.template.ref,
+            "snapshot": doc.outline.snapshot.ref,
+            "outline": doc.outline.digest(),
+            "cmd": command,
+        }
+        with self.engine.begin() as conn:
+            self._authorize(conn, doc, ref, Action.WRITE)
+            if prior is None:
+                conn.execute(
+                    text("""
+                    INSERT INTO material(id,tenant_id,project_id,revision,trace_id)
+                    VALUES (:m,:t,:p,1,:tr) ON CONFLICT(id) DO NOTHING
+                """),
+                    params,
+                )
+            actual = conn.execute(
+                text("""
+                SELECT revision FROM material WHERE id=:m AND tenant_id=:t
+                    AND project_id=:p FOR UPDATE
+            """),
+                params,
+            ).scalar_one_or_none()
+            if actual is None:
+                raise DomainError(ErrorCode.ACL_DENIED, "材料不可见")
+            old = conn.execute(
+                text("""
+                SELECT actor_id,revision,content_ref,content_hash FROM material_revision
+                WHERE material_id=:m AND command_id=:cmd
+            """),
+                params,
+            ).first()
+            if old is not None:
+                if tuple(old) != (self.actor, doc.revision, ref.ref, ref.digest_hex):
+                    raise DomainError(ErrorCode.VERSION_CONFLICT, "材料命令重复但参数不同")
+                return doc.revision
+            current = conn.execute(
+                text("""
+                SELECT content_hash FROM material_revision
+                WHERE material_id=:m AND revision=:version
+            """),
+                {**params, "version": actual},
+            ).scalar_one_or_none()
+            if prior is None:
+                if current is not None or actual != 1:
+                    raise DomainError(ErrorCode.VERSION_CONFLICT, "不能覆盖已有材料")
+            elif (
+                actual != prior.revision or current != prior.digest() or actual + 1 != doc.revision
+            ):
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "材料基础版本已过期")
+            conn.execute(
+                text("""
+                INSERT INTO material_revision
+                (material_id,revision,base_revision,actor_id,trace_id,template_revision,
+                 fact_snapshot,outline_hash,content_ref,content_hash,command_id)
+                VALUES (:m,:v,:base,:a,:tr,:template,:snapshot,:outline,:ref,:hash,:cmd)
+            """),
+                params,
+            )
+            for i, chapter in enumerate(doc.chapters):
+                if prior is not None and prior.chapters[i] == chapter:
+                    continue
+                conn.execute(
+                    text("""
+                    INSERT INTO chapter_revision
+                    (material_id,chapter_key,revision,editor,material_version,locked,
+                     content_hash,run_id,trace_id)
+                    VALUES (:m,:key,:r,:a,:v,:locked,:digest,:run,:tr)
+                """),
+                    {
+                        **params,
+                        "key": chapter.key,
+                        "r": chapter.revision,
+                        "locked": any(p.locked for p in chapter.paragraphs),
+                        "digest": chapter.digest(),
+                        "run": chapter.run_id,
+                    },
+                )
+            conn.execute(
+                text(
+                    "UPDATE material SET revision=:v,trace_id=:tr "
+                    "WHERE id=:m AND tenant_id=:t AND project_id=:p"
+                ),
+                params,
+            )
+            self.access.assert_live(conn)
+            self.access.audit(
+                conn,
+                "material.write",
+                doc.material_id,
+                allowed=True,
+                reason="ALLOW",
+                version=ref.digest_hex,
+            )
+        return doc.revision
