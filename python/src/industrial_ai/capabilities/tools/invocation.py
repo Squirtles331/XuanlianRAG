@@ -409,14 +409,17 @@ class ToolInvocations:
             row = (
                 conn.execute(
                     text("""
-                SELECT i.connector_digest,i.call_digest,i.receipt_id,i.manifest_id
+                SELECT i.connector_digest,i.call_digest,i.receipt_id,i.manifest_id,
+                       i.tool_id,t.row_version
                   FROM tool_invocation_ref i JOIN tool_revision r
                     ON (i.tenant_id,i.project_id,i.tool_id,i.version)=
                        (r.tenant_id,r.project_id,r.tool_id,r.version)
+                  JOIN tool_definition t
+                    ON (t.tenant_id,t.project_id,t.id)=(i.tenant_id,i.project_id,i.tool_id)
                  WHERE i.tenant_id=:tenant AND i.project_id=:project AND i.run_id=:run
                    AND i.effect_key=:key AND i.version=:version AND NOT r.revoked
                    AND r.manifest_id=i.manifest_id AND r.connector_digest=i.connector_digest
-                 FOR SHARE OF r
+                 FOR SHARE OF r,t
             """),
                     dict(
                         tenant=call.tenant_id,
@@ -436,6 +439,18 @@ class ToolInvocations:
             ):
                 raise _conflict()
             self._access.authorize(conn, row["manifest_id"], Action.READ, str(call.version))
+            self._access.authorize(conn, row["tool_id"], Action.READ, str(row["row_version"]))
+            # 对账不得凭旧的执行权限发起网络请求。按原始连接器版本复核访问及外发，
+            # 返回结果时同样重验，不重复申请业务执行权或重新登记动作。
+            if current.status == "unknown":
+                adapter = self._adapter(str(row["connector_digest"]))
+                if adapter.lookup is not None:
+                    item = adapter.connector
+                    ref = item.spec.connector_id
+                    version = str(item.spec.connector_version)
+                    self._access.authorize(conn, ref, Action.READ, version)
+                    if item.target_digest is not None:
+                        self._access.authorize(conn, ref, Action.EGRESS, version)
             if result is not None:
                 self._authorize_output(conn, call, result)
             self._access.assert_live(conn)

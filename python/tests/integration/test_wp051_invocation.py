@@ -4,8 +4,12 @@
 """
 
 from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Event, Thread
+from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
+import httpx
 import pytest
 from sqlalchemy import text
 
@@ -26,6 +30,7 @@ from industrial_ai.capabilities.tools.invocation import (
 )
 from industrial_ai.capabilities.tools.service import ToolRegistry
 from industrial_ai.contracts.errors import DomainError, ErrorCode
+from industrial_ai.platform.security.contracts import Action
 from industrial_ai.runtime.task_engine.effects import commit_effect, mark_unknown, record_intent
 from industrial_ai.runtime.task_engine.leases import Effect, Output
 from tests.integration.test_wp019_registry import fx as fx
@@ -34,12 +39,12 @@ from tests.unit.test_wp050_tools import call, catalog, sample_connector
 pytestmark = pytest.mark.integration
 
 
-def _register(fx, submit, lookup=None):
+def _register(fx, submit, lookup=None, *, registered=None, system="ERP", timeout_ms=10000):
     """登记虚构业务工具并锁定真实 M09 意图。
 
     本地回执读取仅面向本用例的合成租户和固定步骤。
     """
-    item = sample_connector()
+    item = registered or sample_connector()
     store = catalog(item)
     registry = ToolRegistry(
         fx.engine,
@@ -154,7 +159,7 @@ def _register(fx, submit, lookup=None):
             fx.access,
             store,
             InvocationPorts(registry.admit, read, lambda c, req, res: req == request),
-            [Adapter("ERP", item, submit, lookup)],
+            [Adapter(system, item, submit, lookup, timeout_ms)] if submit else [],
         ),
         request,
         step,
@@ -253,3 +258,199 @@ def test_timeout_queries_only_and_revocation(fx) -> None:
     with pytest.raises(DomainError):
         service.reconcile(request)
     assert len(calls) == 1
+
+
+@pytest.fixture
+def local_api(fx):
+    """为每个测试绑定独占回环 HTTP 服务，禁止使用环境代理或外部地址。
+
+    只允许库存查询和按动作键查证。业务结果及请求历史仅在本次合成夹具中保存，
+    超时由等待客户端实际放弃读取产生，测试退出时释放监听线程。
+    """
+    source = uuid4()
+    fx.grant(source)
+    records = {}
+    requests = []
+    release = Event()
+    flags = {"mode": "ok"}
+
+    class InventoryHandler(BaseHTTPRequestHandler):
+        """合成企业端的两个只读合同。
+
+        服务没有写操作和重定向目标解析，不记录查询串与认证信息。
+        """
+
+        def log_message(self, format, *args):
+            """关闭请求内容日志。
+
+            测试仅保留方法、固定路径和动作键供断言。
+            """
+            return None
+
+        def do_GET(self):
+            """按固定操作接收请求，回查不重新执行业务。
+
+            将业务服务收到的内容与待核对键关联，超时场景仍保留已处理的记录。
+            """
+            target = urlsplit(self.path)
+            key = self.headers["Idempotency-Key"]
+            requests.append((self.command, target.path, key))
+            if target.path == "/inventory":
+                if flags["mode"] == "unavailable":
+                    self.send_error(503, "private-provider-message")
+                    return
+                arguments = {"part_id": parse_qs(target.query, strict_parsing=True)["part_id"][0]}
+                records[key] = BusinessResponse(
+                    effect_key=key,
+                    arguments_digest=fingerprint(arguments),
+                    source_ref=source,
+                    source_version="1",
+                    classification="D2_internal",
+                    payload=arguments,
+                )
+                if flags["mode"] == "slow":
+                    release.wait(5)
+                    return
+            elif target.path != "/receipt" or target.query or key not in records:
+                self.send_error(404)
+                return
+            body = records[key].model_dump_json().encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), InventoryHandler) as server:
+        origin = f"http://127.0.0.1:{server.server_port}"
+        item = sample_connector().model_copy(update={"target_digest": fingerprint(origin)})
+        thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+        thread.start()
+        try:
+            with httpx.Client(base_url=origin, trust_env=False, follow_redirects=False) as client:
+
+                def submit(req):
+                    """只发送登记的库存操作，忽略任何来自业务参数的寻址信息。
+
+                    截止时间由工具服务分配。第三方失败不得被解释为有效业务结果。
+                    """
+                    assert req.operation == "stock"
+                    response = client.get(
+                        "/inventory",
+                        params={"part_id": req.arguments["part_id"]},
+                        headers={"Idempotency-Key": req.effect_key},
+                        timeout=req.timeout_ms / 1000,
+                    )
+                    response.raise_for_status()
+                    return BusinessResponse.model_validate_json(response.content)
+
+                def lookup(key, timeout):
+                    """使用原始稳定键向只读回执端查证。
+
+                    无记录时明确返回未确认，禁止回调库存接口。
+                    """
+                    response = client.get(
+                        "/receipt",
+                        headers={"Idempotency-Key": key},
+                        timeout=timeout / 1000,
+                    )
+                    if response.status_code == 404:
+                        return None
+                    response.raise_for_status()
+                    return BusinessResponse.model_validate_json(response.content)
+
+                yield item, submit, lookup, flags, requests
+        finally:
+            release.set()
+            server.shutdown()
+            thread.join(timeout=3)
+            assert not thread.is_alive()
+
+
+@pytest.mark.parametrize("system", ["MES", "ERP"])
+def test_local_http_read_replays_only_original_receipt(fx, local_api, system):
+    """TC-051-E2E-2 合成只读接口经真实 HTTP 传输及 PG 事务执行一次。
+
+    业务响应仅是候选。M09 提交后重复对账读取已有回执，不发起第二次请求。
+    """
+    item, submit, lookup, _, requests = local_api
+    service, request, step = _register(fx, submit, lookup, registered=item, system=system)
+    result = service.invoke(request)
+    assert result.payload == request.arguments
+    assert result.arguments_digest == fingerprint(request.arguments)
+    assert service.reconcile(request).observation == "unconfirmed"
+    output = Output(ref=uuid4(), digest=fingerprint(result.payload))
+    fx.grant(output.ref)
+    with fx.engine.begin() as conn:
+        commit_effect(conn, fx.tenant, step, request.effect_key, output)
+    for _ in range(2):
+        found = service.reconcile(request)
+        assert found.observation == "committed" and found.response_ref == output.ref
+    with pytest.raises(DomainError) as repeat:
+        service.invoke(request)
+    assert repeat.value.code == ErrorCode.EFFECT_UNKNOWN
+    assert requests == [("GET", "/inventory", request.effect_key)]
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("mode", ["slow", "unavailable"])
+def test_http_unknown_reconciliation_and_live_egress(fx, local_api, mode):
+    """真实读取超时或上游 503 后回查必须重新获得出口权限。
+
+    既有业务结果只提供证据，不能替 M09 变更动作状态。重复请求也绝不能重发。
+    """
+    item, submit, lookup, flags, requests = local_api
+    flags["mode"] = mode
+    service, request, step = _register(fx, submit, lookup, registered=item, timeout_ms=600)
+    with pytest.raises(DomainError) as failure:
+        service.invoke(request)
+    assert failure.value.code == ErrorCode.EFFECT_UNKNOWN and not failure.value.retryable
+    assert "private-provider-message" not in str(failure.value)
+    with fx.engine.begin() as conn:
+        mark_unknown(conn, fx.tenant, step)
+    with pytest.raises(DomainError) as repeat:
+        service.invoke(request)
+    assert repeat.value.code == ErrorCode.EFFECT_UNKNOWN
+    first = service.reconcile(request)
+    assert first.observation == ("provider_evidence" if mode == "slow" else "unconfirmed")
+    assert first.response_ref is None
+    assert service.reconcile(request) == first
+    expected = [("GET", "/inventory", request.effect_key)] + [
+        ("GET", "/receipt", request.effect_key)
+    ] * 2
+    assert requests == expected
+    fx.remove(item.spec.connector_id)
+    fx.grant(item.spec.connector_id, [Action.READ, Action.EXECUTE])
+    with pytest.raises(DomainError) as denied:
+        service.reconcile(request)
+    assert denied.value.code == ErrorCode.ACL_DENIED
+    assert requests == expected
+    with fx.engine.connect() as conn:
+        assert (
+            conn.scalar(
+                text("""
+            SELECT effect_status FROM execution_receipt WHERE tenant_id=:tenant AND step_id=:step
+        """),
+                dict(tenant=fx.tenant, step=step),
+            )
+            == "unknown"
+        )
+
+
+def test_missing_adapter_blocks_dispatch_registration(fx):
+    """未安装真实或测试适配器时拒绝发起。
+
+    保留原 M09 意图，不制造出站登记、伪造结果或创建虚构来源。
+    """
+    service, request, _ = _register(fx, None)
+    with pytest.raises(DomainError) as denied:
+        service.invoke(request)
+    assert denied.value.code == ErrorCode.NODE_DISABLED
+    with fx.engine.connect() as conn:
+        assert (
+            conn.scalar(
+                text("SELECT count(*) FROM tool_invocation_ref WHERE tenant_id=:tenant"),
+                dict(tenant=fx.tenant),
+            )
+            == 0
+        )
