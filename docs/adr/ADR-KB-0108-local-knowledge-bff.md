@@ -4,7 +4,7 @@
 | --- | --- |
 | 依据 | CR-20261226-01，KB-0100 的 takeover、assignment、G1 增补，KB-0102 PRD、KB-0103 业务口径 |
 | 生效范围 | 供 WF-002 设计审查的本机开发切片，基线 `ddfbd302e7ca47c2d86e06ae77f1b0783fbe7209` |
-| 决策负责人 | A08，2026-12-26。A12 按[跨端契约](../architecture/api-contract-kb.md)编制唯一机器契约 `services/java/openapi.yaml`。G2 由 A18 审查、A01 确认后冻结，之前仅可开展设计工作 |
+| 决策负责人 | A08，2026-12-26。A12 按[跨端契约](../architecture/api-contract-kb.md)编制唯一机器契约 [`java/openapi.yaml`](../../java/openapi.yaml)。G2 由 A18 审查、A01 确认后冻结，之前仅可开展设计工作 |
 | 适用能力 | 授权库、本人会话及历史、个人按库检索设置、有来源的同步抽取或明确拒答。企业身份 IN01、真实模型 IN02 和生产部署均未验证 |
 
 ## 为什么需要 Java 边界

@@ -136,14 +136,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("roots", nargs="*", default=[str(SRC)])
     args = parser.parse_args(argv)
     for root_arg in args.roots:
-        base = Path(root_arg)
+        base = (ROOT / root_arg).resolve()
+        scanned = 0
         for py in sorted(base.rglob("*.py")):
             if "__pycache__" in py.parts:
                 continue
+            scanned += 1
             try:
                 check_file(py, base)
             except SyntaxError as exc:
                 VIOLATIONS.append(f"{rel_of(py)}: 语法错误（{exc.msg}）")
+        if not scanned:
+            VIOLATIONS.append(f"{root_arg}: 未检查到 Python 文件")
     if VIOLATIONS:
         print(f"FAIL: {len(VIOLATIONS)} 处分层架构违规")
         for v in VIOLATIONS:

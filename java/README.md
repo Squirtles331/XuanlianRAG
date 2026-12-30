@@ -18,6 +18,8 @@
 
 ## 构建和自测
 
+从仓库根目录进入 `java/` 再运行以下命令。跨端兼容性测试直接读取相邻 Python 工程中的[虚构语料](../python/src/industrial_ai/kb_slice/sample_corpus.json)，请保留两个工程的相对位置。运行这些测试无需启动 Python 服务。
+
 ```powershell
 mvn -B -ntp clean verify
 mvn -B -ntp dependency:tree

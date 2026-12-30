@@ -4,6 +4,7 @@ const gates = ['quality', 'windows-tests', 'supply-chain', 'integration', 'cover
 // 共享契约、迁移和注册表须先评审。门禁本身及冻结文件只能人工合并。
 const manual = [
   /(^|\/)(\.github|specs|contracts?|migrations?)(\/|\.|$)/i,
+  /^(services\/)?java\/openapi\.yaml$/i,
   /registry/i,
   /^(AGENTS\.md|PACKAGE_MANIFEST\.sha256)$/i,
   /^execution\/(EXECUTION_GRAPH\.json|EXECUTION_RULES\.md|REQUIREMENTS\.json|TEST_CASES\.json)$/i,

@@ -1,6 +1,6 @@
 """密钥与敏感信息入库门禁（specs/05_MODEL_SECURITY_RELEASE.md 安全约束）。
 
-检查范围：src/tests/tools/migrations（默认）中的硬编码密钥模式：
+检查范围：Python 工程的 src、tests、tools、migrations 和仓库公共 tools 中的密钥模式：
 - 常见密钥前缀（sk-、AKIA、xoxb、ghp_ 等）；
 - 赋值型明文（password/secret/token/api_key = "字面量"，排除空值/
   占位符/环境变量引用/测试样例标记）。
@@ -17,7 +17,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_TARGETS = ("src", "tests", "tools", "migrations")
+DEFAULT_TARGETS = ("src", "tests", "tools", "migrations", "../tools")
 EXCLUDED_PARTS = {"__pycache__", "gate_violations", ".venv", ".venv-s00", "node_modules", ".git"}
 
 # 高置信密钥前缀（出现即报告，含在注释中也不允许）。
@@ -45,7 +45,7 @@ def scan_file(path: Path) -> list[str]:
     返回:
         list[str]: 违规描述（文件:行号+规则）。
     """
-    rel = path.relative_to(ROOT).as_posix()
+    rel = path.relative_to(ROOT.parent, walk_up=True).as_posix()
     findings: list[str] = []
     try:
         text = path.read_text(encoding="utf-8")
@@ -76,18 +76,20 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     findings: list[str] = []
     for target in args.paths:
-        base = ROOT / target
-        if not base.is_file() and not base.is_dir():
-            continue
+        base = (ROOT / target).resolve()
         # 显式指定 fixture 目录为门禁自测路径时不得被默认排除拦截。
         explicit_fixture = "gate_violations" in base.parts
         files = [base] if base.is_file() else sorted(base.rglob("*.py"))
+        scanned = 0
         for py in files:
             if not explicit_fixture and any(part in EXCLUDED_PARTS for part in py.parts):
                 continue
             findings.extend(scan_file(py))
+            scanned += 1
+        if not scanned:
+            findings.append(f"{target}: 未检查到 Python 文件")
     if findings:
-        print(f"FAIL: {len(findings)} 处疑似硬编码密钥")
+        print(f"FAIL: 密钥扫描发现 {len(findings)} 个问题")
         for f in findings:
             print("  " + f)
         return 1

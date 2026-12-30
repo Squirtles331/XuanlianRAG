@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# 五个 Python 作业共用工程目录。制品 action 的 path 仍相对仓库根目录解析。
+defaults:
+  run:
+    working-directory: python
+
 jobs:
   quality:
     permissions:
@@ -25,12 +30,12 @@ jobs:
           python-version: "3.14"
       - run: uv lock --check
       - run: uv sync --locked
-      - run: uv run --no-sync python tools/validate_starter.py --self-test
-      - run: uv run --no-sync python tools/check_evidence.py --output evidence-digests.json
+      - run: uv run --no-sync python ../tools/validate_starter.py --self-test
+      - run: uv run --no-sync python ../tools/check_evidence.py --output evidence-digests.json
       - name: 静态检查 ruff
-        run: uv run --no-sync ruff check src tests tools migrations
+        run: uv run --no-sync ruff check --config pyproject.toml src tests tools migrations ../tools
       - name: ruff 格式检查
-        run: uv run --no-sync ruff format --check src tests tools migrations
+        run: uv run --no-sync ruff format --check --config pyproject.toml src tests tools migrations ../tools
       - name: 类型检查 mypy
         run: uv run --no-sync mypy
       - name: 中文注释门禁
@@ -43,7 +48,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: python-evidence
-          path: evidence-digests.json
+          path: python/evidence-digests.json
           if-no-files-found: error
 
   windows-tests:
@@ -68,15 +73,15 @@ jobs:
       - run: uv sync --locked
       - name: 单元、契约、安全、知识库环回集成和 WP-037 领域测试
         run: |
-          ./.github/ci/windows-owner.ps1
+          ../.github/ci/windows-owner.ps1
           uv run --no-sync coverage run -m pytest -o "addopts=-ra --strict-markers" tests/unit tests/contract tests/security tests/integration/kb_slice tests/wp037 -q --junitxml=windows-tests.xml --basetemp="$env:RUNNER_TEMP\python-tests"
       - run: uv run --no-sync python tools/check_ci_reports.py --junit windows-tests.xml
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: python-tests-windows
           path: |
-            coverage.sqlite.windows
-            windows-tests.xml
+            python/coverage.sqlite.windows
+            python/windows-tests.xml
           if-no-files-found: error
 
   supply-chain:
@@ -106,7 +111,7 @@ jobs:
         if: always()
         with:
           name: python-supply-chain
-          path: supply/
+          path: python/supply/
           if-no-files-found: error
 
   integration:
@@ -162,8 +167,8 @@ jobs:
         with:
           name: python-tests-linux
           path: |
-            coverage.sqlite.linux
-            integration-tests.xml
+            python/coverage.sqlite.linux
+            python/integration-tests.xml
           if-no-files-found: error
 
   coverage:
@@ -187,14 +192,14 @@ jobs:
         with:
           pattern: python-tests-*
           merge-multiple: true
-          path: reports
+          path: python/reports
       - run: uv run --no-sync coverage combine reports/coverage.sqlite.windows reports/coverage.sqlite.linux
       - run: uv run --no-sync coverage json -o coverage.json
       - run: uv run --no-sync python tools/check_ci_reports.py --coverage coverage.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: python-coverage
-          path: coverage.json
+          path: python/coverage.json
           if-no-files-found: error
 
   web:
@@ -241,7 +246,7 @@ jobs:
     timeout-minutes: 20
     defaults:
       run:
-        working-directory: services/java
+        working-directory: java
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -267,5 +272,5 @@ jobs:
           TEMP: ${{ runner.temp }}
           JAVA_TOOL_OPTIONS: -Djava.io.tmpdir=${{ runner.temp }}
         run: |
-          ../../.github/ci/windows-owner.ps1
+          ../.github/ci/windows-owner.ps1
           mvn -B verify

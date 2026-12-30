@@ -1,6 +1,6 @@
 # 知库助手 · 本机工作台与设计验收
 
-前端使用 Vue 3、Vite、TypeScript、原生 CSS、Pinia 和 Vue Router。六个业务页面通过同源 Java BFF 调用[八项知识库接口](../services/java/openapi.yaml)。服务边界和交互约定见[工作台架构决策](../docs/adr/ADR-KB-0208-workspace.md)。
+前端使用 Vue 3、Vite、TypeScript、原生 CSS、Pinia 和 Vue Router。六个业务页面通过同源 Java BFF 调用[八项知识库接口](../java/openapi.yaml)。服务边界和交互约定见[工作台架构决策](../docs/adr/ADR-KB-0208-workspace.md)。
 
 ## 查看定稿
 
