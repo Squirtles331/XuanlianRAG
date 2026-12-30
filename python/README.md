@@ -40,7 +40,7 @@ uv run --locked uvicorn industrial_ai.bootstrap.app:create_app --factory --host 
 
 ## 向量索引与代际切换
 
-需先具备 [0015 主库结构](migrations/versions/0015_index_generation.py)、经批准的远端 Qdrant、外部嵌入画像和真实审批端口。[索引装配](src/industrial_ai/bootstrap/indexing.py)提供 `build_indexed_catalog` 和 `build_indexer`。默认启动不会连接这些服务，也不会自动建库、外发或发布。已有外部发布记录切换到本地绑定前需单独核对，迁移不回填历史审批。
+需先具备 [0015 索引结构](migrations/versions/0015_index_generation.py)及下节的墓碑和对账表、经批准的远端 Qdrant、外部嵌入画像和真实审批端口。[索引装配](src/industrial_ai/bootstrap/indexing.py)提供 `build_indexed_catalog` 和 `build_indexer`。默认启动不会连接这些服务，也不会自动建库、外发或发布。已有外部发布记录切换到本地绑定前需单独核对，迁移不回填历史审批。
 
 1. 受信工作进程用 [GatewayEmbeddings](src/industrial_ai/bootstrap/index_embeddings.py) 绑定单一模型画像和安全域。票据加载器逐批核实委派、租约、根预算归属和智能体白名单。只有 D1、D2 在明确获准时才能经 M01、M02、M03 外发。供应商未回传修订号时依赖画像中固定的已观测修订。
 2. 调用 [IndexService](src/industrial_ai/knowledge/indexing/service.py) 的 `consume(event_id, checkpoint=...)` 处理切片完成事件，或以精确原版、切片集合和稳定的 `request_id` 调用 `build`。授权复用仅限同一集合、子片、输入摘要和向量空间的已核验旧代。只将向量及定位元数据写入 Qdrant。主库保存投递意图、向量回执及词法索引。若有意图却没有确定的模型回执，先对账，禁止自动重发计费请求。
@@ -48,6 +48,24 @@ uv run --locked uvicorn industrial_ai.bootstrap.app:create_app --factory --host 
 4. 发布或切换已核验候选时，向 `POST /api/v1/documents/{document_id}/reindex` 提交 `Idempotency-Key` 请求头和 `version_id`、`expected_revision`、`target_generation_id`。服务端复核审批并再次全量对账，随后在同一主库事务更新文档与活动代际。冲突或失败时保留原绑定。此接口不触发嵌入调用。
 
 `lexical` 只查询当前仍获授权且已发布的代际，使用 PostgreSQL 的 `simple` 词典和原样子串匹配，返回子片、父片引用和分数。它不提供中文分词或跨空间回退。
+
+## 索引修复与删除
+
+目录使用 [0016 墓碑及原件处置表](migrations/versions/0016_projection_tombstone.py)，维护工作进程另用 [0017 对账游标和明细](migrations/versions/0017_index_repair.py)。`build_index_maintenance` 需要带会话保持的 PostgreSQL 连接、受信身份、目录、远端目标、实时授权、处置批准端口和正数 `orphan_delay`。维护每个并行批次至少需要一个保持会话的连接和一个业务事务连接，连接池还需为租约检查等操作预留容量。事务级代理不能承载会话锁。所有投影写入方必须遵守同一代际的串行规则。
+
+[IndexMaintenance](src/industrial_ai/knowledge/indexing/maintenance.py) 由 M09 受信工作进程调用，`checkpoint` 必须在任务取消、超时或租约丢失时抛错。默认启动不会安排周期任务或自动批准删除。
+
+| 场景 | 调用与结果 |
+| --- | --- |
+| 指定代际对账 | `scan(document_id, version_id, chunk_set_id, generation_id, request_id=..., checkpoint=...)` 按页提交主库与目标游标。中断后复用请求号，版本变化后停用旧任务。 |
+| 周期清扫 | 遍历 `sweep(document_id, version_id, chunk_set_id, request_id=..., checkpoint=...)`。每轮分配新请求号，按构建序号扫描该集合已完成的代际。 |
+| 撤销或删除 | 原有撤销接口处理单版，整份删除处理所有原版。主库在同一事务登记高版本墓碑和逐版 `knowledge.retired` 事件，立即阻断读取。工作进程遍历 `scan_retired(event_id, checkpoint=...)`，覆盖未发布及构建中断的代际。历史补录和周期复扫使用最新墓碑号并显式传入新的 `request_id`。 |
+| 修复执行 | `PENDING` 指向 `knowledge.index_repair` 事件。调用 `consume(event_id, checkpoint=...)`。无墓碑的孤儿需等到 `not_before` 再独立回源。审批端口按主体、原版、代际、具体差异、保留与依赖校验真实批准。未知回执先回读。 |
+| 结果核对 | `report` 保留初扫结果，`completed_count` 记录已确认动作数，`final_report` 保存写后全量复查。墓碑清理以目标数量为零判定。只有 `DONE` 表示本轮闭合，`BLOCKED` 须查明差异后另起一轮。 |
+
+维护只使用已确认的主库向量，缺失集合可在获准补写时重建。主库回执损坏、点号与归属冲突或未授权时停止。清理按点号和完整载荷限定范围，不删除集合。备份恢复后，先在隔离环境核对主库和原件，重放当前撤销与删除，再做新一轮双向清扫。目标端不可见不能单独证明所有副本和备份已擦除。
+
+撤销保留原件。整份删除且保留期届满后，只有具备处置能力的存储端口才可由 `Catalog.purge_retired_blob(tombstone_id, authorize=...)` 清理原件。批准端口还须核实合法保全、跨模块引用和当前工作权。本机隔离存储清空正文后保留与处置意图绑定的零字节标记，丢失、异常副本和内容不符均阻断。未登记上传对象继续使用 `collect_orphans` 的宽限期和引用复核。
 
 ## 开发验证
 

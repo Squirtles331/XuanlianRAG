@@ -21,6 +21,7 @@ from industrial_ai.knowledge.indexing.qdrant import QdrantProjection
 from industrial_ai.knowledge.indexing.reconcile import reconcile
 from industrial_ai.knowledge.indexing.repository import fetch
 from industrial_ai.knowledge.indexing.service import Policy, require_policy
+from industrial_ai.knowledge.indexing.writer import guard
 
 type Approval = Callable[
     [Connection, IndexGeneration, EmbeddingSpace, UUID, UUID | None], UUID | None
@@ -121,6 +122,7 @@ class Publication:
         ).first()
         if (current.generation_id if current is not None else None) != prior:
             raise DomainError(ErrorCode.VERSION_CONFLICT, "原版绑定已变更")
+        guard(conn, generation_id)
         generation, space = fetch(conn, scope, generation_id, lock=True)
         if current is not None and current.build_order >= generation.build_order:
             raise DomainError(ErrorCode.STALE_FENCE, "不能用较早的构建覆盖当前代际")

@@ -26,6 +26,7 @@ from industrial_ai.knowledge.indexing.contracts import (
 )
 from industrial_ai.knowledge.indexing.qdrant import QdrantProjection
 from industrial_ai.knowledge.indexing.reconcile import reconcile
+from industrial_ai.knowledge.indexing.writer import guard
 
 type Source = Callable[
     [UUID, UUID, UUID, str], AbstractContextManager[tuple[Connection, IndexSource, UUID, UUID]]
@@ -243,6 +244,7 @@ class IndexService:
         已有明确投递回执后再复核目标。审批和发布是独立操作。
         """
         with self._locked(origin, generation_id, "verify", check) as (conn, generation, _):
+            guard(conn, generation_id)
             if (
                 generation.state == "BUILDING"
                 and conn.scalar(

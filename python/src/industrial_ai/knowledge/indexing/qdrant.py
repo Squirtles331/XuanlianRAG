@@ -1,11 +1,12 @@
-"""Qdrant 派生向量的远程写入、全量枚举与可见性抽查。
+"""Qdrant 派生向量的远程写入、全量枚举、可见性抽查及按点清理。
 
 主库负责授权、代际栅栏及发布。本适配器只发送数值向量和固定的引用字段，
 不接收检索原文、模型配置或用户指定的集合名。没有删除或覆盖集合的入口。
 """
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from itertools import batched
 from math import isfinite
 from uuid import UUID
 
@@ -27,6 +28,7 @@ _METRICS = {
     "manhattan": models.Distance.MANHATTAN,
 }
 _MAX_BATCH = 512
+_DELETE_BATCH = 16
 
 
 @contextmanager
@@ -111,6 +113,59 @@ def _validate(space: EmbeddingSpace, point: VectorPoint) -> None:
         raise DomainError(ErrorCode.EMBED_SPACE_MISMATCH, "向量不属于目标空间")
 
 
+def _validate_batch(space: EmbeddingSpace, points: tuple[VectorPoint, ...]) -> None:
+    """在第一次远程写入前核验整批来源，拒绝混入其他授权范围。
+
+    写入和删除共用同一约束。点号必须在本批中唯一，且绑定同一个原版和代际。
+    """
+    if not 1 <= len(points) <= _MAX_BATCH:
+        raise DomainError(ErrorCode.DOC_LIMIT, "向量批量大小无效")
+    first = points[0].payload
+    seen: set[UUID] = set()
+    for point in points:
+        _validate(space, point)
+        p = point.payload
+        if (
+            p.generation_id != first.generation_id
+            or p.tenant_id != first.tenant_id
+            or p.project_id != first.project_id
+            or p.knowledge_space_id != first.knowledge_space_id
+            or p.document_id != first.document_id
+            or p.version_id != first.version_id
+            or p.chunk_set_id != first.chunk_set_id
+            or p.classification != first.classification
+            or point.point_id in seen
+        ):
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "投影变更批次不一致")
+        seen.add(point.point_id)
+
+
+def _delete_filter(points: tuple[VectorPoint, ...]) -> models.Filter:
+    """要求每个点号与该点自己的完整载荷同时匹配。
+
+    不能将点号和摘要各自拼成独立的候选列表，否则两点交换标签后仍会满足条件。
+    外层另限点号和代际，避免因空条件误选整个集合。
+    """
+    if not 1 <= len(points) <= _DELETE_BATCH:
+        raise DomainError(ErrorCode.DOC_LIMIT, "向量删除批次大小无效")
+    branches: list[models.Condition] = []
+    for point in points:
+        fields = point.payload.model_dump(mode="json", include=set(PointPayload.model_fields))
+        conditions: list[models.Condition] = [models.HasIdCondition(has_id=[str(point.point_id)])]
+        conditions.extend(
+            models.FieldCondition(key=key, match=models.MatchValue(value=value))
+            for key, value in fields.items()
+        )
+        branches.append(models.Filter(must=conditions))
+    return models.Filter(
+        must=[
+            _generation(points[0].payload.generation_id),
+            models.HasIdCondition(has_id=[str(p.point_id) for p in points]),
+            models.Filter(should=branches),
+        ]
+    )
+
+
 def _uuid(value: object) -> UUID:
     """只接受 UUID 点号和分页位置。
 
@@ -127,7 +182,7 @@ def _uuid(value: object) -> UUID:
 
 
 def _decode(
-    space: EmbeddingSpace, generation_id: UUID, row: models.Record | models.ScoredPoint
+    space: EmbeddingSpace, generation_id: UUID | None, row: models.Record | models.ScoredPoint
 ) -> VectorPoint:
     """将不可信的投影回读严格转换为代际对账记录。
 
@@ -146,7 +201,7 @@ def _decode(
         )
     except (TypeError, ValueError, OverflowError):
         raise DomainError(ErrorCode.RECOVERY_REQUIRED, "向量投影记录无效") from None
-    if point.payload.generation_id != generation_id:
+    if generation_id is not None and point.payload.generation_id != generation_id:
         raise DomainError(ErrorCode.RECOVERY_REQUIRED, "向量投影代际不一致")
     _validate(space, point)
     return point
@@ -177,31 +232,42 @@ class QdrantProjection:
         self._client = client
         self._timeout = timeout
 
+    def exists(self, space: EmbeddingSpace) -> bool:
+        """仅在远端明确报告集合不存在时返回假。
+
+        存在则回读实际配置。读错、查询期间集合消失或空间冲突均中断清理，
+        不能凭异常生成空集合证明。
+        """
+        with _remote():
+            present = self._client.collection_exists(_collection(space))
+        if present is False:
+            return False
+        if present is not True:
+            raise DomainError(ErrorCode.RECOVERY_REQUIRED, "向量集合存在性回执无效")
+        self.check_space(space)
+        return True
+
     def ensure(self, space: EmbeddingSpace) -> None:
         """建立或核验空间的单一稠密向量配置。
 
         并发创建或回执丢失后只尝试回读配置。不销毁旧集合，不隐式修正
         维度、距离或精度，不认可与计算向量不兼容的配置。
         """
-        name = _collection(space)
+        if self.exists(space):
+            return
         distance = _distance(space)
-        with _remote():
-            exists = self._client.collection_exists(name)
-        if not exists:
-            try:
-                with _remote(writing=True):
-                    self._client.create_collection(
-                        collection_name=name,
-                        vectors_config=models.VectorParams(
-                            size=space.dimensions, distance=distance
-                        ),
-                        timeout=self._timeout,
-                    )
-            except DomainError:
-                # 不把并发创建冲突当作成功。必须确实存在且下方配置回读通过。
-                with _remote():
-                    if not self._client.collection_exists(name):
-                        raise
+        try:
+            with _remote(writing=True):
+                self._client.create_collection(
+                    collection_name=_collection(space),
+                    vectors_config=models.VectorParams(size=space.dimensions, distance=distance),
+                    timeout=self._timeout,
+                )
+        except DomainError:
+            # 并发创建冲突或写回执丢失后，仍要求集合存在且配置一致。
+            if not self.exists(space):
+                raise
+            return
         self.check_space(space)
 
     def check_space(self, space: EmbeddingSpace) -> None:
@@ -227,27 +293,10 @@ class QdrantProjection:
         先验证整批范围，再发送一次请求。仅明确完成才允许登记回执，
         返回已接收或等待超时均交由上游对账。
         """
-        if not 1 <= len(points) <= _MAX_BATCH:
-            raise DomainError(ErrorCode.DOC_LIMIT, "向量批量大小无效")
-        first = points[0].payload
-        seen: set[UUID] = set()
+        _validate_batch(space, points)
         rows: list[models.PointStruct] = []
         for point in points:
-            _validate(space, point)
             p = point.payload
-            if (
-                p.generation_id != first.generation_id
-                or p.tenant_id != first.tenant_id
-                or p.project_id != first.project_id
-                or p.knowledge_space_id != first.knowledge_space_id
-                or p.document_id != first.document_id
-                or p.version_id != first.version_id
-                or p.chunk_set_id != first.chunk_set_id
-                or p.classification != first.classification
-                or point.point_id in seen
-            ):
-                raise DomainError(ErrorCode.VERSION_CONFLICT, "投影写入批次不一致")
-            seen.add(point.point_id)
             rows.append(
                 models.PointStruct(
                     id=str(point.point_id),
@@ -266,6 +315,87 @@ class QdrantProjection:
             )
             if result.status != models.UpdateStatus.COMPLETED:
                 raise _unavailable(True)
+
+    def lookup(self, space: EmbeddingSpace, point_ids: tuple[UUID, ...]) -> dict[UUID, VectorPoint]:
+        """按给定点号回读真实向量和完整标签，不按期望代际预过滤。
+
+        调用方需将每条实际记录与主库范围、摘要及代际比对。错域、伪造点号、
+        多余或重复回执一律阻断，只有正常响应未返回的点才能作为缺失候选。
+        """
+        if not point_ids:
+            return {}
+        # 数量上限同时约束高维空间的内存占用，不能只按点数估算响应规模。
+        if len(point_ids) > _MAX_BATCH or len(point_ids) * space.dimensions > 1048576:
+            raise DomainError(ErrorCode.DOC_LIMIT, "向量回读批次过大")
+        if any(not isinstance(key, UUID) for key in point_ids):
+            raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "向量回读点号无效")
+        requested = set(point_ids)
+        if len(requested) != len(point_ids):
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "向量回读点号重复")
+        self.check_space(space)
+        found: dict[UUID, VectorPoint] = {}
+        with _remote():
+            rows = self._client.retrieve(
+                collection_name=_collection(space),
+                ids=[str(key) for key in point_ids],
+                with_payload=True,
+                with_vectors=True,
+                consistency=models.ReadConsistencyType.ALL,
+                timeout=self._timeout,
+            )
+            if not isinstance(rows, list) or len(rows) > len(point_ids):
+                raise DomainError(ErrorCode.RECOVERY_REQUIRED, "向量回读结果异常")
+            for row in rows:
+                point = _decode(space, None, row)
+                if point.point_id not in requested or point.point_id in found:
+                    raise DomainError(ErrorCode.RECOVERY_REQUIRED, "向量回读点号异常")
+                found[point.point_id] = point
+        return found
+
+    def delete_points(
+        self,
+        space: EmbeddingSpace,
+        generation_id: UUID,
+        points: tuple[VectorPoint, ...],
+        *,
+        checkpoint: Callable[[], None],
+    ) -> None:
+        """在主库锁和回源确认下，条件删除审批范围内的目标快照。
+
+        输入须为目标端实际回读的点，余弦向量已归一化。调用方负责在持锁期间
+        核实墓碑或孤儿处置依据。远端没有跨批事务，部分完成可用相同快照重放。
+        """
+        _validate_batch(space, points)
+        if points[0].payload.generation_id != generation_id:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "清理目标不属于指定代际")
+        for batch in batched(points, _DELETE_BATCH):
+            checkpoint()
+            keys = tuple(point.point_id for point in batch)
+            existing = self.lookup(space, keys)
+            # 已消失的点无需再次删除。相同点号的向量或标签若已变化，
+            # 必须重新回源，不能沿用先前的孤儿认定或本次传入的旧快照。
+            pending = tuple(point for point in batch if point.point_id in existing)
+            if not pending:
+                continue
+            if any(existing[point.point_id] != point for point in pending):
+                raise DomainError(ErrorCode.STALE_FENCE, "待清理的向量快照已变化")
+            # 目标条件约束点号与全部载荷。向量分量本身无法用该过滤器做 CAS，
+            # 因此同一代际的写入与删除仍须由主库串行化，禁止绕过锁直接操作。
+            checkpoint()
+            with _remote(writing=True):
+                result = self._client.delete(
+                    collection_name=_collection(space),
+                    points_selector=models.FilterSelector(filter=_delete_filter(pending)),
+                    wait=True,
+                    ordering=models.WriteOrdering.STRONG,
+                    timeout=self._timeout,
+                )
+                if result.status != models.UpdateStatus.COMPLETED:
+                    raise _unavailable(True)
+            # 完成回执不包含匹配行数。按原始点号复查，不能用删除条件复查，
+            # 否则写入期间标签变化的点会被误报为已删除。
+            if self.lookup(space, keys):
+                raise DomainError(ErrorCode.RECOVERY_REQUIRED, "清理后仍有向量点，需重新对账")
 
     def scroll(
         self, space: EmbeddingSpace, generation_id: UUID, cursor: UUID | None, limit: int

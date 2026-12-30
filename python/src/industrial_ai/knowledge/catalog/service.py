@@ -15,7 +15,7 @@ from sqlalchemy import Connection, Engine, RowMapping, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
-from industrial_ai.knowledge.catalog.blobs import BlobStore
+from industrial_ai.knowledge.catalog.blobs import BlobStore, RetiringBlobs
 from industrial_ai.knowledge.catalog.contracts import (
     AddVersion,
     BatchProgress,
@@ -34,6 +34,16 @@ from industrial_ai.knowledge.catalog.policy import (
     require_readable,
     verified_generation,
     verified_scan,
+)
+from industrial_ai.knowledge.catalog.retirement import (
+    DisposalApproval,
+    RetiredVersion,
+    disposal_approval,
+    finish_disposal,
+    locate_retirement,
+    prepare_disposal,
+    record_retirements,
+    require_latest,
 )
 from industrial_ai.knowledge.catalog.scanning import validate_upload
 from industrial_ai.knowledge.catalog.spaces import (
@@ -156,7 +166,7 @@ class Catalog(Spaces):
         """前置租户和项目过滤，锁住文档后定位指定原版或当前最新版本。
 
         获取文档锁后另发查询，避免等待并发提交时在旧快照中混用新版修订和旧版状态。
-        只有撤销及删除的原始命令可以取回墓碑元数据。
+        只有撤销、删除与受控清理可以取回墓碑元数据。
         """
         args = {**self._scope, "doc": doc, "version": version}
         document = (
@@ -180,6 +190,7 @@ class Catalog(Spaces):
                 text(
                     """
             SELECT v.id AS version_id,v.*,b.digest,b.size,d.revision,d.space_id,d.latest,
+                EXISTS(SELECT 1 FROM projection_tombstone t WHERE t.version_id=v.id) AS retired,
                 v.retain_until <= clock_timestamp() AS expired
             FROM document_version v JOIN document_blob_ref b
               ON (b.tenant_id,b.project_id,b.document_id,b.id)=
@@ -198,6 +209,10 @@ class Catalog(Spaces):
         if row is None:
             raise denied()
         self._access.authorize(conn, doc, action, str(row["version_id"]))
+        # 隔离恢复时原版快照可能早于墓碑。即使目录状态仍显示可读，
+        # 也不能重新授权下载、索引或发布已由主库明确撤销的版本。
+        if row["retired"] and row["state"] not in (State.REVOKED, State.DELETED):
+            raise DomainError(ErrorCode.RECOVERY_REQUIRED, "原版状态与墓碑不符")
         if action == Action.READ:
             if row["expired"] or row["state"] in (State.REVOKED, State.DELETED):
                 raise denied()
@@ -445,6 +460,88 @@ class Catalog(Spaces):
         """
         return self._transition(document_id, data, key, State.DELETED, Action.ADMIN)
 
+    def _retired_row(self, conn: Connection, retired: RetiredVersion) -> RowMapping:
+        """以与删除相同的顺序锁定目录并复核项目、空间与精确原版的管理权。
+
+        该路径仅用于处理墓碑，不读取原件，不要求仍有可见投影。
+        """
+        self._access.authorize(conn, self._project, Action.ADMIN, "1")
+        row = self._get(
+            conn,
+            retired.document_id,
+            retired.version_id,
+            Action.ADMIN,
+            lock=True,
+            tombstone=True,
+        )
+        require_latest(conn, retired, row)
+        return row
+
+    @contextmanager
+    def retired_scope(
+        self, tombstone_id: UUID
+    ) -> Iterator[tuple[Connection, RetiredVersion, UUID, UUID]]:
+        """只授权当前最新且原版持续不可读的墓碑清理事务。
+
+        文档排他锁与构建、投递、发布和整份删除互斥。旧撤销事件若已被删除
+        覆盖必须终止，不能把原版缺失或权限变化解释为允许清空投影。
+        """
+        if type(tombstone_id) is not UUID or not tombstone_id.int:
+            raise denied()
+        with self._transaction("knowledge.retirement", tombstone_id, Action.ADMIN) as conn:
+            retired = locate_retirement(conn, self._tenant, self._project, tombstone_id)
+            self._retired_row(conn, retired)
+            yield conn, retired, self._actor, self._access.trace_id
+            self._retired_row(conn, retired)
+
+    def purge_retired_blob(self, tombstone_id: UUID, *, authorize: DisposalApproval) -> UUID:
+        """在两次受权事务间保存原件处置意图，确认处置后返回唯一回执。
+
+        仅供受控维护工作进程调用。授权端口必须核实跨模块引用、保全要求、
+        当前工作租约和真实批准，不允许由请求体提供批准号或放行标记。
+        """
+        if not isinstance(self._blobs, RetiringBlobs):
+            raise DomainError(ErrorCode.DEPENDENCY_UNAVAILABLE, "存储尚未配置受控处置")
+        with self.retired_scope(tombstone_id) as (conn, retired, actor, trace):
+            approval = disposal_approval(conn, retired, actor, authorize)
+            intent = prepare_disposal(conn, retired, actor, trace, approval)
+        # 两个事务之间保留可恢复的意图。若已撤权、处置批准变化或仍有依赖，
+        # 第二次事务必须中止，不能凭第一次批准直接执行物理操作。
+        with self.retired_scope(tombstone_id) as (conn, retired, actor, trace):
+            _lock_blob(conn, self._tenant, intent.blob_id)
+            approval = disposal_approval(conn, retired, actor, authorize)
+            current = prepare_disposal(conn, retired, actor, trace, approval)
+            if current.receipt != intent.receipt:
+                raise DomainError(ErrorCode.STALE_FENCE, "处置意图已失效")
+            row = self._retired_row(conn, retired)
+
+            def checkpoint() -> None:
+                """在改名、清空和登记结果前再次复核处置条件。
+
+                文件系统和主库不能原子提交，中断重投只能对同一处置意图继续。
+                """
+                latest = self._retired_row(conn, retired)
+                if (
+                    not latest["expired"]
+                    or latest["blob_id"] != current.blob_id
+                    or disposal_approval(conn, retired, actor, authorize) != current.approval_id
+                ):
+                    raise DomainError(ErrorCode.STALE_FENCE, "处置条件或审批已发生变化")
+
+            checkpoint()
+            self._blobs.purge(
+                self._tenant,
+                current.blob_id,
+                row["digest"],
+                row["size"],
+                current.receipt,
+                completed=current.completed,
+                checkpoint=checkpoint,
+            )
+            checkpoint()
+            finish_disposal(conn, current, trace)
+            return current.receipt
+
     def _transition(
         self,
         doc: UUID,
@@ -489,6 +586,7 @@ class Catalog(Spaces):
                 return _view(row)
             check_revision(row["revision"], data.expected_revision)
             args = {**self._scope, "doc": doc, "version": data.version_id, "state": target.value}
+            retiring: list[UUID] = []
             if target == State.READY:
                 receipt = self._scan(row)
                 args.update(scan=receipt.receipt_id, level=receipt.classification.value)
@@ -538,13 +636,15 @@ class Catalog(Spaces):
                         self._access.authorize(conn, doc, Action.ADMIN, str(version_id))
                 elif row["state"] == State.REVOKED:
                     raise DomainError(ErrorCode.REVOKED, "版本已撤销")
-                conn.execute(
-                    text("""
+                retiring = list(
+                    conn.scalars(
+                        text("""
                     UPDATE document_version SET state=:state
                     WHERE tenant_id=:tenant AND project_id=:project AND document_id=:doc
-                    AND (id=:version OR :state='DELETED')
+                    AND (id=:version OR :state='DELETED') RETURNING id
                 """),
-                    args,
+                        args,
+                    )
                 )
             conn.execute(
                 text("""
@@ -560,6 +660,24 @@ class Catalog(Spaces):
             if current["expired"] and target in (State.READY, State.PUBLISHED):
                 raise denied()
             cmd.save(doc, current["revision"], data.version_id)
+            if target in (State.REVOKED, State.DELETED):
+                # 原版、文档修订、命令回执和墓碑事件必须同事务提交。只按 UPDATE
+                # 实际返回的原版登记，不能用最新版事件代替历史版本的清理依据。
+                if len(retiring) != (row["latest"] if target == State.DELETED else 1):
+                    raise DomainError(ErrorCode.RECOVERY_REQUIRED, "终态原版集合不完整")
+                record_retirements(
+                    conn,
+                    self._tenant,
+                    self._project,
+                    doc,
+                    retiring,
+                    current["revision"],
+                    target,
+                    self._actor,
+                    self._access.trace_id,
+                )
+                for version_id in retiring:
+                    self._access.authorize(conn, doc, Action.ADMIN, str(version_id))
             if generation_id is not None:
                 # 写入事件之后再次从受信端口读取活动绑定和签核，避免把候选
                 # 端口的单次回执当作可见性证明。提交前同时复查实时权限与到期时间。

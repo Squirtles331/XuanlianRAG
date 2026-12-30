@@ -59,7 +59,7 @@ def decode_vector(space: EmbeddingSpace, raw: bytes, signature: str) -> Vector:
     return values
 
 
-def _same_vector(space: EmbeddingSpace, expected: Vector, observed: Vector) -> bool:
+def same_vector(space: EmbeddingSpace, expected: Vector, observed: Vector) -> bool:
     """余弦集合按单位向量比较，其他度量按实际存储的单精度值比较。
 
     余弦归一化会发生有限精度误差。检查每个分量和总偏差，不能仅按方向近似命中。
@@ -219,7 +219,7 @@ def reconcile(
                 invalid.add(key)
                 continue
             vector = decode_vector(space, row.vector, row.vector_hash)
-            if not _same_vector(space, vector, point.vector):
+            if not same_vector(space, vector, point.vector):
                 invalid.add(key)
                 continue
             matches += 1
