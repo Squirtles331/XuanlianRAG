@@ -1,5 +1,7 @@
 # M10 有界协同
 
+STEP-069 提供 N04 的 CollaborationNode.advance。外层 M09 端口 pin 解析实际发布、IR 与调试空间，observe 重验结果授权。按波次派发并让出等待，调试禁止工具并分离额度。只有 complete 分支能映射 result，尚未挂接工作流目录或执行真实模型。离线与 PG 用例见 test_wp035_node。
+
 STEP-067 由 M09 在受控检查点调用 Replanner 追加修订。受信端口复查未决副作用、预算余额和决定，返回已终结项。原始限额和完整波次前缀被冻结，最多两次重规划。重算新建逻辑项，改变既有输入的请求拒绝。recovery 只建议处置策略。离线与 PG 用例见 test_wp034_replan。
 
 STEP-065 的 Blackboard 每次读写调用 verify 确认 M09 实际成员、授权结构、证据和内容引用。写入冲突返回 Publication.conflict，需正常提交后独立处置，读路径不采用候选。aggregate 仅汇总经 M09 校验的投影并保留冲突证据，材料发布仍走中央审核。用例见 test_wp033_board 与 test_wp033_collaboration。
