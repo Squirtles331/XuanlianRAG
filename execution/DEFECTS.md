@@ -2,22 +2,22 @@
 初始无**已执行产品测试**，不是无缺陷结论。
 |ID|级别|STEP/Case|复现及影响|根因|文件/commit|整改|复测证据|状态|
 |---|---|---|---|---|---|---|---|---|
-|DEF-066|高|STEP-031|供应商 SSE 长度截断被当作完成|流式路径遗漏结束原因|7991c53|拒绝截断流并按可核实用量决定结算|[本机工程复验](../evidence/20261230-recovery-prerequisites/report.md)|工程回归通过|
-|DEF-067|高|STEP-031|外层重复字段和损坏用量可误判|协议外壳缺少结构检查|7991c53|拒绝歧义响应，无法核对用量时保留预占|[本机工程复验](../evidence/20261230-recovery-prerequisites/report.md)|工程回归通过|
-|DEF-068|高|STEP-073|撤权后检索或旧批准仍可发布|缺交付时权限和来源复查|78db2c9|复核当前项目、原件权限及签核版本|[本机工程复验](../evidence/20261230-recovery-prerequisites/report.md)|工程回归通过|
-|DEF-069|高|STEP-037|项目撤权后仍可读对象或重放命令|只验证了对象授权|674dff0|在锁内联合检查项目与对象权限|[本机工程复验](../evidence/20261230-recovery-prerequisites/report.md)|工程回归通过|
-|DEF-070|高|STEP-041|动作意图撤销后可能提交|仅检查动作键与输出|674dff0|由原意图复算动作键，同事务复查权限|[本机工程复验](../evidence/20261230-recovery-prerequisites/report.md)|工程回归通过|
-|DEF-071|高|STEP-039、043|任务重放可能绕过预算和会话|幂等分支跳过原登记检查|674dff0、bbb007f|重验登记并拒绝损坏回执|[本机工程复验](../evidence/20261230-recovery-prerequisites/report.md)|工程回归通过|
-|DEF-072|高|STEP-043|本地无证据答复可沿用失效来源|拒答分支没有复核提交时来源|a2cdd43|M09 提交前复查当前授权、版本和摘要|[本机工程复验](../evidence/20261230-recovery-prerequisites/report.md)|本地路径已复验，待 STEP-090、092 联验|
-|DEF-073|高|STEP-035|引用了签核已过期的传递依赖|只验主清单或直接依赖|7500de7|遍历审批闭包并检查有效期|[本机工程复验](../evidence/20261230-recovery-prerequisites/report.md)|工程回归通过|
-|DEF-074|高|STEP-099|工具控制字段、未来生效批准与撤权后重放|风险字段及实时授权检查不完整|6c1e2a7|限制控制字段并复核审批区间及完整授权|[本机工程复验](../evidence/20261230-recovery-foundation/report.md)|工程回归通过|
-|DEF-075|高|STEP-097|切换版本或运行可重入技能|仅检查静态依赖|881e322|按根运行记录调用路径并复查执行权|[本机工程复验](../evidence/20261230-recovery-foundation/report.md)|工程回归通过|
-|DEF-076|高|STEP-093|记忆策略返回时可能已撤权|旧行锁无法覆盖新授权版本|8b87d7c|复核来源、范围、有效期与项目操作|[本机工程复验](../evidence/20261230-recovery-foundation/report.md)|工程回归通过|
-|DEF-077|高|STEP-103|重放绕过覆盖许可或传递授权变更|命令重放与审批后未复查依赖|0ff32d8|按原修订重新核验覆盖及闭包|[本机工程复验](../evidence/20261230-recovery-assets/report.md)|工程回归通过|
-|DEF-078|高|STEP-101|对账可能借用历史连接器许可|仅按固定清单查询|8ce77b7、9f57287|复查读权、外发、原动作和预算|[本机工程复验](../evidence/20261230-recovery-delivery/report.md)|工程回归通过|
-|DEF-079|高|STEP-105|演示卡或换源后仍可套用原批准|独立签核路径缺失修订完整性校验|42afad3|重新校验来源、卡摘要、完整修订及有效签核|[本机工程复验](../evidence/20261230-recovery-delivery/report.md)|工程回归通过|
-|DEF-062|高|STEP-031、032|歧义或过深 JSON 的 8 个反例未按合同拒绝|默认解码接受重复键和非有限浮点，解析上限不完整|8edc438，model_gateway/gateway.py|限制嵌套和非有限数，解析异常脱敏|[本机复测记录](../evidence/20261230-python-parallel/report.md)、[正式工程复验](../evidence/20261230-recovery-prerequisites/report.md)|工程回归通过|
-|DEF-063|高|STEP-043、089、091|来源撤销或同文替换可能在候选提交时漏检|提交阶段对非文档上下文缺少原始来源快照重读|8edc438，bootstrap/context.py、execution.py|在原事务按身份和原始输入复核版本|[本机复测记录](../evidence/20261230-python-parallel/report.md)、[提交复核](../evidence/20261230-recovery-delivery/report.md)|运行合同复验通过，待 STEP-090、092 联验|
+|DEF-066|高|STEP-031|供应商 SSE 长度截断被当作完成|流式路径遗漏结束原因|7991c53|拒绝截断流并按可核实用量决定结算|[本机工程复验](../evidence/20261230-recovery-prerequisites/report.md)|已关闭|
+|DEF-067|高|STEP-031|外层重复字段和损坏用量可误判|协议外壳缺少结构检查|7991c53|拒绝歧义响应，无法核对用量时保留预占|[本机工程复验](../evidence/20261230-recovery-prerequisites/report.md)|已关闭|
+|DEF-068|高|STEP-073|撤权后检索或旧批准仍可发布|缺交付时权限和来源复查|78db2c9|复核当前项目、原件权限及签核版本|[本机工程复验](../evidence/20261230-recovery-prerequisites/report.md)|已关闭|
+|DEF-069|高|STEP-037|项目撤权后仍可读对象或重放命令|只验证了对象授权|674dff0|在锁内联合检查项目与对象权限|[本机工程复验](../evidence/20261230-recovery-prerequisites/report.md)|已关闭|
+|DEF-070|高|STEP-041|动作意图撤销后可能提交|仅检查动作键与输出|674dff0|由原意图复算动作键，同事务复查权限|[本机工程复验](../evidence/20261230-recovery-prerequisites/report.md)|已关闭|
+|DEF-071|高|STEP-039、043|任务重放可能绕过预算和会话|幂等分支跳过原登记检查|674dff0、bbb007f|重验登记并拒绝损坏回执|[本机工程复验](../evidence/20261230-recovery-prerequisites/report.md)|已关闭|
+|DEF-072|高|STEP-043 / TC-022-NEG|本地无证据答复可沿用失效来源|拒答分支没有复核提交时来源|a2cdd43|M09 提交前复查当前授权、版本和摘要|[本机工程复验](../evidence/20261230-recovery-prerequisites/report.md)。仅关闭运行合同复测，知识联验保留在 DEF-072-KB|已关闭|
+|DEF-073|高|STEP-035|引用了签核已过期的传递依赖|只验主清单或直接依赖|7500de7|遍历审批闭包并检查有效期|[本机工程复验](../evidence/20261230-recovery-prerequisites/report.md)|已关闭|
+|DEF-074|高|STEP-099|工具控制字段、未来生效批准与撤权后重放|风险字段及实时授权检查不完整|6c1e2a7|限制控制字段并复核审批区间及完整授权|[本机工程复验](../evidence/20261230-recovery-foundation/report.md)|已关闭|
+|DEF-075|高|STEP-097|切换版本或运行可重入技能|仅检查静态依赖|881e322|按根运行记录调用路径并复查执行权|[本机工程复验](../evidence/20261230-recovery-foundation/report.md)|已关闭|
+|DEF-076|高|STEP-093|记忆策略返回时可能已撤权|旧行锁无法覆盖新授权版本|8b87d7c|复核来源、范围、有效期与项目操作|[本机工程复验](../evidence/20261230-recovery-foundation/report.md)|已关闭|
+|DEF-077|高|STEP-103|重放绕过覆盖许可或传递授权变更|命令重放与审批后未复查依赖|0ff32d8|按原修订重新核验覆盖及闭包|[本机工程复验](../evidence/20261230-recovery-assets/report.md)|已关闭|
+|DEF-078|高|STEP-101|对账可能借用历史连接器许可|仅按固定清单查询|8ce77b7、9f57287|复查读权、外发、原动作和预算|[本机工程复验](../evidence/20261230-recovery-delivery/report.md)|已关闭|
+|DEF-079|高|STEP-105|演示卡或换源后仍可套用原批准|独立签核路径缺失修订完整性校验|42afad3|重新校验来源、卡摘要、完整修订及有效签核|[本机工程复验](../evidence/20261230-recovery-delivery/report.md)|已关闭|
+|DEF-062|高|STEP-031、032|歧义或过深 JSON 的 8 个反例未按合同拒绝|默认解码接受重复键和非有限浮点，解析上限不完整|8edc438，model_gateway/gateway.py|限制嵌套和非有限数，解析异常脱敏|[本机复测记录](../evidence/20261230-python-parallel/report.md)、[正式工程复验](../evidence/20261230-recovery-prerequisites/report.md)|已关闭|
+|DEF-063|高|STEP-043 / TC-022-NEG|来源撤销或同文替换可能在候选提交时漏检|提交阶段对非文档上下文缺少原始来源快照重读|8edc438，bootstrap/context.py、execution.py|在原事务按身份和原始输入复核版本|[本机复测记录](../evidence/20261230-python-parallel/report.md)、[提交复核](../evidence/20261230-recovery-delivery/report.md)。仅关闭运行合同复测，知识联验保留在 DEF-063-KB|已关闭|
 |DEF-064|高|STEP-095|真实 PG 召回、删除和分页对账首轮 3 项失败|活动状态字段缺失，扫描参数类型不确定|ec20a8a，M18|补齐状态与参数类型|[分支复测](../evidence/20261230-python-parallel/report.md)|隔离修复，待正式复验|
 |DEF-065|高|STEP-117、119|自签反例使用变化的回执，旧发布可能通过更换命令重建|签核项目权限、命令及发布唯一性不足|303638d、88b2ac9|固定测试评估编号，增加项目授权、报告与格式唯一约束及撤回反例|[分支复测](../evidence/20261230-python-parallel/report.md)|隔离修复，待正式复验|
 |DEF-CI-003|中|STEP-089|上下文装配的 Ruff I001 检查失败|导入顺序错误|553b76d，bootstrap/context.py|按模块路径排序|[lint、format 复测](../evidence/20261230-qa-1fc1901/results.json)|已关闭|
@@ -77,10 +77,10 @@
 |DEF-038|中|STEP-078/M13-FUNC|键或值尾部空格导致矛盾误报和漏报|在排版清洗前判断冲突|a4be4e7 rules.py|先规范排版再比较字段，保留正负号和原有精度|[conflict-1 → conflict-2](../evidence/20261230-s06-a4be4e7/results.json)|已关闭|
 |DEF-039|低|STEP-078/TC-039-NEG|共享主体集成反例在发布合成版本前出现 NameError|漏导入受版本约束的命令夹具|a4be4e7 test_wp039_cleaning.py|导入原命令夹具并执行真实授权与共享撤销断言|[combined-2 → conflict-2 与 final-pg](../evidence/20261230-s06-a4be4e7/results.json)|已关闭|
 |DEF-040|中|目录迁移 / Java 跨端兼容测试|从 java/ 执行 Maven clean verify，来源定位与排序共 6 项找不到 sample_corpus.json|测试仍引用旧仓库根的 src/，Java 聚合工程也上移一级|341aebe SourceLocatorCompatibilityTest、SourceRankingOrderTest|Java 测试从相邻 python/ 工程读取原虚构语料，保留全部断言|[两次完整构建各 227 项通过](../evidence/20261230-monorepo-341aebe/results.json)|已关闭|
-|DEF-041|高|STEP-079/TC-040-POS、TC-040-NEG、M14-FUNC|代码审阅发现段内换行后的新条款可能与前条重叠，含空格的比较值、公差、带不间断连字符的型号可能被切断|仅在块首判断条款，量值与型号边界识别不足|a58b7a7 chunking/text.py、planning.py|在原字段内登记条款切点，保留量值原子，按新边界版本区分集合|[STEP-080 及 103 项回归](../evidence/20261230-recovery-foundation/report.md)|工程回归通过|
-|DEF-042|高|STEP-079/TC-040-POS、TC-040-NEG、M14-FUNC|代码审阅发现续表的表头与新单位之间有空行时可能先继承旧单位，分列的“单位、一厂”也可能被当作计量说明|只合并相邻表头，对分列标签未核对单位内容|a58b7a7 chunking/tables.py|合并表头与单位间的空行并保留其格号，区分明确说明和分列量纲|[STEP-080 及 103 项回归](../evidence/20261230-recovery-foundation/report.md)|工程回归通过|
-|DEF-043|高|STEP-079/TC-040-NEG、M14-EDGE|代码审阅发现重算标识后，空白遗漏、相邻数字分隔符删除或标题路径不符可能通过局部校验|字段区间检查忽略空白，允许空分隔，未核对原表整行和标题|a58b7a7 chunking/contracts.py、engine.py|严格核验父子覆盖、字段次序、分隔符、完整行、标题路径和表格重复位置|[STEP-080 及 103 项回归](../evidence/20261230-recovery-foundation/report.md)|工程回归通过|
-|DEF-044|中|STEP-079/TC-040-NEG、M14-EDGE|代码审阅发现宽表反复带出表头和标题时，正文未超限但定位数据可能占用过多内存|总预算遗漏序列化元数据，预览只限制条数|a58b7a7 chunking/engine.py、service.py|累计完整记录字节数，分批读取，预览按字节提前换页|[STEP-080 及 103 项回归](../evidence/20261230-recovery-foundation/report.md)|工程回归通过|
+|DEF-041|高|STEP-079/TC-040-POS、TC-040-NEG、M14-FUNC|代码审阅发现段内换行后的新条款可能与前条重叠，含空格的比较值、公差、带不间断连字符的型号可能被切断|仅在块首判断条款，量值与型号边界识别不足|a58b7a7 chunking/text.py、planning.py|在原字段内登记条款切点，保留量值原子，按新边界版本区分集合|[STEP-080 及 103 项回归](../evidence/20261230-recovery-foundation/report.md)|已关闭|
+|DEF-042|高|STEP-079/TC-040-POS、TC-040-NEG、M14-FUNC|代码审阅发现续表的表头与新单位之间有空行时可能先继承旧单位，分列的“单位、一厂”也可能被当作计量说明|只合并相邻表头，对分列标签未核对单位内容|a58b7a7 chunking/tables.py|合并表头与单位间的空行并保留其格号，区分明确说明和分列量纲|[STEP-080 及 103 项回归](../evidence/20261230-recovery-foundation/report.md)|已关闭|
+|DEF-043|高|STEP-079/TC-040-NEG、M14-EDGE|代码审阅发现重算标识后，空白遗漏、相邻数字分隔符删除或标题路径不符可能通过局部校验|字段区间检查忽略空白，允许空分隔，未核对原表整行和标题|a58b7a7 chunking/contracts.py、engine.py|严格核验父子覆盖、字段次序、分隔符、完整行、标题路径和表格重复位置|[STEP-080 及 103 项回归](../evidence/20261230-recovery-foundation/report.md)|已关闭|
+|DEF-044|中|STEP-079/TC-040-NEG、M14-EDGE|代码审阅发现宽表反复带出表头和标题时，正文未超限但定位数据可能占用过多内存|总预算遗漏序列化元数据，预览只限制条数|a58b7a7 chunking/engine.py、service.py|累计完整记录字节数，分批读取，预览按字节提前换页|[STEP-080 及 103 项回归](../evidence/20261230-recovery-foundation/report.md)|已关闭|
 |DEF-045|高|STEP-083/X-TOMBSTONE、TC-042-SECURITY-2|源码审阅发现只在目标回读前确认处置权时，等待建集合或分批删除期间可能发生撤销或批准变化|远程操作跨越多个短事务，工作租约不能代替当前目录状态|6671d33 indexing/maintenance.py、repairs.py、qdrant.py|实际写入及每批删除前复核版本、墓碑、批准、租约和目标快照，确认后才写回执|未运行，待 STEP-084|已修改待复测|
 |DEF-046|高|STEP-083/TC-042-RECOVERY-1、TC-042-SECURITY-2|源码审阅发现在隔离恢复混入其他处置副本时，单查当前空标记不能确认正文已清理|处置标记核对范围不足|6671d33 catalog/blobs.py|拒绝同一对象处置目录中额外回执及副本，保留异常现场|未运行，待 STEP-084|已修改待复测|
 |DEF-047|中|STEP-083/TC-042-SECURITY-2|源码审阅发现仅有项目管理权的清理主体可能登记清理却无法消费事件|普通事件定位器按项目读权定位，管理权不自动包含读权|6671d33 bootstrap/indexing.py|按已核验的原始修复事件区分管理和读取权限，逐页核实原版，清理禁读正文|未运行，待 STEP-084|已修改待复测|
@@ -97,7 +97,7 @@
 |DEF-058|高|STEP-091/TC-046-POS、NEG、TC-022-CONTRACT-1|源码审阅发现入选资料会全部列为答案出处，无法区分实际引用和未用来源|旧结果沿用输入引用清单，缺少断言与本批证据的绑定|30f2a4c knowledge/context/answers.py、runtime/agent_runtime/service.py|逐条核对本批引用并生成展示编号，拒绝策略替换已核实结果|未运行，待 STEP-044、092|已修改待复测|
 |DEF-059|高|STEP-091/TC-046-NEG、M17-EDGE|源码审阅识别出相同字面多处出现、截去负号或单位可能造成错误定位和数值失真|简单子串匹配无法判定唯一位置及量值边界|30f2a4c knowledge/context/quantities.py、bootstrap/citation_sources.py|重复引文要求明确范围，按断言核对数字和常用单位，逐字段回查原文映射|未运行，待 STEP-092|已修改待复测|
 |DEF-060|高|STEP-091/TC-046-SECURITY-2、TC-024-NEG|源码审阅识别出候选写入期间或读取旧会话时资料权限可能已变化|单靠发送前权限和旧结果摘要无法证明当前仍允许交付|30f2a4c bootstrap/context.py、execution.py、qa_history.py|M09 提交事务复核版本和读权，历史分页复查主体、检查点、对象摘要、授权和引用原版|未运行，待 STEP-048、092|已修改待复测|
-|DEF-080|高|STEP-035、039 / TC-018-INTEGRATION-1、TC-020-INTEGRATION-1|并发同键创建任务时发布清单死锁，M09 请求未完成|租户快照查询未约束同表行锁顺序|c8577e7 platform/releases/pg_store.py|按固定表序及主键取锁，保留授权、CAS 和事务|[两项并发专项六轮](../evidence/20261230-compatibility/concurrency.json)及[正式基线回归](../evidence/20261230-compatibility/pre.json)|已复测关闭|
+|DEF-080|高|STEP-035、039 / TC-018-INTEGRATION-1、TC-020-INTEGRATION-1|并发同键创建任务时发布清单死锁，M09 请求未完成|租户快照查询未约束同表行锁顺序|c8577e7 platform/releases/pg_store.py|按固定表序及主键取锁，保留授权、CAS 和事务|[两项并发专项六轮](../evidence/20261230-compatibility/concurrency.json)及[正式基线回归](../evidence/20261230-compatibility/pre.json)|已关闭|
 |DEF-081|高|STEP-049 至 131 独立组合|六个迁移头导致 upgrade head 失败|独立候选迁移共用多个父版本|e376fbc migrations/versions|0024 后重排 14 个未发布父版本|[升级、回退和再升级](../evidence/20261230-compatibility/ordered.json)|隔离复测通过，待正式集成|
 |DEF-082|高|STEP-095、107、125|整页召回和资产消费时撤权仍可通过|后续回调能改变较早授权|3b1ab39 memory/retrieval.py、assets/strategy.py、diagnosis.py|返回前复查整页和消费依据|[七个反例](../evidence/20261230-compatibility/failures.json)与[组合回归](../evidence/20261230-compatibility/ordered.json)|隔离复测通过，待正式集成|
 |DEF-083|高|STEP-123、127|替换分类、空间、来源或材料模板未拒绝|原件与提纲绑定字段不全|07e30e4 parser/analysis.py、assets/planning.py|核对真实证据和草稿结构|[五个反例](../evidence/20261230-compatibility/failures.json)与[组合回归](../evidence/20261230-compatibility/ordered.json)|隔离复测通过，待正式集成|
@@ -113,3 +113,5 @@
 |DEF-093|中|STEP-095、121、123、131|设备编号跨输入法漏匹配，空证据阻断概览，反馈测试复用上次身份|宽度处理、空集合和装配生命周期不符|7c49266、b8cd327、6fed8f8 memory、parser、workbench|保留型号边界、只读概览与请求级核权|[复测](../evidence/20261230-basic/failures.json)|隔离复测通过，待准入|
 |DEF-094|高|STEP-115、119|同内容不同对象编号时预览和提交条件不一致|确认摘要未覆盖对象标识，提交时仅比对底稿哈希|eac2ec0 engines/writing|确认摘要绑定双方标识，事务内复核底稿，旧摘要只限原命令重放|[材料复测](../evidence/20261230-basic/results.json)|隔离复测通过，待准入|
 |DEF-095|中|STEP-035、039、121|单个审批过期或暂停导致工作台或其他任务不可见|审批过期未按条过滤，暂停和内容漂移共用冲突码|00e1399、4b7e1dc、602055f releases、task_engine、workbench|保持对外冲突码，区分暂停并逐项核权，直接访问仍拒绝|[前置专项](../evidence/20261230-basic/queue.json)|隔离复测通过，待复核依赖影响|
+|DEF-063-KB|高|STEP-089、091|运行提交前的非文档上下文来源复核仍需全链路复验|沿用 DEF-063 的知识联验范围|8edc438|待 STEP-082 及后续知识链前置通过后复核原来源与提交时授权|待 STEP-090、092 联验|待复测|
+|DEF-072-KB|高|STEP-089、091|本地无证据答复的来源复核仍需全链路复验|沿用 DEF-072 的知识联验范围|a2cdd43|待 STEP-082 及后续知识链前置通过后复核原来源与提交时授权|待 STEP-090、092 联验|待复测|
