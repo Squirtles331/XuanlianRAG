@@ -143,3 +143,35 @@ def test_estimate_and_inconsistent_period() -> None:
     """
     assert _metric(("1", "2"), "ratio", estimate=True).unavailable == "estimate"
     assert _metric(("1", "2"), "ratio", changed_period=True).unavailable == "basis"
+
+
+@pytest.mark.parametrize(
+    ("value", "reason"),
+    [
+        ("NaN", None),
+        ("Infinity", None),
+        ("1e3", None),
+        ("0", "unknown"),
+        (None, None),
+        ("0.1234567890123456789", None),
+    ],
+)
+def test_metric_requires_exact_value_or_reason(value, reason) -> None:
+    """不可计算时不得带数字，成功时只接受有界普通十进制字面。
+
+    模拟从其他端口读回声明为成功的非法指标。
+    """
+    result = _metric(("1", "3"), "ratio")
+    with pytest.raises(ValidationError):
+        type(result).model_validate({**result.model_dump(), "value": value, "unavailable": reason})
+
+
+def test_ratio_ties_round_half_even_once() -> None:
+    """最终百分比恰好位于相邻量化值中间时使用偶数舍入。
+
+    计算时不受调用线程的低精度影响。
+    """
+    with localcontext() as context:
+        context.prec = 2
+        assert _metric(("1", "2000000"), "ratio").value == "0.0000"
+        assert _metric(("3", "2000000"), "ratio").value == "0.0002"

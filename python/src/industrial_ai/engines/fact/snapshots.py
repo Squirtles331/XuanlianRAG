@@ -238,12 +238,14 @@ class SnapshotService:
         """
         svc = self.facts
         with svc.transaction("fact.metric", snapshot_id, Action.READ) as conn:
-            snapshot = self.read(conn, snapshot_id)
             definition = Formula.model_validate(
                 self.formula(conn, svc.access, formula_id, revision)
             )
             if (definition.formula_id, definition.revision) != (formula_id, revision):
                 raise DomainError(ErrorCode.VERSION_CONFLICT, "公式版本不一致")
+            # 公式端口读取期间，签核或依据可能已撤销。最后一步回读快照，
+            # 只对当前仍有效的已确认版本执行纯计算。
+            snapshot = self.read(conn, snapshot_id)
             return calculate(snapshot, definition)
 
     def material_values(

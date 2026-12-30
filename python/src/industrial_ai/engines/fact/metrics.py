@@ -103,7 +103,9 @@ class Metric(Data):
     formula_id: UUID
     formula_revision: Positive
     unit: Unit | None
-    value: str | None
+    # 单个因子最多 32 位整数，最多 16 个因子，百分比再增加两位。
+    # 只接受普通十进制字符串，不能从浮点、非有限值或指数形式隐式转换。
+    value: str | None = Field(strict=True, pattern=r"^-?(?:0|[1-9][0-9]{0,513})(?:\.[0-9]{1,18})?$")
     unavailable: (
         Literal[
             "missing",
@@ -118,6 +120,16 @@ class Metric(Data):
         ]
         | None
     )
+
+    @model_validator(mode="after")
+    def result_or_reason(self) -> Self:
+        """成功数值与不可计算原因只能具备其一。
+
+        端口回读也不能把未知、缺失或零分母显示为有效数字。
+        """
+        if (self.value is None) == (self.unavailable is None):
+            raise ValueError("指标结果与不可计算原因不一致")
+        return self
 
 
 def snapshot_digest(facts: tuple[FactRevision, ...]) -> str:
