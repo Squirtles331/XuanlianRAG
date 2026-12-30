@@ -169,9 +169,14 @@ def template(spec: DeliveryTemplate) -> WorkflowRevision:
             "required": [name],
         }
 
+    goal_schema = fields("goal")
+    if spec.collaboration is not None:
+        # 混合图的分析分支与协同计划读取同一目标引用。尽早拒绝正文输入，
+        # 避免消耗前序专业分析额度后才发现 N04 无法受理。
+        goal_schema["properties"]["goal"].update(minLength=36, maxLength=36)
     return WorkflowRevision(
         semantic_version=spec.semantic_version,
-        input_schema=fields("goal"),
+        input_schema=goal_schema,
         output_schema=fields("artifact"),
         nodes=tuple(nodes),
         edges=tuple(edges),
