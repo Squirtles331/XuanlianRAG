@@ -8,6 +8,7 @@ from difflib import unified_diff
 from uuid import UUID
 
 from pydantic import Field
+from sqlalchemy import text
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.engines.writing.material import ChapterRevision, MaterialIR, Reference, Value
@@ -112,6 +113,49 @@ class MaterialEditor(MaterialStore):
 
     调用端必须先保存不可变候选，外部模型没有直接写材料的权限。
     """
+
+    def prepare(
+        self, material_id: UUID, base: Reference, candidate: Reference, patch: CandidatePatch
+    ) -> Preview:
+        """对受控候选生成只读差异，不保存章节或代替人工确认。
+
+        底稿和候选都按当前身份读取，回读期间发生编辑或撤权时中止。
+        后续应用仍需独立核对预览摘要及版本条件。
+        """
+        current = self.current(material_id)
+        if current.digest() != base.digest_hex:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "预览底稿已经变化")
+        with self.engine.begin() as conn:
+            self._permissions(conn, current, base, Action.WRITE)
+            self.access.authorize(conn, candidate.ref, Action.READ, candidate.digest_hex)
+        view = preview(current, patch, self.actor)
+        if self._load(candidate) != view.result:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "候选内容与预览不一致")
+        with self.engine.begin() as conn:
+            # 精确绑定登记中的原始对象，禁止同摘要副本替换受控底稿。
+            row = conn.execute(
+                text("""
+                SELECT r.content_ref,r.content_hash FROM material m
+                JOIN material_revision r ON m.id=r.material_id AND m.revision=r.revision
+                WHERE m.id=:m AND m.tenant_id=:t AND m.project_id=:p AND m.revision=:v
+                FOR SHARE
+            """),
+                {**self._params, "m": material_id, "v": current.revision},
+            ).first()
+            if row is None or tuple(row) != (base.ref, base.digest_hex):
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "预览底稿登记已变化")
+            self._authorize(conn, view.result, candidate, Action.WRITE)
+            self._authorize(conn, current, base, Action.READ)
+            self._permissions(conn, view.result, candidate, Action.WRITE)
+            self.access.audit(
+                conn,
+                "material.preview",
+                material_id,
+                allowed=True,
+                reason="ALLOW",
+                version=view.digest(),
+            )
+        return view
 
     def apply(
         self,
