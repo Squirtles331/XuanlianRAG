@@ -297,7 +297,7 @@ class ToolRegistry:
         with self._transaction("tool.list", self._project, Action.READ) as conn:
             if type(limit) is not int or not 1 <= limit <= 50:
                 raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "查询上限无效")
-            items = []
+            items: list[ToolInfo] = []
             # 使用服务端内部游标跨越无权对象，避免授权空洞导致提前结束分页。
             while len(items) <= limit:
                 page = (

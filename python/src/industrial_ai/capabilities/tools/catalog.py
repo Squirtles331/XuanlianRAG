@@ -198,8 +198,10 @@ def require_manifest(tenant: UUID, template: Template, release: ReleaseManifest)
         or not release.approved_at
         or release.approved_digest != release.content_digest
         or release.compute_digest() != release.content_digest
-        or release.approval_expires_at is not None
-        and release.approval_expires_at <= datetime.now(UTC)
+        or (
+            release.approval_expires_at is not None
+            and release.approval_expires_at <= datetime.now(UTC)
+        )
     ):
         raise DomainError(ErrorCode.APPROVAL_REQUIRED, "工具依赖缺少有效审批")
     if (
