@@ -11,7 +11,14 @@ from fastapi import APIRouter, Query, Request
 
 from industrial_ai.interfaces.agent_runs import RunReceipt
 from industrial_ai.interfaces.http import Credential, IdempotencyKey, ProtectedRoute
-from industrial_ai.runtime.agent_runtime.workbench import Dashboard, Feedback, FeedbackId, Workbench
+from industrial_ai.runtime.agent_runtime.workbench import (
+    Dashboard,
+    Feedback,
+    FeedbackId,
+    FeedbackPage,
+    FeedbackRecord,
+    Workbench,
+)
 from industrial_ai.runtime.task_engine.contracts import CreateTask
 
 
@@ -58,5 +65,36 @@ def workbench_router(factory: Callable[[str, UUID], Workbench]) -> APIRouter:
         不将纠错建议写入事实或知识。
         """
         return factory(auth.credentials, request.state.http_trace).feedback(data, key)
+
+    @router.get("/feedback")
+    def list_feedback(
+        request: Request,
+        auth: Credential,
+        limit: Annotated[int, Query(ge=1, le=50)] = 20,
+        cursor: UUID | None = None,
+        run_id: UUID | None = None,
+        result_id: UUID | None = None,
+        corrections_only: bool = False,
+    ) -> FeedbackPage:
+        """查询当前项目内本人的反馈，按最近提交时间分页。
+
+        将响应的 next_cursor 传入下一页。纠错筛选只表示存在可复核的引用，
+        转为经验候选仍由经验入口另行核验授权与脱敏依据。
+        """
+        return factory(auth.credentials, request.state.http_trace).list_feedback(
+            cursor=cursor,
+            limit=limit,
+            run_id=run_id,
+            result_id=result_id,
+            corrections_only=corrections_only,
+        )
+
+    @router.get("/feedback/{feedback_id}")
+    def get_feedback(request: Request, auth: Credential, feedback_id: UUID) -> FeedbackRecord:
+        """回读本人反馈及提交时的回答版本。
+
+        关联回答或纠错对象不可见时不返回历史引用。
+        """
+        return factory(auth.credentials, request.state.http_trace).get_feedback(feedback_id)
 
     return router

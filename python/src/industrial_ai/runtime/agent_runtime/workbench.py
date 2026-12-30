@@ -12,8 +12,8 @@ from itertools import islice
 from typing import TYPE_CHECKING, Any, Literal, Self
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import Connection, text
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from sqlalchemy import Connection, RowMapping, text
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.contracts.qa import answer_schema
@@ -104,6 +104,40 @@ class FeedbackId(Model):
     """
 
     feedback_id: UUID
+
+
+class FeedbackRecord(FeedbackId):
+    """已提交反馈及其固定回答版本。
+
+    仅包含该主体提交过的评分和对象引用，不输出内部幂等键和审计字段。
+    """
+
+    created_at: AwareDatetime
+    feedback: Feedback
+
+
+class FeedbackPage(Model):
+    """当前主体可见的反馈，按提交时间由新到旧。
+
+    游标只引用本页最后一项，隐藏记录不会暴露编号或总数。
+    """
+
+    items: tuple[FeedbackRecord, ...]
+    next_cursor: UUID | None = None
+
+
+_CORRECTIONS = ("wrong", "missing", "unsupported")
+
+
+def _feedback_body(row: RowMapping) -> Feedback:
+    """核对查询所用的运行和回答列与持久化正文一致。
+
+    普通查询和转入经验候选共用这一检查，避免索引列错绑到其他回答。
+    """
+    data = Feedback.model_validate(row["body"])
+    if row["run_id"] != data.run_id or row["answer_id"] != data.result_id:
+        raise DomainError(ErrorCode.ACL_DENIED, "反馈不可见")
+    return data
 
 
 def eligible(entry: Entry, project: UUID, binding: dict[str, Any]) -> None:
@@ -272,6 +306,128 @@ class Workbench:
                 raise DomainError(ErrorCode.ACL_DENIED, "反馈目标不可用")
             return FeedbackId(feedback_id=result)
 
+    def _feedback_owner(self) -> dict[str, UUID]:
+        """限定只查询当前主体本人提交的反馈。
+
+        项目和身份均从当前请求获取，任何查询参数都不能覆盖。
+        """
+        principal = self.access.principal
+        return dict(tenant=principal.tenant_id, project=self.project, actor=principal.principal_id)
+
+    def _own_feedback(self, conn: Connection, feedback_id: UUID) -> FeedbackRecord:
+        """按身份、项目和编号锁定反馈并检查回答与纠错引用。
+
+        单项读取和游标定位使用同一权限边界，缺失及无权统一拒绝。
+        """
+        row = (
+            conn.execute(
+                text("""
+                SELECT id, created_at, run_id, answer_id, body FROM qa_feedback
+                WHERE tenant_id=:tenant AND project_id=:project AND principal_id=:actor
+                  AND id=:id FOR SHARE
+            """),
+                {**self._feedback_owner(), "id": feedback_id},
+            )
+            .mappings()
+            .first()
+        )
+        if row is None:
+            raise DomainError(ErrorCode.ACL_DENIED, "反馈不可见")
+        data = _feedback_body(row)
+        if self.target(conn, self.access, data) is not True:
+            raise DomainError(ErrorCode.ACL_DENIED, "反馈不可见")
+        return FeedbackRecord(feedback_id=row["id"], created_at=row["created_at"], feedback=data)
+
+    def get_feedback(self, feedback_id: UUID) -> FeedbackRecord:
+        """返回当前主体本人提交的单条反馈。
+
+        历史提交成功不能代替当前读取许可。
+        """
+        with self.transaction("workbench.feedback.get", feedback_id, Action.READ) as conn:
+            return self._own_feedback(conn, feedback_id)
+
+    def list_feedback(
+        self,
+        *,
+        cursor: UUID | None = None,
+        limit: int = 20,
+        run_id: UUID | None = None,
+        result_id: UUID | None = None,
+        corrections_only: bool = False,
+    ) -> FeedbackPage:
+        """按运行、回答或具备纠错引用的反馈分页。
+
+        同一时刻的记录以编号固定排序。权限过滤在分页之前完成，
+        提交新反馈不会使上一页的最后一项在下一页重复出现。
+        """
+        if type(limit) is not int or not 1 <= limit <= 50 or type(corrections_only) is not bool:
+            raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "反馈查询参数无效")
+        with self.transaction("workbench.feedback.list", self.project, Action.READ) as conn:
+            anchor = self._own_feedback(conn, cursor) if cursor else None
+            if anchor and (
+                (run_id and anchor.feedback.run_id != run_id)
+                or (result_id and anchor.feedback.result_id != result_id)
+                or (
+                    corrections_only
+                    and (
+                        anchor.feedback.category not in _CORRECTIONS
+                        or anchor.feedback.correction_ref is None
+                    )
+                )
+            ):
+                raise DomainError(ErrorCode.ACL_DENIED, "反馈不可见")
+            # 只在本人历史中查找。最多核验 256 条，过多不可见项时提示
+            # 缩小检索范围，不返回隐藏编号，也不伪称后面已无数据。
+            rows = conn.execute(
+                text("""
+                    SELECT id, created_at, run_id, answer_id, body FROM qa_feedback
+                    WHERE tenant_id=:tenant AND project_id=:project AND principal_id=:actor
+                      AND (CAST(:run AS uuid) IS NULL OR run_id=:run)
+                      AND (CAST(:result AS uuid) IS NULL OR answer_id=:result)
+                      AND (NOT :corrections OR (body->>'category'=ANY(CAST(:kinds AS text[]))
+                           AND body->>'correction_ref' IS NOT NULL))
+                      AND (CAST(:cursor AS uuid) IS NULL
+                           OR (created_at,id) < (:created,:cursor))
+                    ORDER BY created_at DESC, id DESC LIMIT 257
+                """),
+                {
+                    **self._feedback_owner(),
+                    "run": run_id,
+                    "result": result_id,
+                    "corrections": corrections_only,
+                    "kinds": list(_CORRECTIONS),
+                    "cursor": cursor,
+                    "created": anchor.created_at if anchor else None,
+                },
+            ).mappings()
+            items: list[FeedbackRecord] = []
+            for index, row in enumerate(rows):
+                if index == 256:
+                    raise DomainError(ErrorCode.PLAN_LIMIT, "请按运行或回答缩小反馈范围")
+                data = _feedback_body(row)
+                try:
+                    if self.target(conn, self.access, data) is not True:
+                        continue
+                except DomainError as exc:
+                    if exc.code != ErrorCode.ACL_DENIED:
+                        raise
+                    continue
+                items.append(
+                    FeedbackRecord(
+                        feedback_id=row["id"], created_at=row["created_at"], feedback=data
+                    )
+                )
+                if len(items) > limit:
+                    break
+            # 后续检查可能导致先前的许可失效，复核失败则整页不交付。
+            for item in items:
+                if self.target(conn, self.access, item.feedback) is not True:
+                    raise DomainError(ErrorCode.ACL_DENIED, "反馈不可见")
+            return FeedbackPage(
+                items=tuple(items[:limit]),
+                next_cursor=items[limit - 1].feedback_id if len(items) > limit else None,
+            )
+
     def correction(self, conn: Connection, feedback_id: UUID) -> dict[str, UUID | int | str]:
         """为经验处理端提供已授权纠错来源，只返回引用及绑定版本。
 
@@ -295,11 +451,9 @@ class Workbench:
         )
         if row is None:
             raise DomainError(ErrorCode.ACL_DENIED, "纠错反馈不可见")
-        data = Feedback.model_validate(row["body"])
+        data = _feedback_body(row)
         if (
-            row["run_id"] != data.run_id
-            or row["answer_id"] != data.result_id
-            or data.category not in ("wrong", "missing", "unsupported")
+            data.category not in _CORRECTIONS
             or data.correction_ref is None
             or self.target(conn, self.access, data) is not True
         ):
