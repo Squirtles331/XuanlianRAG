@@ -1,0 +1,77 @@
+{
+  "018": {
+    "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
+    "summary": "发布清单及依赖、撤权、固定版本、配置与灰度回滚全部复验。按原表顺序和行主键取锁，实测并发 CAS、不同扫描偏好和事务重入。",
+    "passed": [
+      "TC-018-POS",
+      "TC-018-NEG",
+      "TC-018-INTEGRATION-1",
+      "TC-018-SECURITY-2",
+      "M04-FUNC",
+      "M04-EDGE"
+    ],
+    "files": {
+      "tests.contract.test_wp018_release_contract": 8,
+      "tests.contract.test_wp018_verify_contract": 7,
+      "tests.integration.test_wp018_governance_pg": 14,
+      "tests.integration.test_wp018_lock_order_pg": 1,
+      "tests.integration.test_wp018_r1_remediation_pg": 6,
+      "tests.integration.test_wp018_release_pg_integration": 6,
+      "tests.integration.test_wp018_verify_integration": 11,
+      "tests.integration.test_wp018_verify_r1_integration": 7,
+      "tests.security.test_wp018_nullable_quantifiers": 73,
+      "tests.security.test_wp018_r2_security": 3,
+      "tests.security.test_wp018_r3_security": 2,
+      "tests.security.test_wp018_release_security": 16,
+      "tests.security.test_wp018_verify_security": 14,
+      "tests.unit.test_wp018_lock_order": 1,
+      "tests.unit.test_wp018_r1_remediation": 13,
+      "tests.unit.test_wp018_r2_remediation": 6,
+      "tests.unit.test_wp018_r3_remediation": 3,
+      "tests.unit.test_wp018_release_core": 21,
+      "tests.unit.test_wp018_rollout": 10,
+      "tests.unit.test_wp018_verify_core": 15,
+      "tests.unit.test_wp018_verify_r1": 12,
+      "tests.unit.test_wp018_verify_r2": 4,
+      "tests.unit.test_wp018_verify_r3": 3
+    },
+    "total": 256
+  },
+  "019": {
+    "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
+    "summary": "M05 复用同连接验证发布、版本、别名及注册命令权限，覆盖并发与撤销。",
+    "passed": [
+      "TC-019-POS",
+      "TC-019-NEG",
+      "TC-019-INTEGRATION-1",
+      "M05-FUNC",
+      "M05-EDGE"
+    ],
+    "files": {
+      "tests.contract.test_wp019_http": 33,
+      "tests.contract.test_wp019_models_contract": 2,
+      "tests.integration.test_wp019_registry": 8,
+      "tests.integration.test_wp019_schema": 4,
+      "tests.security.test_wp019_models_security": 38,
+      "tests.unit.test_wp019_models": 12
+    },
+    "total": 97
+  },
+  "020": {
+    "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
+    "summary": "任务同键并发、幂等、检查点、事件、非法状态、损坏回执与终态复测。原失败用例额外独立复跑六轮。",
+    "passed": [
+      "TC-020-POS",
+      "TC-020-NEG",
+      "TC-020-INTEGRATION-1"
+    ],
+    "files": {
+      "tests.contract.test_wp020_contracts": 45,
+      "tests.contract.test_wp020_http": 16,
+      "tests.integration.test_wp020_schema": 5,
+      "tests.integration.test_wp020_tasks": 12,
+      "tests.unit.test_wp020_states": 37
+    },
+    "total": 115
+  }
+}

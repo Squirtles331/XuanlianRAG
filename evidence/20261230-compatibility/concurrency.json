@@ -1,0 +1,127 @@
+{
+  "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
+  "runs": [
+    {
+      "name": "upgrade",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
+      "command": "python.exe -m alembic upgrade head",
+      "exit": 0,
+      "time": "2026-12-30T22:16:33.7296487+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "60a0b4dadc1f7c902a97a3b91712a3e22cccb3783de8b7bf5304a407ebe87f60",
+      "original_sha256": "1c69a47a0a990ab77e83eb3c5fcbd63e7c45cf04112ce4b76acf4766dbecac3a",
+      "log": "evidence/20261230-compatibility/20261230-221628-684-upgrade.txt"
+    },
+    {
+      "name": "concurrent1",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers -m integration --junitxml=<run>/concurrent1.xml tests/integration/test_wp018_lock_order_pg.py tests/integration/test_wp020_tasks.py::test_create_concurrently_replay_and_event_sequence",
+      "exit": 0,
+      "time": "2026-12-30T22:16:37.4511440+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "4c950a6ba19c8d9e944ca1dc9f4d65bb58c641964186b3a7151e7a2892105159",
+      "original_sha256": "02e1684aa7d79002e43aaff79b3d31a3059c1812da16f42b4a82fbb8f8b47bc2",
+      "log": "evidence/20261230-compatibility/20261230-221628-684-concurrent1.txt",
+      "junit_sha256": "d4c164e12fe9a2a9b28ff857d36d0a5d40a5802175776e4da8476d087e2c4f23",
+      "nodes": [
+        "tests.integration.test_wp018_lock_order_pg::test_concurrent_manifest_snapshots_under_different_scan_preferences",
+        "tests.integration.test_wp020_tasks::test_create_concurrently_replay_and_event_sequence"
+      ],
+      "passed": 2
+    },
+    {
+      "name": "concurrent2",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers -m integration --junitxml=<run>/concurrent2.xml tests/integration/test_wp018_lock_order_pg.py tests/integration/test_wp020_tasks.py::test_create_concurrently_replay_and_event_sequence",
+      "exit": 0,
+      "time": "2026-12-30T22:16:42.3303322+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "2a779e6988753bea1e67a94d316e3b7dcbd5a05057d871d9b48fc69cd910333c",
+      "original_sha256": "3be707af734939e72433361b6c03c466fa3527a5bde97ea360f4aa639552ea8d",
+      "log": "evidence/20261230-compatibility/20261230-221628-684-concurrent2.txt",
+      "junit_sha256": "56e65dfb6406f9bdaed8c9972ea24d7c2cec9cc46b21089c5647db3477a63dbc",
+      "nodes": [
+        "tests.integration.test_wp018_lock_order_pg::test_concurrent_manifest_snapshots_under_different_scan_preferences",
+        "tests.integration.test_wp020_tasks::test_create_concurrently_replay_and_event_sequence"
+      ],
+      "passed": 2
+    },
+    {
+      "name": "concurrent3",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers -m integration --junitxml=<run>/concurrent3.xml tests/integration/test_wp018_lock_order_pg.py tests/integration/test_wp020_tasks.py::test_create_concurrently_replay_and_event_sequence",
+      "exit": 0,
+      "time": "2026-12-30T22:16:47.1975270+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "1ac514a897b697d3bad85824087571ae6c0b8c9d7cad867eda2c5c5ab567c604",
+      "original_sha256": "e9ef4afec816dbfcb8cb756b2b48edccf48451e4022d6656a57b99264b5f0c9f",
+      "log": "evidence/20261230-compatibility/20261230-221628-684-concurrent3.txt",
+      "junit_sha256": "298297c48f41921761144dff14956c28ede7f4dc844cef3c22c7cbc3ed102a71",
+      "nodes": [
+        "tests.integration.test_wp018_lock_order_pg::test_concurrent_manifest_snapshots_under_different_scan_preferences",
+        "tests.integration.test_wp020_tasks::test_create_concurrently_replay_and_event_sequence"
+      ],
+      "passed": 2
+    },
+    {
+      "name": "concurrent4",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers -m integration --junitxml=<run>/concurrent4.xml tests/integration/test_wp018_lock_order_pg.py tests/integration/test_wp020_tasks.py::test_create_concurrently_replay_and_event_sequence",
+      "exit": 0,
+      "time": "2026-12-30T22:16:50.9947273+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "15b4ead0712dc0cad901f36f0518ad0f501f4966e47b02a33aa8a52c431d1527",
+      "original_sha256": "b2ae39d4665d06c83fd33b69667c547ec5bcac200de4cdf51c47192d7cde2b88",
+      "log": "evidence/20261230-compatibility/20261230-221628-684-concurrent4.txt",
+      "junit_sha256": "7ef9956199ec3d48500f6679849dffe3f01d3ff747eb7066d56d02b5015f13d9",
+      "nodes": [
+        "tests.integration.test_wp018_lock_order_pg::test_concurrent_manifest_snapshots_under_different_scan_preferences",
+        "tests.integration.test_wp020_tasks::test_create_concurrently_replay_and_event_sequence"
+      ],
+      "passed": 2
+    },
+    {
+      "name": "concurrent5",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers -m integration --junitxml=<run>/concurrent5.xml tests/integration/test_wp018_lock_order_pg.py tests/integration/test_wp020_tasks.py::test_create_concurrently_replay_and_event_sequence",
+      "exit": 0,
+      "time": "2026-12-30T22:16:56.0899470+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "2397b36e4525afa5774c53c0c378399d2a8f71fc686d5cd28c77af5fb7026123",
+      "original_sha256": "e05fb43954f7ccc0dbf557836a2b9556e5ad5667ac2c90ea867bbfde0248a17c",
+      "log": "evidence/20261230-compatibility/20261230-221628-684-concurrent5.txt",
+      "junit_sha256": "3336589f3c9ada302de96c0ea8e465d49636c276c6292fc02703c082453e66b3",
+      "nodes": [
+        "tests.integration.test_wp018_lock_order_pg::test_concurrent_manifest_snapshots_under_different_scan_preferences",
+        "tests.integration.test_wp020_tasks::test_create_concurrently_replay_and_event_sequence"
+      ],
+      "passed": 2
+    },
+    {
+      "name": "concurrent6",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers -m integration --junitxml=<run>/concurrent6.xml tests/integration/test_wp018_lock_order_pg.py tests/integration/test_wp020_tasks.py::test_create_concurrently_replay_and_event_sequence",
+      "exit": 0,
+      "time": "2026-12-30T22:17:01.4636870+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "cd9b1424309ec9d0cbab29301794da2cf8ba68544fe9f7cd6b3a5b1f1b6f73fe",
+      "original_sha256": "45d4c1c78ac74caf6e75dfa7ca72047d6ab4f192a236a28f5a903e52f83d28c5",
+      "log": "evidence/20261230-compatibility/20261230-221628-684-concurrent6.txt",
+      "junit_sha256": "f8ad0bf0f153b4aca0cd44b770261afe597b1b2f017c4a3fd93b668b3f953e8f",
+      "nodes": [
+        "tests.integration.test_wp018_lock_order_pg::test_concurrent_manifest_snapshots_under_different_scan_preferences",
+        "tests.integration.test_wp020_tasks::test_create_concurrently_replay_and_event_sequence"
+      ],
+      "passed": 2
+    }
+  ],
+  "rounds": 6,
+  "distinct": 2
+}

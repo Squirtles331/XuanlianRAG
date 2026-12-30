@@ -1,0 +1,1753 @@
+[
+  {
+    "path": "python/migrations/versions/0021_memory_projection.py",
+    "selected": "095",
+    "variants": [
+      [
+        "095"
+      ]
+    ]
+  },
+  {
+    "path": "python/migrations/versions/0022_workflows.py",
+    "selected": "049",
+    "variants": [
+      [
+        "049",
+        "051",
+        "053",
+        "055",
+        "057",
+        "059",
+        "061",
+        "063",
+        "065",
+        "067",
+        "069",
+        "071",
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/migrations/versions/0025_facts.py",
+    "selected": "109",
+    "variants": [
+      [
+        "109",
+        "111"
+      ]
+    ]
+  },
+  {
+    "path": "python/migrations/versions/0026_fact_snapshot.py",
+    "selected": "111",
+    "variants": [
+      [
+        "111"
+      ]
+    ]
+  },
+  {
+    "path": "python/migrations/versions/0027_strategy_binding.py",
+    "selected": "107",
+    "variants": [
+      [
+        "107",
+        "121",
+        "123",
+        "125",
+        "127"
+      ]
+    ]
+  },
+  {
+    "path": "python/migrations/versions/0028_material.py",
+    "selected": "113",
+    "variants": [
+      [
+        "113",
+        "115",
+        "117",
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/migrations/versions/0029_review.py",
+    "selected": "117",
+    "variants": [
+      [
+        "117",
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/migrations/versions/0030_workflow_release.py",
+    "selected": "057",
+    "variants": [
+      [
+        "057",
+        "059",
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/migrations/versions/0031_experience.py",
+    "selected": "131",
+    "variants": [
+      [
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/migrations/versions/0033_collab_061.py",
+    "selected": "061",
+    "variants": [
+      [
+        "061",
+        "063",
+        "065",
+        "067",
+        "069",
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/migrations/versions/0034_collab_063.py",
+    "selected": "063",
+    "variants": [
+      [
+        "063",
+        "065",
+        "067",
+        "069",
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/migrations/versions/0035_collab_065.py",
+    "selected": "065",
+    "variants": [
+      [
+        "065",
+        "067",
+        "069",
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/migrations/versions/0036_qa_feedback.py",
+    "selected": "121",
+    "variants": [
+      [
+        "121",
+        "123",
+        "125",
+        "127"
+      ]
+    ]
+  },
+  {
+    "path": "python/migrations/versions/0039_artifact.py",
+    "selected": "119",
+    "variants": [
+      [
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/capabilities/memory/README.md",
+    "selected": "095",
+    "variants": [
+      [
+        "095"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/capabilities/memory/ranking.py",
+    "selected": "095",
+    "variants": [
+      [
+        "095"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/capabilities/memory/retrieval.py",
+    "selected": "095",
+    "variants": [
+      [
+        "095"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/capabilities/memory/service.py",
+    "selected": "937e947 + 095 state",
+    "variants": [
+      [
+        "095"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/engines/artifact/README.md",
+    "selected": "119",
+    "variants": [
+      [
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/engines/artifact/STEP-119-20261230.md",
+    "selected": "119",
+    "variants": [
+      [
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/engines/artifact/__init__.py",
+    "selected": "119",
+    "variants": [
+      [
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/engines/artifact/delivery.py",
+    "selected": "119",
+    "variants": [
+      [
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/engines/artifact/render.py",
+    "selected": "119",
+    "variants": [
+      [
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/engines/fact/README.md",
+    "selected": "111",
+    "variants": [
+      [
+        "109"
+      ],
+      [
+        "111"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/engines/fact/STEP-109-20261230.md",
+    "selected": "109",
+    "variants": [
+      [
+        "109"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/engines/fact/STEP-111-20261230.md",
+    "selected": "111",
+    "variants": [
+      [
+        "111"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/engines/fact/__init__.py",
+    "selected": "109",
+    "variants": [
+      [
+        "109",
+        "111"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/engines/fact/contracts.py",
+    "selected": "109",
+    "variants": [
+      [
+        "109",
+        "111"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/engines/fact/metrics.py",
+    "selected": "111",
+    "variants": [
+      [
+        "111"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/engines/fact/service.py",
+    "selected": "109",
+    "variants": [
+      [
+        "109"
+      ],
+      [
+        "111"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/engines/fact/snapshots.py",
+    "selected": "111",
+    "variants": [
+      [
+        "111"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/engines/review/STEP-117-20261230.md",
+    "selected": "117",
+    "variants": [
+      [
+        "117"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/engines/review/__init__.py",
+    "selected": "117",
+    "variants": [
+      [
+        "117",
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/engines/review/gate.py",
+    "selected": "117",
+    "variants": [
+      [
+        "117"
+      ],
+      [
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/engines/writing/README.md",
+    "selected": "119",
+    "variants": [
+      [
+        "113",
+        "115",
+        "117",
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/engines/writing/STEP-113-20261230.md",
+    "selected": "113",
+    "variants": [
+      [
+        "113"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/engines/writing/STEP-115-20261230.md",
+    "selected": "115",
+    "variants": [
+      [
+        "115"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/engines/writing/__init__.py",
+    "selected": "113",
+    "variants": [
+      [
+        "113",
+        "115",
+        "117",
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/engines/writing/editing.py",
+    "selected": "115 + 119",
+    "variants": [
+      [
+        "115"
+      ],
+      [
+        "117"
+      ],
+      [
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/engines/writing/jobs.py",
+    "selected": "113",
+    "variants": [
+      [
+        "113"
+      ],
+      [
+        "115",
+        "117",
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/engines/writing/material.py",
+    "selected": "113",
+    "variants": [
+      [
+        "113"
+      ],
+      [
+        "115",
+        "117",
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/engines/writing/store.py",
+    "selected": "115",
+    "variants": [
+      [
+        "113",
+        "117",
+        "119"
+      ],
+      [
+        "115"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/industry/assets/EXPERIENCE.md",
+    "selected": "131",
+    "variants": [
+      [
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/industry/assets/README.md",
+    "selected": "127",
+    "variants": [
+      [
+        "107",
+        "121",
+        "123"
+      ],
+      [
+        "125"
+      ],
+      [
+        "127"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/industry/assets/diagnosis.py",
+    "selected": "125",
+    "variants": [
+      [
+        "125"
+      ],
+      [
+        "127"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/industry/assets/experience.py",
+    "selected": "131",
+    "variants": [
+      [
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/industry/assets/planning.py",
+    "selected": "127",
+    "variants": [
+      [
+        "127"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/industry/assets/strategy.py",
+    "selected": "107",
+    "variants": [
+      [
+        "107"
+      ],
+      [
+        "121",
+        "123",
+        "125",
+        "127"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/interfaces/delivery.py",
+    "selected": "119",
+    "variants": [
+      [
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/interfaces/experience.py",
+    "selected": "131",
+    "variants": [
+      [
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/interfaces/facts.py",
+    "selected": "109",
+    "variants": [
+      [
+        "109",
+        "111"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/interfaces/http.py",
+    "selected": "119",
+    "variants": [
+      [
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/interfaces/industrial_runs.py",
+    "selected": "127",
+    "variants": [
+      [
+        "127"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/interfaces/snapshots.py",
+    "selected": "111",
+    "variants": [
+      [
+        "111"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/interfaces/workbench.py",
+    "selected": "121",
+    "variants": [
+      [
+        "121",
+        "123",
+        "125",
+        "127"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/interfaces/workflow_releases.py",
+    "selected": "057",
+    "variants": [
+      [
+        "057",
+        "059",
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/interfaces/workflows.py",
+    "selected": "049",
+    "variants": [
+      [
+        "049",
+        "051",
+        "053",
+        "055",
+        "057",
+        "059",
+        "061",
+        "063",
+        "065",
+        "067",
+        "069",
+        "071",
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/knowledge/parser/ANALYSIS.md",
+    "selected": "123",
+    "variants": [
+      [
+        "123",
+        "125",
+        "127"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/knowledge/parser/analysis.py",
+    "selected": "123",
+    "variants": [
+      [
+        "123"
+      ],
+      [
+        "125",
+        "127"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/agent_runtime/WORKBENCH.md",
+    "selected": "121",
+    "variants": [
+      [
+        "121",
+        "123",
+        "125",
+        "127"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/agent_runtime/workbench.py",
+    "selected": "121 + 127",
+    "variants": [
+      [
+        "121"
+      ],
+      [
+        "123",
+        "125"
+      ],
+      [
+        "127"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/collaboration/README.md",
+    "selected": "071",
+    "variants": [
+      [
+        "061"
+      ],
+      [
+        "063"
+      ],
+      [
+        "065"
+      ],
+      [
+        "067"
+      ],
+      [
+        "069"
+      ],
+      [
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/collaboration/__init__.py",
+    "selected": "071",
+    "variants": [
+      [
+        "061",
+        "063",
+        "065",
+        "067",
+        "069",
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/collaboration/aggregate.py",
+    "selected": "071",
+    "variants": [
+      [
+        "065",
+        "067",
+        "069",
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/collaboration/board.py",
+    "selected": "071",
+    "variants": [
+      [
+        "065",
+        "067",
+        "069",
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/collaboration/delegation.py",
+    "selected": "071",
+    "variants": [
+      [
+        "063",
+        "065",
+        "067",
+        "069",
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/collaboration/isolation.py",
+    "selected": "071",
+    "variants": [
+      [
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/collaboration/node.py",
+    "selected": "071",
+    "variants": [
+      [
+        "069",
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/collaboration/plans.py",
+    "selected": "071",
+    "variants": [
+      [
+        "061",
+        "063",
+        "065"
+      ],
+      [
+        "067",
+        "069",
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/collaboration/records/wp031.md",
+    "selected": "071",
+    "variants": [
+      [
+        "061",
+        "063",
+        "065",
+        "067",
+        "069",
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/collaboration/records/wp032.md",
+    "selected": "071",
+    "variants": [
+      [
+        "063",
+        "065",
+        "067",
+        "069",
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/collaboration/records/wp033.md",
+    "selected": "071",
+    "variants": [
+      [
+        "065",
+        "067",
+        "069",
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/collaboration/records/wp034.md",
+    "selected": "071",
+    "variants": [
+      [
+        "067",
+        "069",
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/collaboration/records/wp035.md",
+    "selected": "071",
+    "variants": [
+      [
+        "069",
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/collaboration/records/wp036.md",
+    "selected": "071",
+    "variants": [
+      [
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/collaboration/replan.py",
+    "selected": "071",
+    "variants": [
+      [
+        "067",
+        "069",
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/collaboration/store.py",
+    "selected": "071",
+    "variants": [
+      [
+        "061",
+        "063",
+        "065"
+      ],
+      [
+        "067",
+        "069",
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/workflow_definition/README.md",
+    "selected": "131",
+    "variants": [
+      [
+        "049"
+      ],
+      [
+        "051",
+        "053",
+        "055",
+        "061",
+        "063",
+        "065",
+        "067",
+        "069",
+        "071"
+      ],
+      [
+        "057",
+        "059",
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/workflow_definition/STEP-049-review.md",
+    "selected": "049",
+    "variants": [
+      [
+        "049"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/workflow_definition/STEP-051-review.md",
+    "selected": "051",
+    "variants": [
+      [
+        "051"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/workflow_definition/STEP-057-review.md",
+    "selected": "057",
+    "variants": [
+      [
+        "057"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/workflow_definition/__init__.py",
+    "selected": "049",
+    "variants": [
+      [
+        "049",
+        "051",
+        "053",
+        "055",
+        "057",
+        "059",
+        "061",
+        "063",
+        "065",
+        "067",
+        "069",
+        "071",
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/workflow_definition/catalog.py",
+    "selected": "049",
+    "variants": [
+      [
+        "049"
+      ],
+      [
+        "051",
+        "053",
+        "055",
+        "057",
+        "059",
+        "061",
+        "063",
+        "065",
+        "067",
+        "069",
+        "071",
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/workflow_definition/compiler.py",
+    "selected": "051",
+    "variants": [
+      [
+        "051"
+      ],
+      [
+        "053",
+        "055",
+        "057",
+        "059",
+        "061",
+        "063",
+        "065",
+        "067",
+        "069",
+        "071",
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/workflow_definition/contracts.py",
+    "selected": "049",
+    "variants": [
+      [
+        "049"
+      ],
+      [
+        "051",
+        "053",
+        "061",
+        "063",
+        "065",
+        "067",
+        "069",
+        "071"
+      ],
+      [
+        "055",
+        "057",
+        "059",
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/workflow_definition/expressions.py",
+    "selected": "051",
+    "variants": [
+      [
+        "051",
+        "053",
+        "055",
+        "057",
+        "059",
+        "061",
+        "063",
+        "065",
+        "067",
+        "069",
+        "071",
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/workflow_definition/release.py",
+    "selected": "057",
+    "variants": [
+      [
+        "057"
+      ],
+      [
+        "059",
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/workflow_definition/service.py",
+    "selected": "057",
+    "variants": [
+      [
+        "049",
+        "051",
+        "053",
+        "055",
+        "061",
+        "063",
+        "065",
+        "067",
+        "069",
+        "071"
+      ],
+      [
+        "057",
+        "059",
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/workflow_engine/README.md",
+    "selected": "131",
+    "variants": [
+      [
+        "053"
+      ],
+      [
+        "055",
+        "057"
+      ],
+      [
+        "059"
+      ],
+      [
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/workflow_engine/STEP-053-review.md",
+    "selected": "053",
+    "variants": [
+      [
+        "053"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/workflow_engine/STEP-055-review.md",
+    "selected": "055",
+    "variants": [
+      [
+        "055"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/workflow_engine/STEP-059-review.md",
+    "selected": "059",
+    "variants": [
+      [
+        "059"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/workflow_engine/__init__.py",
+    "selected": "053",
+    "variants": [
+      [
+        "053",
+        "055",
+        "057",
+        "059",
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/workflow_engine/calls.py",
+    "selected": "055 + 059",
+    "variants": [
+      [
+        "055"
+      ],
+      [
+        "057"
+      ],
+      [
+        "059",
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/workflow_engine/contracts.py",
+    "selected": "053",
+    "variants": [
+      [
+        "053",
+        "055",
+        "057",
+        "059",
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/workflow_engine/decisions.py",
+    "selected": "053 + 055",
+    "variants": [
+      [
+        "053"
+      ],
+      [
+        "055",
+        "057",
+        "059",
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/workflow_engine/delivery.py",
+    "selected": "129",
+    "variants": [
+      [
+        "129"
+      ],
+      [
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/src/industrial_ai/runtime/workflow_engine/driver.py",
+    "selected": "059 + 129",
+    "variants": [
+      [
+        "059"
+      ],
+      [
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/integration/test_wp025_workflows.py",
+    "selected": "049",
+    "variants": [
+      [
+        "049",
+        "051",
+        "053",
+        "055",
+        "057",
+        "059",
+        "061",
+        "063",
+        "065",
+        "067",
+        "069",
+        "071",
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/integration/test_wp029_release.py",
+    "selected": "057",
+    "variants": [
+      [
+        "057",
+        "059",
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/integration/test_wp033_collaboration.py",
+    "selected": "065",
+    "variants": [
+      [
+        "065",
+        "067",
+        "069",
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/integration/test_wp034_replan.py",
+    "selected": "067",
+    "variants": [
+      [
+        "067",
+        "069",
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/integration/test_wp035_node.py",
+    "selected": "069",
+    "variants": [
+      [
+        "069",
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/integration/test_wp036_isolation.py",
+    "selected": "071",
+    "variants": [
+      [
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/integration/test_wp048_recall.py",
+    "selected": "095",
+    "variants": [
+      [
+        "095"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/integration/test_wp054_strategy.py",
+    "selected": "107",
+    "variants": [
+      [
+        "107"
+      ],
+      [
+        "121",
+        "123",
+        "125",
+        "127"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/integration/test_wp055_facts.py",
+    "selected": "109",
+    "variants": [
+      [
+        "109",
+        "111"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/integration/test_wp056_snapshots.py",
+    "selected": "111",
+    "variants": [
+      [
+        "111"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/integration/test_wp057_material.py",
+    "selected": "113",
+    "variants": [
+      [
+        "113",
+        "115",
+        "117",
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/integration/test_wp058_editing.py",
+    "selected": "115",
+    "variants": [
+      [
+        "115"
+      ],
+      [
+        "117",
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/integration/test_wp059_review.py",
+    "selected": "117",
+    "variants": [
+      [
+        "117"
+      ],
+      [
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/integration/test_wp060_artifact.py",
+    "selected": "119",
+    "variants": [
+      [
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/integration/test_wp061_workbench.py",
+    "selected": "121",
+    "variants": [
+      [
+        "121"
+      ],
+      [
+        "123",
+        "125",
+        "127"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/integration/test_wp066_experience.py",
+    "selected": "131",
+    "variants": [
+      [
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp025_workflows.py",
+    "selected": "049 + 055",
+    "variants": [
+      [
+        "049"
+      ],
+      [
+        "051",
+        "053",
+        "061",
+        "063",
+        "065",
+        "067",
+        "069",
+        "071"
+      ],
+      [
+        "055",
+        "057",
+        "059",
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp026_compiler.py",
+    "selected": "051",
+    "variants": [
+      [
+        "051"
+      ],
+      [
+        "053",
+        "055",
+        "057",
+        "059",
+        "061",
+        "063",
+        "065",
+        "067",
+        "069",
+        "071",
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp027_decisions.py",
+    "selected": "053",
+    "variants": [
+      [
+        "053"
+      ],
+      [
+        "055",
+        "057",
+        "059",
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp028_calls.py",
+    "selected": "055",
+    "variants": [
+      [
+        "055"
+      ],
+      [
+        "057",
+        "059",
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp029_release.py",
+    "selected": "057",
+    "variants": [
+      [
+        "057"
+      ],
+      [
+        "059",
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp030_driver.py",
+    "selected": "059",
+    "variants": [
+      [
+        "059"
+      ],
+      [
+        "129",
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp031_plans.py",
+    "selected": "061",
+    "variants": [
+      [
+        "061",
+        "063",
+        "065",
+        "067",
+        "069",
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp032_delegate.py",
+    "selected": "063",
+    "variants": [
+      [
+        "063",
+        "065",
+        "067",
+        "069",
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp033_board.py",
+    "selected": "065",
+    "variants": [
+      [
+        "065",
+        "067",
+        "069",
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp034_replan.py",
+    "selected": "067",
+    "variants": [
+      [
+        "067",
+        "069",
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp035_node.py",
+    "selected": "069",
+    "variants": [
+      [
+        "069",
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp036_isolation.py",
+    "selected": "071",
+    "variants": [
+      [
+        "071"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp048_recall.py",
+    "selected": "095",
+    "variants": [
+      [
+        "095"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp054_strategy.py",
+    "selected": "107",
+    "variants": [
+      [
+        "107",
+        "121",
+        "123",
+        "125",
+        "127"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp055_facts.py",
+    "selected": "109",
+    "variants": [
+      [
+        "109"
+      ],
+      [
+        "111"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp056_metrics.py",
+    "selected": "111",
+    "variants": [
+      [
+        "111"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp057_writing.py",
+    "selected": "113",
+    "variants": [
+      [
+        "113"
+      ],
+      [
+        "115",
+        "117",
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp058_editing.py",
+    "selected": "115",
+    "variants": [
+      [
+        "115"
+      ],
+      [
+        "117",
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp059_review.py",
+    "selected": "117",
+    "variants": [
+      [
+        "117"
+      ],
+      [
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp060_artifact.py",
+    "selected": "119",
+    "variants": [
+      [
+        "119"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp061_workbench.py",
+    "selected": "121",
+    "variants": [
+      [
+        "121"
+      ],
+      [
+        "123",
+        "125",
+        "127"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp062_analysis.py",
+    "selected": "123",
+    "variants": [
+      [
+        "123"
+      ],
+      [
+        "125",
+        "127"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp063_diagnosis.py",
+    "selected": "125",
+    "variants": [
+      [
+        "125"
+      ],
+      [
+        "127"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp064_planning.py",
+    "selected": "127",
+    "variants": [
+      [
+        "127"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp065_delivery.py",
+    "selected": "129",
+    "variants": [
+      [
+        "129"
+      ],
+      [
+        "131"
+      ]
+    ]
+  },
+  {
+    "path": "python/tests/unit/test_wp066_experience.py",
+    "selected": "131",
+    "variants": [
+      [
+        "131"
+      ]
+    ]
+  }
+]

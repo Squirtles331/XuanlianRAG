@@ -1,0 +1,1736 @@
+{
+  "base": "937e947b2461991f61620fdc0ab918ac2994cbc0",
+  "candidate": "c53cea9914e46ccef5ae5ea20514cd853c1232d5",
+  "steps": [
+    {
+      "step": "095",
+      "title": "Memory召回及回归",
+      "source": "3f860bd1325b8b5aa0d2d2c0ba888f529d23cdea",
+      "gates": [
+        "STEP-094",
+        "STEP-084",
+        "STEP-090"
+      ],
+      "blocked_by": [
+        "STEP-082"
+      ],
+      "paths": [
+        "python/migrations/versions/0021_memory_projection.py",
+        "python/src/industrial_ai/capabilities/memory/README.md",
+        "python/src/industrial_ai/capabilities/memory/ranking.py",
+        "python/src/industrial_ai/capabilities/memory/retrieval.py",
+        "python/src/industrial_ai/capabilities/memory/service.py",
+        "python/tests/integration/test_wp048_recall.py",
+        "python/tests/unit/test_wp048_recall.py"
+      ],
+      "tests": [
+        "tests/integration/test_wp048_recall.py",
+        "tests/unit/test_wp048_recall.py"
+      ],
+      "revision": "0021",
+      "migrate": true,
+      "rehearsal": "c1ae2a396d156f4ec910236dd7fbc4f2bc1385f9",
+      "passed": 15,
+      "after_prerequisite": "6af79efe0cadc2e27333cf3dd27ddab28296a3f2"
+    },
+    {
+      "step": "107",
+      "title": "独立优化及共享验收",
+      "source": "10bf888af30337d6acd549674dc167f4cc882f0c",
+      "gates": [
+        "STEP-106",
+        "STEP-102",
+        "STEP-096"
+      ],
+      "blocked_by": [
+        "STEP-082"
+      ],
+      "paths": [
+        "python/migrations/versions/0027_strategy_binding.py",
+        "python/src/industrial_ai/industry/assets/README.md",
+        "python/src/industrial_ai/industry/assets/strategy.py",
+        "python/tests/integration/test_wp054_strategy.py",
+        "python/tests/unit/test_wp054_strategy.py"
+      ],
+      "tests": [
+        "tests/integration/test_wp054_strategy.py",
+        "tests/unit/test_wp054_strategy.py"
+      ],
+      "revision": "0027",
+      "migrate": true,
+      "rehearsal": "1b265913917391577ad4aa38273cde327ae6ea4f",
+      "passed": 6,
+      "after_prerequisite": "28081efb783c40a8ded4b854224619cdd2079039"
+    },
+    {
+      "step": "109",
+      "title": "事实候选和证据",
+      "source": "a05e692fe0dc92cf31b9449d947ee7e88badf72d",
+      "gates": [
+        "STEP-106",
+        "STEP-092",
+        "STEP-032"
+      ],
+      "blocked_by": [
+        "STEP-082"
+      ],
+      "paths": [
+        "python/migrations/versions/0025_facts.py",
+        "python/src/industrial_ai/engines/fact/README.md",
+        "python/src/industrial_ai/engines/fact/STEP-109-20261230.md",
+        "python/src/industrial_ai/engines/fact/__init__.py",
+        "python/src/industrial_ai/engines/fact/contracts.py",
+        "python/src/industrial_ai/engines/fact/service.py",
+        "python/src/industrial_ai/interfaces/facts.py",
+        "python/tests/integration/test_wp055_facts.py",
+        "python/tests/unit/test_wp055_facts.py"
+      ],
+      "tests": [
+        "tests/integration/test_wp055_facts.py",
+        "tests/unit/test_wp055_facts.py"
+      ],
+      "revision": "0025",
+      "migrate": true,
+      "rehearsal": "767802c5f5e7c543d36adba4a627506424425dcd",
+      "passed": 13,
+      "after_prerequisite": "843e366d8840c8441a0dea670b838ade0e8b4c19"
+    },
+    {
+      "step": "111",
+      "title": "指标与事实快照",
+      "source": "8699b6f03b30c470291fbac5bbc067abaa867164",
+      "gates": [
+        "STEP-110",
+        "STEP-106",
+        "STEP-046"
+      ],
+      "blocked_by": [
+        "STEP-082"
+      ],
+      "paths": [
+        "python/migrations/versions/0026_fact_snapshot.py",
+        "python/src/industrial_ai/engines/fact/STEP-111-20261230.md",
+        "python/src/industrial_ai/engines/fact/metrics.py",
+        "python/src/industrial_ai/engines/fact/snapshots.py",
+        "python/src/industrial_ai/interfaces/snapshots.py",
+        "python/tests/integration/test_wp056_snapshots.py",
+        "python/tests/unit/test_wp056_metrics.py"
+      ],
+      "tests": [
+        "tests/integration/test_wp056_snapshots.py",
+        "tests/unit/test_wp056_metrics.py"
+      ],
+      "revision": "0026",
+      "migrate": true,
+      "rehearsal": "3d3e30270f97bec7060ae8d1f5a4a8cebcad7824",
+      "passed": 7,
+      "after_prerequisite": "a2a486aa3f0b513e91a5ff3c0c6752a92bc6e8db"
+    },
+    {
+      "step": "113",
+      "title": "材料提纲及生成",
+      "source": "2955b8f8d25f8b99c670f042c22c1268e284f79e",
+      "gates": [
+        "STEP-112",
+        "STEP-090",
+        "STEP-106"
+      ],
+      "blocked_by": [
+        "STEP-082"
+      ],
+      "paths": [
+        "python/migrations/versions/0028_material.py",
+        "python/src/industrial_ai/engines/writing/README.md",
+        "python/src/industrial_ai/engines/writing/STEP-113-20261230.md",
+        "python/src/industrial_ai/engines/writing/__init__.py",
+        "python/src/industrial_ai/engines/writing/jobs.py",
+        "python/src/industrial_ai/engines/writing/material.py",
+        "python/src/industrial_ai/engines/writing/snapshots.py",
+        "python/src/industrial_ai/engines/writing/store.py",
+        "python/tests/integration/test_wp057_material.py",
+        "python/tests/unit/test_wp057_writing.py"
+      ],
+      "tests": [
+        "tests/integration/test_wp057_material.py",
+        "tests/unit/test_wp057_writing.py"
+      ],
+      "revision": "0028",
+      "migrate": true,
+      "rehearsal": "bd2deac2a41cccd39da4a2bfa8093b68172444c4",
+      "passed": 8,
+      "after_prerequisite": "9b203751f5785aab56ea8a4514cee64aca1f7721"
+    },
+    {
+      "step": "115",
+      "title": "编辑与候选补丁",
+      "source": "b0ca7fbd278a13b97d5c29e473c44cea712b06f7",
+      "gates": [
+        "STEP-114",
+        "STEP-042"
+      ],
+      "blocked_by": [
+        "STEP-082"
+      ],
+      "paths": [
+        "python/src/industrial_ai/engines/writing/STEP-115-20261230.md",
+        "python/src/industrial_ai/engines/writing/editing.py",
+        "python/tests/integration/test_wp058_editing.py",
+        "python/tests/unit/test_wp058_editing.py"
+      ],
+      "tests": [
+        "tests/integration/test_wp058_editing.py",
+        "tests/unit/test_wp058_editing.py"
+      ],
+      "revision": "0028",
+      "migrate": false,
+      "rehearsal": "50a05560f3ed7869177f75d959b5cc4a629a52a0",
+      "passed": 5,
+      "after_prerequisite": "0440746f16c0a553e37ac9352792085dd1951239"
+    },
+    {
+      "step": "117",
+      "title": "审核规则及独立确认",
+      "source": "0ee3b5f7139b52df9fd40558c9472ca2f84b63c0",
+      "gates": [
+        "STEP-116",
+        "STEP-112",
+        "STEP-106"
+      ],
+      "blocked_by": [
+        "STEP-082"
+      ],
+      "paths": [
+        "python/migrations/versions/0029_review.py",
+        "python/src/industrial_ai/engines/review/STEP-117-20261230.md",
+        "python/src/industrial_ai/engines/review/__init__.py",
+        "python/src/industrial_ai/engines/review/gate.py",
+        "python/tests/integration/test_wp059_review.py",
+        "python/tests/unit/test_wp059_review.py"
+      ],
+      "tests": [
+        "tests/integration/test_wp059_review.py",
+        "tests/unit/test_wp059_review.py"
+      ],
+      "revision": "0029",
+      "migrate": true,
+      "rehearsal": "fc82935165344503f814616e219010e477cd3f91",
+      "passed": 16,
+      "after_prerequisite": "6177583fde1745683ca70653f20f53e328de239e"
+    },
+    {
+      "step": "121",
+      "title": "智能工厂工作台及问答",
+      "source": "7948d717d16d1952a1a41aeba5cf8dd742125966",
+      "gates": [
+        "STEP-092",
+        "STEP-096",
+        "STEP-108"
+      ],
+      "blocked_by": [
+        "STEP-082"
+      ],
+      "paths": [
+        "python/migrations/versions/0036_qa_feedback.py",
+        "python/src/industrial_ai/interfaces/workbench.py",
+        "python/src/industrial_ai/runtime/agent_runtime/WORKBENCH.md",
+        "python/src/industrial_ai/runtime/agent_runtime/workbench.py",
+        "python/tests/integration/test_wp061_workbench.py",
+        "python/tests/unit/test_wp061_workbench.py"
+      ],
+      "tests": [
+        "tests/integration/test_wp061_workbench.py",
+        "tests/unit/test_wp061_workbench.py"
+      ],
+      "revision": "0036",
+      "migrate": true,
+      "rehearsal": "2ba2b9cbfd121c93a109031db7a1f354d0648ad2",
+      "passed": 9,
+      "after_prerequisite": "ccf8ce5bae1e68ca445b5b30eab12459d501df47"
+    },
+    {
+      "step": "123",
+      "title": "资料分析与事实确认",
+      "source": "c4c474e8060123e827460a9ce530e382e5c617c1",
+      "gates": [
+        "STEP-110",
+        "STEP-112",
+        "STEP-076",
+        "STEP-122"
+      ],
+      "blocked_by": [
+        "STEP-082"
+      ],
+      "paths": [
+        "python/src/industrial_ai/knowledge/parser/ANALYSIS.md",
+        "python/src/industrial_ai/knowledge/parser/analysis.py",
+        "python/tests/unit/test_wp062_analysis.py"
+      ],
+      "tests": [
+        "tests/unit/test_wp062_analysis.py"
+      ],
+      "revision": "0036",
+      "migrate": false,
+      "rehearsal": "405e320cc733555676e4ea7bed7b8221bdf841c5",
+      "passed": 10,
+      "after_prerequisite": "2ea4aaccd9ed54523afd4f330e2aaf965fdf5077"
+    },
+    {
+      "step": "049",
+      "title": "工作流定义及节点",
+      "source": "f24c71a5ed16df1b7929ff310c0d3d4eea1724a2",
+      "gates": [
+        "STEP-038",
+        "STEP-036",
+        "STEP-048"
+      ],
+      "blocked_by": [
+        "STEP-048"
+      ],
+      "paths": [
+        "python/migrations/versions/0022_workflows.py",
+        "python/src/industrial_ai/interfaces/workflows.py",
+        "python/src/industrial_ai/runtime/workflow_definition/README.md",
+        "python/src/industrial_ai/runtime/workflow_definition/STEP-049-review.md",
+        "python/src/industrial_ai/runtime/workflow_definition/__init__.py",
+        "python/src/industrial_ai/runtime/workflow_definition/catalog.py",
+        "python/src/industrial_ai/runtime/workflow_definition/contracts.py",
+        "python/src/industrial_ai/runtime/workflow_definition/service.py",
+        "python/tests/integration/test_wp025_workflows.py",
+        "python/tests/unit/test_wp025_workflows.py"
+      ],
+      "tests": [
+        "tests/integration/test_wp025_workflows.py",
+        "tests/unit/test_wp025_workflows.py"
+      ],
+      "revision": "0022",
+      "migrate": true,
+      "rehearsal": "7bac7c3d250885ec1b1e50e0df85c3cb3d685659",
+      "passed": 15,
+      "after_prerequisite": "e460108fa8dc53d99c230f256222d4a925bf241e"
+    },
+    {
+      "step": "051",
+      "title": "变量和编译校验",
+      "source": "d63e931de9b2a6b0e5408670787c579e351e1d8e",
+      "gates": [
+        "STEP-050"
+      ],
+      "blocked_by": [
+        "STEP-048"
+      ],
+      "paths": [
+        "python/src/industrial_ai/runtime/workflow_definition/STEP-051-review.md",
+        "python/src/industrial_ai/runtime/workflow_definition/compiler.py",
+        "python/src/industrial_ai/runtime/workflow_definition/expressions.py",
+        "python/tests/unit/test_wp026_compiler.py"
+      ],
+      "tests": [
+        "tests/unit/test_wp026_compiler.py"
+      ],
+      "revision": "0022",
+      "migrate": false,
+      "rehearsal": "7a6a0db609bd8994949417548d6bfbdf1ca59cd0",
+      "passed": 17,
+      "after_prerequisite": "d8a5f5b5f9242b2ad44e7d210afd7c44c3958d14"
+    },
+    {
+      "step": "053",
+      "title": "图执行与分支",
+      "source": "7b91c23f7b7403023057d2f3b1bc3920c2390a26",
+      "gates": [
+        "STEP-052",
+        "STEP-042"
+      ],
+      "blocked_by": [
+        "STEP-048"
+      ],
+      "paths": [
+        "python/src/industrial_ai/runtime/workflow_engine/README.md",
+        "python/src/industrial_ai/runtime/workflow_engine/STEP-053-review.md",
+        "python/src/industrial_ai/runtime/workflow_engine/__init__.py",
+        "python/src/industrial_ai/runtime/workflow_engine/contracts.py",
+        "python/src/industrial_ai/runtime/workflow_engine/decisions.py",
+        "python/tests/unit/test_wp027_decisions.py"
+      ],
+      "tests": [
+        "tests/unit/test_wp027_decisions.py"
+      ],
+      "revision": "0022",
+      "migrate": false,
+      "rehearsal": "2c4d5eec7a171cd98e5aeae2f682891c543fd8c2",
+      "passed": 9,
+      "after_prerequisite": "3d664fd01b1758633e63aeac50915fc8f124e60d"
+    },
+    {
+      "step": "055",
+      "title": "子流程与节点调用",
+      "source": "098e9980ef59996b83a02ad13bd95c8952236d12",
+      "gates": [
+        "STEP-054",
+        "STEP-044",
+        "STEP-046"
+      ],
+      "blocked_by": [
+        "STEP-048"
+      ],
+      "paths": [
+        "python/src/industrial_ai/runtime/workflow_engine/STEP-055-review.md",
+        "python/src/industrial_ai/runtime/workflow_engine/calls.py",
+        "python/tests/unit/test_wp028_calls.py"
+      ],
+      "tests": [
+        "tests/unit/test_wp028_calls.py"
+      ],
+      "revision": "0022",
+      "migrate": false,
+      "rehearsal": "4d670686e81fcf1e1842f0657b35afd84697ebdb",
+      "passed": 12,
+      "after_prerequisite": "3aaa4b112564f4a5e694002778da8ce450996226"
+    },
+    {
+      "step": "057",
+      "title": "调试和发布",
+      "source": "28e1e10faa59aa6490ce0305d24ff4171ad2ea74",
+      "gates": [
+        "STEP-052",
+        "STEP-056",
+        "STEP-036"
+      ],
+      "blocked_by": [
+        "STEP-048"
+      ],
+      "paths": [
+        "python/migrations/versions/0030_workflow_release.py",
+        "python/src/industrial_ai/interfaces/workflow_releases.py",
+        "python/src/industrial_ai/runtime/workflow_definition/STEP-057-review.md",
+        "python/src/industrial_ai/runtime/workflow_definition/release.py",
+        "python/tests/integration/test_wp029_release.py",
+        "python/tests/unit/test_wp029_release.py"
+      ],
+      "tests": [
+        "tests/integration/test_wp029_release.py",
+        "tests/unit/test_wp029_release.py"
+      ],
+      "revision": "0030",
+      "migrate": true,
+      "rehearsal": "9224dcf10bec97a44ab50a942e2573f77b2b1fbe",
+      "passed": 10,
+      "after_prerequisite": "9f7e92e917dfc826cedb6cc66f4d3363ce2b85e3"
+    },
+    {
+      "step": "059",
+      "title": "工作流端到端",
+      "source": "42cc6ba37140bef2fb6a9db3a033b98c60dd2d20",
+      "gates": [
+        "STEP-058"
+      ],
+      "blocked_by": [
+        "STEP-048"
+      ],
+      "paths": [
+        "python/src/industrial_ai/runtime/workflow_engine/STEP-059-review.md",
+        "python/src/industrial_ai/runtime/workflow_engine/driver.py",
+        "python/tests/unit/test_wp030_driver.py"
+      ],
+      "tests": [
+        "tests/unit/test_wp030_driver.py"
+      ],
+      "revision": "0030",
+      "migrate": false,
+      "rehearsal": "40ed48a5651cd51b90f056e7a9c303d9cd86189a",
+      "passed": 12,
+      "after_prerequisite": "78fba8f6fc69340ac2dd9e68a8939dd2e75e3d71"
+    },
+    {
+      "step": "061",
+      "title": "协同计划协议",
+      "source": "1751db1407417c064dc401a8ad24306fb36708d0",
+      "gates": [
+        "STEP-052",
+        "STEP-060",
+        "STEP-044"
+      ],
+      "blocked_by": [
+        "STEP-048"
+      ],
+      "paths": [
+        "python/migrations/versions/0033_collab_061.py",
+        "python/src/industrial_ai/runtime/collaboration/README.md",
+        "python/src/industrial_ai/runtime/collaboration/__init__.py",
+        "python/src/industrial_ai/runtime/collaboration/plans.py",
+        "python/src/industrial_ai/runtime/collaboration/records/wp031.md",
+        "python/src/industrial_ai/runtime/collaboration/store.py",
+        "python/tests/unit/test_wp031_plans.py"
+      ],
+      "tests": [
+        "tests/unit/test_wp031_plans.py"
+      ],
+      "revision": "0033",
+      "migrate": true,
+      "rehearsal": "67b53cd4507b8d03f970cc0a45c12898187efaca",
+      "passed": 11,
+      "after_prerequisite": "ce1369d0b4c10071d5373203bfe9186eecf3d710"
+    },
+    {
+      "step": "063",
+      "title": "委派与预算",
+      "source": "0f7ddd11259bf2ba9c74b282226dc0738ad242c8",
+      "gates": [
+        "STEP-062",
+        "STEP-042",
+        "STEP-030"
+      ],
+      "blocked_by": [
+        "STEP-048"
+      ],
+      "paths": [
+        "python/migrations/versions/0034_collab_063.py",
+        "python/src/industrial_ai/runtime/collaboration/delegation.py",
+        "python/src/industrial_ai/runtime/collaboration/records/wp032.md",
+        "python/tests/unit/test_wp032_delegate.py"
+      ],
+      "tests": [
+        "tests/unit/test_wp032_delegate.py"
+      ],
+      "revision": "0034",
+      "migrate": true,
+      "rehearsal": "4f5cef143cdef3cd77ce04887c1967876c1eb7a7",
+      "passed": 9,
+      "after_prerequisite": "01452c6ed3485596d9ec69321074d379e34b507b"
+    },
+    {
+      "step": "065",
+      "title": "黑板及结果汇总",
+      "source": "f9786048cdfb6b03d594bdf216245d463e50a87a",
+      "gates": [
+        "STEP-062",
+        "STEP-026",
+        "STEP-018"
+      ],
+      "blocked_by": [
+        "STEP-048"
+      ],
+      "paths": [
+        "python/migrations/versions/0035_collab_065.py",
+        "python/src/industrial_ai/runtime/collaboration/aggregate.py",
+        "python/src/industrial_ai/runtime/collaboration/board.py",
+        "python/src/industrial_ai/runtime/collaboration/records/wp033.md",
+        "python/tests/integration/test_wp033_collaboration.py",
+        "python/tests/unit/test_wp033_board.py"
+      ],
+      "tests": [
+        "tests/integration/test_wp033_collaboration.py",
+        "tests/unit/test_wp033_board.py"
+      ],
+      "revision": "0035",
+      "migrate": true,
+      "rehearsal": "8bc3b778c667224489435283da070344442696a2",
+      "passed": 8,
+      "after_prerequisite": "37f60ff49424ea6ec7b426de2e989b8e3174f7ac"
+    },
+    {
+      "step": "067",
+      "title": "重规划及异常",
+      "source": "5882b6b2309a1577ff1b328c0ae4a82479379a64",
+      "gates": [
+        "STEP-064",
+        "STEP-066"
+      ],
+      "blocked_by": [
+        "STEP-048"
+      ],
+      "paths": [
+        "python/src/industrial_ai/runtime/collaboration/records/wp034.md",
+        "python/src/industrial_ai/runtime/collaboration/replan.py",
+        "python/tests/integration/test_wp034_replan.py",
+        "python/tests/unit/test_wp034_replan.py"
+      ],
+      "tests": [
+        "tests/integration/test_wp034_replan.py",
+        "tests/unit/test_wp034_replan.py"
+      ],
+      "revision": "0035",
+      "migrate": false,
+      "rehearsal": "151d6b652e2a985a65d1347c16ac728b3ed19aed",
+      "passed": 13,
+      "after_prerequisite": "ca88cb70fd5b84b3294709105615b7900a99e71d"
+    },
+    {
+      "step": "069",
+      "title": "协同节点及调试",
+      "source": "c0e3c8b3d2383d28e79b725fe98317a6683562e5",
+      "gates": [
+        "STEP-068",
+        "STEP-058"
+      ],
+      "blocked_by": [
+        "STEP-048"
+      ],
+      "paths": [
+        "python/src/industrial_ai/runtime/collaboration/node.py",
+        "python/src/industrial_ai/runtime/collaboration/records/wp035.md",
+        "python/src/industrial_ai/runtime/workflow_engine/collaboration.py",
+        "python/tests/integration/test_wp035_node.py",
+        "python/tests/unit/test_wp035_node.py"
+      ],
+      "tests": [
+        "tests/integration/test_wp035_node.py",
+        "tests/unit/test_wp035_node.py"
+      ],
+      "revision": "0035",
+      "migrate": false,
+      "rehearsal": "d08399305a5ca3be63ab543fb0bcf1df653181b8",
+      "passed": 8,
+      "after_prerequisite": "f28fe5eda88d9bfcdf6ac11e9d146b0f811df471"
+    },
+    {
+      "step": "071",
+      "title": "多Agent隔离验收",
+      "source": "246e37391ca8afddb9acb3c33522c8642d841640",
+      "gates": [
+        "STEP-070"
+      ],
+      "blocked_by": [
+        "STEP-048"
+      ],
+      "paths": [
+        "python/src/industrial_ai/runtime/collaboration/isolation.py",
+        "python/src/industrial_ai/runtime/collaboration/records/wp036.md",
+        "python/tests/integration/test_wp036_isolation.py",
+        "python/tests/unit/test_wp036_isolation.py"
+      ],
+      "tests": [
+        "tests/integration/test_wp036_isolation.py",
+        "tests/unit/test_wp036_isolation.py"
+      ],
+      "revision": "0035",
+      "migrate": false,
+      "rehearsal": "fd358cc45326e7ef0f672a929b6781ff7ea62728",
+      "passed": 14,
+      "after_prerequisite": "43270befcb369615f845f9c3708e288da71c4406"
+    },
+    {
+      "step": "119",
+      "title": "成果与正式发布",
+      "source": "9fb94a87c17026d45c55ae34b51c56a87db61572",
+      "gates": [
+        "STEP-118",
+        "STEP-074",
+        "STEP-056"
+      ],
+      "blocked_by": [
+        "STEP-048",
+        "STEP-082"
+      ],
+      "paths": [
+        "python/migrations/versions/0039_artifact.py",
+        "python/src/industrial_ai/engines/artifact/README.md",
+        "python/src/industrial_ai/engines/artifact/STEP-119-20261230.md",
+        "python/src/industrial_ai/engines/artifact/__init__.py",
+        "python/src/industrial_ai/engines/artifact/delivery.py",
+        "python/src/industrial_ai/engines/artifact/render.py",
+        "python/src/industrial_ai/engines/writing/COMPAT-109-119.md",
+        "python/src/industrial_ai/interfaces/delivery.py",
+        "python/src/industrial_ai/interfaces/http.py",
+        "python/tests/integration/test_compat_material_chain.py",
+        "python/tests/integration/test_wp060_artifact.py",
+        "python/tests/unit/test_compat_material.py",
+        "python/tests/unit/test_wp060_artifact.py"
+      ],
+      "tests": [
+        "tests/integration/test_compat_material_chain.py",
+        "tests/integration/test_wp060_artifact.py",
+        "tests/unit/test_compat_material.py",
+        "tests/unit/test_wp060_artifact.py"
+      ],
+      "revision": "0039",
+      "migrate": true,
+      "rehearsal": "80254a2a0a868cca8e6d044013d16a476dd0cb9b",
+      "passed": 27,
+      "after_prerequisite": "a9456ecf2dfe7ae817c83acbb2d96f81110b8e89"
+    },
+    {
+      "step": "125",
+      "title": "数字化诊断",
+      "source": "f1aa6f80b438866ec00992e723f2a6778f498ea1",
+      "gates": [
+        "STEP-124",
+        "STEP-072",
+        "STEP-106"
+      ],
+      "blocked_by": [
+        "STEP-048",
+        "STEP-082"
+      ],
+      "paths": [
+        "python/src/industrial_ai/industry/assets/diagnosis.py",
+        "python/tests/integration/test_compat_asset_permissions.py",
+        "python/tests/unit/test_wp063_diagnosis.py"
+      ],
+      "tests": [
+        "tests/integration/test_compat_asset_permissions.py",
+        "tests/unit/test_wp063_diagnosis.py"
+      ],
+      "revision": "0039",
+      "migrate": false,
+      "rehearsal": "7b7da4a680e1bb37b9748bc0100fd8d425663c85",
+      "passed": 16,
+      "after_prerequisite": "445c66310a84eea06c7eeee2c7c97ed2573ef8e6"
+    },
+    {
+      "step": "127",
+      "title": "建设规划及材料",
+      "source": "0e36009ae94127df7e00c6f385209a2f26fc09a5",
+      "gates": [
+        "STEP-126",
+        "STEP-114",
+        "STEP-116",
+        "STEP-118"
+      ],
+      "blocked_by": [
+        "STEP-048",
+        "STEP-082"
+      ],
+      "paths": [
+        "python/src/industrial_ai/industry/assets/planning.py",
+        "python/src/industrial_ai/interfaces/industrial_runs.py",
+        "python/tests/unit/test_compat_asset_contracts.py",
+        "python/tests/unit/test_wp064_planning.py"
+      ],
+      "tests": [
+        "tests/unit/test_compat_asset_contracts.py",
+        "tests/unit/test_wp064_planning.py"
+      ],
+      "revision": "0039",
+      "migrate": false,
+      "rehearsal": "d7f94ee687f6a732a421dcea02917d3db2f09599",
+      "passed": 23,
+      "after_prerequisite": "7729d77824c76ab3d33f51c0a19866987ca09516"
+    },
+    {
+      "step": "129",
+      "title": "协同工作流与交付",
+      "source": "1f2d3745eb4b4005e2cccdf33f6d4661b1a54f8c",
+      "gates": [
+        "STEP-128",
+        "STEP-120",
+        "STEP-072",
+        "STEP-060",
+        "STEP-102"
+      ],
+      "blocked_by": [
+        "STEP-048",
+        "STEP-082"
+      ],
+      "paths": [
+        "python/src/industrial_ai/runtime/workflow_engine/COMPATIBILITY.md",
+        "python/src/industrial_ai/runtime/workflow_engine/delivery.py",
+        "python/tests/integration/test_compat_workflow_collaboration.py",
+        "python/tests/unit/test_compat_workflow.py",
+        "python/tests/unit/test_wp065_delivery.py"
+      ],
+      "tests": [
+        "tests/integration/test_compat_workflow_collaboration.py",
+        "tests/unit/test_compat_workflow.py",
+        "tests/unit/test_wp065_delivery.py"
+      ],
+      "revision": "0039",
+      "migrate": false,
+      "rehearsal": "61cc5de90df6519fe07ef9c6fbdd152996c4e095",
+      "passed": 24,
+      "after_prerequisite": "889152832426ce0529cc7a33eb95c86bc490cc03"
+    },
+    {
+      "step": "131",
+      "title": "经验沉淀与跨域联调",
+      "source": "1cddbda1d9de2b6a22f7a20b8489dcdf19deead5",
+      "gates": [
+        "STEP-130",
+        "STEP-096",
+        "STEP-108"
+      ],
+      "blocked_by": [
+        "STEP-048",
+        "STEP-082"
+      ],
+      "paths": [
+        "python/migrations/versions/0031_experience.py",
+        "python/src/industrial_ai/bootstrap/agents.py",
+        "python/src/industrial_ai/bootstrap/app.py",
+        "python/src/industrial_ai/bootstrap/industrial.py",
+        "python/src/industrial_ai/industry/assets/COMPATIBILITY-20261230.md",
+        "python/src/industrial_ai/industry/assets/EXPERIENCE.md",
+        "python/src/industrial_ai/industry/assets/experience.py",
+        "python/src/industrial_ai/interfaces/experience.py",
+        "python/tests/contract/test_compat_app.py",
+        "python/tests/integration/test_compat_asset_experience.py",
+        "python/tests/integration/test_compat_registry.py",
+        "python/tests/integration/test_wp066_experience.py",
+        "python/tests/unit/test_wp066_experience.py"
+      ],
+      "tests": [
+        "tests/contract/test_compat_app.py",
+        "tests/integration/test_compat_asset_experience.py",
+        "tests/integration/test_compat_registry.py",
+        "tests/integration/test_wp066_experience.py",
+        "tests/unit/test_wp066_experience.py"
+      ],
+      "revision": "0031",
+      "migrate": true,
+      "rehearsal": "361f370e530bdd8fc715df694166e25ba687d5ed",
+      "passed": 30,
+      "after_prerequisite": "4f8a76760df87de07a2ec95abf1f358cff2ee378"
+    }
+  ],
+  "pre": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
+  "ordered": "4f8a76760df87de07a2ec95abf1f358cff2ee378",
+  "queue_head": "361f370e530bdd8fc715df694166e25ba687d5ed",
+  "run_directory": "deliverables/python-compat/queue/20261230-221048-462",
+  "passed": 347,
+  "additional": 53,
+  "runs": [
+    {
+      "name": "upgrade",
+      "commit": "937e947b2461991f61620fdc0ab918ac2994cbc0",
+      "command": "python.exe -m alembic upgrade head",
+      "exit": 0,
+      "time": "2026-12-30T22:10:53.3229929+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "60a0b4dadc1f7c902a97a3b91712a3e22cccb3783de8b7bf5304a407ebe87f60",
+      "original_sha256": "1c69a47a0a990ab77e83eb3c5fcbd63e7c45cf04112ce4b76acf4766dbecac3a",
+      "log": "evidence/20261230-compatibility/20261230-221048-462-upgrade.txt"
+    },
+    {
+      "name": "up095",
+      "commit": "c1ae2a396d156f4ec910236dd7fbc4f2bc1385f9",
+      "command": "python.exe -m alembic upgrade head",
+      "exit": 0,
+      "time": "2026-12-30T22:10:56.8014338+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "d217d8286538dec228d13973836e6b9793ba180663766c6441357b897643f7d9",
+      "original_sha256": "5ce20c77ceca98e8fe8322e07485145c6727485ae125d8e64d5ebbf4de0c4698",
+      "output": "INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.\nINFO  [alembic.runtime.migration] Will assume transactional DDL.\nINFO  [alembic.runtime.migration] Running upgrade 0024 -> 0021, M18 私有记忆投影和双向可恢复对账。\n"
+    },
+    {
+      "name": "step095",
+      "commit": "c1ae2a396d156f4ec910236dd7fbc4f2bc1385f9",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step095.xml tests/integration/test_wp048_recall.py tests/unit/test_wp048_recall.py",
+      "exit": 0,
+      "time": "2026-12-30T22:10:58.7634825+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "aab689777a11d102894fd51b5c41952b8712a5ebe326445e3564e47b65178e9a",
+      "original_sha256": "f9f42302c62b0f3001c6ff1afdcc177928b9b9fe56b3500c92e4bc5d280814e2",
+      "output": "...............                                                          [100%]\n============================== warnings summary ===============================\n..\\..\\..\\..\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  <workspace>\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n15 passed, 1 warning in 4.71s\n",
+      "junit_sha256": "14e69480b9e5279e8f4bbadc6537b7ffef15c7f928c94ce4149c104ab0e0c7a7",
+      "nodes": [
+        "tests.integration.test_wp048_recall::test_semantic_scope_revoke_and_delete_without_waiting_for_projection",
+        "tests.integration.test_wp048_recall::test_unseen_event_after_delete_and_bad_checksum",
+        "tests.integration.test_wp048_recall::test_checkpoint_reconciliation_across_pages_and_delayed_orphans",
+        "tests.integration.test_wp048_recall::test_authority_changes_during_memory_io[profile-recall]",
+        "tests.integration.test_wp048_recall::test_authority_changes_during_memory_io[profile-projection]",
+        "tests.integration.test_wp048_recall::test_authority_changes_during_memory_io[source-recall]",
+        "tests.integration.test_wp048_recall::test_authority_changes_during_memory_io[source-projection]",
+        "tests.integration.test_wp048_recall::test_authority_changes_during_memory_io[value-recall]",
+        "tests.integration.test_wp048_recall::test_authority_changes_during_memory_io[value-projection]",
+        "tests.integration.test_wp048_recall::test_authority_changes_during_memory_io[project-recall]",
+        "tests.integration.test_wp048_recall::test_authority_changes_during_memory_io[project-projection]",
+        "tests.unit.test_wp048_recall::test_scope_and_space_are_mandatory",
+        "tests.unit.test_wp048_recall::test_memory_whole_slot_budget_and_stable_order",
+        "tests.unit.test_wp048_recall::test_hybrid_fuses_semantics_and_lexical_fallback",
+        "tests.unit.test_wp048_recall::test_invalid_text_and_changed_payload_cannot_be_reused"
+      ],
+      "passed": 15
+    },
+    {
+      "name": "up107",
+      "commit": "1b265913917391577ad4aa38273cde327ae6ea4f",
+      "command": "python.exe -m alembic upgrade head",
+      "exit": 0,
+      "time": "2026-12-30T22:11:05.9521463+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "7e90d9eef33283274926283df70652faf2cfe9992941f4dc4e5e55033e259a1c",
+      "original_sha256": "ba0af5ba10019f94be419acb85a338525a291498eee3a915cecb399b4f63cf63",
+      "output": "INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.\nINFO  [alembic.runtime.migration] Will assume transactional DDL.\nINFO  [alembic.runtime.migration] Running upgrade 0021 -> 0027, 按智能体追加受审的订阅。\n"
+    },
+    {
+      "name": "step107",
+      "commit": "1b265913917391577ad4aa38273cde327ae6ea4f",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step107.xml tests/integration/test_wp054_strategy.py tests/unit/test_wp054_strategy.py",
+      "exit": 0,
+      "time": "2026-12-30T22:11:08.2999981+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "ab37cdc0681da8af864f922088a63e2348943980ef267fe54e8b4e782fc6c4b9",
+      "original_sha256": "9a73468d55841937f0cbb3f953a9dd71bcae61ff6ace7b7f49fd57be69458e59",
+      "output": "......                                                                   [100%]\n============================== warnings summary ===============================\n..\\..\\..\\..\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  <workspace>\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n6 passed, 1 warning in 8.27s\n",
+      "junit_sha256": "24295f3532cc5217bbe21164deb04096ed1f8d6f857773be7bd467e634bf0b5d",
+      "nodes": [
+        "tests.integration.test_wp054_strategy::test_subscription[owner]",
+        "tests.integration.test_wp054_strategy::test_subscription[peer_replay]",
+        "tests.integration.test_wp054_strategy::test_subscription[peer_read]",
+        "tests.integration.test_wp054_strategy::test_subscription[new_subscriber]",
+        "tests.unit.test_wp054_strategy::test_isolation",
+        "tests.unit.test_wp054_strategy::test_registration"
+      ],
+      "passed": 6
+    },
+    {
+      "name": "up109",
+      "commit": "767802c5f5e7c543d36adba4a627506424425dcd",
+      "command": "python.exe -m alembic upgrade head",
+      "exit": 0,
+      "time": "2026-12-30T22:11:18.7671185+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "9fe7cb9e43083b078e42440fa36765880d43bbaa16ba9a1c2d0c95816bfbd7e3",
+      "original_sha256": "7167cda5d5f9587de68db925ac3cb90b547b17b85f32b1ed5e512af2fac83a3e",
+      "output": "INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.\nINFO  [alembic.runtime.migration] Will assume transactional DDL.\nINFO  [alembic.runtime.migration] Running upgrade 0027 -> 0025, 为 M22 创建带租户隔离的事实候选、冲突和不可变版本。\n"
+    },
+    {
+      "name": "step109",
+      "commit": "767802c5f5e7c543d36adba4a627506424425dcd",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step109.xml tests/integration/test_wp055_facts.py tests/unit/test_wp055_facts.py",
+      "exit": 0,
+      "time": "2026-12-30T22:11:20.9149257+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "c7c7eaafaab04f41e195721bba0956ca7d173890dd7dafca7e20d5f33c587cd0",
+      "original_sha256": "8d0a13c751700e36cadeadf08665b0c74c6916d9a960052c980534db7b08d175",
+      "output": ".............                                                            [100%]\n============================== warnings summary ===============================\n..\\..\\..\\..\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  <workspace>\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n13 passed, 1 warning in 2.22s\n",
+      "junit_sha256": "c4004a55f85ec21a226cebdf083681d5cbe5db3968f5267f5c019819748983d1",
+      "nodes": [
+        "tests.integration.test_wp055_facts::test_same_key_does_not_hide_conflict",
+        "tests.integration.test_wp055_facts::test_recheck_source_before_delivery",
+        "tests.unit.test_wp055_facts::test_values_and_key_distinctions",
+        "tests.unit.test_wp055_facts::test_location_digest_precision_and_source",
+        "tests.unit.test_wp055_facts::test_decision_must_cover_entire_conflict",
+        "tests.unit.test_wp055_facts::test_complete_measurement_only[12.50kg/h]",
+        "tests.unit.test_wp055_facts::test_complete_measurement_only[12.50kg\\xb7m]",
+        "tests.unit.test_wp055_facts::test_complete_measurement_only[12.50kg\\xb2]",
+        "tests.unit.test_wp055_facts::test_complete_measurement_only[12.50kg\\uff0f\\u65f6]",
+        "tests.unit.test_wp055_facts::test_reject_partial_number[112.5-1,112.5kg]",
+        "tests.unit.test_wp055_facts::test_reject_partial_number[2-1e2kg]",
+        "tests.unit.test_wp055_facts::test_complete_calendar_day[12025-01-01]",
+        "tests.unit.test_wp055_facts::test_complete_calendar_day[2025-01-011]"
+      ],
+      "passed": 13
+    },
+    {
+      "name": "up111",
+      "commit": "3d3e30270f97bec7060ae8d1f5a4a8cebcad7824",
+      "command": "python.exe -m alembic upgrade head",
+      "exit": 0,
+      "time": "2026-12-30T22:11:25.2855748+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "df26fa96083f604e54ba4410c22f5acef3b279153ac364fd2025e9cb6d1560c3",
+      "original_sha256": "345cacddac100e2f70ce8f61acb09ae2b70f52043b59d09f2df5e7bdeaa09e06",
+      "output": "INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.\nINFO  [alembic.runtime.migration] Will assume transactional DDL.\nINFO  [alembic.runtime.migration] Running upgrade 0025 -> 0026, M22 固定事实快照和依赖索引。\n"
+    },
+    {
+      "name": "step111",
+      "commit": "3d3e30270f97bec7060ae8d1f5a4a8cebcad7824",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step111.xml tests/integration/test_wp056_snapshots.py tests/unit/test_wp056_metrics.py",
+      "exit": 0,
+      "time": "2026-12-30T22:11:27.1719011+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "cb8c280cf7c97a95f853ce508bc4e511249fc0d727355310963810f56d25ee8e",
+      "original_sha256": "d515ed067726e36c213b54706b95a2a9acee6046704376b5037bfb5578368477",
+      "output": ".......                                                                  [100%]\n============================== warnings summary ===============================\n..\\..\\..\\..\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  <workspace>\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n7 passed, 1 warning in 2.15s\n",
+      "junit_sha256": "f0db75b8155bc3fe9cf79915018383cb5f8caf906035b53be0282f0b08ee481c",
+      "nodes": [
+        "tests.integration.test_wp056_snapshots::test_snapshot_invalidated[revoke]",
+        "tests.integration.test_wp056_snapshots::test_snapshot_invalidated[evidence]",
+        "tests.unit.test_wp056_metrics::test_decimal_product_precision",
+        "tests.unit.test_wp056_metrics::test_unknown_and_zero_denominator_are_not_zero",
+        "tests.unit.test_wp056_metrics::test_approved_denominator_policy",
+        "tests.unit.test_wp056_metrics::test_snapshot_cannot_alias_one_fact_as_two_operands",
+        "tests.unit.test_wp056_metrics::test_estimate_and_inconsistent_period"
+      ],
+      "passed": 7
+    },
+    {
+      "name": "up113",
+      "commit": "bd2deac2a41cccd39da4a2bfa8093b68172444c4",
+      "command": "python.exe -m alembic upgrade head",
+      "exit": 0,
+      "time": "2026-12-30T22:11:31.3659815+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "76a4b15d93fdf3a20921ded110a9989f3732c01326028936c12cead5c4a1afea",
+      "original_sha256": "5dfcb9ca8436aa04204b8379254cdb3f4a551db3213d3d01ae0772d7f2a08004",
+      "output": "INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.\nINFO  [alembic.runtime.migration] Will assume transactional DDL.\nINFO  [alembic.runtime.migration] Running upgrade 0026 -> 0028, 按项目和材料版本固定来源与章节。\n"
+    },
+    {
+      "name": "step113",
+      "commit": "bd2deac2a41cccd39da4a2bfa8093b68172444c4",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step113.xml tests/integration/test_wp057_material.py tests/unit/test_wp057_writing.py",
+      "exit": 0,
+      "time": "2026-12-30T22:11:33.0033275+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "495c91f241d794fe76ca7d11f17a7a7476159802568aa6c3161ffdbc490f0d84",
+      "original_sha256": "e88516e2ef41841d55ef6bddb1d23ecadf99af5a999ee8713a4bbfefe764c212",
+      "output": "........                                                                 [100%]\n============================== warnings summary ===============================\n..\\..\\..\\..\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  <workspace>\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n8 passed, 1 warning in 1.81s\n",
+      "junit_sha256": "f75519e314c3238c084c6386b7a3f8761bdaf0a43a52cb409cd993e254dca8c6",
+      "nodes": [
+        "tests.integration.test_wp057_material::test_material_is_versioned_and_reauthorized",
+        "tests.unit.test_wp057_writing::test_outline_unknowns",
+        "tests.unit.test_wp057_writing::test_unsupported_revision[unit]",
+        "tests.unit.test_wp057_writing::test_unsupported_revision[invent]",
+        "tests.unit.test_wp057_writing::test_unsupported_revision[remove]",
+        "tests.unit.test_wp057_writing::test_unsupported_revision[foreign]",
+        "tests.unit.test_wp057_writing::test_one_evidence_version_per_document",
+        "tests.unit.test_wp057_writing::test_jobs_revalidate_bound_material"
+      ],
+      "passed": 8
+    },
+    {
+      "name": "step115",
+      "commit": "50a05560f3ed7869177f75d959b5cc4a629a52a0",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step115.xml tests/integration/test_wp058_editing.py tests/unit/test_wp058_editing.py",
+      "exit": 0,
+      "time": "2026-12-30T22:11:37.0352307+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "6f0e6af1c51666ce88d6fb52ae2fd48e010912712df3aeeb65bccaf9235fd6f2",
+      "original_sha256": "704932a4168cd8523732963f1411c5c5748b175e22a4a81ccfeac1bec56f52af",
+      "output": ".....                                                                    [100%]\n============================== warnings summary ===============================\n..\\..\\..\\..\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  <workspace>\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n5 passed, 1 warning in 2.09s\n",
+      "junit_sha256": "7c785e377b2970e79762b1458d100a9747ac65bcb28f86e9a306f33a4ce064df",
+      "nodes": [
+        "tests.integration.test_wp058_editing::test_chapter_save_cas",
+        "tests.integration.test_wp058_editing::test_edit_rechecks_after_candidate_read[base_revoked]",
+        "tests.integration.test_wp058_editing::test_edit_rechecks_after_candidate_read[cancelled]",
+        "tests.unit.test_wp058_editing::test_lock_and_preview",
+        "tests.unit.test_wp058_editing::test_unlock_only_selected_paragraph"
+      ],
+      "passed": 5
+    },
+    {
+      "name": "up117",
+      "commit": "fc82935165344503f814616e219010e477cd3f91",
+      "command": "python.exe -m alembic upgrade head",
+      "exit": 0,
+      "time": "2026-12-30T22:11:40.9334556+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "25c7c5178aeb87ea20f1becfa412f4e667639ff9116e5a6f2eab9c37b27d68e6",
+      "original_sha256": "64d999d05389ad473e4b06dc4ce19031c42747beff047ab19fd23b03f555be49",
+      "output": "INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.\nINFO  [alembic.runtime.migration] Will assume transactional DDL.\nINFO  [alembic.runtime.migration] Running upgrade 0028 -> 0029, 审核记录绑定到不可变的材料版本。\n"
+    },
+    {
+      "name": "step117",
+      "commit": "fc82935165344503f814616e219010e477cd3f91",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step117.xml tests/integration/test_wp059_review.py tests/unit/test_wp059_review.py",
+      "exit": 0,
+      "time": "2026-12-30T22:11:42.6734829+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "a0a66cb91a879733c52bd4bc3761114081b3df1c5dc091f365c483dd63e57837",
+      "original_sha256": "a3dd55baaec81dadc29f8b1d41a496df06bcf387ddad079a790898bf8659dbc1",
+      "output": "................                                                         [100%]\n============================== warnings summary ===============================\n..\\..\\..\\..\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  <workspace>\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n16 passed, 1 warning in 2.56s\n",
+      "junit_sha256": "e3b80b032b8b28f23c14a7c8a613f827ffe98a8625818c420e0cc420b31798df",
+      "nodes": [
+        "tests.integration.test_wp059_review::test_author_cannot_publish_by_removing_review_node",
+        "tests.integration.test_wp059_review::test_dependency_expires_during_signature_lookup",
+        "tests.unit.test_wp059_review::test_gate[author]",
+        "tests.unit.test_wp059_review::test_gate[expired]",
+        "tests.unit.test_wp059_review::test_gate[changed]",
+        "tests.unit.test_wp059_review::test_gate[missing]",
+        "tests.unit.test_wp059_review::test_gate[forbidden]",
+        "tests.unit.test_wp059_review::test_gate[absent]",
+        "tests.unit.test_wp059_review::test_gate[rejected]",
+        "tests.unit.test_wp059_review::test_gate[ok]",
+        "tests.unit.test_wp059_review::test_semantic_findings_must_target_current_paragraph[2]",
+        "tests.unit.test_wp059_review::test_semantic_findings_must_target_current_paragraph[99]",
+        "tests.unit.test_wp059_review::test_placeholder_is_not_reviewed_prose[ \\u5f85\\u7f16\\u5199 ]",
+        "tests.unit.test_wp059_review::test_placeholder_is_not_reviewed_prose[\\u5f85\\u8865\\u5145]",
+        "tests.unit.test_wp059_review::test_missing_reviewer_cannot_count_as_independent",
+        "tests.unit.test_wp059_review::test_forbidden_term_in_exported_key"
+      ],
+      "passed": 16
+    },
+    {
+      "name": "up121",
+      "commit": "2ba2b9cbfd121c93a109031db7a1f354d0648ad2",
+      "command": "python.exe -m alembic upgrade head",
+      "exit": 0,
+      "time": "2026-12-30T22:11:47.4603121+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "234730e673decf74945f241f19c6bc9e2a77377d0a47114d2f2427fdd983f4c7",
+      "original_sha256": "c8ab77c208a1016e5e88f8604e008e2742ece8fd10e204c59cbe4a2c8bee380b",
+      "output": "INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.\nINFO  [alembic.runtime.migration] Will assume transactional DDL.\nINFO  [alembic.runtime.migration] Running upgrade 0029 -> 0036, 记录问答反馈及原始对象引用。\n"
+    },
+    {
+      "name": "step121",
+      "commit": "2ba2b9cbfd121c93a109031db7a1f354d0648ad2",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step121.xml tests/integration/test_wp061_workbench.py tests/unit/test_wp061_workbench.py",
+      "exit": 0,
+      "time": "2026-12-30T22:11:50.2160132+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "27e1a747f9687cee5def667e7cf4ac83172d4e48ee4cbd19fa536f24272fba95",
+      "original_sha256": "c638e8d2f829559c0833a19224ff779a6b0097b38ee10f5d2c75c0c332679421",
+      "output": ".........                                                                [100%]\n============================== warnings summary ===============================\n..\\..\\..\\..\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  <workspace>\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n9 passed, 1 warning in 2.85s\n",
+      "junit_sha256": "1933ec6a794ef8f85a02444129ec2f9b57cb90bc93a827f96418412053027bfe",
+      "nodes": [
+        "tests.integration.test_wp061_workbench::test_feedback",
+        "tests.unit.test_wp061_workbench::test_entry",
+        "tests.unit.test_wp061_workbench::test_routing_and_limits",
+        "tests.unit.test_wp061_workbench::test_dashboard_rejects_non_integral_window[True]",
+        "tests.unit.test_wp061_workbench::test_dashboard_rejects_non_integral_window[1.5]",
+        "tests.unit.test_wp061_workbench::test_dashboard_rejects_non_integral_window[0]",
+        "tests.unit.test_wp061_workbench::test_dashboard_rejects_non_integral_window[51]",
+        "tests.unit.test_wp061_workbench::test_dashboard_rechecks_visible_items_after_scanning",
+        "tests.unit.test_wp061_workbench::test_dashboard_source_cannot_expand_scan_limit"
+      ],
+      "passed": 9
+    },
+    {
+      "name": "step123",
+      "commit": "405e320cc733555676e4ea7bed7b8221bdf841c5",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step123.xml tests/unit/test_wp062_analysis.py",
+      "exit": 0,
+      "time": "2026-12-30T22:11:55.7418689+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "9f39cddcde6d5038bc8db373a34293a3515b328cecc2daba891c67c410dc2cb2",
+      "original_sha256": "c940be40a832521b7c2109a7f529ad8bdc479195bd721c5bbbe0d63dc49f0615",
+      "output": "..........                                                               [100%]\n10 passed in 0.13s\n",
+      "junit_sha256": "d77354645bf50e8a2430e1ef42c18cbca98c755d1a32d7b869caacd69f954d87",
+      "nodes": [
+        "tests.unit.test_wp062_analysis::test_trace",
+        "tests.unit.test_wp062_analysis::test_wrong_version",
+        "tests.unit.test_wp062_analysis::test_changed_source_blocks_write[output_digest-candidate]",
+        "tests.unit.test_wp062_analysis::test_changed_source_blocks_write[output_digest-decision]",
+        "tests.unit.test_wp062_analysis::test_changed_source_blocks_write[dictionary_revision-candidate]",
+        "tests.unit.test_wp062_analysis::test_changed_source_blocks_write[dictionary_revision-decision]",
+        "tests.unit.test_wp062_analysis::test_changed_source_blocks_write[evidence_ids-candidate]",
+        "tests.unit.test_wp062_analysis::test_changed_source_blocks_write[evidence_ids-decision]",
+        "tests.unit.test_wp062_analysis::test_changed_source_blocks_write[revoked-candidate]",
+        "tests.unit.test_wp062_analysis::test_changed_source_blocks_write[revoked-decision]"
+      ],
+      "passed": 10
+    },
+    {
+      "name": "up049",
+      "commit": "7bac7c3d250885ec1b1e50e0df85c3cb3d685659",
+      "command": "python.exe -m alembic upgrade head",
+      "exit": 0,
+      "time": "2026-12-30T22:11:57.6888097+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "13a819b18ae7cb0ea7051252ca5efc840f98ffa1809a6d6e313b0a9b360c01ae",
+      "original_sha256": "6bce43a8516c3c9f82420c2a026562150b09354cc64911ad9713ee9179ddee13",
+      "output": "INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.\nINFO  [alembic.runtime.migration] Will assume transactional DDL.\nINFO  [alembic.runtime.migration] Running upgrade 0036 -> 0022, 工作流定义、节点协议快照、不可变修订与幂等回执。\n"
+    },
+    {
+      "name": "step049",
+      "commit": "7bac7c3d250885ec1b1e50e0df85c3cb3d685659",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step049.xml tests/integration/test_wp025_workflows.py tests/unit/test_wp025_workflows.py",
+      "exit": 0,
+      "time": "2026-12-30T22:11:59.8829467+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "29d446ca3fe0165da502c6e247f46043d058a31b9febdda6ebf842ebe8e8952f",
+      "original_sha256": "37217f86179344c1e1d0df8d97ccc8b56359365b6c59e99e34fcaf044889daf7",
+      "output": "...............                                                          [100%]\n============================== warnings summary ===============================\n..\\..\\..\\..\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  <workspace>\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n15 passed, 1 warning in 1.58s\n",
+      "junit_sha256": "94a8b01d738cdc0cea53f2a9b27ffb4b8340562f89fcc2667868dd33c851a3d3",
+      "nodes": [
+        "tests.integration.test_wp025_workflows::test_immutable_cas_layout_acl",
+        "tests.unit.test_wp025_workflows::test_directory_and_positions",
+        "tests.unit.test_wp025_workflows::test_invalid_or_unregistered[unknown-1-config0]",
+        "tests.unit.test_wp025_workflows::test_invalid_or_unregistered[start-2-config1]",
+        "tests.unit.test_wp025_workflows::test_invalid_or_unregistered[tool-1-config2]",
+        "tests.unit.test_wp025_workflows::test_invalid_or_unregistered[start-1-config3]",
+        "tests.unit.test_wp025_workflows::test_invalid_or_unregistered[tool-1-config4]",
+        "tests.unit.test_wp025_workflows::test_disabled_and_registration",
+        "tests.unit.test_wp025_workflows::test_reject_ambiguity_and_no_executor_registration_api",
+        "tests.unit.test_wp025_workflows::test_handler_revalidates_copied_node[changes0]",
+        "tests.unit.test_wp025_workflows::test_handler_revalidates_copied_node[changes1]",
+        "tests.unit.test_wp025_workflows::test_handler_revalidates_copied_node[changes2]",
+        "tests.unit.test_wp025_workflows::test_draft_keeps_unconnected_nodes_but_rejects_invalid_references[orphan]",
+        "tests.unit.test_wp025_workflows::test_draft_keeps_unconnected_nodes_but_rejects_invalid_references[nil_budget]",
+        "tests.unit.test_wp025_workflows::test_draft_keeps_unconnected_nodes_but_rejects_invalid_references[unicode_version]"
+      ],
+      "passed": 15
+    },
+    {
+      "name": "step051",
+      "commit": "7a6a0db609bd8994949417548d6bfbdf1ca59cd0",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step051.xml tests/unit/test_wp026_compiler.py",
+      "exit": 0,
+      "time": "2026-12-30T22:12:03.6041515+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "f0c78a13935758cefbf20135044b02538d372b09384ef57fc33358b4d1c87ab1",
+      "original_sha256": "10a089b4d975df9f1ab45c4a0815a21ca255c3a54fc9e569b943ce6aa388af66",
+      "output": ".................                                                        [100%]\n17 passed in 0.61s\n",
+      "junit_sha256": "acdb9742c03dfa27bae026406a6126fda599309bd58c3079652ab956ea7c8467",
+      "nodes": [
+        "tests.unit.test_wp026_compiler::test_deterministic_ir_and_default",
+        "tests.unit.test_wp026_compiler::test_missing_reference[vars.a]",
+        "tests.unit.test_wp026_compiler::test_missing_reference[vars.missing]",
+        "tests.unit.test_wp026_compiler::test_missing_reference[nodes.b.output.value]",
+        "tests.unit.test_wp026_compiler::test_missing_reference[input.unknown]",
+        "tests.unit.test_wp026_compiler::test_missing_reference[input.q[1000]]",
+        "tests.unit.test_wp026_compiler::test_cycle_invalid_port_unreachable_and_default",
+        "tests.unit.test_wp026_compiler::test_invalid_expression[tree0]",
+        "tests.unit.test_wp026_compiler::test_invalid_expression[tree1]",
+        "tests.unit.test_wp026_compiler::test_invalid_expression[tree2]",
+        "tests.unit.test_wp026_compiler::test_invalid_expression[tree3]",
+        "tests.unit.test_wp026_compiler::test_invalid_expression[tree4]",
+        "tests.unit.test_wp026_compiler::test_invalid_expression[tree5]",
+        "tests.unit.test_wp026_compiler::test_permissions_child_paths_and_disabled",
+        "tests.unit.test_wp026_compiler::test_expression_distinguishes_null_and_missing",
+        "tests.unit.test_wp026_compiler::test_fixed_ports_cannot_be_extended_by_a_permission[inputs]",
+        "tests.unit.test_wp026_compiler::test_fixed_ports_cannot_be_extended_by_a_permission[outputs]"
+      ],
+      "passed": 17
+    },
+    {
+      "name": "step053",
+      "commit": "2c4d5eec7a171cd98e5aeae2f682891c543fd8c2",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step053.xml tests/unit/test_wp027_decisions.py",
+      "exit": 0,
+      "time": "2026-12-30T22:12:05.8055701+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "a050aa8b9f493e12699942fe92afd07c44bb90bc335f409670a45b3f50590e68",
+      "original_sha256": "78b3db750865d3fa933bb8e303eecaca517b81805e197097c4517fb067812fc6",
+      "output": ".........                                                                [100%]\n9 passed in 1.83s\n",
+      "junit_sha256": "47956233511f00d856249c99796075c8ae61ccfddc0e793bfd1c3c20bf1436af",
+      "nodes": [
+        "tests.unit.test_wp027_decisions::test_selected_branch_and_skipped_sibling",
+        "tests.unit.test_wp027_decisions::test_parallel_joins[ALL_REQUIRED_SUCCESS]",
+        "tests.unit.test_wp027_decisions::test_parallel_joins[ALL_TERMINAL]",
+        "tests.unit.test_wp027_decisions::test_parallel_joins[OPTIONAL_PARTIAL]",
+        "tests.unit.test_wp027_decisions::test_parallel_joins[FIRST_VALID]",
+        "tests.unit.test_wp027_decisions::test_recovery_and_digest",
+        "tests.unit.test_wp027_decisions::test_recovery_requires_the_committed_projection[assignment]",
+        "tests.unit.test_wp027_decisions::test_recovery_requires_the_committed_projection[merge]",
+        "tests.unit.test_wp027_decisions::test_recovery_requires_the_committed_projection[end]"
+      ],
+      "passed": 9
+    },
+    {
+      "name": "step055",
+      "commit": "4d670686e81fcf1e1842f0657b35afd84697ebdb",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step055.xml tests/unit/test_wp028_calls.py",
+      "exit": 0,
+      "time": "2026-12-30T22:12:09.9391064+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "cdfe6b484edc735ab29e6e718b73573bdbc5ff0d2abedfa93fa93039b6e0cd4a",
+      "original_sha256": "45623c98db2136cba33173c3258b4329760bd162d716f4a324643d777a189a8a",
+      "output": "............                                                             [100%]\n12 passed in 0.96s\n",
+      "junit_sha256": "bfca5d2bc1ed5c01d28e695b235e132bb7ab35c67ecd1174be1273c6dd7a24db",
+      "nodes": [
+        "tests.unit.test_wp028_calls::test_replay_wait_and_link_binding[agent]",
+        "tests.unit.test_wp028_calls::test_replay_wait_and_link_binding[subworkflow]",
+        "tests.unit.test_wp028_calls::test_replay_wait_and_link_binding[human_confirm]",
+        "tests.unit.test_wp028_calls::test_replay_wait_and_link_binding[llm]",
+        "tests.unit.test_wp028_calls::test_recursive_target_and_missing_authority",
+        "tests.unit.test_wp028_calls::test_wrong_wait_kind_never_opens_another_channel[agent]",
+        "tests.unit.test_wp028_calls::test_wrong_wait_kind_never_opens_another_channel[subworkflow]",
+        "tests.unit.test_wp028_calls::test_wrong_wait_kind_never_opens_another_channel[llm]",
+        "tests.unit.test_wp028_calls::test_wrong_wait_kind_never_opens_another_channel[human_confirm]",
+        "tests.unit.test_wp028_calls::test_zero_receipt_never_resumes_llm[budget_receipt_id]",
+        "tests.unit.test_wp028_calls::test_zero_receipt_never_resumes_llm[receipt]",
+        "tests.unit.test_wp028_calls::test_expired_during_authorization"
+      ],
+      "passed": 12
+    },
+    {
+      "name": "up057",
+      "commit": "9224dcf10bec97a44ab50a942e2573f77b2b1fbe",
+      "command": "python.exe -m alembic upgrade head",
+      "exit": 0,
+      "time": "2026-12-30T22:12:13.0753369+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "606a55d7fbc272a209e33d0c5f251bdeb86ddbe763a0967081143e67846f98f2",
+      "original_sha256": "5a1dc9e37e61480692082c45d7fce0e9a294b01131f524b7964a59ea6993fea3",
+      "output": "INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.\nINFO  [alembic.runtime.migration] Will assume transactional DDL.\nINFO  [alembic.runtime.migration] Running upgrade 0022 -> 0030, 保存工作流编译件和与 M04 已发布清单的不可变关联。\n"
+    },
+    {
+      "name": "step057",
+      "commit": "9224dcf10bec97a44ab50a942e2573f77b2b1fbe",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step057.xml tests/integration/test_wp029_release.py tests/unit/test_wp029_release.py",
+      "exit": 0,
+      "time": "2026-12-30T22:12:14.9855557+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "074490a0ef502f56b1ca3118eda415509ff1b1b6d629fc117162dc7aa80acb6e",
+      "original_sha256": "7a6907208c953546e3e4889e023d1f7ce1aea35e9cc0727982d1686dd13decdc",
+      "output": "..........                                                               [100%]\n============================== warnings summary ===============================\n..\\..\\..\\..\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  <workspace>\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n10 passed, 1 warning in 2.83s\n",
+      "junit_sha256": "be08dccdef890ec5bac66685e82d3dd5fa14fbe7b2041b0308008243eb0e99b0",
+      "nodes": [
+        "tests.integration.test_wp029_release::test_binding_and_revoke",
+        "tests.unit.test_wp029_release::test_validation_is_static",
+        "tests.unit.test_wp029_release::test_debug_isolated[real_debug]",
+        "tests.unit.test_wp029_release::test_debug_isolated[mock]",
+        "tests.unit.test_wp029_release::test_manifest_pins_exact_artifact",
+        "tests.unit.test_wp029_release::test_debug_rejects_missing_authority_and_modified_ir[budget_id]",
+        "tests.unit.test_wp029_release::test_debug_rejects_missing_authority_and_modified_ir[egress_id]",
+        "tests.unit.test_wp029_release::test_debug_rejects_missing_authority_and_modified_ir[fixture_id]",
+        "tests.unit.test_wp029_release::test_debug_rejects_missing_authority_and_modified_ir[semantic]",
+        "tests.unit.test_wp029_release::test_debug_rejects_missing_authority_and_modified_ir[protocol]"
+      ],
+      "passed": 10
+    },
+    {
+      "name": "step059",
+      "commit": "40ed48a5651cd51b90f056e7a9c303d9cd86189a",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step059.xml tests/unit/test_wp030_driver.py",
+      "exit": 0,
+      "time": "2026-12-30T22:12:20.3233635+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "46cc6b5949fa5a20c21e8dc00dc17b895b4a5f88abe3ebc0cb13ae014333be89",
+      "original_sha256": "81b80f8c5ace8f39febc9c55dc49ce1c51c9dec719575a94f1d413646908915d",
+      "output": "............                                                             [100%]\n12 passed in 1.86s\n",
+      "junit_sha256": "a4ede860658c886a0cf612c1b42dcdf5c8077d4b45d3f778176e009b41c3b030",
+      "nodes": [
+        "tests.unit.test_wp030_driver::test_rebuild_each_turn[True]",
+        "tests.unit.test_wp030_driver::test_rebuild_each_turn[False]",
+        "tests.unit.test_wp030_driver::test_resume_authoritative_link[subworkflow]",
+        "tests.unit.test_wp030_driver::test_resume_authoritative_link[human_confirm]",
+        "tests.unit.test_wp030_driver::test_stale_commit_and_pin",
+        "tests.unit.test_wp030_driver::test_late_wake_cannot_consume_stale_or_unbound_work[paused]",
+        "tests.unit.test_wp030_driver::test_late_wake_cannot_consume_stale_or_unbound_work[terminal]",
+        "tests.unit.test_wp030_driver::test_late_wake_cannot_consume_stale_or_unbound_work[wrong_channel]",
+        "tests.unit.test_wp030_driver::test_late_wake_cannot_consume_stale_or_unbound_work[unknown]",
+        "tests.unit.test_wp030_driver::test_late_wake_cannot_consume_stale_or_unbound_work[digest]",
+        "tests.unit.test_wp030_driver::test_late_wake_cannot_consume_stale_or_unbound_work[missing_parent]",
+        "tests.unit.test_wp030_driver::test_late_wake_cannot_consume_stale_or_unbound_work[wrong_slot]"
+      ],
+      "passed": 12
+    },
+    {
+      "name": "up061",
+      "commit": "67b53cd4507b8d03f970cc0a45c12898187efaca",
+      "command": "python.exe -m alembic upgrade head",
+      "exit": 0,
+      "time": "2026-12-30T22:12:25.0322118+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "5e069bc95f0265fc456c5082c93c46421c18440d8327baa7518733142290ffd3",
+      "original_sha256": "584a60cc453a5da4da914edfb1d9afefec1da88e57e2af86a396001c20f9e221",
+      "output": "INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.\nINFO  [alembic.runtime.migration] Will assume transactional DDL.\nINFO  [alembic.runtime.migration] Running upgrade 0030 -> 0033, 协同计划的不可变修订。\n"
+    },
+    {
+      "name": "step061",
+      "commit": "67b53cd4507b8d03f970cc0a45c12898187efaca",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step061.xml tests/unit/test_wp031_plans.py",
+      "exit": 0,
+      "time": "2026-12-30T22:12:27.7340415+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "cff4254fb71956a0e22aed7ca960df74f01c93cd4c50a5a6029b5de2c2915a63",
+      "original_sha256": "bab43104d8cb040cbfbe5c67e835ee97e4ae2a3e7f39421844d3fe20314e8235",
+      "output": "...........                                                              [100%]\n11 passed in 0.82s\n",
+      "junit_sha256": "934ca8b8e97ffe835a6986d2d60ac10b2e6b9602b133cc706b14aeaf7a2c5162",
+      "nodes": [
+        "tests.unit.test_wp031_plans::test_compilation_is_bounded_and_ordered",
+        "tests.unit.test_wp031_plans::test_recursion_unknown_agent_cycle_and_instruction_are_blocked",
+        "tests.unit.test_wp031_plans::test_untrusted_wave_cannot_omit_or_reorder_dependencies[missing]",
+        "tests.unit.test_wp031_plans::test_untrusted_wave_cannot_omit_or_reorder_dependencies[duplicate]",
+        "tests.unit.test_wp031_plans::test_untrusted_wave_cannot_omit_or_reorder_dependencies[unknown]",
+        "tests.unit.test_wp031_plans::test_untrusted_wave_cannot_omit_or_reorder_dependencies[early]",
+        "tests.unit.test_wp031_plans::test_untrusted_wave_cannot_omit_or_reorder_dependencies[same]",
+        "tests.unit.test_wp031_plans::test_untrusted_wave_cannot_omit_or_reorder_dependencies[empty]",
+        "tests.unit.test_wp031_plans::test_nested_copy_cannot_relax_plan_hard_limits[change0]",
+        "tests.unit.test_wp031_plans::test_nested_copy_cannot_relax_plan_hard_limits[change1]",
+        "tests.unit.test_wp031_plans::test_nested_copy_cannot_relax_plan_hard_limits[change2]"
+      ],
+      "passed": 11
+    },
+    {
+      "name": "up063",
+      "commit": "4f5cef143cdef3cd77ce04887c1967876c1eb7a7",
+      "command": "python.exe -m alembic upgrade head",
+      "exit": 0,
+      "time": "2026-12-30T22:12:31.2000684+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "4dbdc696e8b90370bf0445022e351bf5cfbf208e4fdb8ea1fd5c8cf108858a76",
+      "original_sha256": "71fa20f41f413282557d67280dc0edd536b9e9ce4c8b49e4656e759f54916de5",
+      "output": "INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.\nINFO  [alembic.runtime.migration] Will assume transactional DDL.\nINFO  [alembic.runtime.migration] Running upgrade 0033 -> 0034, 协同计划的委派与预算绑定。\n"
+    },
+    {
+      "name": "step063",
+      "commit": "4f5cef143cdef3cd77ce04887c1967876c1eb7a7",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step063.xml tests/unit/test_wp032_delegate.py",
+      "exit": 0,
+      "time": "2026-12-30T22:12:33.3466876+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "2a031d57b22dcf4fa6414cbc235fd89f4f30bcfd3c974a4efcef3384d46eac19",
+      "original_sha256": "d55fafdedcd60ccedb726c833b35d699eb509dfe1fe2d727a0595c64145c5d32",
+      "output": ".........                                                                [100%]\n9 passed in 0.67s\n",
+      "junit_sha256": "1730fd7424b554b221c4a0d272702a2519dafc6e4d29314e12c2b4f604294d79",
+      "nodes": [
+        "tests.unit.test_wp032_delegate::test_scope_intersection",
+        "tests.unit.test_wp032_delegate::test_revoke_deadline_and_budget",
+        "tests.unit.test_wp032_delegate::test_assign_checks_subaccount_and_commit_boundary[parent_budget]",
+        "tests.unit.test_wp032_delegate::test_assign_checks_subaccount_and_commit_boundary[root]",
+        "tests.unit.test_wp032_delegate::test_assign_checks_subaccount_and_commit_boundary[parent]",
+        "tests.unit.test_wp032_delegate::test_assign_checks_subaccount_and_commit_boundary[sibling_budget]",
+        "tests.unit.test_wp032_delegate::test_assign_checks_subaccount_and_commit_boundary[sibling_run]",
+        "tests.unit.test_wp032_delegate::test_assign_checks_subaccount_and_commit_boundary[revoked]",
+        "tests.unit.test_wp032_delegate::test_assign_checks_subaccount_and_commit_boundary[expired]"
+      ],
+      "passed": 9
+    },
+    {
+      "name": "up065",
+      "commit": "8bc3b778c667224489435283da070344442696a2",
+      "command": "python.exe -m alembic upgrade head",
+      "exit": 0,
+      "time": "2026-12-30T22:12:36.1231596+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "e24e3926f4238f3d4a8a1a4c9131cc8d38a07d9f0900ef9fa39b2f0202ea92c6",
+      "original_sha256": "d6eacce4ed2d021309d5cd2136c1b4e3a427d6a22c3bd255180985cc4cdea9a4",
+      "output": "INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.\nINFO  [alembic.runtime.migration] Will assume transactional DDL.\nINFO  [alembic.runtime.migration] Running upgrade 0034 -> 0035, 协同计划的共享项及冲突记录。\n"
+    },
+    {
+      "name": "step065",
+      "commit": "8bc3b778c667224489435283da070344442696a2",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step065.xml tests/integration/test_wp033_collaboration.py tests/unit/test_wp033_board.py",
+      "exit": 0,
+      "time": "2026-12-30T22:12:38.4169456+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "07158e7c18199c454d8caaa855d1403e8e8cdaa21c048570a44eab30538349a8",
+      "original_sha256": "9dc152be6a49310c8292d6ec04981201ec0b1bf196dd0bffcdd992f6c741f172",
+      "output": "........                                                                 [100%]\n8 passed in 1.74s\n",
+      "junit_sha256": "7a996d45e9409e25b23d1e0470e1daf1d63b1abc4dab8cbebab9e7494ab040bb",
+      "nodes": [
+        "tests.integration.test_wp033_collaboration::test_issued_once_and_rechecked",
+        "tests.integration.test_wp033_collaboration::test_conflict_preserved_and_read_isolated",
+        "tests.unit.test_wp033_board::test_keep_all_conflicting_evidence",
+        "tests.unit.test_wp033_board::test_reject_private_prompt",
+        "tests.unit.test_wp033_board::test_blackboard_write_rechecks_expiry_and_existing_grant[expiry]",
+        "tests.unit.test_wp033_board::test_blackboard_write_rechecks_expiry_and_existing_grant[private]",
+        "tests.unit.test_wp033_board::test_blackboard_write_rechecks_expiry_and_existing_grant[evidence]",
+        "tests.unit.test_wp033_board::test_blackboard_write_rechecks_expiry_and_existing_grant[revoked_prior]"
+      ],
+      "passed": 8
+    },
+    {
+      "name": "step067",
+      "commit": "151d6b652e2a985a65d1347c16ac728b3ed19aed",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step067.xml tests/integration/test_wp034_replan.py tests/unit/test_wp034_replan.py",
+      "exit": 0,
+      "time": "2026-12-30T22:12:43.1163586+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "847c494d534480034692beb7150b736f99b7b01757017e31a5a46e8d25f81129",
+      "original_sha256": "42c650d8f4f25f06a80674b695fa06b3290a57a97aec4982de1e678e4a4b99bf",
+      "output": ".............                                                            [100%]\n13 passed in 1.26s\n",
+      "junit_sha256": "d49bb4cd99556d887aa00af363f8281637a849aceeb37e259a23f829425eb14d",
+      "nodes": [
+        "tests.integration.test_wp034_replan::test_replan_cas_and_replay",
+        "tests.integration.test_wp034_replan::test_decision_from_first_revision_cannot_approve_third",
+        "tests.unit.test_wp034_replan::test_replan_suffix_and_transitive_dependencies",
+        "tests.unit.test_wp034_replan::test_limited_recovery",
+        "tests.unit.test_wp034_replan::test_recovery_does_not_recommend_forbidden_candidate[ancestor]",
+        "tests.unit.test_wp034_replan::test_recovery_does_not_recommend_forbidden_candidate[recursive]",
+        "tests.unit.test_wp034_replan::test_recovery_does_not_recommend_forbidden_candidate[deep]",
+        "tests.unit.test_wp034_replan::test_recovery_rejects_invalid_runtime_counters[True-30]",
+        "tests.unit.test_wp034_replan::test_recovery_rejects_invalid_runtime_counters[1.5-30]",
+        "tests.unit.test_wp034_replan::test_recovery_rejects_invalid_runtime_counters[1-31]",
+        "tests.unit.test_wp034_replan::test_recovery_rejects_invalid_runtime_counters[1-10.5]",
+        "tests.unit.test_wp034_replan::test_recovery_rejects_invalid_runtime_counters[1--1]",
+        "tests.unit.test_wp034_replan::test_final_replan_cannot_reset_plan_or_cost_limit"
+      ],
+      "passed": 13
+    },
+    {
+      "name": "step069",
+      "commit": "d08399305a5ca3be63ab543fb0bcf1df653181b8",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step069.xml tests/integration/test_wp035_node.py tests/unit/test_wp035_node.py",
+      "exit": 0,
+      "time": "2026-12-30T22:12:46.9983392+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "faad2a048f066402d263a731e67182173f50486382c58da46a5fbfff30212c04",
+      "original_sha256": "e9afa1c091a7bd01a7b3bf547450c71a4bf2bed86d58867ed63c0e1109d12df2",
+      "output": "........                                                                 [100%]\n8 passed in 1.02s\n",
+      "junit_sha256": "6975135955b15965793cea9f4596e8cb8e0dbb5b3623121c4982a9525311cd59",
+      "nodes": [
+        "tests.integration.test_wp035_node::test_schedule_resume_and_map",
+        "tests.unit.test_wp035_node::test_parallel_and_output",
+        "tests.unit.test_wp035_node::test_pin_debug_rejects_reusing_live_budget",
+        "tests.unit.test_wp035_node::test_cancellation_dominates_parallel_failure[failed-cancelled]",
+        "tests.unit.test_wp035_node::test_cancellation_dominates_parallel_failure[cancelled-failed]",
+        "tests.unit.test_wp035_node::test_pin_drift_before_dispatch[outer_release]",
+        "tests.unit.test_wp035_node::test_pin_drift_before_dispatch[outer_ir]",
+        "tests.unit.test_wp035_node::test_pin_drift_before_dispatch[production_budget]"
+      ],
+      "passed": 8
+    },
+    {
+      "name": "step071",
+      "commit": "fd358cc45326e7ef0f672a929b6781ff7ea62728",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step071.xml tests/integration/test_wp036_isolation.py tests/unit/test_wp036_isolation.py",
+      "exit": 0,
+      "time": "2026-12-30T22:12:50.3006124+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "eb2231b57c6105fc6b5e48d09e24296a4e5c277be3986d2c87b4c60262324b64",
+      "original_sha256": "eca19c56b5c1b94ab355781c6afe9004728b0272e0265e3a8616d905dc0e05a9",
+      "output": "..............                                                           [100%]\n14 passed in 1.09s\n",
+      "junit_sha256": "80375a42dd4cf50aa10b6ce6eaf92a8b80f5fc9031140ecdad582706ab6d8e70",
+      "nodes": [
+        "tests.integration.test_wp036_isolation::test_concurrent_assignment_dedup",
+        "tests.integration.test_wp036_isolation::test_invalid_assignment_rolls_back_before_publication[revoked]",
+        "tests.integration.test_wp036_isolation::test_invalid_assignment_rolls_back_before_publication[root]",
+        "tests.integration.test_wp036_isolation::test_invalid_assignment_rolls_back_before_publication[budget]",
+        "tests.unit.test_wp036_isolation::test_select_all_routes",
+        "tests.unit.test_wp036_isolation::test_parallel_isolation_and_revoke",
+        "tests.unit.test_wp036_isolation::test_revoked_scope_cannot_read_old_cache[customers]",
+        "tests.unit.test_wp036_isolation::test_revoked_scope_cannot_read_old_cache[tools]",
+        "tests.unit.test_wp036_isolation::test_corrupt_child_receipt_is_denied[root]",
+        "tests.unit.test_wp036_isolation::test_corrupt_child_receipt_is_denied[parent]",
+        "tests.unit.test_wp036_isolation::test_corrupt_child_receipt_is_denied[negative]",
+        "tests.unit.test_wp036_isolation::test_corrupt_child_receipt_is_denied[boolean]",
+        "tests.unit.test_wp036_isolation::test_corrupt_child_receipt_is_denied[active]",
+        "tests.unit.test_wp036_isolation::test_debug_does_not_inject_production_memory"
+      ],
+      "passed": 14
+    },
+    {
+      "name": "up119",
+      "commit": "80254a2a0a868cca8e6d044013d16a476dd0cb9b",
+      "command": "python.exe -m alembic upgrade head",
+      "exit": 0,
+      "time": "2026-12-30T22:12:53.4891388+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "bbffc42817d821649991318eb0d4e1c966ebfc90b7f18ccbaef8a851a30a2602",
+      "original_sha256": "750aa8da9d31247b3629595d724622c2d664c11058bdf214700ead72f13e5325",
+      "output": "INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.\nINFO  [alembic.runtime.migration] Will assume transactional DDL.\nINFO  [alembic.runtime.migration] Running upgrade 0035 -> 0039, 成果文件的权威登记及正式发布记录。\n"
+    },
+    {
+      "name": "step119",
+      "commit": "80254a2a0a868cca8e6d044013d16a476dd0cb9b",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step119.xml tests/integration/test_compat_material_chain.py tests/integration/test_wp060_artifact.py tests/unit/test_compat_material.py tests/unit/test_wp060_artifact.py",
+      "exit": 0,
+      "time": "2026-12-30T22:12:55.3801429+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "16d327895e01bd34854bf7019478ada24eec6b1f8f10118841fe09c1118fe278",
+      "original_sha256": "f46941c65268a47ef0cba3d10267f89ed0f2b220794f15e16a5b6b2e1c802e8d",
+      "output": "...........................                                              [100%]\n============================== warnings summary ===============================\n..\\..\\..\\..\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  <workspace>\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n27 passed, 1 warning in 9.18s\n",
+      "junit_sha256": "a628244f1c08b81ea2f432961782a56f1d72bf124305d49e5820ac8607e9278e",
+      "nodes": [
+        "tests.integration.test_compat_material_chain::test_published_material_rechecks_snapshot[fact]",
+        "tests.integration.test_compat_material_chain::test_published_material_rechecks_snapshot[source]",
+        "tests.integration.test_wp060_artifact::test_publish_replay_download_and_revoke",
+        "tests.integration.test_wp060_artifact::test_corrupt_file_and_live_access",
+        "tests.integration.test_wp060_artifact::test_source_revoked_before_registration",
+        "tests.integration.test_wp060_artifact::test_damaged_object_or_metadata_requires_recovery[missing]",
+        "tests.integration.test_wp060_artifact::test_damaged_object_or_metadata_requires_recovery[mime]",
+        "tests.integration.test_wp060_artifact::test_damaged_object_or_metadata_requires_recovery[mutable]",
+        "tests.integration.test_wp060_artifact::test_publication_right_removed_while_checking_proof",
+        "tests.integration.test_wp060_artifact::test_http_proxy_requires_proof_and_key",
+        "tests.integration.test_wp060_artifact::test_project_read_only_cannot_sign",
+        "tests.integration.test_wp060_artifact::test_sign_and_revoke_commands_are_unique",
+        "tests.integration.test_wp060_artifact::test_upload_timeout_requires_reconciliation",
+        "tests.unit.test_compat_material::test_snapshot_projection_is_exact",
+        "tests.unit.test_compat_material::test_no_estimate_as_confirmed_value[unknown]",
+        "tests.unit.test_compat_material::test_no_estimate_as_confirmed_value[estimate]",
+        "tests.unit.test_compat_material::test_ambiguous_or_changed_snapshot_is_blocked",
+        "tests.unit.test_wp060_artifact::test_render_stable_and_safe[docx]",
+        "tests.unit.test_wp060_artifact::test_render_stable_and_safe[md]",
+        "tests.unit.test_wp060_artifact::test_render_rejects_hidden_direction_override[md]",
+        "tests.unit.test_wp060_artifact::test_render_rejects_hidden_direction_override[docx]",
+        "tests.unit.test_wp060_artifact::test_manifest_binds_format_and_integrity[changes0]",
+        "tests.unit.test_wp060_artifact::test_manifest_binds_format_and_integrity[changes1]",
+        "tests.unit.test_wp060_artifact::test_manifest_binds_format_and_integrity[changes2]",
+        "tests.unit.test_wp060_artifact::test_manifest_binds_format_and_integrity[changes3]",
+        "tests.unit.test_wp060_artifact::test_manifest_binds_format_and_integrity[changes4]",
+        "tests.unit.test_wp060_artifact::test_manifest_binds_format_and_integrity[changes5]"
+      ],
+      "passed": 27
+    },
+    {
+      "name": "step125",
+      "commit": "7b7da4a680e1bb37b9748bc0100fd8d425663c85",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step125.xml tests/integration/test_compat_asset_permissions.py tests/unit/test_wp063_diagnosis.py",
+      "exit": 0,
+      "time": "2026-12-30T22:13:07.9260102+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "a87d9bdeff263ab9566e01f87eb19851b0680890328faf877d35a2a3a3c86d88",
+      "original_sha256": "9d945d1a76486c53c9ec2b42dd56f8cca51d140a9970f81f07fa9c0f9cf129ea",
+      "output": "................                                                         [100%]\n============================== warnings summary ===============================\n..\\..\\..\\..\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  <workspace>\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n16 passed, 1 warning in 5.79s\n",
+      "junit_sha256": "f2bd65a3d8afced3e1f46561500b8afd11e3a7d5274cf5548e2c447951f67dd3",
+      "nodes": [
+        "tests.integration.test_compat_asset_permissions::test_recall_rechecks_earlier_memory_after_last_policy[source_ref]",
+        "tests.integration.test_compat_asset_permissions::test_recall_rechecks_earlier_memory_after_last_policy[value_ref]",
+        "tests.integration.test_compat_asset_permissions::test_recall_rechecks_earlier_memory_after_last_policy[project]",
+        "tests.integration.test_compat_asset_permissions::test_catalog_revoked_while_consumer_checks_proof[subscribe]",
+        "tests.integration.test_compat_asset_permissions::test_catalog_revoked_while_consumer_checks_proof[read]",
+        "tests.integration.test_compat_asset_permissions::test_catalog_revoked_while_consumer_checks_proof[replay]",
+        "tests.integration.test_compat_asset_permissions::test_catalog_revoked_while_consumer_checks_proof[diagnosis]",
+        "tests.unit.test_wp063_diagnosis::test_exact",
+        "tests.unit.test_wp063_diagnosis::test_gap[change0-conflict]",
+        "tests.unit.test_wp063_diagnosis::test_gap[change1-insufficient]",
+        "tests.unit.test_wp063_diagnosis::test_gap[change2-missing]",
+        "tests.unit.test_wp063_diagnosis::test_duplicate",
+        "tests.unit.test_wp063_diagnosis::test_confirmed_reads_current_evidence_after_signature[withdraw]",
+        "tests.unit.test_wp063_diagnosis::test_confirmed_reads_current_evidence_after_signature[conflict]",
+        "tests.unit.test_wp063_diagnosis::test_confirmed_reads_current_evidence_after_signature[replace_evidence]",
+        "tests.unit.test_wp063_diagnosis::test_confirmed_reads_current_evidence_after_signature[same]"
+      ],
+      "passed": 16
+    },
+    {
+      "name": "step127",
+      "commit": "d7f94ee687f6a732a421dcea02917d3db2f09599",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step127.xml tests/unit/test_compat_asset_contracts.py tests/unit/test_wp064_planning.py",
+      "exit": 0,
+      "time": "2026-12-30T22:13:16.7061733+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "897023e075c4e0f5e41bd1f577052a0f73c6c1bf28b096ca03c9bdff81fdfd11",
+      "original_sha256": "01bd4a2295b6553416e8f564ca38e9b941f085a67d0e9acdf322e814545f57d0",
+      "output": ".......................                                                  [100%]\n============================== warnings summary ===============================\n..\\..\\..\\..\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  <workspace>\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n23 passed, 1 warning in 1.92s\n",
+      "junit_sha256": "918c2cca0dd7ae0a95a64f158bb9435ab272bb259181ede963a73644c2624829",
+      "nodes": [
+        "tests.unit.test_compat_asset_contracts::test_extraction_pins_full_document_binding[none]",
+        "tests.unit.test_compat_asset_contracts::test_extraction_pins_full_document_binding[classification]",
+        "tests.unit.test_compat_asset_contracts::test_extraction_pins_full_document_binding[space_id]",
+        "tests.unit.test_compat_asset_contracts::test_extraction_pins_full_document_binding[source_ref]",
+        "tests.unit.test_compat_asset_contracts::test_real_outline_and_draft_are_bound_before_put[none]",
+        "tests.unit.test_compat_asset_contracts::test_real_outline_and_draft_are_bound_before_put[template]",
+        "tests.unit.test_compat_asset_contracts::test_real_outline_and_draft_are_bound_before_put[material]",
+        "tests.unit.test_wp064_planning::test_industrial_http[analysis-analyses]",
+        "tests.unit.test_wp064_planning::test_industrial_http[diagnosis-diagnoses]",
+        "tests.unit.test_wp064_planning::test_industrial_http[planning-plans]",
+        "tests.unit.test_wp064_planning::test_dag",
+        "tests.unit.test_wp064_planning::test_scenes",
+        "tests.unit.test_wp064_planning::test_outline[diagnosis]",
+        "tests.unit.test_wp064_planning::test_outline[construction]",
+        "tests.unit.test_wp064_planning::test_outline[transformation]",
+        "tests.unit.test_wp064_planning::test_outline[application]",
+        "tests.unit.test_wp064_planning::test_outline[presales]",
+        "tests.unit.test_wp064_planning::test_review_is_bound_to_current_material[same]",
+        "tests.unit.test_wp064_planning::test_review_is_bound_to_current_material[human_edit]",
+        "tests.unit.test_wp064_planning::test_review_is_bound_to_current_material[same_revision]",
+        "tests.unit.test_wp064_planning::test_review_is_bound_to_current_material[boolean]",
+        "tests.unit.test_wp064_planning::test_review_is_bound_to_current_material[locked]",
+        "tests.unit.test_wp064_planning::test_review_is_bound_to_current_material[template]"
+      ],
+      "passed": 23
+    },
+    {
+      "name": "step129",
+      "commit": "61cc5de90df6519fe07ef9c6fbdd152996c4e095",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step129.xml tests/integration/test_compat_workflow_collaboration.py tests/unit/test_compat_workflow.py tests/unit/test_wp065_delivery.py",
+      "exit": 0,
+      "time": "2026-12-30T22:13:21.1707464+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "fcd07eaea56ae123f2130a6340fc0cf8dbce162e330825bebadf332a4e807343",
+      "original_sha256": "48f77ca84a2645c9f936589235ca5864106a5ce796fdbd0ad8a608a7a14aedb6",
+      "output": "........................                                                 [100%]\n24 passed in 1.81s\n",
+      "junit_sha256": "88994e5d3d0223a51018fba03a6785b60db30e1f552d9a3bd066ded3ef04dd59",
+      "nodes": [
+        "tests.integration.test_compat_workflow_collaboration::test_hybrid_dispatch_and_resume[None]",
+        "tests.integration.test_compat_workflow_collaboration::test_hybrid_dispatch_and_resume[outer_ir]",
+        "tests.integration.test_compat_workflow_collaboration::test_hybrid_dispatch_and_resume[outer_release]",
+        "tests.unit.test_compat_workflow::test_hybrid_goal_is_a_reference_before_dispatch[\\u65e0\\u6388\\u6743\\u76ee\\u6807\\u7684\\u6587\\u672c]",
+        "tests.unit.test_compat_workflow::test_hybrid_goal_is_a_reference_before_dispatch[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx]",
+        "tests.unit.test_compat_workflow::test_hybrid_goal_is_a_reference_before_dispatch[00000000-0000-0000-0000-000000000000]",
+        "tests.unit.test_compat_workflow::test_outer_publish_id_not_empty",
+        "tests.unit.test_compat_workflow::test_dispatch_bound_to_target_and_permission[run]",
+        "tests.unit.test_compat_workflow::test_dispatch_bound_to_target_and_permission[ir]",
+        "tests.unit.test_compat_workflow::test_dispatch_bound_to_target_and_permission[duplicate]",
+        "tests.unit.test_compat_workflow::test_dispatch_bound_to_target_and_permission[input]",
+        "tests.unit.test_compat_workflow::test_dispatch_bound_to_target_and_permission[approval]",
+        "tests.unit.test_compat_workflow::test_dispatch_bound_to_target_and_permission[executor]",
+        "tests.unit.test_compat_workflow::test_dispatch_bound_to_target_and_permission[version]",
+        "tests.unit.test_compat_workflow::test_dispatch_bound_to_target_and_permission[role]",
+        "tests.unit.test_compat_workflow::test_dispatch_bound_to_target_and_permission[goal]",
+        "tests.unit.test_compat_workflow::test_dispatch_bound_to_target_and_permission[local]",
+        "tests.unit.test_wp065_delivery::test_template[fixed]",
+        "tests.unit.test_wp065_delivery::test_template[hybrid]",
+        "tests.unit.test_wp065_delivery::test_gate_precedes_publication",
+        "tests.unit.test_wp065_delivery::test_release_and_signature_still_valid_at_registration[revoked]",
+        "tests.unit.test_wp065_delivery::test_release_and_signature_still_valid_at_registration[graph]",
+        "tests.unit.test_wp065_delivery::test_release_and_signature_still_valid_at_registration[decision]",
+        "tests.unit.test_wp065_delivery::test_release_and_signature_still_valid_at_registration[same]"
+      ],
+      "passed": 24
+    },
+    {
+      "name": "up131",
+      "commit": "361f370e530bdd8fc715df694166e25ba687d5ed",
+      "command": "python.exe -m alembic upgrade head",
+      "exit": 0,
+      "time": "2026-12-30T22:13:25.0484481+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "0004b695a7a386b89923703a23e045d7256af4cc5698f5f2f079d5ddc9923611",
+      "original_sha256": "b47d22004b4d84a819327400ee7f03a67c3a57acb38b659100952c7cabf1bd18",
+      "output": "INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.\nINFO  [alembic.runtime.migration] Will assume transactional DDL.\nINFO  [alembic.runtime.migration] Running upgrade 0039 -> 0031, 记录纠错案例候选与幂等命令。\n"
+    },
+    {
+      "name": "step131",
+      "commit": "361f370e530bdd8fc715df694166e25ba687d5ed",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/step131.xml tests/contract/test_compat_app.py tests/integration/test_compat_asset_experience.py tests/integration/test_compat_registry.py tests/integration/test_wp066_experience.py tests/unit/test_wp066_experience.py",
+      "exit": 0,
+      "time": "2026-12-30T22:13:26.6620597+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "c3f15c18dad53e2a3c668bbe1f468ae1875020815901de0f5ea065b25e04d73d",
+      "original_sha256": "06cdd705b59942efb9d006e3b119211a13687267fcb28e825eae80362b6b522d",
+      "output": "..............................                                           [100%]\n============================== warnings summary ===============================\n..\\..\\..\\..\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  <workspace>\\python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n30 passed, 1 warning in 11.74s\n",
+      "junit_sha256": "75c83f710b0fc75e9e79737429be542d72d5e6f46c3601539135068adc1819b8",
+      "nodes": [
+        "tests.contract.test_compat_app::test_missing_dependencies_close_routes",
+        "tests.contract.test_compat_app::test_openapi_has_one_route_per_operation",
+        "tests.contract.test_compat_app::test_auth_required_before_service_construction[node-types]",
+        "tests.contract.test_compat_app::test_auth_required_before_service_construction[workflows]",
+        "tests.contract.test_compat_app::test_auth_required_before_service_construction[fact-candidates]",
+        "tests.contract.test_compat_app::test_auth_required_before_service_construction[materials/{id}]",
+        "tests.contract.test_compat_app::test_auth_required_before_service_construction[workbench]",
+        "tests.contract.test_compat_app::test_auth_required_before_service_construction[experience-candidates/{id}]",
+        "tests.integration.test_compat_asset_experience::test_feedback_identity_and_late_revocation[author_id]",
+        "tests.integration.test_compat_asset_experience::test_feedback_identity_and_late_revocation[result_id]",
+        "tests.integration.test_compat_asset_experience::test_feedback_identity_and_late_revocation[correction_ref]",
+        "tests.integration.test_compat_asset_experience::test_feedback_identity_and_late_revocation[expected_revision]",
+        "tests.integration.test_compat_asset_experience::test_feedback_identity_and_late_revocation[revoked]",
+        "tests.integration.test_compat_registry::test_workflow_and_facts_share_fresh_identity",
+        "tests.integration.test_compat_registry::test_stale_service_is_rejected",
+        "tests.integration.test_compat_registry::test_workbench_to_task_has_one_identity_and_fixed_release",
+        "tests.integration.test_wp066_experience::test_experience_atomicity[source]",
+        "tests.integration.test_wp066_experience::test_experience_atomicity[evaluation]",
+        "tests.integration.test_wp066_experience::test_experience_atomicity[revoked]",
+        "tests.integration.test_wp066_experience::test_experience_atomicity[expired]",
+        "tests.integration.test_wp066_experience::test_experience_atomicity[rollback]",
+        "tests.unit.test_wp066_experience::test_isolation_and_coverage",
+        "tests.unit.test_wp066_experience::test_approval[change0]",
+        "tests.unit.test_wp066_experience::test_approval[change1]",
+        "tests.unit.test_wp066_experience::test_approval[change2]",
+        "tests.unit.test_wp066_experience::test_approval[change3]",
+        "tests.unit.test_wp066_experience::test_approval[change4]",
+        "tests.unit.test_wp066_experience::test_approval[change5]",
+        "tests.unit.test_wp066_experience::test_approval[change6]",
+        "tests.unit.test_wp066_experience::test_upstream_schema"
+      ],
+      "passed": 30
+    }
+  ]
+}

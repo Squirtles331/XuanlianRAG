@@ -1,5 +1,11 @@
 # Python 开发交接（2026-12-30）
 
+## 分支兼容复核与发布死锁修复
+
+本地 python 代码基线 c8577e7 已修复 DEF-080，2447 项离线和 439 项集成测试通过。工作流、知识应用、事实与材料在独立树并行修复，rehearsal/python-ordered 的 4f8a767 已按依赖拆为 26 个提交，共 3233 项通过。两套结果有重叠。本轮增加 53 项跨包和 2 项并发测试。参见[完整报告和复现说明](../evidence/20261230-compatibility/report.md)、[失败记录](../evidence/20261230-compatibility/failures.json)、[分支与逐步验证](../evidence/20261230-compatibility/queue.json)和[修复后的组合测试](../evidence/20261230-compatibility/ordered.json)。
+
+当前可执行的正式前置仍为 STEP-048 和 082。分别需容器端到端和容器 Qdrant 加获批 Embedding，本轮按要求跳过。未将 26 项代码和 14 个候选迁移接入 python。恢复时先运行 `python tools/validate_starter.py --self-test`，再按下方交接恢复两条验证链。每步按当时台账、实际迁移头、完整依赖和授权复核。不要直接整批合入演练分支。下文为历史交接。
+
 ## 26 个独立分支补充回归
 
 在 `c1c19ee` 之后复核余下的 26 个功能分支。每个分支均有自己的提交和实测，合计 241 项离线、53 项本机 PG 测试通过，较对应基线净增 154 项。详见[逐包修复和集成注意事项](../evidence/20261230-independent-26/report.md)、[分支提交和测试明细](../evidence/20261230-independent-26/results.json)及[初次失败记录](../evidence/20261230-independent-26/failures.json)。其中 127 最初因测试夹具未提供提纲端口失败，补足夹具后确认三个真实反例。129 的注释检查初次缺少工具目录，恢复本树工具目录后已通过。
