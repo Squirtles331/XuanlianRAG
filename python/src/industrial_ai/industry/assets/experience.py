@@ -281,6 +281,46 @@ class Ports:
     adopt: Callable[[Connection, Candidate, Decision], Adoption]
 
 
+def workbench_source(
+    correction: Callable[[Connection, UUID], dict[str, UUID | int | str]],
+    enrich: Callable[[Connection, Propose, Action], Source],
+) -> Callable[[Connection, Propose, Action], Source]:
+    """对接工作台纠错与受权脱敏、共享及 I10 目标读取端。
+
+    原反馈由 M06 读取。专业端只能补充权限、脱敏及目标引用，
+    不得改变反馈作者、回答版本或纠错对象。
+    """
+
+    def resolve(conn: Connection, request: Propose, action: Action) -> Source:
+        """在同一事务内复核反馈与专业资料的精确绑定。
+
+        读取脱敏件可能耗时，交付前重查反馈权限，撤权则整体回滚。
+        """
+        original = correction(conn, request.feedback_id)
+        source = Source.model_validate(enrich(conn, request, action))
+        fields = source.model_dump()
+        required = {
+            "tenant_id",
+            "project_id",
+            "author_id",
+            "run_id",
+            "result_id",
+            "expected_revision",
+            "correction_ref",
+            "category",
+        }
+        if (
+            source.request != request
+            or set(original) != required
+            or any(fields[key] != value for key, value in original.items())
+            or original != correction(conn, request.feedback_id)
+        ):
+            raise DomainError(ErrorCode.EVIDENCE_REVOKED, "纠错与经验依据不一致")
+        return source
+
+    return resolve
+
+
 class Experiences:
     """在主体绑定的事务内执行经验候选操作。
 
