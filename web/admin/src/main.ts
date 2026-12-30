@@ -2,13 +2,13 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import {
   Alert, Avatar, Badge, Button, Checkbox, DatePicker, Descriptions, Divider, Drawer, Dropdown, Empty,
-  Form, Input, InputNumber, Link, Modal, Pagination, Popconfirm, Progress, Radio, Result, Select,
-  Space, Switch, Table, Tabs, Tag, Textarea, Tooltip, Tree, Trigger,
+  Form, Input, InputNumber, Link, Modal, OverflowList, Pagination, Popconfirm, Popover, Progress, Radio, Result, Select,
+  Space, Switch, Table, Tabs, Tag, Textarea, Tooltip, Tree,
 } from '@arco-design/web-vue'
 import {
-  IconApps, IconBook, IconBookmark, IconBranch, IconCheckCircle, IconClose, IconCode, IconComputer,
+  IconApps, IconBook, IconBookmark, IconBranch, IconCheckCircle, IconCheckCircleFill, IconMinusCircleFill, IconClose, IconCode, IconComputer,
   IconDashboard, IconDelete, IconDesktop, IconDown, IconDownload, IconEmail, IconExport, IconFile,
-  IconFolder, IconFolderAdd, IconFullscreen, IconHome, IconLineHeight, IconList, IconLock, IconMenu,
+  IconFolder, IconFolderAdd, IconFullscreen, IconHome, IconList, IconLock, IconMenu,
   IconMenuFold, IconMenuUnfold, IconMoon, IconNotification, IconPhone, IconPlus, IconRefresh,
   IconRight, IconSafe, IconSchedule, IconSearch, IconSettings, IconStorage, IconSun, IconUpload,
   IconUser, IconUserGroup, IconHistory,
@@ -22,11 +22,11 @@ import { router } from './router'
 const app = createApp(App).use(createPinia())
 for (const plugin of [
   Alert, Avatar, Badge, Button, Checkbox, DatePicker, Descriptions, Divider, Drawer, Dropdown, Empty,
-  Form, Input, InputNumber, Link, Modal, Pagination, Popconfirm, Progress, Radio, Result, Select,
-  Space, Switch, Table, Tabs, Tag, Textarea, Tooltip, Tree, Trigger,
-  IconApps, IconBook, IconBookmark, IconBranch, IconCheckCircle, IconClose, IconCode, IconComputer,
+  Form, Input, InputNumber, Link, Modal, OverflowList, Pagination, Popconfirm, Popover, Progress, Radio, Result, Select,
+  Space, Switch, Table, Tabs, Tag, Textarea, Tooltip, Tree,
+  IconApps, IconBook, IconBookmark, IconBranch, IconCheckCircle, IconCheckCircleFill, IconMinusCircleFill, IconClose, IconCode, IconComputer,
   IconDashboard, IconDelete, IconDesktop, IconDown, IconDownload, IconEmail, IconExport, IconFile,
-  IconFolder, IconFolderAdd, IconFullscreen, IconHome, IconLineHeight, IconList, IconLock, IconMenu,
+  IconFolder, IconFolderAdd, IconFullscreen, IconHome, IconList, IconLock, IconMenu,
   IconMenuFold, IconMenuUnfold, IconMoon, IconNotification, IconPhone, IconPlus, IconRefresh,
   IconRight, IconSafe, IconSchedule, IconSearch, IconSettings, IconStorage, IconSun, IconUpload,
   IconUser, IconUserGroup, IconHistory,

@@ -3,26 +3,47 @@ defineOptions({ name: 'AdminMonitor' })
 import { computed, ref, shallowRef } from 'vue'
 import { useAdmin } from '@/stores/admin'
 import type { EventLog, Online } from '@/api/system'
+import { GiForm, type ColumnItem } from '@/components/GiForm'
 import { localDay, localTime, resources, logDetails, asCsv } from './monitor'
 
-defineProps<{page:string}>()
+const props = defineProps<{page:string}>()
 const admin = useAdmin()
 const tab = ref('login')
-const needle = ref('')
-const result = ref('')
-const resource = ref('')
-const range = ref<string[]>([])
+const emptyFilters = () => ({ needle: '', result: '', resource: '', range: [] as string[] })
+type Filters = ReturnType<typeof emptyFilters>
+const filters = ref(emptyFilters())
+const modules = Object.entries(resources).map(([value, label]) => ({ value, label }))
+const queryColumns = computed<ColumnItem<Filters>[]>(() => {
+  const online = props.page === 'online'
+  const placeholder = online ? '搜索用户别名' : '用户别名、追踪号、结果码'
+  return [
+    { field: 'needle', label: placeholder, type: 'input-search', span: { xs: 24, sm: 12, xl: 6 }, props: { placeholder } },
+    {
+      field: 'result', label: '操作结果', type: 'select', show: !online, span: { xs: 12, sm: 6, xl: 4 },
+      props: { placeholder: '操作结果', options: [{ value: 'success', label: '成功' }, { value: 'error', label: '失败' }] },
+    },
+    {
+      field: 'resource', label: '操作模块', type: 'select', show: !online && tab.value === 'actions',
+      span: { xs: 12, sm: 6, xl: 4 }, props: { placeholder: '操作模块', options: modules },
+    },
+    {
+      field: 'range', label: '日志日期', type: 'range-picker', show: !online,
+      span: { xs: 24, sm: 14, xl: 7 }, props: { valueFormat: 'YYYY-MM-DD' },
+    },
+  ]
+})
 const detail = shallowRef<EventLog>()
 function reset() {
-  needle.value = result.value = resource.value = ''
-  range.value = []
+  filters.value = emptyFilters()
 }
-const matches = (value:string) => value.toLowerCase().includes(needle.value.trim().toLowerCase())
+const needle = computed(() => filters.value.needle.trim().toLowerCase())
+const matches = (value:string) => value.toLowerCase().includes(needle.value)
 const logs = computed(() => admin.view.monitor.logs.filter(row => {
+  const { result, resource, range } = filters.value
   if (['login','logout'].includes(row.resource) !== (tab.value==='login')) return false
-  if (result.value && (row.decision==='OK') !== (result.value==='success')) return false
-  if (resource.value && row.resource!==resource.value) return false
-  if (range.value?.length===2 && (localDay(row.time)<range.value[0] || localDay(row.time)>range.value[1])) return false
+  if (result && (row.decision==='OK') !== (result==='success')) return false
+  if (resource && row.resource!==resource) return false
+  if (range?.length===2 && (localDay(row.time)<range[0] || localDay(row.time)>range[1])) return false
   return [row.actor,row.traceId || '',row.decision].some(matches)
 }).map((row,key)=>({...row,key})))
 const online = computed(() => admin.view.monitor.sessions.filter(row=>matches(row.actor)))
@@ -56,19 +77,7 @@ const logCols = [
     <a-tabs v-else v-model:active-key="tab" @change="reset">
       <a-tab-pane key="login" title="登录日志"/><a-tab-pane key="actions" title="操作日志"/>
     </a-tabs>
-    <div class="toolbar">
-      <a-input-search v-model="needle" :style="{width:'248px'}" allow-clear :placeholder="page==='online'?'搜索用户别名':'用户别名、追踪号、结果码'"/>
-      <template v-if="page==='logs'">
-        <a-select v-model="result" allow-clear placeholder="操作结果" :style="{width:'122px'}">
-          <a-option value="success">成功</a-option><a-option value="error">失败</a-option>
-        </a-select>
-        <a-select v-if="tab==='actions'" v-model="resource" :style="{width:'145px'}" allow-clear placeholder="操作模块">
-          <a-option v-for="(label,key) in resources" :key="key" :value="key">{{ label }}</a-option>
-        </a-select>
-        <a-range-picker v-model="range" value-format="YYYY-MM-DD" :style="{width:'264px'}" />
-      </template>
-      <a-button @click="reset"><template #icon><icon-refresh/></template>重置</a-button>
-    </div>
+    <GiForm v-model="filters" search :columns="queryColumns" :grid-item-props="{ span: { xs: 12, sm: 6, xl: 3 } }" @reset="reset" />
     <PanelTable v-if="page==='online'" :columns="onlineCols" :rows="online" row-key="publicId">
       <template #toolbar><span class="muted">同一用户的不同会话使用相同别名</span></template>
       <template v-for="field in ['loginAt','lastActiveAt','expiresAt']" :key="field" #[field]="{record}">{{ localTime(record[field]) }}</template>

@@ -19,15 +19,8 @@ const admin = useAdmin()
 </template>
 
 <style scoped>
-.dev-hub { min-width: 0; }
-.dev-hub :deep(.dev-filter) { margin-bottom: 18px; }
-.dev-hub :deep(.dev-filter .arco-input-wrapper) { width: 260px; max-width: 100%; }
-.dev-hub :deep(.dev-filter .arco-select) { width: 144px; }
+.dev-hub { min-width: 0; display: flex; flex-direction: column; gap: 18px; }
 .dev-hub :deep(.dev-meta) { margin-top: 4px; font-size: 12px; color: var(--color-text-3); }
 .dev-hub :deep(.dev-actions) { display: flex; align-items: center; gap: 10px; }
 .dev-hub :deep(.dev-actions .arco-link) { padding: 0; }
-@media (max-width: 640px) {
-  .dev-hub :deep(.dev-filter .arco-input-wrapper) { width: 100%; }
-  .dev-hub :deep(.dev-filter .arco-select) { width: calc(50% - 5px); }
-}
 </style>

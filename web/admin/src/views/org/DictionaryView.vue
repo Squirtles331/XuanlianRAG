@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { TableColumnData } from '@arco-design/web-vue'
+import GiCellStatus from '@/components/GiCell/GiCellStatus.vue'
+import GiPageLayout from '@/components/GiPageLayout/index.vue'
 import { useAdmin } from '@/stores/admin'
 import Editor from './Editor.vue'
 import { checkOption, colors, keyHint, type Dictionary, type Option } from './model'
@@ -83,28 +85,30 @@ async function confirmRemoval() {
 </script>
 
 <template>
-  <div class="dictionary">
-    <aside class="panel stack">
-      <div class="toolbar">
-        <strong class="panel-title">字典列表</strong><span class="spacer" />
-        <a-button v-if="writable" type="primary" size="small" :disabled="disabled" @click="editor = {}">
-          <template #icon><icon-plus /></template>新增字典
-        </a-button>
-        <a-tag v-else>只读</a-tag>
-      </div>
-      <a-input v-model="keyword" placeholder="搜索字典名称或标识" allow-clear>
-        <template #prefix><icon-search /></template>
-      </a-input>
-      <nav aria-label="字典列表">
-        <button v-for="dict in matches" :key="dict.id" type="button" :class="{ current: selected.id === dict.id }"
-          :aria-pressed="selected.id === dict.id" @click="selectedId = dict.id">
-          <icon-bookmark /> <span>{{ dict.name }}<small>{{ dict.id }}</small></span>
-          <a-tag v-if="!dict.enabled" size="small">停用</a-tag>
-          <a-tag v-else size="small">{{ dict.items.length }}</a-tag>
-        </button>
-        <a-empty v-if="!matches.length" :description="keyword ? '未找到字典' : '暂无字典'" />
-      </nav>
-    </aside>
+  <GiPageLayout :left-width="265" left-label="字典列表">
+    <template #left>
+      <aside class="panel stack">
+        <div class="toolbar">
+          <strong class="panel-title">字典列表</strong><span class="spacer" />
+          <a-button v-if="writable" type="primary" size="small" :disabled="disabled" @click="editor = {}">
+            <template #icon><icon-plus /></template>新增字典
+          </a-button>
+          <a-tag v-else>只读</a-tag>
+        </div>
+        <a-input v-model="keyword" placeholder="搜索字典名称或标识" allow-clear>
+          <template #prefix><icon-search /></template>
+        </a-input>
+        <nav aria-label="字典列表">
+          <button v-for="dict in matches" :key="dict.id" type="button" :class="{ current: selected.id === dict.id }"
+            :aria-pressed="selected.id === dict.id" @click="selectedId = dict.id">
+            <icon-bookmark /> <span>{{ dict.name }}<small>{{ dict.id }}</small></span>
+            <a-tag v-if="!dict.enabled" size="small">停用</a-tag>
+            <a-tag v-else size="small">{{ dict.items.length }}</a-tag>
+          </button>
+          <a-empty v-if="!matches.length" :description="keyword ? '未找到字典' : '暂无字典'" />
+        </nav>
+      </aside>
+    </template>
     <section v-if="selected" class="panel stack">
       <div class="toolbar">
         <strong class="panel-title">{{ selected.name }}</strong>
@@ -126,7 +130,7 @@ async function confirmRemoval() {
           </a-button>
         </template>
         <template #label="{ record }"><a-tag :color="record.enabled ? record.color : 'gray'">{{ record.label }}</a-tag></template>
-        <template #state="{ record }"><a-badge :status="record.enabled ? 'success' : 'normal'" :text="record.enabled ? '启用' : '停用'" /></template>
+        <template #state="{ record }"><GiCellStatus :status="record.enabled ? 1 : 2" /></template>
         <template #actions="{ record }">
           <a-space>
             <a-link :disabled="disabled" @click="editItem(record.value)">编辑</a-link>
@@ -170,11 +174,10 @@ async function confirmRemoval() {
       @cancel="removal = undefined" @ok="removal = undefined">
       确定删除“{{ removal.name }}”吗？{{ removal.item ? '' : '该字典的全部选项将一并删除。' }}删除后无法恢复。
     </a-modal>
-  </div>
+  </GiPageLayout>
 </template>
 
 <style scoped>
-.dictionary { display: grid; grid-template-columns: 265px minmax(0, 1fr); gap: 14px; }
 .panel { min-width: 0; }
 .panel-title { overflow-wrap: anywhere; }
 .search { width: min(240px, 100%); }
@@ -186,7 +189,6 @@ nav button.current { color: rgb(var(--primary-6)); background: var(--color-prima
 nav button > span:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 small { display: block; color: var(--color-text-3); margin-top: 3px; }
 @media (max-width: 880px) {
-  .dictionary { grid-template-columns: minmax(0, 1fr); }
   nav { max-height: 128px; }
 }
 </style>

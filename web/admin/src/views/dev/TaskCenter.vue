@@ -2,6 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Message, type TableColumnData } from '@arco-design/web-vue'
+import { GiForm, type ColumnItem } from '@/components/GiForm'
+import { IconSearch } from '@arco-design/web-vue/es/icon'
 import { useAdmin } from '@/stores/admin'
 import {
   cronValue, displayTime, handlers, presets, retryBlock, statuses, taskDraft, taskPayload, triggers,
@@ -14,9 +16,7 @@ const admin = useAdmin()
 const locked = computed(() => admin.stale || admin.busy)
 const jobs = computed<Job[]>(() => admin.view.tasks?.jobs ?? [])
 const logs = computed<Batch[]>(() => admin.view.tasks?.logs ?? [])
-const search = ref('')
-const state = ref<string>()
-const trigger = ref<string>()
+const filters = ref<{ search: string; state?: string; trigger?: string }>({ search: '' })
 const pending = computed(() => new Set(logs.value.filter(row => row.status === 'PENDING').map(row => row.taskId)))
 const handlerHelp = {
   inventory: '统计用户、部门、角色、字典和公告数量。',
@@ -24,6 +24,21 @@ const handlerHelp = {
   audit: '核对管理数据之间的关联和可用账号数。',
 }
 const jobStates = { true: '已启用', false: '已停用' }
+const placeholder = logsMode ? '搜索任务、批次或结果' : '搜索任务名称或处理器'
+const queryColumns: ColumnItem<typeof filters.value>[] = [
+  {
+    field: 'search', type: 'input', label: placeholder, span: { xs: 24, sm: 10, xl: 6 },
+    props: { placeholder, maxLength: undefined }, slots: { prefix: IconSearch },
+  },
+  {
+    field: 'state', type: 'select', label: '筛选状态', span: { xs: 12, sm: 5, xl: 4 },
+    props: { placeholder: '全部状态', options: Object.entries(logsMode ? statuses : jobStates).map(([value, label]) => ({ value, label })) },
+  },
+  {
+    field: 'trigger', type: 'select', label: '触发方式', show: logsMode, span: { xs: 12, sm: 5, xl: 4 },
+    props: { placeholder: '触发方式', options: Object.entries(triggers).map(([value, label]) => ({ value, label })) },
+  },
+]
 const stateColors = { SUCCESS: 'green', PENDING: 'orange', STOPPED: 'gray', FAILED: 'red' }
 const columns: TableColumnData[] = logsMode ? [
   { title: '任务名称 / 批次', dataIndex: 'name', slotName: 'name', width: 205 },
@@ -42,13 +57,13 @@ const columns: TableColumnData[] = logsMode ? [
 ]
 
 function matches(...values: string[]) {
-  return values.some(value => value.toLowerCase().includes(search.value.trim().toLowerCase()))
+  return values.some(value => value.toLowerCase().includes(filters.value.search.trim().toLowerCase()))
 }
 
 const filtered = computed(() => {
   if (logsMode) {
     return logs.value.filter(log =>
-      (!trigger.value || log.trigger === trigger.value) && (!state.value || log.status === state.value)
+      (!filters.value.trigger || log.trigger === filters.value.trigger) && (!filters.value.state || log.status === filters.value.state)
       && matches(log.name, log.id, log.taskId, log.summary, handlers[log.handler]),
     ).map(log => ({
       ...log, state: statuses[log.status], color: stateColors[log.status], source: triggers[log.trigger],
@@ -56,7 +71,7 @@ const filtered = computed(() => {
     }))
   }
   return jobs.value.filter(job =>
-    (!state.value || String(job.enabled) === state.value) && matches(job.id, job.name, handlers[job.handler]),
+    (!filters.value.state || String(job.enabled) === filters.value.state) && matches(job.id, job.name, handlers[job.handler]),
   ).map(job => ({
     ...job, processor: handlers[job.handler], state: job.enabled ? '已启用' : '已停用',
     color: job.enabled ? 'green' : 'gray', next: displayTime(job.nextRunAt),
@@ -65,8 +80,7 @@ const filtered = computed(() => {
 })
 
 function reset() {
-  search.value = ''
-  trigger.value = state.value = undefined
+  filters.value = { search: '' }
 }
 
 const open = ref(false)
@@ -117,7 +131,7 @@ watch(logs, (items, _, cleanup) => {
     .map(item => Date.parse(item.runAt) + 1600 - Date.now()).filter(delay => delay > 0 && delay < 15000)
   if (!delays.length) return
   const timer = setTimeout(() => {
-    if (!document.hidden && !locked.value && !details.value && !search.value && !state.value && !trigger.value
+    if (!document.hidden && !locked.value && !details.value && !filters.value.search && !filters.value.state && !filters.value.trigger
       && !document.querySelector('input:focus,.arco-popconfirm,.arco-modal-wrapper,.arco-drawer-wrapper')) void admin.refresh()
   }, Math.min(...delays))
   cleanup(() => clearTimeout(timer))
@@ -125,18 +139,7 @@ watch(logs, (items, _, cleanup) => {
 </script>
 
 <template>
-  <div class="toolbar dev-filter">
-    <a-input v-model="search" allow-clear :placeholder="logsMode ? '搜索任务、批次或结果' : '搜索任务名称或处理器'">
-      <template #prefix><icon-search /></template>
-    </a-input>
-    <a-select v-model="state" allow-clear placeholder="全部状态" aria-label="筛选状态">
-      <a-option v-for="(label, key) in (logsMode ? statuses : jobStates)" :key="key" :value="key">{{ label }}</a-option>
-    </a-select>
-    <a-select v-if="logsMode" v-model="trigger" allow-clear placeholder="触发方式" aria-label="触发方式">
-      <a-option v-for="(label, key) in triggers" :key="key" :value="key">{{ label }}</a-option>
-    </a-select>
-    <a-button @click="reset"><template #icon><icon-refresh /></template>重置</a-button>
-  </div>
+  <GiForm v-model="filters" search :columns="queryColumns" :grid-item-props="{ span: { xs: 12, sm: 4, xl: 3 } }" @reset="reset" />
   <PanelTable :columns="columns" :rows="filtered">
     <template #toolbar>
       <a-button v-if="!logsMode" type="primary" :disabled="locked || jobs.length >= 32" @click="edit()">

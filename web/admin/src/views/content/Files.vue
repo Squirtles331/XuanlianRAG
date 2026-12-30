@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Message } from '@arco-design/web-vue'
+import GiPageLayout from '@/components/GiPageLayout/index.vue'
 import { useAdmin } from '@/stores/admin'
 import {
   decodeFile, encodeFile, formatSize, formatTime, listItems, uploadError, validName,
@@ -167,19 +168,21 @@ function openFile(item: FileItem) {
 </script>
 
 <template>
-  <div class="drive">
-    <aside class="panel drive-nav">
-      <button :class="{ active: !trash }" @click="navigate()"><icon-folder /> 我的文件</button>
-      <button :class="{ active: trash }" @click="navigate('', true)">
-        <icon-delete /> 回收站 <small>{{ files.trashCount }}</small>
-      </button>
-      <div class="quota">
-        <span class="muted">个人存储空间</span>
-        <a-progress :percent="Math.min(1, files.usedBytes / files.quotaBytes)" :show-text="false"
-          :status="remaining ? 'normal' : 'warning'" aria-label="已用容量" />
-        <strong>{{ formatSize(files.usedBytes) }}</strong> / {{ formatSize(files.quotaBytes) }}
-      </div>
-    </aside>
+  <GiPageLayout class="drive" :left-width="193" :stack-at="1180" left-label="文件导航">
+    <template #left>
+      <aside class="panel drive-nav">
+        <button :class="{ active: !trash }" @click="navigate()"><icon-folder /> 我的文件</button>
+        <button :class="{ active: trash }" @click="navigate('', true)">
+          <icon-delete /> 回收站 <small>{{ files.trashCount }}</small>
+        </button>
+        <div class="quota">
+          <span class="muted">个人存储空间</span>
+          <a-progress :percent="Math.min(1, files.usedBytes / files.quotaBytes)" :show-text="false"
+            :status="remaining ? 'normal' : 'warning'" aria-label="已用容量" />
+          <strong>{{ formatSize(files.usedBytes) }}</strong> / {{ formatSize(files.quotaBytes) }}
+        </div>
+      </aside>
+    </template>
     <section class="panel stack">
       <div class="toolbar">
         <template v-if="!trash">
@@ -283,11 +286,11 @@ function openFile(item: FileItem) {
         <a-alert v-if="error" type="error">{{ error }}</a-alert>
       </div>
     </a-modal>
-  </div>
+  </GiPageLayout>
 </template>
 
 <style scoped>
-.drive { display: grid; gap: 14px; grid-template-columns: 193px minmax(0, 1fr); min-height: 460px; }
+.drive { min-height: 460px; }
 .drive-nav { display: flex; flex-direction: column; gap: 6px; }
 .drive-nav button { display: flex; align-items: center; gap: 10px; color: var(--color-text-2); background: transparent; border: 0; border-radius: 4px; cursor: pointer; padding: 12px; font: inherit; }
 .drive-nav button:hover { background: var(--color-fill-1); }
@@ -320,7 +323,7 @@ function openFile(item: FileItem) {
 .dialog pre { max-height: 50vh; overflow: auto; white-space: pre-wrap; line-height: 1.6; font: inherit; }
 .dialog img { display: block; max-width: 100%; max-height: 55vh; object-fit: contain; }
 @media (max-width: 1180px) {
-  .drive { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .drive { min-height: 0; }
   .drive-nav { flex-flow: row wrap; align-items: center; }
   .quota { width: min(220px, 100%); margin: 0 0 0 auto; padding: 0; }
 }

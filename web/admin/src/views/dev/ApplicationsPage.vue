@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { Message, type TableColumnData } from '@arco-design/web-vue'
+import GiCellTag from '@/components/GiCell/GiCellTag.vue'
+import { GiForm, type ColumnItem } from '@/components/GiForm'
+import { IconSearch } from '@arco-design/web-vue/es/icon'
 import { useAdmin } from '@/stores/admin'
 import { appDraft, appPayload, appStatus, displayTime, states, type Application } from './operations'
 
@@ -10,15 +13,30 @@ interface Issued { accessKey: string; secretKey: string }
 const admin = useAdmin()
 const applications = computed<Application[]>(() => admin.view.applications?.items ?? [])
 const dictionaries = computed<Dictionary[]>(() => admin.view.dictionaries ?? [])
-const search = ref('')
-const state = ref<string>()
+const filters = ref<{ search: string; state?: string }>({ search: '' })
+const stateOptions = [
+  { value: 'active', label: states.active, extra: 'success' },
+  { value: 'disabled', label: states.disabled, extra: 'default' },
+  { value: 'expired', label: states.expired, extra: 'error' },
+] as const
+const placeholder = '搜索应用名称或访问标识'
+const queryColumns: ColumnItem<typeof filters.value>[] = [
+  {
+    field: 'search', type: 'input', label: placeholder, span: { xs: 24, sm: 10, xl: 6 },
+    props: { placeholder, maxLength: undefined }, slots: { prefix: IconSearch },
+  },
+  {
+    field: 'state', type: 'select', label: '应用状态', span: { xs: 12, sm: 6, xl: 4 },
+    props: { placeholder: '应用状态', options: [...stateOptions] },
+  },
+]
 const locked = computed(() => admin.stale || admin.busy)
 const now = ref(Date.now())
 let timer: number | undefined
 onMounted(() => { timer = window.setInterval(() => { now.value = Date.now() }, 30000) })
 const filtered = computed(() => applications.value.filter(item =>
-  (!state.value || appStatus(item, now.value) === state.value) &&
-  [item.name, item.accessKey].some(value => value.toLowerCase().includes(search.value.trim().toLowerCase())),
+  (!filters.value.state || appStatus(item, now.value) === filters.value.state) &&
+  [item.name, item.accessKey].some(value => value.toLowerCase().includes(filters.value.search.trim().toLowerCase())),
 ))
 const columns: TableColumnData[] = [
   { title: '应用名称', dataIndex: 'name', slotName: 'identity', width: 245 },
@@ -63,8 +81,7 @@ async function save() {
 }
 
 function reset() {
-  state.value = undefined
-  search.value = ''
+  filters.value = { search: '' }
 }
 
 async function rotate(row: Application) {
@@ -95,15 +112,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="toolbar dev-filter">
-    <a-input v-model="search" allow-clear placeholder="搜索应用名称或访问标识" aria-label="搜索应用名称或访问标识">
-      <template #prefix><icon-search /></template>
-    </a-input>
-    <a-select v-model="state" allow-clear placeholder="应用状态" aria-label="应用状态">
-      <a-option v-for="(label, key) in states" :key="key" :value="key">{{ label }}</a-option>
-    </a-select>
-    <a-button @click="reset"><template #icon><icon-refresh /></template>重置</a-button>
-  </div>
+  <GiForm v-model="filters" search :columns="queryColumns" :grid-item-props="{ span: { xs: 12, sm: 6, xl: 3 } }" @reset="reset" />
   <PanelTable :rows="filtered" :columns="columns">
     <template #toolbar>
       <a-button type="primary" :disabled="locked || applications.length >= 128" @click="edit()">
@@ -122,9 +131,7 @@ onBeforeUnmount(() => {
     </template>
     <template #expiry="{ record }">{{ displayTime(record.expiresAt) }}</template>
     <template #state="{ record }">
-      <a-tag :color="{ active: 'green', disabled: 'gray', expired: 'red' }[appStatus(record, now)]">
-        {{ states[appStatus(record, now)] }}
-      </a-tag>
+      <GiCellTag :dict="stateOptions" :value="appStatus(record, now)" />
     </template>
     <template #actions="{ record }">
       <div class="dev-actions">
@@ -170,7 +177,7 @@ onBeforeUnmount(() => {
     <div v-if="details" class="stack">
       <a-descriptions :column="1" bordered>
         <a-descriptions-item label="应用名称">{{ details.name }}</a-descriptions-item>
-        <a-descriptions-item label="状态">{{ states[appStatus(details, now)] }}</a-descriptions-item>
+        <a-descriptions-item label="状态"><GiCellTag :dict="stateOptions" :value="appStatus(details, now)" /></a-descriptions-item>
         <a-descriptions-item label="创建时间">{{ displayTime(details.createdAt) }}</a-descriptions-item>
         <a-descriptions-item label="最近签发">{{ displayTime(details.rotatedAt) }}</a-descriptions-item>
         <a-descriptions-item label="有效期至">{{ displayTime(details.expiresAt) }}</a-descriptions-item>

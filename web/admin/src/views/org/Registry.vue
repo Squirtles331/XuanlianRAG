@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { TableColumnData } from '@arco-design/web-vue'
+import { IconSearch } from '@arco-design/web-vue/es/icon'
+import GiCellAvatar from '@/components/GiCell/GiCellAvatar.vue'
+import GiCellStatus from '@/components/GiCell/GiCellStatus.vue'
+import GiCellTags from '@/components/GiCell/GiCellTags.vue'
+import { GiForm, type ColumnItem } from '@/components/GiForm'
+import GiPageLayout from '@/components/GiPageLayout/index.vue'
 import { useAdmin } from '@/stores/admin'
 import Editor from './Editor.vue'
 import Batch from './Batch.vue'
@@ -20,8 +26,21 @@ const disabled = computed(() => admin.busy || admin.stale)
 const editor = ref<{ record?: Entry; parent?: string; readonly?: boolean }>()
 const batch = ref<{ action: 'import' | 'export' | 'grant'; roleId?: string }>()
 const deleting = ref<Entry>()
-const keyword = ref('')
-const status = ref('')
+const filters = ref({ keyword: '', status: '' })
+const placeholder = '搜索' + title + '名称或标识'
+const queryColumns: ColumnItem<typeof filters.value>[] = [
+  {
+    field: 'keyword', label: placeholder, type: 'input', span: { xs: 24, sm: 11 },
+    props: { placeholder }, slots: { prefix: IconSearch },
+  },
+  {
+    field: 'status', label: '筛选状态', type: 'select', span: { xs: 12, sm: 6 },
+    props: {
+      allowClear: false, placeholder: '全部状态',
+      options: [{ value: '', label: '全部状态' }, { value: 'true', label: '已启用' }, { value: 'false', label: '已停用' }],
+    },
+  },
+]
 const department = ref('')
 const searchDept = ref('')
 const folded = ref(new Set<string>())
@@ -29,7 +48,7 @@ const deptTree = computed(() => tree(props.source.departments))
 const filteredDepts = computed(() => filterTree(deptTree.value, searchDept.value))
 const branchTree = computed(() => tree(section === 'menus' ? props.source.menus : props.source.departments))
 const allBranches = computed(() => flatten(branchTree.value))
-const filtering = computed(() => !!keyword.value.trim() || !!status.value)
+const filtering = computed(() => !!filters.value.keyword.trim() || !!filters.value.status)
 const canFold = computed(() => allBranches.value.some(item => item.children.length))
 const allRows = computed(() => {
   const { users: members, roles: permissions, menus } = props.source
@@ -58,8 +77,9 @@ const allRows = computed(() => {
   }))
 })
 const filtered = computed(() => {
-  const needle = keyword.value.trim().toLowerCase()
-  return allRows.value.filter(row => (!status.value || String(row.enabled) === status.value)
+  const { keyword, status } = filters.value
+  const needle = keyword.trim().toLowerCase()
+  return allRows.value.filter(row => (!status || String(row.enabled) === status)
     && (!needle || Object.values(row).some(value => typeof value !== 'boolean' && String(value).toLowerCase().includes(needle))))
 })
 const columns = computed<TableColumnData[]>(() => {
@@ -79,7 +99,8 @@ const columns = computed<TableColumnData[]>(() => {
   ]
 })
 function reset() {
-  keyword.value = status.value = department.value = searchDept.value = ''
+  filters.value = { keyword: '', status: '' }
+  department.value = searchDept.value = ''
 }
 function edit(id?: string, readonly = false, parent?: string) {
   const record = props.source[section].find(item => item.id === id)
@@ -103,32 +124,30 @@ async function confirmRemoval() {
 </script>
 
 <template>
-  <div :class="{ 'user-split': hasDeptPane }">
-    <aside v-if="hasDeptPane" class="panel dept">
-      <h3 class="panel-title"><icon-branch /> 部门列表</h3>
-      <a-input v-model="searchDept" placeholder="搜索部门" allow-clear>
-        <template #prefix><icon-search /></template>
-      </a-input>
-      <button type="button" class="all-dept" :class="{ active: !department }" @click="department = ''">
-        <icon-apps /> 全部部门
-      </button>
-      <a-tree v-if="filteredDepts.length" :key="searchDept" :data="filteredDepts" block-node default-expand-all
-        :selected-keys="department ? [department] : []" @select="department = String($event[0] ?? '')" />
-      <a-empty v-else :description="searchDept ? '未找到部门' : '暂无部门，可在部门管理中新增'" />
-    </aside>
-    <section class="panel stack registry">
-      <div class="toolbar">
-        <a-input v-model="keyword" class="search" :placeholder="'搜索' + title + '名称或标识'" allow-clear>
+  <GiPageLayout :left-width="234" left-label="部门列表">
+    <template v-if="hasDeptPane" #left>
+      <aside class="panel dept">
+        <h3 class="panel-title"><icon-branch /> 部门列表</h3>
+        <a-input v-model="searchDept" placeholder="搜索部门" allow-clear>
           <template #prefix><icon-search /></template>
         </a-input>
-        <a-select v-model="status" class="state" aria-label="筛选状态">
-          <a-option value="">全部状态</a-option>
-          <a-option value="true">已启用</a-option>
-          <a-option value="false">已停用</a-option>
-        </a-select>
-        <a-button @click="reset"><template #icon><icon-refresh /></template>重置</a-button>
-        <a-tag v-if="!writable" color="gray">只读</a-tag>
-      </div>
+        <button type="button" class="all-dept" :class="{ active: !department }" @click="department = ''">
+          <icon-apps /> 全部部门
+        </button>
+        <a-tree v-if="filteredDepts.length" :key="searchDept" :data="filteredDepts" block-node default-expand-all
+          :selected-keys="department ? [department] : []" @select="department = String($event[0] ?? '')" />
+        <a-empty v-else :description="searchDept ? '未找到部门' : '暂无部门，可在部门管理中新增'" />
+      </aside>
+    </template>
+    <section class="panel stack registry">
+      <GiForm v-model="filters" class="query" search :columns="queryColumns" :grid-item-props="{ span: { xs: 12, sm: 7 } }" @reset="reset">
+        <template v-if="!writable" #suffix>
+          <a-space wrap>
+            <a-button @click="reset"><template #icon><icon-refresh /></template>重置</a-button>
+            <a-tag color="gray">只读</a-tag>
+          </a-space>
+        </template>
+      </GiForm>
       <PanelTable :rows="filtered" :columns="columns">
         <template #toolbar>
           <a-button v-if="writable" type="primary" :disabled="disabled" @click="edit()">
@@ -146,8 +165,8 @@ async function confirmRemoval() {
           </a-button>
         </template>
         <template #name="{ record }">
-          <div class="identity" :style="hierarchy && !filtering ? { paddingLeft: (record.depth * 12) + 'px' } : {}">
-            <a-avatar v-if="users" :size="30" class="avatar">{{ record.name.slice(0, 1) }}</a-avatar>
+          <GiCellAvatar v-if="users" :name="record.name" :identifier="record.id" is-link @click="edit(record.id, true)" />
+          <div v-else class="identity" :style="hierarchy && !filtering ? { paddingLeft: (record.depth * 12) + 'px' } : {}">
             <button v-if="hierarchy && record.expandable && !filtering" type="button" class="fold"
               :aria-label="(folded.has(record.id) ? '展开' : '收起') + record.name" @click="fold(record.id)">
               <icon-right v-if="folded.has(record.id)" /><icon-down v-else />
@@ -159,18 +178,14 @@ async function confirmRemoval() {
           </div>
         </template>
         <template #tags="{ record }">
-          <div v-if="record.tags.length" class="tags">
-            <a-tag v-for="(tag, index) in record.tags" :key="index" color="arcoblue">{{ tag }}</a-tag>
-          </div>
+          <GiCellTags v-if="record.tags.length" :data="record.tags" color="arcoblue" />
           <span v-else class="muted">{{ users ? '未分配' : '无' }}</span>
         </template>
         <template #editTags="{ record }">
-          <div v-if="record.editTags.length" class="tags">
-            <a-tag v-for="(tag, index) in record.editTags" :key="index" color="green">{{ tag }}</a-tag>
-          </div>
+          <GiCellTags v-if="record.editTags.length" :data="record.editTags" color="green" />
           <span v-else class="muted">无</span>
         </template>
-        <template #state="{ record }"><a-badge :status="record.enabled ? 'success' : 'normal'" :text="record.enabled ? '启用' : '停用'" /></template>
+        <template #state="{ record }"><GiCellStatus :status="record.enabled ? 1 : 2" /></template>
         <template #actions="{ record }">
           <a-space>
             <a-link :disabled="disabled" @click="edit(record.id)">编辑</a-link>
@@ -188,28 +203,22 @@ async function confirmRemoval() {
       确定删除“{{ deleting.name }}”吗？删除后无法恢复。
       <p v-if="users">个人资料、全部私有文件（含回收站）以及消息记录都将一并清除。临时限制访问请改用停用。</p>
     </a-modal>
-  </div>
+  </GiPageLayout>
 </template>
 
 <style scoped>
-.user-split { display: grid; grid-template-columns: 234px minmax(0, 1fr); gap: 14px; }
 .registry, .dept { min-width: 0; }
 .dept { max-height: calc(100vh - 150px); overflow: auto; }
 .dept .panel-title { margin: 0 0 15px; }
 :where(button:not(.arco-btn)) { color: inherit; border: 0; background: transparent; padding: 0; cursor: pointer; font: inherit; }
 .all-dept { display: block; margin-top: 12px; width: 100%; padding: 8px; text-align: left; border-radius: 3px; }
 .all-dept.active, .all-dept:hover { color: rgb(var(--primary-6)); background: var(--color-primary-light-1); }
-.search { width: min(100%, 250px); }
-.toolbar :deep(.arco-select) { width: 132px; }
+.query { max-width: 560px; }
 .identity { display: flex; gap: 8px; align-items: center; }
 .caption { min-width: 0; }
 .caption button { color: rgb(var(--primary-6)); text-align: left; overflow-wrap: anywhere; }
 .caption small { display: block; margin-top: 2px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
-.avatar { flex: none; background: var(--color-primary-light-1); color: rgb(var(--primary-6)); }
-.tags { display: flex; gap: 4px; flex-wrap: wrap; overflow-wrap: anywhere; }
-.tags :deep(.arco-tag) { max-width: 100%; white-space: normal; height: auto; }
 @media (max-width: 880px) {
-  .user-split { grid-template-columns: minmax(0, 1fr); }
   .dept { max-height: 230px; }
 }
 </style>

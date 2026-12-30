@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { Message, type TableColumnData } from '@arco-design/web-vue'
+import { GiForm, type ColumnItem } from '@/components/GiForm'
+import { IconSearch } from '@arco-design/web-vue/es/icon'
 import { useAdmin } from '@/stores/admin'
 import { formatTime, localInput, newNotice, noticePayload, noticePhase, type Notice, type Schedule } from './model'
 
 defineOptions({ name: 'ContentNotices' })
 const admin = useAdmin()
-const keyword = ref('')
-const status = ref('')
+const filters = ref({ keyword: '', status: '' })
 const disabled = computed(() => admin.busy || admin.stale || !admin.view.admin)
 const rows = computed(() => {
-  const term = keyword.value.trim().toLowerCase()
+  const term = filters.value.keyword.trim().toLowerCase()
   return (admin.view.notices.notices as Notice[]).filter(row =>
-    (!status.value || noticePhase(row) === status.value) &&
+    (!filters.value.status || noticePhase(row) === filters.value.status) &&
     (row.title + '\n' + row.content).toLowerCase().includes(term),
   )
 })
@@ -36,9 +37,22 @@ const date = ref('')
 const confirmation = ref<{ action: '发布' | '撤回' | '删除', row: Notice }>()
 const phaseColors = { 草稿: 'gray', 待发布: 'orange', 已发布: 'green' }
 const actions = { draft: '保存草稿', now: '立即发布', later: '定时发布' }
+const placeholder = '搜索公告标题或正文'
+const queryColumns: ColumnItem<typeof filters.value>[] = [
+  {
+    field: 'keyword', type: 'input', label: placeholder, span: { xs: 24, sm: 10, xl: 7 },
+    props: { placeholder, maxLength: undefined }, slots: { prefix: IconSearch },
+  },
+  {
+    field: 'status', type: 'select', label: '公告状态', span: { xs: 12, sm: 6, xl: 4 },
+    props: {
+      allowClear: false,
+      options: [{ label: '全部状态', value: '' }, ...Object.keys(phaseColors).map(value => ({ value, label: value }))],
+    },
+  },
+]
 function reset() {
-  keyword.value = ''
-  status.value = ''
+  filters.value = { keyword: '', status: '' }
 }
 function edit(row?: Notice) {
   id.value = row?.id || ''
@@ -80,16 +94,7 @@ watch(() => admin.view.revision, () => {
 
 <template>
   <section class="panel stack">
-    <div class="toolbar">
-      <a-input v-model="keyword" placeholder="搜索公告标题或正文" class="search" allow-clear>
-        <template #prefix><icon-search /></template>
-      </a-input>
-      <a-select v-model="status" class="status" aria-label="公告状态">
-        <a-option value="">全部状态</a-option>
-        <a-option v-for="s in Object.keys(phaseColors)" :key="s" :value="s">{{ s }}</a-option>
-      </a-select>
-      <a-button @click="reset"><template #icon><icon-refresh /></template>重置</a-button>
-    </div>
+    <GiForm v-model="filters" search :columns="queryColumns" :grid-item-props="{ span: { xs: 12, sm: 6, xl: 3 } }" @reset="reset" />
     <PanelTable :columns="columns" :rows="rows">
       <template #toolbar>
         <a-button type="primary" :disabled="disabled" @click="edit()"><template #icon><icon-plus /></template>新增公告</a-button>
@@ -180,8 +185,6 @@ watch(() => admin.view.revision, () => {
 </template>
 
 <style scoped>
-.search { width: min(320px,100%); }
-.status { width: 135px; }
 .title { border: 0; background: transparent; color: rgb(var(--primary-6)); font: inherit; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
 .title:hover { text-decoration: underline; }
 .date { border: 1px solid var(--color-border-2); border-radius: 4px; padding: 8px; color: inherit; background: var(--color-bg-1); }

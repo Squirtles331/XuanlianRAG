@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { Message, type TableColumnData } from '@arco-design/web-vue'
+import { GiForm, type ColumnItem } from '@/components/GiForm'
+import { IconSearch } from '@arco-design/web-vue/es/icon'
 import { useAdmin } from '@/stores/admin'
 import {
   examples, planDraft, planPayload, rename, structure, synchronize, types, type Plan, type Source,
@@ -9,9 +11,16 @@ import {
 const admin = useAdmin()
 const plans = computed<Plan[]>(() => admin.view.generator?.plans ?? [])
 const locked = computed(() => admin.stale || admin.busy)
-const search = ref('')
+const filters = ref({ search: '' })
+const placeholder = '搜索方案、表名、包或实体类'
+const queryColumns: ColumnItem<typeof filters.value>[] = [
+  {
+    field: 'search', type: 'input', label: placeholder, span: { xs: 24, sm: 10, xl: 6 },
+    props: { placeholder, maxLength: undefined }, slots: { prefix: IconSearch },
+  },
+]
 const filtered = computed(() => plans.value.filter(plan =>
-  [plan.name, plan.table, plan.className, plan.packageName].some(v => v.toLowerCase().includes(search.value.trim().toLowerCase())),
+  [plan.name, plan.table, plan.className, plan.packageName].some(v => v.toLowerCase().includes(filters.value.search.trim().toLowerCase())),
 ))
 const columns: TableColumnData[] = [
   { title: '方案名称', dataIndex: 'name', width: 164 },
@@ -86,7 +95,7 @@ async function save() {
     : await admin.write('/generator', 'POST', payload, '已保存方案')
   if (saved) {
     visible.value = false
-    if (!plan) search.value = ''
+    if (!plan) filters.value.search = ''
   }
 }
 
@@ -137,12 +146,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="toolbar dev-filter">
-    <a-input v-model="search" allow-clear placeholder="搜索方案、表名、包或实体类">
-      <template #prefix><icon-search /></template>
-    </a-input>
-    <a-button @click="search = ''"><template #icon><icon-refresh /></template>重置</a-button>
-  </div>
+  <GiForm v-model="filters" search :columns="queryColumns" :grid-item-props="{ span: { xs: 12, sm: 6, xl: 3 } }" @reset="filters.search = ''" />
   <PanelTable :rows="filtered" :columns="columns">
     <template #toolbar>
       <a-button type="primary" :disabled="locked || plans.length >= 32" @click="edit()">

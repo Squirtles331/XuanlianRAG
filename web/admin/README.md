@@ -2,6 +2,21 @@
 
 这是单独构建的 Vue 3 管理应用。界面参考 [ContiNew Admin UI v4.2.0 的混合导航](https://github.com/continew-org/continew-admin-ui/blob/v4.2.0/src/layout/LayoutMix.vue) 和[用户管理布局](https://github.com/continew-org/continew-admin-ui/blob/v4.2.0/src/views/system/user/index.vue)。页面使用 Arco Design Vue 2.59.0。服务、权限、菜单目标和可操作字段沿用本仓库的[本机管理接口](../../java/kb-system/README.md#管理接口)。
 
+## 复用 ContiNew 公共组件
+
+公共组件来自 [ContiNew Admin UI v4.2.0 的组件目录](https://github.com/continew-org/continew-admin-ui/tree/67da8a3e7326c32fe7fc9f4bd856cb04552578e1/src/components)。上游将其放在应用源码中。本工程按需引入并适配显式导入、原生 CSS 和既有权限模型。后续新增同类业务优先使用以下入口。
+
+| 入口 | 适用场景 | 项目中的用法 |
+| --- | --- | --- |
+| [GiPageLayout](src/components/GiPageLayout/index.vue) | 左侧导航与右侧内容 | 用户、字典、文件。通过 `#left` 提供可折叠侧栏，窄屏自动上下排列 |
+| [GiForm](src/components/GiForm/src/GiForm.vue) | 列表筛选、资料编辑 | 用 `ColumnItem` 描述字段，支持条件显示、响应式栅格、重置与控件插槽。筛选只读当前授权数据 |
+| [GiTable](src/components/GiTable/src/GiTable.vue) 和 [ColumnSetting](src/components/GiTable/src/components/ColumnSetting.vue) | 列表工具、列管理与表格全屏 | [PanelTable](src/components/PanelTable.vue) 只负责传入当前页面、快照刷新与分页设置。业务页提供行、授权列、操作栏与单元格插槽 |
+| [GiCell](src/components/GiCell) 和 [Avatar](src/components/Avatar/index.vue) | 头像、状态、字典和多标签展示 | 复用姓名头像、溢出标签和状态图标。权限与状态值由页面传入 |
+
+表格工具支持刷新、四档密度、全屏、拖动调整列宽，以及左右固定、显示和排序。列设置中的拖动手柄也可用上下方向键调整顺序。点击保存后，浏览器为该页面保留列键、顺序、显隐和固定方向，同一浏览器的其他登录也会使用此布局。恢复默认会清除该页偏好。渲染时始终从当前授权列取交集，偏好不包含行数据、身份或凭据。窄屏空间不足时暂时解除固定。
+
+上游组件版权归 Charles7c Authors，遵循 [Apache-2.0](licenses/ContiNew-Admin-UI.txt)。列拖动使用 [vue-draggable-plus](licenses/vue-draggable-plus.txt) 及内含的 [Sortable](licenses/Sortable.txt)，均为 MIT 许可。适配说明位于对应源文件，许可文本也随构建入口分发。更新时按上述提交对照上游源码，复查权限、窄屏与浏览器用例。
+
 ## 启动
 
 在 Windows 的 NTFS 工作区使用 Node 22.23.4、PowerShell 7.2 以上、JDK 17、Maven 3.9。从仓库根目录依次执行。

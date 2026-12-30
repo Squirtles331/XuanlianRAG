@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { IconEmail, IconPhone } from '@arco-design/web-vue/es/icon'
+import { GiForm, type ColumnItem } from '@/components/GiForm'
 import { useAdmin } from '@/stores/admin'
 import { profileError, type Profile } from './model'
 
@@ -10,6 +12,19 @@ const colors = [
   ['orange', '橙色', '#d96014'], ['red', '红色', '#d13442'], ['gray', '灰色', '#687588'],
 ]
 const draft = ref<Profile>({ ...admin.view.profile })
+const columns = computed<ColumnItem<Profile>[]>(() => [
+  { field: 'nickname', label: '昵称', type: 'input', props: { maxLength: 32, placeholder: admin.view.displayName } },
+  { field: 'avatar', label: '头像颜色' },
+  {
+    field: 'email', label: '联系邮箱', type: 'input', slots: { prefix: IconEmail },
+    props: { maxLength: 100, showWordLimit: false, placeholder: '填写常用邮箱' },
+  },
+  {
+    field: 'phone', label: '联系电话', type: 'input', slots: { prefix: IconPhone },
+    props: { maxLength: 21, showWordLimit: false, placeholder: '6 至 20 位数字，可带国际区号' },
+    formItemProps: { extra: '联系方式仅保存在本机，保存时不会发送验证消息。' },
+  },
+])
 const name = computed(() => draft.value.nickname.trim() || admin.view.displayName)
 const avatarColor = computed(() => colors.find(c => c[0] === draft.value.avatar)?.[2])
 const changes = computed(() => ({
@@ -43,11 +58,8 @@ function save() {
     </section>
     <section class="panel">
       <h2 class="panel-title">个人资料</h2>
-      <a-form :model="draft" layout="vertical" class="editor" @submit-success="save">
-        <a-form-item label="昵称">
-          <a-input v-model="draft.nickname" allow-clear :max-length="32" show-word-limit :placeholder="admin.view.displayName" />
-        </a-form-item>
-        <a-form-item label="头像颜色">
+      <GiForm v-model="draft" :columns="columns" layout="vertical" class="editor" @submit-success="save">
+        <template #avatar>
           <a-radio-group v-model="draft.avatar">
             <a-space wrap>
               <a-radio v-for="color in colors" :key="color[0]" :value="color[0]">
@@ -55,23 +67,13 @@ function save() {
               </a-radio>
             </a-space>
           </a-radio-group>
-        </a-form-item>
-        <a-form-item label="联系邮箱">
-          <a-input v-model="draft.email" allow-clear :max-length="100" placeholder="填写常用邮箱">
-            <template #prefix><icon-email /></template>
-          </a-input>
-        </a-form-item>
-        <a-form-item label="联系电话" extra="联系方式仅保存在本机，保存时不会发送验证消息。">
-          <a-input v-model="draft.phone" allow-clear :max-length="21" placeholder="6 至 20 位数字，可带国际区号">
-            <template #prefix><icon-phone /></template>
-          </a-input>
-        </a-form-item>
+        </template>
         <a-alert v-if="error" type="error">{{ error }}</a-alert>
         <a-space class="footer">
           <a-button type="primary" html-type="submit" :disabled="admin.busy || admin.stale || !!error">保存资料</a-button>
           <a-button @click="reset">重置</a-button>
         </a-space>
-      </a-form>
+      </GiForm>
     </section>
   </div>
 </template>

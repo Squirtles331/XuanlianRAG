@@ -14,10 +14,10 @@ const admin = vi.hoisted(() => ({
 }))
 vi.mock('@/stores/admin', () => ({ useAdmin: () => admin }))
 
-async function render(page: string, writable: boolean) {
+async function render(page: string, writable: boolean, hasDepartments = true) {
   admin.view = {
     admin: writable, writable: writable ? [page] : [], settings: { pageSize: 10 },
-    departments: [{ id: 'rd', name: '技术研发部', enabled: true, parentId: '', sort: 10 }],
+    departments: hasDepartments ? [{ id: 'rd', name: '技术研发部', enabled: true, parentId: '', sort: 10 }] : [],
     users: [{ id: '00000000-0000-4000-a000-000000000001', name: '测试员工', departmentId: 'rd', enabled: true, roleIds: ['editor'] }],
     roles: [{ id: 'editor', name: '字典编辑员', enabled: true, menuIds: ['codes'], writeMenuIds: ['codes'] }],
     menus: [{ id: 'codes', name: '维护标签', parentId: '', target: 'dictionaries', sort: 10, enabled: true }],
@@ -30,6 +30,23 @@ async function render(page: string, writable: boolean) {
 }
 
 describe('组织页面渲染和权限', () => {
+  it.each([
+    ['users', '用户'], ['roles', '角色'], ['departments', '部门'], ['menus', '菜单'],
+  ])('%s 提供名称和状态筛选，仅用户页显示部门侧栏', async (page, title) => {
+    const html = await render(page, false)
+    expect(html).toContain('placeholder="搜索' + title + '名称或标识"')
+    expect(html).toContain('筛选状态')
+    expect(html).toContain('重置')
+    expect(html.includes('aria-label="收起部门列表"')).toBe(page === 'users')
+  })
+
+  it('无可见部门的普通用户不显示空侧栏，字典侧栏独立折叠', async () => {
+    const html = await render('users', false, false)
+    expect(html).not.toContain('部门列表')
+    expect(html).not.toContain('搜索部门')
+    expect(await render('dictionaries', false)).toContain('aria-label="收起字典列表"')
+  })
+
   it.each([
     ['users', '测试员工', '新增用户'],
     ['roles', '字典编辑员', '批量授权'],

@@ -27,6 +27,7 @@ export async function testOrg({ page, go, expect, subject }) {
   await go('dictionaries')
   await create('字典', 'ui_dict', '验证字典')
   await save('验证字典')
+  await expect(page.locator('main .gi-table')).toBeVisible()
   await text(page, '新增字典项').click()
   await modal.locator('input').nth(0).fill('试制中')
   await modal.locator('input').nth(1).fill('pilot')
