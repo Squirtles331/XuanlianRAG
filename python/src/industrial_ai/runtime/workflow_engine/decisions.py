@@ -13,7 +13,7 @@ from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.runtime.task_engine.contracts import RunStatus, StepStatus
 from industrial_ai.runtime.workflow_definition.catalog import NodeCatalog, Registration
 from industrial_ai.runtime.workflow_definition.compiler import CompiledIR
-from industrial_ai.runtime.workflow_definition.contracts import Edge, Node
+from industrial_ai.runtime.workflow_definition.contracts import Edge, Node, canonical
 from industrial_ai.runtime.workflow_definition.expressions import (
     MISSING,
     compatible,
@@ -99,7 +99,7 @@ def _collect(
     check(view.inputs, ir.graph.input_schema)
     run_vars = {}
     written = set()
-    outputs = {}
+    outputs: dict[str, dict[str, Any]] = {}
     if not view.steps.keys() <= nodes.keys():
         raise DomainError(ErrorCode.VERSION_CONFLICT, "检查点含额外节点")
     for variable in ir.graph.variables:
@@ -121,7 +121,7 @@ def _collect(
         expected = ir.output_types[name]
         if node.type_key == "start":
             check(result, ir.graph.input_schema)
-            if result != view.inputs:
+            if canonical(result) != canonical(view.inputs):
                 raise DomainError(ErrorCode.VERSION_CONFLICT, "入口输出与实际输入不符")
         elif node.type_key == "end":
             check(result, ir.graph.output_schema)
@@ -134,7 +134,7 @@ def _collect(
             value = view.variables.get(var)
             if (
                 value is None
-                or value.value != result["value"]
+                or canonical(value.value) != canonical(result["value"])
                 or value_type(value.value) != value_type(result["value"])
             ):
                 raise DomainError(ErrorCode.VARIABLE_CONFLICT, "变量与赋值回执不符")
@@ -180,7 +180,7 @@ def _join(
     """
     if not parents:
         return "skip", {}, ()
-    strategy = MergePolicy(node.config["strategy"])
+    strategy = MergePolicy(str(node.config["strategy"]))
     unfinished = tuple(sorted(k for k, v in parents.items() if v.status not in _DONE))
     failed = [
         k for k, v in parents.items() if v.status in (StepStatus.FAILED, StepStatus.CANCELLED)
@@ -266,9 +266,9 @@ def decide(ir: CompiledIR, snapshot: Snapshot, *, check: CheckPayload) -> Execut
     scope = _collect(ir, view, nodes, outgoing, check)
     empty = StepView(status=StepStatus.PENDING)
     capacity = ir.graph.limits.max_parallel - sum(s.status in _BUSY for s in view.steps.values())
-    ready = []
+    ready: list[NodeInputSnapshot] = []
     skip = []
-    cancel = []
+    cancel: list[str] = []
     warnings = set()
     for key in ir.order:
         node = nodes[key]
@@ -298,6 +298,16 @@ def decide(ir: CompiledIR, snapshot: Snapshot, *, check: CheckPayload) -> Execut
                 current.status != StepStatus.SKIPPED and mode != "ready"
             ):
                 raise DomainError(ErrorCode.RECOVERY_REQUIRED, "步骤与前驱状态不一致")
+            # 持久化回执虽已通过端口类型检查，仍可能来自其他输入或未命中的分支。
+            # 只重算内置确定性投影，绝不在恢复检查时重新调用变换器、模型或专业节点。
+            if current.status == StepStatus.SUCCEEDED and node.type_key in {
+                "assignment",
+                "merge",
+                "end",
+            }:
+                projected = payload if node.type_key == "merge" else _bindings(node, scope)
+                if canonical(current.output) != canonical(projected):
+                    raise DomainError(ErrorCode.RECOVERY_REQUIRED, "步骤回执与已选分支输入不符")
             if not outgoing[key] and current.status in _DONE:
                 if current.status != StepStatus.SUCCEEDED:
                     return result("fail", failed_node=key, error=ErrorCode.FLOW_INVALID)

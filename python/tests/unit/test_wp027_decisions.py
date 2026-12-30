@@ -144,3 +144,44 @@ def test_recovery_and_digest() -> None:
     ir.graph.input_schema.clear()
     with pytest.raises(DomainError):
         decide(ir, stop, check=validate_payload)
+
+
+@pytest.mark.parametrize("fault", ["assignment", "merge", "end"])
+def test_recovery_requires_the_committed_projection(fault: str) -> None:
+    """同类型的伪造值不能借匹配的变量快照、合并格式或出口结构通过。
+
+    入口和实际选中的分支不变，先重放原始结果再单独替换各类回执。
+    """
+    ir = Compiler(enabled()).compile(uuid4(), WorkflowRevision.model_validate(branch()))
+    joined = {
+        "results": [
+            {"branch": "a", "status": StepStatus.SUCCEEDED.value, "value": {"value": "yes"}}
+        ]
+    }
+    view = Snapshot(
+        run_id=uuid4(),
+        revision=7,
+        ir_digest=ir.fingerprint(),
+        status=RunStatus.RUNNING,
+        inputs={"q": "yes"},
+        steps={
+            "entry": done({"q": "yes"}),
+            "pick": done({}, "pick_a"),
+            "a": done({"value": "yes"}),
+            "b": StepView(status=StepStatus.SKIPPED),
+            "join": done(joined),
+            "done": done({"q": "yes"}),
+        },
+        variables={"a": VariableValue(value="yes", version=1)},
+    )
+    assert decide(ir, view, check=validate_payload).action == "complete"
+    if fault == "assignment":
+        view.steps["a"] = done({"value": "other"})
+        view.variables["a"] = VariableValue(value="other", version=1)
+    elif fault == "merge":
+        view.steps["join"] = done({"results": []})
+    else:
+        view.steps["done"] = done({"q": "other"})
+    with pytest.raises(DomainError) as exc:
+        decide(ir, view, check=validate_payload)
+    assert exc.value.code == ErrorCode.RECOVERY_REQUIRED
