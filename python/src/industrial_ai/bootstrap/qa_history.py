@@ -159,6 +159,8 @@ class HistoryReader:
             quotes.append(entry["quote"])
         return QuestionTurn(
             run_id=turn.run_id,
+            result_id=turn.result_ref,
+            expected_revision=turn.revision,
             created_at=turn.created_at,
             question=question,
             outcome=data["outcome"],

@@ -1,6 +1,12 @@
 # Python 开发交接（2026-12-30）
 
-## 最新进展 · 基础业务贯通与连接回收
+## 最新进展 · Python 代码已合并，工程准入仍按执行图处理
+
+按用户要求将 rehearsal/python-ready6 的 2ac58ad 合入 python 的 1d34c5e。合并前逐文件核对暂存树，`python/` 的 Git 树为 `146e079d3aedd859145fefa6568abca0ba1c2b63`，与[候选实测](../evidence/20261230-links/shutdown-retest.json)版本相同。原分支的四条新增缺陷登记和全部测试证据保留。32 个功能分支的实现已汇总，后续从 python 继续开发，不要重复应用历史候选提交。
+
+代码归并不改变工程、外部验证或签核结论。[逐项清单](../evidence/20261230-links/queue.json)中的前置和 [STEP-048、082 阻塞说明](../evidence/20261230-links/report.md)仍有效。复验使用当前合并版本，运行 `python tools/validate_starter.py --self-test`、`python tools/check_evidence.py` 后按执行图补齐工程用例。正式应用启动继续按 [基础装配说明](../python/src/industrial_ai/bootstrap/BASIC.md) 显式提供已授权的业务端口。
+
+## 合并前记录 · 基础业务贯通与连接回收
 
 完整组合已推送至 rehearsal/python-ready6 的 2ac58ad。正式 python 保留原有集成范围，补入测试引擎回收 9481b65 和 API 关闭回收 63b4176。参见[报告](../evidence/20261230-links/report.md)、[逐项前置和提交](../evidence/20261230-links/queue.json)、[远程初测与本机失败](../evidence/20261230-links/ci-retest.json)、[最终 3462 项回归](../evidence/20261230-links/shutdown-retest.json)和[清理记录](../evidence/20261230-links/cleanup.json)。两项资源回收用例在本轮 55 项业务用例之外新增。
 
