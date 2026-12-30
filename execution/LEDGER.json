@@ -934,10 +934,14 @@
       ]
     },
     "STEP-079": {
-      "state": "IMPLEMENTED",
-      "evidence": [],
-      "commit": "a58b7a787a1bb23b1e43b0d06fba0db6515d625e",
-      "notes": "重构后基线 45ad61c，实施见 python/src/industrial_ai/knowledge/chunking/、python/src/industrial_ai/interfaces/knowledge.py 和 python/README.md。沿用数据库 0014，策略合同 m14.1 新增 boundary_revision=2。按用户要求本轮仅开发，未运行测试、迁移或 Docker。工程审查与复测待办，不沿用旧版通过记录。环境与操作见 HANDOFF.md。",
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
+      "notes": "881e322 父子一致、条款与单位、定位字节上限、分页游标、逐项授权及撤权复验。 此前记录仅适用于所附旧版本。重构后基线 45ad61c，实施见 python/src/industrial_ai/knowledge/chunking/、python/src/industrial_ai/interfaces/knowledge.py 和 python/README.md。沿用数据库 0014，策略合同 m14.1 新增 boundary_revision=2。按用户要求本轮仅开发，未运行测试、迁移或 Docker。工程审查与复测待办，不沿用旧版通过记录。环境与操作见 HANDOFF.md。",
       "defect_refs": [
         "DEF-041",
         "DEF-042",
@@ -946,10 +950,14 @@
       ]
     },
     "STEP-080": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
+      "notes": "881e322 父子一致、条款与单位、定位字节上限、分页游标、逐项授权及撤权复验。 工程必需用例 4 项。"
     },
     "STEP-081": {
       "state": "IMPLEMENTED",
@@ -1074,16 +1082,24 @@
       "notes": ""
     },
     "STEP-093": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
+      "notes": "881e322 四类作用域、候选、偏好冲突、过期与撤回，真实 PG 和应用入口授权。"
     },
     "STEP-094": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
+      "notes": "881e322 四类作用域、候选、偏好冲突、过期与撤回，真实 PG 和应用入口授权。 工程必需用例 3 项。"
     },
     "STEP-095": {
       "state": "NOT_STARTED",
@@ -1098,28 +1114,44 @@
       "notes": ""
     },
     "STEP-097": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
+      "notes": "881e322 技能模式、固定调用、权限交集、私有版本与动态递归限制。"
     },
     "STEP-098": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
+      "notes": "881e322 技能模式、固定调用、权限交集、私有版本与动态递归限制。 工程必需用例 5 项。"
     },
     "STEP-099": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
+      "notes": "881e322 已审核目录与固定发布，拒绝控制字段、任意目标及项目或连接器撤权后重放。"
     },
     "STEP-100": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
+      "notes": "881e322 已审核目录与固定发布，拒绝控制字段、任意目标及项目或连接器撤权后重放。 工程必需用例 3 项。"
     },
     "STEP-101": {
       "state": "NOT_STARTED",
@@ -2968,26 +3000,36 @@
       "notes": "实际外部轨缺少 IN03 授权或样本。合成测试不代替该轨。"
     },
     "TC-040-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-041",
         "DEF-042"
-      ]
+      ],
+      "notes": "881e322 父子一致、条款与单位、定位字节上限、分页游标、逐项授权及撤权复验。"
     },
     "TC-040-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-041",
         "DEF-042",
         "DEF-043",
         "DEF-044"
-      ]
+      ],
+      "notes": "881e322 父子一致、条款与单位、定位字节上限、分页游标、逐项授权及撤权复验。"
     },
     "TC-040-HUMAN-1": {
       "state": "BLOCKED",
@@ -2995,7 +3037,7 @@
       "commit": null,
       "manifest_digest": null,
       "defect_refs": [],
-      "notes": "IN03 未提供。缺少合规样本、处理授权及独立人工对照，未执行真实人工轨。"
+      "notes": "实际外部轨缺少 IN03 授权或样本。合成测试不代替该轨。"
     },
     "TC-041-POS": {
       "state": "NOT_RUN",
@@ -3166,32 +3208,48 @@
       "defect_refs": []
     },
     "TC-047-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "881e322 四类作用域、候选、偏好冲突、过期与撤回，真实 PG 和应用入口授权。"
     },
     "TC-047-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "881e322 四类作用域、候选、偏好冲突、过期与撤回，真实 PG 和应用入口授权。"
     },
     "TC-047-MODEL-1": {
-      "state": "NOT_RUN",
+      "state": "BLOCKED",
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "实际外部轨缺少 IN02 授权或样本。合成测试不代替该轨。"
     },
     "TC-047-SECURITY-2": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "881e322 四类作用域、候选、偏好冲突、过期与撤回，真实 PG 和应用入口授权。"
     },
     "TC-048-POS": {
       "state": "NOT_RUN",
@@ -3222,46 +3280,76 @@
       "defect_refs": []
     },
     "TC-049-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "881e322 技能模式、固定调用、权限交集、私有版本与动态递归限制。"
     },
     "TC-049-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "881e322 技能模式、固定调用、权限交集、私有版本与动态递归限制。"
     },
     "TC-049-CONTRACT-1": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "881e322 技能模式、固定调用、权限交集、私有版本与动态递归限制。"
     },
     "TC-050-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "881e322 已审核目录与固定发布，拒绝控制字段、任意目标及项目或连接器撤权后重放。"
     },
     "TC-050-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "881e322 已审核目录与固定发布，拒绝控制字段、任意目标及项目或连接器撤权后重放。"
     },
     "TC-050-SECURITY-1": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "881e322 已审核目录与固定发布，拒绝控制字段、任意目标及项目或连接器撤权后重放。"
     },
     "TC-051-POS": {
       "state": "NOT_RUN",
@@ -4327,24 +4415,34 @@
       "notes": "8635a2f 清洗结构、数值与表格保护，质量拒绝、重复执行与撤销。"
     },
     "M14-FUNC": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-041",
         "DEF-042"
-      ]
+      ],
+      "notes": "881e322 父子一致、条款与单位、定位字节上限、分页游标、逐项授权及撤权复验。"
     },
     "M14-EDGE": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-043",
         "DEF-044"
-      ]
+      ],
+      "notes": "881e322 父子一致、条款与单位、定位字节上限、分页游标、逐项授权及撤权复验。"
     },
     "M15-FUNC": {
       "state": "NOT_RUN",
@@ -4403,18 +4501,28 @@
       "defect_refs": []
     },
     "M19-FUNC": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "881e322 技能模式、固定调用、权限交集、私有版本与动态递归限制。"
     },
     "M19-EDGE": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "881e322 技能模式、固定调用、权限交集、私有版本与动态递归限制。"
     },
     "M20-FUNC": {
       "state": "NOT_RUN",
