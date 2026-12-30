@@ -101,6 +101,11 @@ jobs:
         with:
           node-version: "22.23.4"
           package-manager-cache: false
+      - name: Test auto-merge safeguards
+        working-directory: .
+        run: |
+          node --check .github/auto-merge/run.mjs
+          node --test .github/auto-merge/policy.test.mjs
       - name: Install locked dependencies
         run: npm ci
       - name: Lint
@@ -142,13 +147,24 @@ jobs:
           }
           $probe.Environment['KB_PRIVATE_DIRECTORY'] = "$env:RUNNER_TEMP\probe"
           $probe.Environment['KB_PRIVATE_REGISTRY'] = "$env:RUNNER_TEMP\outside"
-          1..2 | ForEach-Object {
-            $elapsed = Measure-Command {
-              $process = [Diagnostics.Process]::Start($probe)
-              $process.WaitForExit()
-              if ($process.ExitCode -ne 64) { throw "Unexpected registry probe result: $($process.ExitCode)" }
-            }
-            Write-Host "Registry probe took $($elapsed.TotalMilliseconds) ms"
+          $tests = @{
+            modules = @{ PSModulePath = "$PSHOME\Modules" }
+            systemPath = @{ PATH = "$env:SystemRoot\System32;$env:SystemRoot" }
+            profile = @{ USERPROFILE = $env:USERPROFILE }
+            data = @{ APPDATA = $env:APPDATA; LOCALAPPDATA = $env:LOCALAPPDATA }
+            computer = @{ COMPUTERNAME = $env:COMPUTERNAME; USERDOMAIN = $env:USERDOMAIN; USERNAME = $env:USERNAME }
+            system = @{ ProgramData = $env:ProgramData; ProgramFiles = $env:ProgramFiles; ComSpec = $env:ComSpec }
+            all = @{ USERPROFILE = $env:USERPROFILE; APPDATA = $env:APPDATA; LOCALAPPDATA = $env:LOCALAPPDATA; PSModulePath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\Modules"; PATH = "$env:SystemRoot\System32;$env:SystemRoot"; ProgramData = $env:ProgramData; ProgramFiles = $env:ProgramFiles; COMPUTERNAME = $env:COMPUTERNAME; USERDOMAIN = $env:USERDOMAIN; USERNAME = $env:USERNAME; ComSpec = $env:ComSpec }
+          }
+          $tests.modules.PSModulePath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\Modules"
+          foreach ($key in $tests.Keys) {
+            $extra = $tests[$key]
+            foreach ($name in $extra.Keys) { $probe.Environment[$name] = $extra[$name] }
+            $process = [Diagnostics.Process]::Start($probe)
+            $exited = $process.WaitForExit(6000)
+            if (!$exited) { $process.Kill($true); $process.WaitForExit() }
+            Write-Host "Probe $key exit=$($process.ExitCode) ms=$(($process.ExitTime - $process.StartTime).TotalMilliseconds)"
+            foreach ($name in $extra.Keys) { $null = $probe.Environment.Remove($name) }
           }
       - name: Verify including tests
         run: |

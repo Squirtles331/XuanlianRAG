@@ -1,0 +1,56 @@
+import { setTimeout as sleep } from 'node:timers/promises'
+
+const gates = ['quality', 'integration', 'Web CI', 'Java CI']
+// 共享契约、迁移和注册表须先评审。门禁本身及冻结文件只能人工合并。
+const manual = /(^|\/)(\.github|specs|contracts?|migrations?)(\/|\.|$)|registry|^(AGENTS\.md|PACKAGE_MANIFEST\.sha256|execution\/(EXECUTION_GRAPH\.json|EXECUTION_RULES\.md|REQUIREMENTS\.json|TEST_CASES\.json))$/i
+
+export async function mergeVerified({ repository, workflow_run: run }, master, api, wait = sleep) {
+  if (run.event !== 'pull_request' || run.path !== '.github/workflows/ci.yml' ||
+      run.conclusion !== 'success' || run.head_repository?.id !== repository.id ||
+      run.pull_requests.length !== 1) return 'No single verified PR'
+
+  const [tested] = run.pull_requests
+  if (tested.base.ref !== 'master' || tested.base.sha !== master ||
+      tested.head.sha !== run.head_sha || tested.head.repo.id !== repository.id) {
+    return 'CI ran on another revision or repository'
+  }
+
+  const path = 'pulls/' + tested.number
+  const jobs = await api('actions/runs/' + run.id + '/jobs?per_page=100')
+  if (jobs.jobs.length !== jobs.total_count ||
+      !gates.every(name => jobs.jobs.some(job => job.name === name)) ||
+      jobs.jobs.some(job => job.conclusion !== 'success')) {
+    return 'Incomplete CI checks'
+  }
+
+  const files = await api(path + '/files?per_page=100', 'pages')
+  if (files.some(file => manual.test(file.filename) || manual.test(file.previous_filename ?? ''))) {
+    return 'Manual review required for protected paths'
+  }
+
+  // 评论不会撤销同一评审人的修改请求，只有新的评审结论才能解除阻塞。
+  const pending = new Set()
+  for (const review of await api(path + '/reviews?per_page=100', 'pages')) {
+    if (review.state === 'CHANGES_REQUESTED') pending.add(review.user.id)
+    if (review.state === 'APPROVED') pending.delete(review.user.id)
+  }
+  if (pending.size) return 'Changes requested'
+
+  // 重新读取实时状态，避免使用已过期的检查结果；合并 API 再原子校验源提交。
+  let pr = await api(path)
+  for (let retry = 0; retry < 5 && (pr.mergeable === null || pr.mergeable_state === 'unknown'); retry++) {
+    await wait(3000)
+    pr = await api(path)
+  }
+  if (pr.state !== 'open' || pr.draft || pr.base.ref !== 'master' ||
+      pr.base.sha !== master || pr.head.repo?.id !== repository.id ||
+      pr.head.sha !== run.head_sha || pr.changed_files !== files.length ||
+      pr.requested_reviewers.length || pr.requested_teams.length ||
+      pr.mergeable !== true || pr.mergeable_state !== 'clean') {
+    return 'PR changed, not ready, or awaiting review'
+  }
+
+  const result = await api(path + '/merge', { sha: run.head_sha, merge_method: 'merge' })
+  if (!result.merged) throw new Error('GitHub did not merge the tested revision')
+  return 'Merged #' + pr.number + ' at ' + result.sha
+}
