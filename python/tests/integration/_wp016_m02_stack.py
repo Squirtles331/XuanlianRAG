@@ -83,7 +83,8 @@ def make_engine() -> Engine:
     返回:
         Engine: 真实 PG 引擎。
     """
-    engine = sa.create_engine(resolved_pg_url(), pool_pre_ping=True)
+    # 每例单独建引擎，连接归还时立即关闭，避免跨用例累积空闲会话。
+    engine = sa.create_engine(resolved_pg_url(), poolclass=sa.pool.NullPool)
     try:
         with engine.connect() as conn:
             conn.execute(sa.text("SELECT 1"))

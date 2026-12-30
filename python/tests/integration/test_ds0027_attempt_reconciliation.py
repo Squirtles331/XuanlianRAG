@@ -55,7 +55,8 @@ class _Stack:
 
 def _engine() -> sa.Engine:
     """连接 DS-0027 独占隔离库；不可达显式失败，不静默跳过。"""
-    engine = sa.create_engine(PG_URL, pool_pre_ping=True)
+    # 每例单独建引擎，连接归还时立即关闭，避免跨用例累积空闲会话。
+    engine = sa.create_engine(PG_URL, poolclass=sa.pool.NullPool)
     try:
         with engine.connect() as conn:
             conn.execute(sa.text("SELECT 1"))
