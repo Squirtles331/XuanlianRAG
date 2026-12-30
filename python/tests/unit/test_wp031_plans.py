@@ -15,6 +15,7 @@ from industrial_ai.runtime.collaboration.plans import (
     Candidate,
     CollaborationPlan,
     Item,
+    PlanRevision,
     Scope,
     compile_plan,
     stages,
@@ -139,3 +140,35 @@ def test_recursion_unknown_agent_cycle_and_instruction_are_blocked():
             stages(plan.model_copy(update={"items": (first, *plan.items[1:])}), auth, now)
     with pytest.raises(ValidationError):
         CollaborationPlan.model_validate({**plan.model_dump(), "command": "unknown"})
+
+
+@pytest.mark.parametrize("mistake", ["missing", "duplicate", "unknown", "early", "same", "empty"])
+def test_untrusted_wave_cannot_omit_or_reorder_dependencies(mistake):
+    """受信外部存储回读仍须校验波次与完整计划一一对应。
+
+    跳过子任务、重复分派和将子项调到其依赖之前都会破坏调度顺序。
+    """
+    now, auth, plan, compile_ir = fixture()
+    revision = compile_plan(plan, auth, now, compile_ir)
+    first, last = revision.waves
+    malformed = {
+        "missing": (first,),
+        "duplicate": (first, last, last),
+        "unknown": (first, (uuid4(),)),
+        "early": (last, first),
+        "same": (first + last,),
+        "empty": (first, (), last),
+    }
+    with pytest.raises(ValidationError):
+        PlanRevision.model_validate(revision.model_dump() | {"waves": malformed[mistake]})
+
+
+@pytest.mark.parametrize("change", [{"max_parallel": 5}, {"max_replans": 3}, {"max_depth": 4}])
+def test_nested_copy_cannot_relax_plan_hard_limits(change):
+    """直接调用分层函数也须遵守父授权硬上限。
+
+    Pydantic 的复制更新允许绕过建模校验，入口须防止越界配置被使用。
+    """
+    now, auth, plan, _ = fixture()
+    with pytest.raises(ValidationError):
+        stages(plan, auth.model_copy(update=change), now)
