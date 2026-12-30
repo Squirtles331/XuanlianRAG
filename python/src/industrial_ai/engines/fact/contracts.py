@@ -14,6 +14,7 @@ from uuid import UUID
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
+from industrial_ai.knowledge.context.quantities import require_quote_boundaries
 
 type Nature = Literal["observed", "declared", "computed", "estimate", "unknown"]
 type Kind = Literal["decimal", "date", "text", "boolean"]
@@ -105,7 +106,7 @@ class Evidence(Data):
     def quote(self, body: str) -> str:
         """核对已回查原版的完整片段和字符区间。
 
-        上游负责核实该位置没有截断数量边界，也不能跨版本拼接来源。
+        先在完整原文中校验量值边界，再提取字面，避免截取局部后失去上下文。
         """
         if (
             type(body) is not str
@@ -114,6 +115,7 @@ class Evidence(Data):
             or sha256(body.encode()).hexdigest() != self.content_hash
         ):
             raise DomainError(ErrorCode.CITATION_INVALID, "事实证据与原版不符")
+        require_quote_boundaries(body, self.start, self.end)
         return body[self.start : self.end]
 
 

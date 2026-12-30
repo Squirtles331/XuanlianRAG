@@ -158,3 +158,27 @@ def test_complete_calendar_day(quote: str) -> None:
     with pytest.raises(DomainError) as exc:
         require_literal(candidate, (quote,))
     assert exc.value.code == ErrorCode.CITATION_INVALID
+
+
+@pytest.mark.parametrize(("left", "right"), [("1", ""), ("-", ""), ("", "/h"), ("", "²")])
+def test_registered_slice_must_cover_the_measurement(left: str, right: str) -> None:
+    """原始片段摘要正确也不能移除前导位、符号或复合单位。
+
+    明确区分正常叙述中的完整定位和切掉部分量纲的定位。
+    """
+    evidence = sample().evidence[0]
+    value = "12.50kg"
+    body = f"测得{left}{value}{right}。"
+    start = body.index(value)
+    clipped = evidence.model_copy(
+        update={
+            "content_hash": sha256(body.encode()).hexdigest(),
+            "start": start,
+            "end": start + len(value),
+        }
+    )
+    complete = clipped.model_copy(update={"start": 2, "end": len(body) - 1})
+    assert complete.quote(body) == left + value + right
+    with pytest.raises(DomainError) as exc:
+        clipped.quote(body)
+    assert exc.value.code == ErrorCode.CITATION_INVALID
