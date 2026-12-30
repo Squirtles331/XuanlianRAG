@@ -1,0 +1,19 @@
+# 工业资产目录
+
+## STEP-103 目录和显式订阅
+
+`AssetCatalog(engine, access, AssetPorts(...))` 在每次操作绑定 M01 身份和同一主体的 M04 发布读取端。受信 `scope` 必须核对主体、租户、项目及真实行业、企业、工厂或智能体归属。公共层取当前租户编号，项目层取当前项目编号。跨项目只允许有明确授权的企业、行业和公共定义。私有和项目资源不可通过上层目录隐式共享。
+
+`allow_override` 必须复核来源关系，并对两个不可变版本的实际内容逐字段判定。禁止覆盖强制安全规则。未提供经批准的白名单时必须拒绝覆盖。`review` 必须核对原件、专业内容、依赖许可、审批和数据分级。技能、工具和评测集仅登记受权的实体版本。没有正式专业输入时不得批准使用。
+
+由 `interfaces.assets.asset_router(factory)` 显式注册 HTTP 入口。所有带请求体的 POST 必须含幂等键，独立创建不发放 ACL。
+
+1. `POST /api/v1/industrial-assets` 注册类型、名称键、作用域和归属，`GET` 按可见定义编号分页。
+2. `POST /api/v1/industrial-assets/{id}/revisions` 使用行版本追加来源、专业卡指针和摘要、有效期、依赖及可选的明确覆盖关系。
+3. `POST /api/v1/industrial-assets/{id}/validate?revision_id=...` 生成 M04 模板。经独立审批及发布后以 `POST /api/v1/industrial-assets/{id}/releases` 登记具有相同内容的固定发布。
+4. `POST /api/v1/asset-bundles/validate` 按显式修订列表生成包清单。已批准版本通过 `POST /api/v1/asset-bundles` 固定登记。包按项目授权，`GET` 按可见编号分页。使用包需逐项复核原版和所有传递依赖。
+5. 在外层已授权业务事务调用 `resolve(conn, revision_id)` 或 `bundle(conn, bundle_id)`，每次重新核对，不传递授权。禁止覆盖旧草稿或从名称自动选择最新版本。
+
+2026-12-30 查阅已锁定的 [Pydantic v2.14.4 发布记录](https://github.com/pydantic/pydantic/releases/tag/v2.14.4)、[TypeAdapter 实现](https://github.com/pydantic/pydantic/blob/v2.12.5/pydantic/type_adapter.py#L359)和[判别联合用例](https://github.com/pydantic/pydantic/blob/v2.12.5/tests/test_discriminated_union.py)。沿用项目现有 MIT 许可的 Pydantic 和 SQLAlchemy，将准入逻辑固定到受审合同。名称匹配不能决定作用域和覆盖关系，未为模糊匹配新增依赖。
+
+依赖本分支迁移 0024。离线结构与专用 PostgreSQL 发版用例位于两个 `test_wp052_assets.py`。正式集成待 STEP-098、100、074、036 通过，真实企业批准另验。

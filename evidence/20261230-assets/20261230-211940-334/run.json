@@ -1,0 +1,68 @@
+[
+  {
+    "commit": "3d6a33fe7c2be7e50b47e1e0700e76aa0ef28df7",
+    "time": "2026-12-30T21:19:40.4263466+08:00",
+    "elapsed": 1.5625914,
+    "command": "python.exe -m pytest --tb=short -v tests/unit/test_wp052_assets.py",
+    "exit": 0,
+    "python": "Python 3.14.5",
+    "env": "Windows PowerShell 7.7.0",
+    "output": "wp052.txt",
+    "sha256": "7e8f001ee0785c65f0e9153ce114fe34d394b7a5c71d8df904b0922e42553d60"
+  },
+  {
+    "commit": "3d6a33fe7c2be7e50b47e1e0700e76aa0ef28df7",
+    "time": "2026-12-30T21:19:42.1064320+08:00",
+    "elapsed": 0.2905001,
+    "command": "ruff.exe check src tests migrations",
+    "exit": 0,
+    "python": "Python 3.14.5",
+    "env": "Windows PowerShell 7.7.0",
+    "output": "lint.txt",
+    "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+  },
+  {
+    "commit": "3d6a33fe7c2be7e50b47e1e0700e76aa0ef28df7",
+    "time": "2026-12-30T21:19:42.5023281+08:00",
+    "elapsed": 0.1155685,
+    "command": "ruff.exe format --check src tests migrations",
+    "exit": 0,
+    "python": "Python 3.14.5",
+    "env": "Windows PowerShell 7.7.0",
+    "output": "format.txt",
+    "sha256": "004475c925f68e4cb2c3856950a5ae280a60b2142f2cdc60528c599b2c53bf63"
+  },
+  {
+    "commit": "3d6a33fe7c2be7e50b47e1e0700e76aa0ef28df7",
+    "time": "2026-12-30T21:19:42.7003890+08:00",
+    "elapsed": 2.5625703,
+    "command": "python.exe tools/check_comments.py",
+    "exit": 0,
+    "python": "Python 3.14.5",
+    "env": "Windows PowerShell 7.7.0",
+    "output": "docstrings.txt",
+    "sha256": "fc85c6f55425edabb690f9f6f3802db2f2b06e07f59388427a61968d6bc9ddef"
+  },
+  {
+    "commit": "3d6a33fe7c2be7e50b47e1e0700e76aa0ef28df7",
+    "time": "2026-12-30T21:19:45.3480219+08:00",
+    "elapsed": 0.8836359,
+    "command": "python.exe tools/check_architecture.py",
+    "exit": 0,
+    "python": "Python 3.14.5",
+    "env": "Windows PowerShell 7.7.0",
+    "output": "architecture.txt",
+    "sha256": "ca77e8cd698c4ba3bfd2dbcec9f6275ee7c3d34a9be3a0cd9f0633d08f3b62df"
+  },
+  {
+    "commit": "3d6a33fe7c2be7e50b47e1e0700e76aa0ef28df7",
+    "time": "2026-12-30T21:19:46.3038295+08:00",
+    "elapsed": 1.3313189,
+    "command": "python.exe -m mypy",
+    "exit": 0,
+    "python": "Python 3.14.5",
+    "env": "Windows PowerShell 7.7.0",
+    "output": "mypy.txt",
+    "sha256": "795509d668d5d07573668331ac9affc5dba43344d19df7a194071983bc3bcdca"
+  }
+]

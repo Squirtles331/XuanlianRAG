@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import Engine, text
 
 from industrial_ai.bootstrap.agents import AgentAccess, RunFactory, install_agents
+from industrial_ai.bootstrap.assets import AssetFactory, install_assets
 from industrial_ai.bootstrap.knowledge import CatalogFactory, install_knowledge
 from industrial_ai.bootstrap.memory import install_memory
 from industrial_ai.bootstrap.settings import Settings, load_settings
@@ -37,6 +38,7 @@ def create_app(
     memory_policy: MemoryPolicy | None = None,
     tool_catalog: ToolCatalog | None = None,
     skill_ports: Callable[[Engine, PgAccess], SkillPorts] | None = None,
+    asset_ports: AssetFactory | None = None,
 ) -> FastAPI:
     """构建 FastAPI 应用实例。
 
@@ -49,6 +51,7 @@ def create_app(
         memory_policy: 复核作用域、来源与保留期限的受信策略，未提供时关闭记忆接口。
         tool_catalog: 绑定预先审核的执行器和连接器。目录路由不执行外部写入。
         skill_ports: 每个请求在真实身份下解析受审业务方法和固定发布。
+        asset_ports: 提供资产适用范围、覆盖规则和专业审核，未配置时不对外开放。
     返回:
         FastAPI: 已注册探针、受保护智能体、任务与资料目录路由的应用。
     """
@@ -104,6 +107,10 @@ def create_app(
         if agent_access is None:
             raise ValueError("技能服务需要认证端口")
         install_skills(app, engine, agent_access, skill_ports)
+    if asset_ports is not None:
+        if agent_access is None:
+            raise ValueError("资产目录需要认证端口")
+        install_assets(app, engine, agent_access, asset_ports)
     from industrial_ai.kb_slice.api import install
 
     install(app, settings)
