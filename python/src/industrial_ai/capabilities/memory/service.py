@@ -668,7 +668,8 @@ class MemoryService:
         else:
             source = "JOIN memory_revision v USING(memory_id,revision)"
             fields = (
-                "v.binding,v.valid_from,v.valid_to,v.revision_hash,v.decision_id,v.candidate_id"
+                "v.state,v.binding,v.valid_from,v.valid_to,v.revision_hash,"
+                "v.decision_id,v.candidate_id"
             )
             visible, key = _ACTIVE, "r.memory_id"
         after = f"AND {key}>:cursor" if cursor is not None else ""
