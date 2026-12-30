@@ -285,6 +285,62 @@ class ReviewGate:
             )
             return report
 
+    def read_report(
+        self,
+        load: Callable[[UUID], MaterialIR],
+        *,
+        report_id: UUID | None = None,
+        material_id: UUID | None = None,
+    ) -> ReviewReport | None:
+        """读取指定报告或当前材料修订最后登记的报告。
+
+        读取不创建新报告，也不发起模型任务。没有审核记录的材料返回空值。
+        已有报告须与当前正文、规则和语义评估完全一致。
+        """
+        if (report_id is None) == (material_id is None):
+            raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "只能指定一个审核查询条件")
+        if report_id is not None:
+            # 只在当前租户和项目内定位原材料，不向其他项目披露报告所指对象。
+            with self.engine.begin() as conn:
+                self.access.authorize(conn, self.project, Action.READ, "1")
+                material_id = conn.scalar(
+                    text("""
+                    SELECT m.id FROM review_report r JOIN material m ON m.id=r.material_id
+                    WHERE r.id=:id AND m.tenant_id=:t AND m.project_id=:p
+                """),
+                    dict(id=report_id, t=self.access.principal.tenant_id, p=self.project),
+                )
+        if material_id is None:
+            raise DomainError(ErrorCode.ACL_DENIED, "审核报告不可见")
+        # 受控存储读取不占用主库锁。回到事务后重新检查当前修订与审核依据。
+        doc = load(material_id)
+        if doc.material_id != material_id:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "审核材料不匹配")
+        with self.engine.begin() as conn:
+            if report_id is None:
+                self.access.authorize(conn, self.project, Action.READ, "1")
+                self.access.authorize(conn, material_id, Action.READ, str(doc.revision))
+                report_id = conn.scalar(
+                    text("""
+                    SELECT id FROM review_report WHERE material_id=:m AND revision=:v
+                    ORDER BY created_at DESC,id DESC LIMIT 1
+                """),
+                    dict(m=material_id, v=doc.revision),
+                )
+                if report_id is None:
+                    return None
+            report = self._review(conn, doc, report_id, Action.READ)
+            self._match(conn, report)
+            self.access.audit(
+                conn,
+                "material.review.read",
+                material_id,
+                allowed=True,
+                reason="ALLOW",
+                version=report.digest(),
+            )
+            return report
+
     def _match(self, conn: Connection, report: ReviewReport) -> None:
         """核对已登记的报告摘要和持久化内容。
 
