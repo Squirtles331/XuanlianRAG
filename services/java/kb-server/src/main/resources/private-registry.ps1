@@ -1,5 +1,7 @@
 $ErrorActionPreference = 'Stop'
 try {
+    # 只从系统 PowerShell 加载 Add-Type，避免在精简环境中遍历所有已安装模块。
+    Import-Module -Name "$PSHOME\Modules\Microsoft.PowerShell.Utility\Microsoft.PowerShell.Utility.psd1" -ErrorAction Stop
     Add-Type -TypeDefinition @'
 using System;
 using System.Collections.Generic;
