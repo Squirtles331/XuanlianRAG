@@ -231,7 +231,8 @@ class SnapshotService:
                       USING(tenant_id,project_id,fact_id,revision)
                     JOIN fact_evidence e USING(tenant_id,project_id,candidate_id)
                     WHERE i.tenant_id=s.tenant_id AND i.project_id=s.project_id
-                      AND i.snapshot_id=s.snapshot_id AND e.document_id=:doc AND e.version_id=:version
+                      AND i.snapshot_id=s.snapshot_id
+                      AND e.document_id=:doc AND e.version_id=:version
                 )
             """),
                 {**svc.params, "doc": document_id, "version": version_id},

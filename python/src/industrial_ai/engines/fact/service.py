@@ -331,7 +331,8 @@ class FactService:
             if item.conflicts(FactCandidate.model_validate(peer["data"])):
                 conn.execute(
                     text("""
-                    INSERT INTO fact_conflict(tenant_id,project_id,fact_id,first_id,second_id,trace_id)
+                    INSERT INTO fact_conflict(
+                        tenant_id,project_id,fact_id,first_id,second_id,trace_id)
                     VALUES (:t,:p,:fact,:other,:candidate,:trace)
                 """),
                     {**params, "other": peer["candidate_id"]},

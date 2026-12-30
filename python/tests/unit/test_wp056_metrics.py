@@ -7,6 +7,8 @@ from datetime import UTC, datetime
 from decimal import localcontext
 from uuid import uuid4
 
+from tests.unit.test_wp055_facts import sample
+
 from industrial_ai.engines.fact.contracts import FactRevision
 from industrial_ai.engines.fact.metrics import (
     FactSnapshot,
@@ -15,7 +17,6 @@ from industrial_ai.engines.fact.metrics import (
     calculate,
     snapshot_digest,
 )
-from tests.unit.test_wp055_facts import sample
 
 
 def _metric(values, operation, *, missing=False, unknown=False, wrong=False):
