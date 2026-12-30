@@ -5,6 +5,7 @@
 """
 
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, localcontext
@@ -239,24 +240,40 @@ class Diagnosis:
         with self.catalog.transaction("diagnosis.read", scope.run_id) as conn:
             return self._project(conn, scope)
 
-    def confirmed(self, scope: Scope, expected: Digest, decision: UUID) -> tuple[Candidate, UUID]:
+    def confirmed(
+        self, scope: Scope, expected: Digest, decision: UUID, *, conn: Connection | None = None
+    ) -> tuple[Candidate, UUID]:
         """验证已完成人工确认的候选，返回实际确认人。
 
         仅消费由权威端核实的真实决定，不创建确认记录、不补造等级。
+        规划端可传入当前目录事务，沿用原会话的授权锁与快照。
         """
-        with self.catalog.transaction("diagnosis.confirmed", scope.run_id) as conn:
-            item = self._project(conn, scope)
+        scope = Scope.model_validate(scope)
+        catalog = self.catalog
+        if conn is not None:
+            # 传入事务须来自同一目录，规划写权限不能代表诊断读取权限。
+            if conn.engine is not catalog.engine or not conn.in_transaction():
+                raise DomainError(ErrorCode.ACL_DENIED, "缺少同一目录的诊断读取事务")
+            catalog.access.authorize(conn, catalog.project, Action.READ, "1")
+        with (
+            catalog.transaction("diagnosis.confirmed", scope.run_id)
+            if conn is None
+            else nullcontext(conn)
+        ) as active:
+            item = self._project(active, scope)
             if item.fingerprint() != expected:
                 raise DomainError(ErrorCode.VERSION_CONFLICT, "诊断候选已变化")
-            signer = self.signed(conn, self.catalog.access, decision, scope, expected)
+            signer = self.signed(active, catalog.access, decision, scope, expected)
             if not isinstance(signer, UUID) or not signer.int:
                 raise DomainError(ErrorCode.APPROVAL_REQUIRED, "须有独立人工确认")
             # 签核端可能跨越一次资料撤回或重新确认。复读同一范围的完整证据，
             # 仅比较分数会遗漏结论相同但依据不同的情形。
-            current = self._project(conn, scope)
+            current = self._project(active, scope)
             if current.fingerprint() != expected:
                 raise DomainError(ErrorCode.VERSION_CONFLICT, "签核期间诊断依据已变化")
             # 重新汇总证据期间签核可能撤回或换人，原有确认不得继续使用。
-            if self.signed(conn, self.catalog.access, decision, scope, expected) != signer:
+            if self.signed(active, catalog.access, decision, scope, expected) != signer:
                 raise DomainError(ErrorCode.APPROVAL_REQUIRED, "诊断签核已撤销或变更")
+            if conn is not None:
+                catalog.access.authorize(active, catalog.project, Action.READ, "1")
             return current, signer

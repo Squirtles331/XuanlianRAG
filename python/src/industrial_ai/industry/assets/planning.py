@@ -5,7 +5,7 @@
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from graphlib import CycleError, TopologicalSorter
 from typing import TYPE_CHECKING, Any, Literal, Self
 from uuid import UUID
@@ -16,6 +16,7 @@ from sqlalchemy import Connection
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.industry.assets.cards import Label, MaterialKind, ReadCard, Template, load_card
 from industrial_ai.industry.assets.contracts import Data, Digest, Key, Version, digest
+from industrial_ai.industry.assets.diagnosis import Diagnosis, Scope
 from industrial_ai.industry.assets.service import AssetCatalog
 from industrial_ai.platform.security.contracts import Action
 
@@ -175,6 +176,40 @@ class Planning:
     authorize: Callable[
         [Connection, "PgAccess", WritingRequest, Template, tuple[str, ...]], tuple[Blueprint, ...]
     ]
+
+    def with_diagnosis(self, diagnosis: Diagnosis, scope: Scope, decision: UUID) -> Self:
+        """将已确认的诊断依据绑定到规划、材料准备与送审时的每次重算。
+
+        仅接受当前请求的目录与授权身份。保留既有模板、章节和规划授权，
+        不将外部提供的摘要直接当作已获确认的诊断。
+        """
+        if diagnosis.catalog is not self.catalog:
+            raise DomainError(ErrorCode.ACL_DENIED, "诊断和规划必须使用同一授权目录")
+        pinned = Scope.model_validate(scope)
+
+        def checked(
+            conn: Connection,
+            access: "PgAccess",
+            data: WritingRequest,
+            template: Template,
+            sequence: tuple[str, ...],
+        ) -> tuple[Blueprint, ...]:
+            """匹配快照编号、摘要和行业，并在章节授权后重新验证签核。
+
+            不跨事务复用旧的确认结果，即使分数相同也须重核全部诊断依据。
+            """
+            if (
+                data.diagnosis_digest is None
+                or data.industry != pinned.industry
+                or data.snapshot_id != pinned.snapshot_id
+                or data.snapshot_digest != pinned.snapshot_digest
+            ):
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "规划与诊断的事实依据不一致")
+            chapters = self.authorize(conn, access, data, template, sequence)
+            diagnosis.confirmed(pinned, data.diagnosis_digest, decision, conn=conn)
+            return chapters
+
+        return replace(self, authorize=checked)
 
     def plan(self, data: WritingRequest) -> dict[str, Any]:
         """在目录授权事务中准备固定模板的章节计划。

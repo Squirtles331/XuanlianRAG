@@ -13,14 +13,17 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, ValidationError
 from tests.unit.test_wp019_models import _revision
+from tests.unit.test_wp063_diagnosis import example
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.industry.assets.cards import Template
 from industrial_ai.industry.assets.contracts import digest
+from industrial_ai.industry.assets.diagnosis import Diagnosis
 from industrial_ai.industry.assets.planning import (
     Blueprint,
     Initiative,
     Materials,
+    Planning,
     Roadmap,
     WritingRequest,
     _outline,
@@ -154,6 +157,25 @@ def route() -> Roadmap:
         for k, phase, deps in (("a", 1, ("b",)), ("b", 1, ()), ("c", 2, ()))
     )
     return Roadmap(diagnosis_digest="a" * 64, snapshot_digest="b" * 64, tasks=tasks)
+
+
+def test_diagnosis_binding_is_request_scoped() -> None:
+    """同一请求中为规划增加诊断确认检查，不改变原始授权函数。
+
+    任何跨目录尝试或已损坏的诊断范围在访问模板前即被拒绝。
+    """
+    scope, _, _ = example()
+    catalog = SimpleNamespace()
+    plan = Planning(catalog, None, pytest.fail)
+    diagnosis = Diagnosis(catalog, None, None, None)
+    bound = plan.with_diagnosis(diagnosis, scope, uuid4())
+    assert bound is not plan and bound.catalog is catalog
+    assert plan.authorize is pytest.fail
+    with pytest.raises(DomainError) as denied:
+        plan.with_diagnosis(Diagnosis(SimpleNamespace(), None, None, None), scope, uuid4())
+    assert denied.value.code == ErrorCode.ACL_DENIED
+    with pytest.raises(ValidationError):
+        plan.with_diagnosis(diagnosis, scope.model_copy(update={"revision": True}), uuid4())
 
 
 def test_dag() -> None:
