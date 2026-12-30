@@ -8,7 +8,15 @@ from hashlib import sha256
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    field_validator,
+    model_validator,
+)
 
 from industrial_ai.runtime.agent_registry.contracts import RevisionSpec
 
@@ -295,3 +303,35 @@ class StoredRevision(RevisionRef):
     """
 
     revision: WorkflowRevision = Field(repr=False)
+
+
+class OpenWorkflow(Contract):
+    """编辑器重新打开工作流时的一致视图。
+
+    新定义没有修订，保存条件来自同次读取的定义版本。
+    """
+
+    workflow: WorkflowInfo
+    latest: StoredRevision | None
+
+
+class RevisionSummary(RevisionRef):
+    """可用于选择历史版本的轻量摘要。
+
+    修订号区分布局调整，语义版本和指纹标识业务图。
+    """
+
+    schema_version: str
+    semantic_version: str
+    created_at: AwareDatetime
+
+
+class RevisionPage(Contract):
+    """单一已授权工作流的修订历史，按修订号从新至旧。
+
+    后续分页从游标之前的修订继续，不因新保存的草稿而重复。
+    """
+
+    workflow: WorkflowInfo
+    items: tuple[RevisionSummary, ...]
+    next_cursor: Version | None = None

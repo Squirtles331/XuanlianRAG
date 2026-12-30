@@ -14,6 +14,8 @@ from industrial_ai.runtime.workflow_definition.catalog import NodeTypeSpec
 from industrial_ai.runtime.workflow_definition.contracts import (
     CreateWorkflow,
     NewRevision,
+    OpenWorkflow,
+    RevisionPage,
     RevisionRef,
     StoredRevision,
     WorkflowInfo,
@@ -64,6 +66,30 @@ def workflows_router(factory: Callable[[str, UUID], WorkflowRegistry]) -> APIRou
         不产生审批或运行副作用。
         """
         return factory(auth.credentials, request.state.http_trace).create(data, key)
+
+    @router.get("/workflows/{workflow_id}")
+    def open_workflow(request: Request, auth: Credential, workflow_id: UUID) -> OpenWorkflow:
+        """重新打开定义与最后保存的草稿，包括节点布局。
+
+        保存新版本时使用同次返回的定义行版本。
+        """
+        return factory(auth.credentials, request.state.http_trace).open_workflow(workflow_id)
+
+    @router.get("/workflows/{workflow_id}/revisions")
+    def revision_history(
+        request: Request,
+        auth: Credential,
+        workflow_id: UUID,
+        cursor: Annotated[int | None, Query(ge=1, le=2147483647)] = None,
+        limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    ) -> RevisionPage:
+        """从新到旧浏览修订摘要。
+
+        用返回的修订标识读取原始画布、校验、编译或生成调试计划。
+        """
+        return factory(auth.credentials, request.state.http_trace).list_revisions(
+            workflow_id, cursor, limit
+        )
 
     @router.post("/workflows/{workflow_id}/revisions", status_code=201)
     def revise(

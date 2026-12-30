@@ -12,6 +12,7 @@ from industrial_ai.interfaces.http import Credential, IdempotencyKey, ProtectedR
 from industrial_ai.runtime.workflow_definition.release import (
     Artifact,
     Bound,
+    Compilation,
     DebugPlan,
     DebugRequest,
     Receipt,
@@ -52,6 +53,18 @@ def workflow_releases_router(factory: Callable[[str, UUID], WorkflowPublisher]) 
         返回申请发布所需的模板信息。
         """
         return factory(auth.credentials, request.state.http_trace).compile(workflow_id, data, key)
+
+    @router.get("/revisions/{revision_id}/compilation")
+    def compilation(
+        request: Request, auth: Credential, workflow_id: UUID, revision_id: UUID
+    ) -> Compilation:
+        """按修订回读已保存的编译次序、依赖和输出端口。
+
+        未编译或当前环境无法复用时需要显式编译，不自动替换已保存的版本。
+        """
+        return factory(auth.credentials, request.state.http_trace).compilation(
+            workflow_id, revision_id
+        )
 
     @router.post("/debug")
     def debug(
