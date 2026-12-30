@@ -4,7 +4,7 @@
 """
 
 from datetime import UTC, datetime, timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from tests.unit.test_wp025_workflows import example
@@ -172,3 +172,89 @@ def test_recursive_target_and_missing_authority() -> None:
             ir, expired, prepared, payload=payload, intent_ref=uuid4(), authorize=lambda *_: uuid4()
         )
     assert err.value.code == ErrorCode.STALE_FENCE
+
+
+@pytest.mark.parametrize("kind", ["agent", "subworkflow", "llm", "human_confirm"])
+def test_wrong_wait_kind_never_opens_another_channel(kind: str) -> None:
+    """等待人审的检查点不能恢复为子任务，反向切换也不允许。
+
+    在读取回执之前拒绝，避免错误地向另一个端口发送请求。
+    """
+    ir, parent, prepared, payload = scenario(kind)
+    command = prepare(
+        ir, parent, prepared, payload=payload, intent_ref=uuid4(), authorize=lambda *_: uuid4()
+    )
+    other = RunStatus.WAITING_CHILD if kind == "human_confirm" else RunStatus.WAITING_HUMAN
+    with pytest.raises(DomainError) as exc:
+        follow(
+            command,
+            parent_status=other,
+            expected_link=uuid4(),
+            read=lambda _: pytest.fail("错误等待类型"),
+        )
+    assert exc.value.code == ErrorCode.VERSION_CONFLICT
+
+
+@pytest.mark.parametrize("field", ["budget_receipt_id", "receipt"])
+def test_zero_receipt_never_resumes_llm(field: str) -> None:
+    """模型计费或结果使用空 UUID 不算有效回执。
+
+    只返回需要查证的信号，禁止携带输出继续运行。
+    """
+    ir, parent, prepared, payload = scenario("llm")
+    command = prepare(
+        ir, parent, prepared, payload=payload, intent_ref=uuid4(), authorize=lambda *_: uuid4()
+    )
+    empty = UUID(int=0)
+    linked = LinkView(
+        link_id=uuid4(),
+        parent_run_id=command.parent_run_id,
+        step_id=command.step_id,
+        effect_key=command.effect_key,
+        target_ref=command.target_ref,
+        status=RunStatus.SUCCEEDED,
+        receipt=payload
+        if field == "budget_receipt_id"
+        else payload.model_copy(update={"ref": empty}),
+        budget_receipt_id=empty if field == "budget_receipt_id" else uuid4(),
+    )
+    result = follow(
+        command,
+        parent_status=RunStatus.WAITING_CHILD,
+        expected_link=linked.link_id,
+        read=lambda _: linked,
+    )
+    assert result.action == "reconcile" and result.receipt is None
+
+
+def test_expired_during_authorization(monkeypatch) -> None:
+    """准备动作时即使授权回调成功也要核对返回时的工作权。
+
+    使用本地受控时钟跨过既定截止时间，不休眠、不调用外部模型。
+    """
+    from industrial_ai.runtime.workflow_engine import calls
+
+    ir, parent, prepared, payload = scenario("agent")
+    times = iter((parent.deadline - timedelta(seconds=5), parent.deadline))
+
+    class LocalClock:
+        """只为该测试提供确定的时钟。
+
+        第一次读取时工作权仍有效，回调后恰好达到期限。
+        """
+
+        @staticmethod
+        def now(zone):
+            """按测试预置的顺序返回时间。
+
+            时区统一为 UTC。
+            """
+            assert zone is UTC
+            return next(times)
+
+    monkeypatch.setattr(calls, "datetime", LocalClock)
+    with pytest.raises(DomainError) as exc:
+        prepare(
+            ir, parent, prepared, payload=payload, intent_ref=uuid4(), authorize=lambda *_: uuid4()
+        )
+    assert exc.value.code == ErrorCode.STALE_FENCE

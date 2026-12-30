@@ -124,6 +124,9 @@ def prepare(
         raise DomainError(ErrorCode.VERSION_CONFLICT, "调用输入或发布授权已变化")
     target = UUID(str(node.config[refs[node.type_key]]))
     identity = authorize(frame.model_copy(deep=True), node.model_copy(deep=True), payload)
+    # 授权可能等待权限库或预算核对。阻止已过期的租约在回调返回后发起新动作。
+    if datetime.now(UTC) >= min(frame.lease.expires_at, frame.deadline):
+        raise DomainError(ErrorCode.STALE_FENCE, "授权返回时工作权已失效")
     if not isinstance(identity, UUID) or not identity.int:
         raise DomainError(ErrorCode.ACL_DENIED, "调用目标未获授权")
     if node.type_key in {"agent", "subworkflow"} and (
@@ -190,6 +193,11 @@ def follow(
         parent_status != RunStatus.RUNNING or command.deadline <= datetime.now(UTC)
     ):
         raise DomainError(ErrorCode.STALE_FENCE, "不能新建已过期或取消的调用")
+    # 等待类型由父运行持久化。错误路由不能先访问另一个子任务或审批端口再补救。
+    if parent_status in (RunStatus.WAITING_CHILD, RunStatus.WAITING_HUMAN) and (
+        (parent_status == RunStatus.WAITING_HUMAN) != (command.kind == "human_confirm")
+    ):
+        raise DomainError(ErrorCode.VERSION_CONFLICT, "等待状态与节点调用类型不一致")
     linked = LinkView.model_validate(read(command.model_copy(deep=True)))
     if (
         linked.parent_run_id != command.parent_run_id
@@ -213,8 +221,10 @@ def follow(
         return Resume(action="wait", link_id=ref)
     if command.kind == "human_confirm" and linked.approved is not True:
         return Resume(action="fail", link_id=ref, error=ErrorCode.APPROVAL_REQUIRED)
-    if command.kind == "llm" and linked.budget_receipt_id is None:
+    if command.kind == "llm" and (
+        linked.budget_receipt_id is None or not linked.budget_receipt_id.int
+    ):
         return Resume(action="reconcile", link_id=ref, error=ErrorCode.BUDGET_PENDING)
-    if linked.receipt is None:
+    if linked.receipt is None or not linked.receipt.ref.int:
         return Resume(action="reconcile", link_id=ref, error=ErrorCode.RECOVERY_REQUIRED)
     return Resume(action="resume", link_id=ref, receipt=linked.receipt)
