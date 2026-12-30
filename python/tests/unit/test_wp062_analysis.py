@@ -10,7 +10,7 @@ from uuid import uuid4
 import pytest
 
 from industrial_ai.contracts.document import DocumentIR
-from industrial_ai.contracts.errors import DomainError
+from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.knowledge.parser.analysis import Analysis, Selection, Source, analysis_nodes
 
 
@@ -90,3 +90,60 @@ def test_wrong_version() -> None:
         app.candidate(source.run_id, 0, "test")
     nodes = analysis_nodes(lambda *a: a, lambda name, v: name != "M12.parser", dict, dict, dict)
     assert [node[0] for node in nodes] == ["retrieval", "fact_extract"]
+
+
+@pytest.mark.parametrize("operation", ["candidate", "decision"])
+@pytest.mark.parametrize(
+    "change", ["output_digest", "dictionary_revision", "evidence_ids", "revoked"]
+)
+def test_changed_source_blocks_write(operation, change) -> None:
+    """提取和人工审核耗时期间发生换版或撤权时禁止写入。
+
+    输入版本相同但分析输出改变也不能继续使用原提议。
+    """
+    app, original, _ = service()
+    state = [original]
+    writes = []
+
+    def published(run):
+        """按当前授权重新读取。
+
+        模拟撤回或原件对应的分析输出被替换。
+        """
+        if not state:
+            raise DomainError(ErrorCode.ACL_DENIED, "已撤回")
+        return state[0], app.published(run)[1]
+
+    def change_source(*args):
+        """在候选登记和审核命令之前变更业务依据。
+
+        对已选证据的权限和字典版本分别回归。
+        """
+        if change == "revoked":
+            state.clear()
+        else:
+            values = {
+                "output_digest": "f" * 64,
+                "dictionary_revision": 2,
+                "evidence_ids": (uuid4(),),
+            }
+            state[0] = original.model_copy(update={change: values[change]})
+        return True
+
+    svc = replace(
+        app,
+        published=published,
+        extract=change_source,
+        linked=change_source,
+        propose=lambda *args: writes.append(args),
+        decide=lambda *args: writes.append(args),
+    )
+    with pytest.raises(DomainError) as exc:
+        if operation == "candidate":
+            svc.candidate(original.run_id, 0, "k")
+        else:
+            svc.review(original.run_id, uuid4(), None, "k")
+    assert exc.value.code == (
+        ErrorCode.ACL_DENIED if change == "revoked" else ErrorCode.VERSION_CONFLICT
+    )
+    assert not writes

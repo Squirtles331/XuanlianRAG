@@ -127,6 +127,15 @@ class Analysis[C: BaseModel, E: Evidence, P, D, R]:
             raise DomainError(ErrorCode.ACL_DENIED, "资料或运行不可见")
         return source, ir
 
+    def _require_current(self, original: Source) -> None:
+        """重读本次运行的原件、字典、输出摘要和已授权证据。
+
+        端口调用可能耗时，旧授权无法证明现在可写。M22 写事务仍需锁定依据。
+        """
+        latest, _ = self._source(original.run_id)
+        if latest != original:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "分析来源或运行依据已变更")
+
     def overview(self, run_id: UUID) -> Overview:
         """返回可追溯样本位置、表格和解析警告。
 
@@ -174,6 +183,7 @@ class Analysis[C: BaseModel, E: Evidence, P, D, R]:
             ):
                 raise DomainError(ErrorCode.CITATION_INVALID, "候选来源越界")
         proposal = self.extract(result.claim, refs, {ref: result.registered[ref] for ref in refs})
+        self._require_current(source)
         return self.propose(proposal, key)
 
     def review(self, run_id: UUID, candidate_id: UUID, decision: D, key: str) -> R:
@@ -184,6 +194,7 @@ class Analysis[C: BaseModel, E: Evidence, P, D, R]:
         source, _ = self._source(run_id)
         if self.linked(source, candidate_id, decision) is not True:
             raise DomainError(ErrorCode.ACL_DENIED, "候选不属于本次资料分析")
+        self._require_current(source)
         return self.decide(candidate_id, decision, key)
 
 
