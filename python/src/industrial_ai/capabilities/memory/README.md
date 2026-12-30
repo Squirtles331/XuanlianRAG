@@ -1,5 +1,15 @@
 # WP-047 记忆生命周期
 
+## WP-048 召回、上下文和投影
+
+运行端按受信智能体发布读取 `RecallProfile`，提供 `MemoryRetrieval(service, profile, guard, content, vectors)`。guard 在当前 PG 事务内核对任务、画像版本和操作权限，维护时还要核对保留策略。content 必须返回已登记对象的原始文本和真实分级。vectors 只读 M03、M09 先前完成的授权向量及其空间、输入摘要。查询向量使用空对象号和查询摘要定位。禁止在事务端口执行外部 I/O。
+
+- 独立召回使用 `recall(scope, query)`。M17 装配器的 read_sources 按同一运行、作用域和查询调用 `for_context(conn, scope, query)`，把结果中的 slots 作为记忆来源。每次重装重新授权。只选当前生效的主库版本，核对原文和作用域后按词法与余弦名次融合，按 UTF-8 字节预留选取整条，不生成证据。缺向量时仅在画像明示允许时回退词法。向量错配、摘要异常、超取数容量及撤权直接阻止交付。
+- `consume(scope, event_id, payload_hash)` 由受信 worker 调用，核对 Outbox 的来源、目标、租户、版本和摘要，Inbox 回执与投影同事务。目标只存版本元数据、可选的批准向量和摘要。PG 记录的向量只用于受限候选集内的余弦比较，不要求安装向量扩展。
+- `reconcile(scope, scan_id, orphan_delay=..., page_size=...)` 每次提交一页，同一编号可续扫至 done。源和目标各自固定高水位、分页和主库复核。冲突只记录不覆盖，孤儿首次隔离，经批准的延迟期和下轮复查后清理。游标之前的并发新增由下一轮覆盖。未创建作用域时返回空结果。部署前还需在组合根绑定已批准的维护任务、读取端和权限策略。
+
+2026-12-30 在 STEP-095 开工前复核 [langgraph-checkpoint-postgres 3.3.1](https://github.com/langchain-ai/langgraph/releases/tag/checkpointpostgres%3D%3D3.3.1) 的[召回过滤](https://github.com/langchain-ai/langgraph/blob/main/libs/checkpoint-postgres/langgraph/store/postgres/base.py#L604)和[语义及 TTL 用例](https://github.com/langchain-ai/langgraph/blob/main/libs/checkpoint-postgres/tests/test_store.py#L836)。对应可选语义检索依赖 pgvector，项目复用 M15 向量合同和 M17 上下文槽，不额外引入向量扩展和推理链。离线用例 `tests/unit/test_wp048_recall.py` 以合成向量覆盖隔离、排序、降级及预算。真实 PG 验证及交接状态由主智能体统一登记。
+
 STEP-093 在独立开发分支交付。前置 STEP-026、032、036、074 及正式装配待主线核对。确认记忆不授予事实确认权。此包不启动模型、向量化或投影消费。
 
 ## 接入
