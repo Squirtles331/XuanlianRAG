@@ -2,6 +2,9 @@
 初始无**已执行产品测试**，不是无缺陷结论。
 |ID|级别|STEP/Case|复现及影响|根因|文件/commit|整改|复测证据|状态|
 |---|---|---|---|---|---|---|---|---|
+|DEF-CI-003|中|STEP-089|上下文装配的 Ruff I001 检查失败|导入顺序错误|553b76d，bootstrap/context.py|按模块路径排序|[lint、format 复测](../evidence/20261230-qa-1fc1901/results.json)|已关闭|
+|DEF-CI-004|中|STEP-035–042、045、046|原校验器报告 STEP-035 工程前置未通过|重开 032、034 后遗漏传递依赖|50e2868，execution/LEDGER.json|重开 10 个步骤并保留原有证据，待上游恢复后逐项复核|[校验器与归档复查](../evidence/20261230-qa-1fc1901/results.json)|已关闭|
+|DEF-061|高|STEP-031、091，TC-016-NEG、TC-022-NEG、TC-046-NEG|供应商报告长度截断时仍交付可解析正文，或因解析失败释放预占|只检查 JSON 结构，遗漏结束原因|1fc1901，model_gateway/gateway.py|先丢弃截断正文，凭用量结算或保留预占待对账|[6 项失败及修复后的离线回归](../evidence/20261230-qa-1fc1901/report.md)，真实模型轨仍受阻|已关闭|
 |DEF-JAVA-001|中|Java 列表|三类列表接受带前导零的 limit，与 Python 不一致|过早把原始字符串转成整数|PageQuery / 2a561a6|在委派前拒绝非规范十进制|[分页复验](../evidence/20261230-java-bde7f02/report.md)|已关闭|
 |DEF-JAVA-002|中|Java 列表|上游乱序和重复 ID 的页面仍能下发|缺少页内一致性校验|UpstreamData / 2a561a6|校验顺序和 ID 唯一性，异常页整体拒绝|[分页复验](../evidence/20261230-java-bde7f02/report.md)|已关闭|
 |DEF-JAVA-003|中|Java 日志|Windows 的实际日志中出现非 UTF-8 行后离线报告失败|按整个文件严格 UTF-8 解析导致有效操作行也丢失|AccessReport / bde7f02|逐行按固定 ASCII 操作格式筛选，兼容文件开头的 UTF-8 BOM|[双用户及编码复测](../evidence/20261230-java-bde7f02/report.md)|已关闭|

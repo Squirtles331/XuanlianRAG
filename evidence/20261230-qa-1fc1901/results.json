@@ -1,0 +1,462 @@
+{
+  "tested_commit": "1fc1901dbc8c8b8beb881e81921f104080221fc7",
+  "environment": [
+    "git version 2.47.0.windows.1",
+    "uv 0.11.20 (9252ba6b5 2026-06-10 x86_64-pc-windows-msvc)",
+    "Python 3.14.5",
+    "Microsoft Windows NT 10.0.26300.0"
+  ],
+  "working_directory": "python",
+  "manifest_sha256": "f262f7452d5c87b9e2152212984752a92721e4bce50ffa4372619eee6c5e321e",
+  "lock_sha256": "ad4bc765213f4ce1632484e5870ab3037f63c8ab69a720af0a1a4636cfd25503",
+  "cases": "TC-016-NEG, TC-022-NEG, TC-046-NEG 相关的局部回归。正式用例状态见 LEDGER。",
+  "records": [
+    {
+      "name": "sync",
+      "head": "bed19073cb0ac12ca184ccfe8fb050f4f1f8c88f",
+      "command": "uv",
+      "args": [
+        "sync",
+        "--locked",
+        "--offline",
+        "--python",
+        "3.14.5"
+      ],
+      "exit_code": 0,
+      "started": "2026-12-30T19:31:07.6614381+08:00",
+      "seconds": 11.2,
+      "log_sha256": "a07f1cbbc618be3289de52c84d06f7a852c870e2b3a3b7f7583c41f9ee633f28",
+      "note": "本机解释器绝对路径已替换为对应版本。",
+      "output_tail": [
+        "Resolved 97 packages in 1ms",
+        "Installed 97 packages in 9.95s"
+      ]
+    },
+    {
+      "name": "validator-before",
+      "head": "bed19073cb0ac12ca184ccfe8fb050f4f1f8c88f",
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-sync",
+        "python",
+        "../tools/validate_starter.py",
+        "--self-test"
+      ],
+      "exit_code": 1,
+      "started": "2026-12-30T19:31:19.6518314+08:00",
+      "seconds": 0.42,
+      "log_sha256": "d69a2209b358daccd4f324c9947328463b07459a3a60860938e0d9e35421fb5f",
+      "output_tail": [
+        "Negative fixture checks: 4",
+        "FAIL: STEP-035工程前置未通过"
+      ]
+    },
+    {
+      "name": "lint-before",
+      "head": "bed19073cb0ac12ca184ccfe8fb050f4f1f8c88f",
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-sync",
+        "ruff",
+        "check",
+        "--config",
+        "pyproject.toml",
+        "src",
+        "tests",
+        "tools",
+        "migrations",
+        "../tools"
+      ],
+      "exit_code": 1,
+      "started": "2026-12-30T19:31:18.9033385+08:00",
+      "seconds": 0.74,
+      "log_sha256": "7414e80651c10576e5919426a1280a6c96c514e1f8788f5815b6dd0b51641e31",
+      "output_tail": [
+        "I001 [*] Import block is un-sorted or un-formatted",
+        "  --> src\\industrial_ai\\bootstrap\\context.py:7:1",
+        "Found 1 error.",
+        "[*] 1 fixable with `--fix`."
+      ]
+    },
+    {
+      "name": "lock",
+      "head": "50e2868034a3aac7315b04000fef221e430667e6",
+      "command": "uv",
+      "args": [
+        "lock",
+        "--check"
+      ],
+      "exit_code": 0,
+      "started": "2026-12-30T19:32:08.6993281+08:00",
+      "seconds": 0.15,
+      "log_sha256": "a64f05d53d0978fc219ecd99709cb23f4d527704fb2bdb4db2e63e6da8f12438",
+      "output_tail": [
+        "Resolved 97 packages in 1ms"
+      ]
+    },
+    {
+      "name": "windows",
+      "head": "50e2868034a3aac7315b04000fef221e430667e6",
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-sync",
+        "pytest",
+        "-o",
+        "addopts=-ra --strict-markers",
+        "tests/unit",
+        "tests/contract",
+        "tests/security",
+        "tests/integration/kb_slice",
+        "tests/wp037",
+        "-q",
+        "--junitxml=windows-tests.xml",
+        "--basetemp=$RUN_DIR/tmp-tests"
+      ],
+      "exit_code": 0,
+      "started": "2026-12-30T19:32:08.6938249+08:00",
+      "seconds": 107.24,
+      "log_sha256": "639bcb461a0afd8aec99b7847f4e69b6735749f1705698d5ac17f3b11ec2f4fd",
+      "output_tail": [
+        "StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.",
+        "2249 passed, 1 warning in 103.25s (0:01:43)"
+      ]
+    },
+    {
+      "name": "junit",
+      "head": "50e2868034a3aac7315b04000fef221e430667e6",
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-sync",
+        "python",
+        "tools/check_ci_reports.py",
+        "--junit",
+        "windows-tests.xml"
+      ],
+      "exit_code": 0,
+      "started": "2026-12-30T19:33:55.9839634+08:00",
+      "seconds": 0.29,
+      "log_sha256": "d698fb75548efd9ea4c84390d07fa40f69453d20020e018f204710fbedb82da5",
+      "output_tail": [
+        "JUnit 实际通过 2249 项，无跳过"
+      ]
+    },
+    {
+      "name": "cutoff-before",
+      "head": "50e2868034a3aac7315b04000fef221e430667e6",
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-sync",
+        "pytest",
+        "-q",
+        "tests/unit/test_wp016_verify_gateway.py",
+        "-k",
+        "structured_chat_completion_boundary or truncated_chat_missing_usage",
+        "--tb=short"
+      ],
+      "exit_code": 1,
+      "started": "2026-12-30T19:34:59.1292146+08:00",
+      "seconds": 1.77,
+      "log_sha256": "bb61c7030982c1def5d36f59d77f9d0ac6306bb2e4d3092bc302d9631fd2b7ba",
+      "note": "基于 50e2868，工作区包含 1fc1901 中的网关回归测试。网关修复前。3 种截断正文与 3 种缺失用量场景失败。",
+      "output_tail": [
+        "6 failed, 1 passed, 14 deselected in 0.69s"
+      ]
+    },
+    {
+      "name": "cutoff-after",
+      "head": "50e2868034a3aac7315b04000fef221e430667e6",
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-sync",
+        "pytest",
+        "-q",
+        "tests/unit/test_wp016_verify_gateway.py",
+        "-k",
+        "structured_chat_completion_boundary or truncated_chat_missing_usage",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "started": "2026-12-30T19:35:11.1147159+08:00",
+      "seconds": 1.44,
+      "log_sha256": "307abb920e268f39fe1bfd0f642724b0822489499c739fe4002f2ba853be4277",
+      "note": "基于 50e2868，工作区包含 1fc1901 中的网关回归测试。已应用 1fc1901 的网关修复。",
+      "output_tail": [
+        "7 passed, 14 deselected in 0.36s"
+      ]
+    },
+    {
+      "name": "qa-targeted",
+      "head": "1fc1901dbc8c8b8beb881e81921f104080221fc7",
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-sync",
+        "pytest",
+        "-q",
+        "tests/contract/test_wp022_execution.py",
+        "tests/unit/test_wp016_verify_gateway.py",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "started": "2026-12-30T19:36:27.5581847+08:00",
+      "seconds": 4.2,
+      "log_sha256": "b703ecf1712595e6447835e5a58a081477be3b52013cf3bb2797080a70db42b6",
+      "output_tail": [
+        "..............................                                           [100%]",
+        "30 passed in 1.30s"
+      ]
+    },
+    {
+      "name": "lint-final",
+      "head": "1fc1901dbc8c8b8beb881e81921f104080221fc7",
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-sync",
+        "ruff",
+        "check",
+        "--config",
+        "pyproject.toml",
+        "src",
+        "tests",
+        "tools",
+        "migrations",
+        "../tools"
+      ],
+      "exit_code": 0,
+      "started": "2026-12-30T19:36:31.8410540+08:00",
+      "seconds": 0.33,
+      "log_sha256": "a4443afdcfb6d7363adb285762515ccf7cf50473b1a05c20c1a50f6bed4d26b0",
+      "output_tail": [
+        "All checks passed!"
+      ]
+    },
+    {
+      "name": "format-final",
+      "head": "1fc1901dbc8c8b8beb881e81921f104080221fc7",
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-sync",
+        "ruff",
+        "format",
+        "--check",
+        "--config",
+        "pyproject.toml",
+        "src",
+        "tests",
+        "tools",
+        "migrations",
+        "../tools"
+      ],
+      "exit_code": 0,
+      "started": "2026-12-30T19:36:32.1739822+08:00",
+      "seconds": 0.35,
+      "log_sha256": "6fd393fcd2337629b264ed5a4957074b8fa9e4c27651ef5694650d2c34cc46e3",
+      "output_tail": [
+        "395 files already formatted"
+      ]
+    },
+    {
+      "name": "mypy-final",
+      "head": "1fc1901dbc8c8b8beb881e81921f104080221fc7",
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-sync",
+        "mypy"
+      ],
+      "exit_code": 0,
+      "started": "2026-12-30T19:36:32.5279909+08:00",
+      "seconds": 3.03,
+      "log_sha256": "c89928ff34570c3fa0ea53be8fe56ee39e54cccd4a9f717a918cc37623d1e967",
+      "output_tail": [
+        "Success: no issues found in 176 source files"
+      ]
+    },
+    {
+      "name": "comments-final",
+      "head": "1fc1901dbc8c8b8beb881e81921f104080221fc7",
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-sync",
+        "python",
+        "tools/check_comments.py"
+      ],
+      "exit_code": 0,
+      "started": "2026-12-30T19:36:35.5620158+08:00",
+      "seconds": 6.52,
+      "log_sha256": "07cb8cee5225da67d95b26b62b5537ec29df3bdf03695330f3c8a0cd5c77b22c",
+      "output_tail": [
+        "注释规范检查 PASS（模块/公开对象多行中文 Docstring，无伪注释/占位）"
+      ]
+    },
+    {
+      "name": "architecture-final",
+      "head": "1fc1901dbc8c8b8beb881e81921f104080221fc7",
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-sync",
+        "python",
+        "tools/check_architecture.py"
+      ],
+      "exit_code": 0,
+      "started": "2026-12-30T19:36:42.1169866+08:00",
+      "seconds": 3.64,
+      "log_sha256": "2c80a7da112b6e092994d388d5a371ea119e167d45f215fa4aa3ca6ccab15a41",
+      "output_tail": [
+        "分层架构检查 PASS（domain 纯净/contracts 无ORM/interfaces 不触infra/infrastructure 不触interfaces/全包 PEP649）"
+      ]
+    },
+    {
+      "name": "secrets-final",
+      "head": "1fc1901dbc8c8b8beb881e81921f104080221fc7",
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-sync",
+        "python",
+        "tools/check_secrets.py"
+      ],
+      "exit_code": 0,
+      "started": "2026-12-30T19:36:45.7610395+08:00",
+      "seconds": 3.49,
+      "log_sha256": "e9556bb31e7c13246d22162584dae9e4f9b96e84f62514c374ce6cf2377356d2",
+      "output_tail": [
+        "密钥扫描 PASS（未发现硬编码密钥；secret 均经外部注入引用）"
+      ]
+    },
+    {
+      "name": "build-final",
+      "head": "1fc1901dbc8c8b8beb881e81921f104080221fc7",
+      "command": "uv",
+      "args": [
+        "build",
+        "--wheel"
+      ],
+      "exit_code": 0,
+      "started": "2026-12-30T19:36:49.2676133+08:00",
+      "seconds": 4.05,
+      "log_sha256": "cf9245e9781a472ab666a0b46482b7fdfac39423467bda5a3292f7d23222f8f2",
+      "output_tail": [
+        "Building wheel...",
+        "Successfully built dist\\industrial_ai-0.1.0-py3-none-any.whl"
+      ]
+    },
+    {
+      "name": "validator-final",
+      "head": "1fc1901dbc8c8b8beb881e81921f104080221fc7",
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-sync",
+        "python",
+        "../tools/validate_starter.py",
+        "--self-test"
+      ],
+      "exit_code": 0,
+      "started": "2026-12-30T19:36:53.3222857+08:00",
+      "seconds": 1.18,
+      "log_sha256": "a3ceda3f8f90bdf27964b6e9e5e1af0ea990620f8960cf6d1fbaaa3dc1846924",
+      "output_tail": [
+        "Negative fixture checks: 4",
+        "Static package PASS | modules=27 | phases=13 | work_packages=78 | steps=156 | requirements=150 | cases=368 | gates=17",
+        "仅规格静态校验通过；未执行产品代码、真实模型、真实业务和生产验收。"
+      ]
+    },
+    {
+      "name": "evidence-final",
+      "head": "1fc1901dbc8c8b8beb881e81921f104080221fc7",
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-sync",
+        "python",
+        "../tools/check_evidence.py",
+        "--output",
+        "evidence-digests.json"
+      ],
+      "exit_code": 0,
+      "started": "2026-12-30T19:36:54.5058722+08:00",
+      "seconds": 8.23,
+      "log_sha256": "a22bd9fd99222529facc5305f92e3c7f08aff696cbcd973b4b640f09cf250bec",
+      "output_tail": [
+        "台账证据核查通过，核对 36 份归档"
+      ]
+    },
+    {
+      "name": "windows-final",
+      "head": "1fc1901dbc8c8b8beb881e81921f104080221fc7",
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-sync",
+        "pytest",
+        "-o",
+        "addopts=-ra --strict-markers",
+        "tests/unit",
+        "tests/contract",
+        "tests/security",
+        "tests/integration/kb_slice",
+        "tests/wp037",
+        "-q",
+        "--junitxml=$RUN_DIR/windows-final.xml",
+        "--basetemp=$RUN_DIR/tmp-final"
+      ],
+      "exit_code": 0,
+      "started": "2026-12-30T19:36:27.5259762+08:00",
+      "seconds": 107.94,
+      "log_sha256": "7cf9c07b1c4fa6471cbf9cd8a654a0ccc21625868b7e5ffaea58e2a6aa2c659e",
+      "output_tail": [
+        "StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.",
+        "2258 passed, 1 warning in 104.38s (0:01:44)"
+      ]
+    },
+    {
+      "name": "junit-final",
+      "head": "1fc1901dbc8c8b8beb881e81921f104080221fc7",
+      "command": "uv",
+      "args": [
+        "run",
+        "--no-sync",
+        "python",
+        "tools/check_ci_reports.py",
+        "--junit",
+        "$RUN_DIR/windows-final.xml"
+      ],
+      "exit_code": 0,
+      "started": "2026-12-30T19:38:15.5149920+08:00",
+      "seconds": 0.27,
+      "log_sha256": "e7fad8e35d3e0d0e7943f5d83767130936f5959377387a152b28845790232ec5",
+      "output_tail": [
+        "JUnit 实际通过 2258 项，无跳过"
+      ]
+    }
+  ],
+  "junit": {
+    "tests": 2258,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0,
+    "sha256": "2ac8e3a4911d8939d9101bcb53e63793a2302674f2f05b81b580316dd85cdc7e",
+    "focused": [
+      "test_structured_chat_completion_boundary",
+      "test_structured_chat_completion_boundary",
+      "test_structured_chat_completion_boundary",
+      "test_structured_chat_completion_boundary",
+      "test_truncated_chat_missing_usage_stays_pending",
+      "test_truncated_chat_missing_usage_stays_pending",
+      "test_truncated_chat_missing_usage_stays_pending",
+      "test_qa_only_verifies_complete_answers",
+      "test_qa_only_verifies_complete_answers"
+    ]
+  }
+}

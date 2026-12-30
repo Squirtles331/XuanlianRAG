@@ -1,5 +1,11 @@
 # Python 开发交接（2026-12-30）
 
+## 合并主线后的复测与接续
+
+- `c61ede5` 合入 `400287a`，保留索引和检索的历史证据。`553b76d` 修正导入顺序，`50e2868` 纠正失效前置，`1fc1901` 修复结构化问答截断。Windows 组 2,258 项通过，零跳过。见[复现命令和范围](../evidence/20261230-qa-1fc1901/report.md)及[结果](../evidence/20261230-qa-1fc1901/results.json)。
+- 从 STEP-031 重审、032 复验开始。依次恢复 033、034 与依赖的 035–042、045、046，按执行图核对其他前置。知识链可独立重审 STEP-073。此前各节的结果和恢复顺序对应各自版本。
+- B12-E2E 旧证据未覆盖任务上下文、摘要和提交检查变更。仅在专用测试库准备好后，从 `python/` 运行 `uv run --locked pytest -o "addopts=-ra --strict-markers" tests/integration/test_wp024_agent_runs.py` 并按实际用例复核。STEP-048 的既有阻塞及 IN01、IN02、IN03、IN08 未解除。STEP-089、091 尚未验收。
+
 ## STEP-091 引用核验与问答已实施，尚未验收
 
 - 本地 `python` 分支从 `a2e2f94` 到 `30f2a4c`。Windows PowerShell 下对本步 13 个源文件执行 `python/.venv/Scripts/ruff.exe format --config python/pyproject.toml`，在独立工作树对本步文件执行 `git add`、`git commit`，均退出 0。按用户要求不运行测试、门禁、Docker、数据库和外部模型。未新增依赖、迁移或验收证据。

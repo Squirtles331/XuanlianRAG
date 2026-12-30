@@ -322,10 +322,15 @@
       "evidence": [
         "evidence/step-031-wp-016-implementation.md",
         "evidence/step-031-wp-016-remediation.md",
-        "evidence/step-032-wp-016-verification-r2.md"
+        "evidence/step-032-wp-016-verification-r2.md",
+        "evidence/20261230-qa-1fc1901/report.md",
+        "evidence/20261230-qa-1fc1901/results.json"
       ],
       "commit": "bc16a7b",
-      "notes": "ce50502 增加按计量画像约束对话路由及外发目的地，需重审。 以下为旧提交的历史记录。WP-016 实施：A18 复验 F1~F3 关闭 + A04 独立验收 AC-20261225-DS027 PASS；TC-016-MODEL-1 BLOCKED(IN02)"
+      "notes": "1fc1901 修复结构化对话长度截断，已复跑离线回归。原定工程验证与真实验收仍未完成。以下为原提交记录。ce50502 增加按计量画像约束对话路由及外发目的地，需重审。 以下为旧提交的历史记录。WP-016 实施：A18 复验 F1~F3 关闭 + A04 独立验收 AC-20261225-DS027 PASS；TC-016-MODEL-1 BLOCKED(IN02)",
+      "defect_refs": [
+        "DEF-061"
+      ]
     },
     "STEP-032": {
       "state": "IN_PROGRESS",
@@ -983,13 +988,17 @@
     },
     "STEP-091": {
       "state": "IMPLEMENTED",
-      "evidence": [],
+      "evidence": [
+        "evidence/20261230-qa-1fc1901/report.md",
+        "evidence/20261230-qa-1fc1901/results.json"
+      ],
       "commit": "30f2a4c0680df68e7cd49b3ae915b0492316daef",
-      "notes": "M17 封存实际入模证据，按断言核对引文、数字单位与冲突来源，回查原件及切片定位。M06 接入拒答、已核验引用明细和提交前复核。会话问答复用 M09 的任务与检查点。仅核对字面，语义及真实质量待评测。WP-045、WP-022 尚未通过工程前置。按用户要求不测试、跳过 Docker，未调用数据库或外部模型。STEP-092 未启动。影响和恢复命令见 HANDOFF.md。",
+      "notes": "1fc1901 修复结构化对话长度截断，已复跑离线回归。原定工程验证与真实验收仍未完成。以下为原提交记录。M17 封存实际入模证据，按断言核对引文、数字单位与冲突来源，回查原件及切片定位。M06 接入拒答、已核验引用明细和提交前复核。会话问答复用 M09 的任务与检查点。仅核对字面，语义及真实质量待评测。WP-045、WP-022 尚未通过工程前置。按用户要求不测试、跳过 Docker，未调用数据库或外部模型。STEP-092 未启动。影响和恢复命令见 HANDOFF.md。",
       "defect_refs": [
         "DEF-058",
         "DEF-059",
-        "DEF-060"
+        "DEF-060",
+        "DEF-061"
       ]
     },
     "STEP-092": {
