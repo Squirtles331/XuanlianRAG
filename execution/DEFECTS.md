@@ -59,3 +59,6 @@
 |DEF-055|中|STEP-089/TC-045-POS、M17-EDGE|源码审阅发现仅能放入一项且可选证据排在相关证据前时，可能优先补选可选项|需要至少一个引用时按原始顺序补选|ce50502 knowledge/context/planner.py|按相关、可选的顺序补选能完整放入的证据，保留同级顺序|未运行，待 STEP-090|已修改待复测|
 |DEF-056|高|STEP-089/TC-045-NEG、TC-016-SECURITY-2|源码审阅发现对话画像回退或未发送输出上限会使既有窗口预算失效|原路由允许切换模型，消息未绑定输出预留|ce50502 runtime/agent_runtime/service.py、platform/model_gateway/gateway.py|绑定实际请求摘要及画像，传入输出上限，拒绝改换目标和未计量回退|未运行，待 STEP-032、090|已修改待复测|
 |DEF-057|高|STEP-089/M17-EDGE、TC-024-NEG|源码审阅发现相同正文的不同对象可能串用版本批准，只有索引回执也无法确认父片仍可读取|上下文未逐项核对输入检查点与实际交付版本|ce50502 bootstrap/context.py、execution.py、retrieval.py|绑定 M09 输入标识和摘要，逐对象核对独立有效批准，发送前回读入选来源的正文及定位|未运行，待 STEP-048、088、090|已修改待复测|
+|DEF-058|高|STEP-091/TC-046-POS、NEG、TC-022-CONTRACT-1|源码审阅发现入选资料会全部列为答案出处，无法区分实际引用和未用来源|旧结果沿用输入引用清单，缺少断言与本批证据的绑定|30f2a4c knowledge/context/answers.py、runtime/agent_runtime/service.py|逐条核对本批引用并生成展示编号，拒绝策略替换已核实结果|未运行，待 STEP-044、092|已修改待复测|
+|DEF-059|高|STEP-091/TC-046-NEG、M17-EDGE|源码审阅识别出相同字面多处出现、截去负号或单位可能造成错误定位和数值失真|简单子串匹配无法判定唯一位置及量值边界|30f2a4c knowledge/context/quantities.py、bootstrap/citation_sources.py|重复引文要求明确范围，按断言核对数字和常用单位，逐字段回查原文映射|未运行，待 STEP-092|已修改待复测|
+|DEF-060|高|STEP-091/TC-046-SECURITY-2、TC-024-NEG|源码审阅识别出候选写入期间或读取旧会话时资料权限可能已变化|单靠发送前权限和旧结果摘要无法证明当前仍允许交付|30f2a4c bootstrap/context.py、execution.py、qa_history.py|M09 提交事务复核版本和读权，历史分页复查主体、检查点、对象摘要、授权和引用原版|未运行，待 STEP-048、092|已修改待复测|

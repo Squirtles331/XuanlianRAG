@@ -1,5 +1,13 @@
 # Python 开发交接（2026-12-30）
 
+## STEP-091 引用核验与问答已实施，尚未验收
+
+- 本地 `python` 分支从 `a2e2f94` 到 `30f2a4c`。Windows PowerShell 下对本步 13 个源文件执行 `python/.venv/Scripts/ruff.exe format --config python/pyproject.toml`，在独立工作树对本步文件执行 `git add`、`git commit`，均退出 0。按用户要求不运行测试、门禁、Docker、数据库和外部模型。未新增依赖、迁移或验收证据。
+- 见[接入说明](../python/README.md#引用核验与会话问答)。发布与任务使用相同的 [answer_schema()](../python/src/industrial_ai/contracts/qa.py)。装配本轮授权检索、原文目录和批准的模型。按断言核实本批证据号、字面、数字和常用单位，再从原版映射到页、行或单元格。仅交付用过的引文，语义支持待确认。无命中跳过回答模型。会话复用 M09 任务和检查点，历史分页需绑定受控输入输出读取及 [HistoryReader](../python/src/industrial_ai/bootstrap/qa_history.py) 的实时授权，未配置时拒绝读取。
+- 2026-12-30 补查 [LlamaIndex v0.14.26 发布](https://github.com/run-llama/llama_index/releases/tag/v0.14.26)、[引用节点生成](https://github.com/run-llama/llama_index/blob/v0.14.26/llama-index-core/llama_index/core/query_engine/citation_query_engine.py#L302)和[来源编号用例](https://github.com/run-llama/llama_index/blob/main/llama-index-core/tests/query_engine/test_citation_query_engine.py)。[llama-index-core](https://github.com/run-llama/llama_index/blob/v0.14.26/llama-index-core/pyproject.toml) 声明 MIT 和 Python >=3.11,<4.0。该接口重切正文并重新编号，无法直接保留项目的父子片身份、原文映射和逐版本审批。沿用已锁定的 Pydantic 2.14.4、标准库及 M11 至 M17 已有端口。仅查阅源码，未试装或执行用例。
+- [DEF-058 至 DEF-060](DEFECTS.md) 来自源码审阅，均待复测。WP-022、WP-045 工程前置尚未通过。接口、会话日志、结果结构和提交检查变更影响已重开的 TC-022-POS、NEG、CONTRACT-1，TC-024-POS、NEG 及 M06-FUNC、EDGE。旧证据不覆盖本次提交。TC-046-POS、NEG、SECURITY-2 和 M16、M17 的 FUNC、EDGE 仍为 NOT_RUN，TC-046-MODEL-1 缺 IN02、IN03、IN08 为 BLOCKED。STEP-092 未启动，G-S07-E 未运行。
+- 恢复验证时从 STEP-031 重审，先按下节恢复前置。在 `python/` 可用 `uv run --locked pytest tests/contract/test_wp022_execution.py tests/integration/test_wp024_agent_runs.py` 复核既有运行入口。完成 STEP-090 后，STEP-092 还需补齐本步用例，覆盖伪造编号、重复引文、单位截断、冲突与拒答、撤权、提交竞态、跨租户和历史分页。真实评测须另获授权。
+
 ## STEP-089 Context 槽位与预算已实施，尚未验收
 
 - 本地 `python` 分支从 `9848602` 到 `ce50502`。Windows PowerShell 下对本次十二个 Python 源文件执行 `python/.venv/Scripts/ruff.exe format --config python/pyproject.toml`，在独立工作树中对本步文件执行 `git add`、`git commit`，均退出 0。未带入其他分支的改动。按用户要求不运行测试、校验门禁、Docker、数据库和外部模型，无新增验收证据。未改依赖、迁移或部署。

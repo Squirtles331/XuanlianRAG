@@ -962,10 +962,15 @@
       "notes": ""
     },
     "STEP-091": {
-      "state": "NOT_STARTED",
+      "state": "IMPLEMENTED",
       "evidence": [],
-      "commit": null,
-      "notes": ""
+      "commit": "30f2a4c0680df68e7cd49b3ae915b0492316daef",
+      "notes": "M17 封存实际入模证据，按断言核对引文、数字单位与冲突来源，回查原件及切片定位。M06 接入拒答、已核验引用明细和提交前复核。会话问答复用 M09 的任务与检查点。仅核对字面，语义及真实质量待评测。WP-045、WP-022 尚未通过工程前置。按用户要求不测试、跳过 Docker，未调用数据库或外部模型。STEP-092 未启动。影响和恢复命令见 HANDOFF.md。",
+      "defect_refs": [
+        "DEF-058",
+        "DEF-059",
+        "DEF-060"
+      ]
     },
     "STEP-092": {
       "state": "NOT_STARTED",
@@ -2918,11 +2923,12 @@
       "defect_refs": []
     },
     "TC-046-MODEL-1": {
-      "state": "NOT_RUN",
+      "state": "BLOCKED",
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "缺少 IN02 批准的模型画像、外发许可和额度，IN03 授权资料及 IN08 正式评测集、专家评分规则。未调用真实模型。"
     },
     "TC-046-SECURITY-2": {
       "state": "NOT_RUN",
