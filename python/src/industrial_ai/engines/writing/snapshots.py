@@ -84,7 +84,9 @@ class SnapshotBinding:
         doc = outline_draft(
             material_id, access.principal.principal_id, plan, {v.key: v for v in facts}.get
         )
-        if self.check(conn, access, doc, Action.WRITE) is not True:
+        # 来源端口可能等待其他受控对象。草稿离开当前事务前再核对实际
+        # 投影，不能仅凭生成前的一次读取沿用已失效的快照。
+        if not self(conn, access, doc, Action.WRITE):
             raise DomainError(ErrorCode.EVIDENCE_REVOKED, "材料来源失效")
         return doc
 
@@ -101,7 +103,7 @@ class SnapshotBinding:
     def review[T](
         self, dependencies: Callable[[Connection, PgAccess, MaterialIR], T]
     ) -> Callable[[Connection, PgAccess, MaterialIR], T]:
-        """在原有审核依赖回读后强制复核事实来源。
+        """在原有审核依赖回读前后均核对事实来源。
 
         既有语义凭证与规则仍由原端口核实，不能从正文推定通过。
         """
@@ -111,6 +113,10 @@ class SnapshotBinding:
 
             缺失来源直接阻断签核。
             """
+            # 不将已经失权的正文传入语义审核端口。检查与回读后再次核对
+            # 各自覆盖不同的授权时点，二者不可互相替代。
+            if not self(conn, access, doc, Action.READ):
+                raise DomainError(ErrorCode.EVIDENCE_REVOKED, "审核材料与事实快照不符")
             result = dependencies(conn, access, doc)
             if not self(conn, access, doc, Action.READ):
                 raise DomainError(ErrorCode.EVIDENCE_REVOKED, "审核材料与事实快照不符")
