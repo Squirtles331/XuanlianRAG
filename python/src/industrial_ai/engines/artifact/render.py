@@ -102,7 +102,8 @@ def render(doc: MaterialIR, fmt: Format, *, draft: bool) -> bytes:
     for fact in doc.facts:
         rows.append((fact.key, "、".join(str(ref.ref) for ref in fact.evidence) or "待补充"))
     if any(
-        re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]", v)
+        # 显式双向排版控制符会重排状态标记和引用，禁止原文改变版式顺序。
+        re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\u202a-\u202e\u2066-\u2069\ufffe\uffff]", v)
         for v in [s for _, s in lines] + [s for row in rows for s in row]
     ):
         raise DomainError(ErrorCode.FLOW_INVALID, "成果包含不可导出的字符")

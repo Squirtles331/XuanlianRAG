@@ -141,6 +141,68 @@ def test_source_revoked_before_registration(scoped_delivery, fx):
         assert not conn.scalar(text("SELECT 1 FROM artifact WHERE id=:id"), dict(id=command))
 
 
+@pytest.mark.parametrize("damage", ["missing", "mime", "mutable"])
+def test_damaged_object_or_metadata_requires_recovery(scoped_delivery, fx, damage):
+    """登记信息损坏或文件丢失，禁止下载字节或借损坏草稿发布。
+
+    对象端口不得返回可在摘要确认后修改的共享缓冲区。
+    """
+    svc, doc, request, files, review = scoped_delivery
+    draft = svc.draft(doc.material_id, ArtifactRequest(revision=1, format="md"), uuid4())
+    review.decide(doc, request.report_id, request.proof)
+    if damage == "missing":
+        files.pop(draft.id)
+    elif damage == "mutable":
+        files[draft.id] = bytearray(files[draft.id])
+    else:
+        with fx.engine.begin() as conn:
+            conn.execute(
+                text("UPDATE artifact SET mime='text/html' WHERE id=:id"),
+                {"id": draft.id},
+            )
+    with pytest.raises(DomainError) as exc:
+        svc.download(draft.id)
+    assert exc.value.code == ErrorCode.RECOVERY_REQUIRED
+    command = uuid4()
+    with pytest.raises(DomainError) as exc:
+        svc.publish(draft.id, request, command)
+    assert exc.value.code == ErrorCode.RECOVERY_REQUIRED and command not in files
+
+
+def test_publication_right_removed_while_checking_proof(scoped_delivery, fx):
+    """签核回读后只剩读权时不能完成正式登记。
+
+    在本轮隔离事务内降权，使用已写入候选对象定位最终门禁。
+    """
+    svc, doc, request, files, review = scoped_delivery
+    draft = svc.draft(doc.material_id, ArtifactRequest(revision=1, format="md"), uuid4())
+    review.decide(doc, request.report_id, request.proof)
+    command = uuid4()
+    signed = svc.gate.signed
+
+    def read_only(conn, access, proof):
+        """模拟存储返回后审批端口同步撤销发布动作。
+
+        授权只改当前合成主体的单一项目。
+        """
+        if command in files:
+            conn.execute(
+                text("""
+                UPDATE resource_acl SET actions=CAST(:actions AS json)
+                WHERE tenant_id=:t AND resource_id=:p AND subject_id=:a
+            """),
+                dict(actions='["read"]', t=fx.tenant, p=fx.project, a=fx.actor),
+            )
+        return signed(conn, access, proof)
+
+    svc.gate.signed = read_only
+    with pytest.raises(DomainError) as exc:
+        svc.publish(draft.id, request, command)
+    assert exc.value.code == ErrorCode.ACL_DENIED and command in files
+    with fx.engine.begin() as conn:
+        assert not conn.scalar(text("SELECT 1 FROM artifact WHERE id=:id"), dict(id=command))
+
+
 def test_http_proxy_requires_proof_and_key(scoped_delivery):
     """使用实际路由、认证头和签核状态执行代理下载。
 

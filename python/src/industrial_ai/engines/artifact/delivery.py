@@ -7,9 +7,10 @@
 from collections.abc import Callable
 from datetime import datetime
 from hashlib import sha256
+from typing import Self
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from sqlalchemy import Connection, RowMapping, text
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
@@ -52,11 +53,21 @@ class ArtifactManifest(ArtifactRequest):
 
     id: UUID
     material_id: UUID
-    formal: bool
+    formal: bool = Field(strict=True)
     mime: str
-    content_hash: str
-    size: int
+    content_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
+    size: int = Field(gt=0, strict=True)
     created_at: datetime
+
+    @model_validator(mode="after")
+    def consistent(self) -> Self:
+        """代理响应只允许受审格式对应的固定媒体类型。
+
+        数据损坏时禁止把 Markdown 内容作为可执行的网页返回。
+        """
+        if self.mime != MIME[self.format]:
+            raise ValueError("成果格式与媒体类型不一致")
+        return self
 
 
 def _manifest(row: RowMapping) -> ArtifactManifest:
@@ -64,7 +75,10 @@ def _manifest(row: RowMapping) -> ArtifactManifest:
 
     内部字段绝不随着表结构变动自动对外暴露。
     """
-    return ArtifactManifest.model_validate({k: row[k] for k in ArtifactManifest.model_fields})
+    try:
+        return ArtifactManifest.model_validate({k: row[k] for k in ArtifactManifest.model_fields})
+    except (KeyError, ValueError):
+        raise DomainError(ErrorCode.RECOVERY_REQUIRED, "成果登记信息待核对") from None
 
 
 class Delivery:
@@ -208,6 +222,8 @@ class Delivery:
             approval = (
                 self.gate.require(conn, doc, request.report_id, request.proof) if request else None
             )
+            if formal:
+                self._check(conn, doc, action)
             if conn.scalar(text("SELECT 1 FROM artifact WHERE id=:id"), params):
                 return self._replay(conn, doc, key, identity)
             # 每份报告每种版式只能登记一次。撤销后必须重新审核，换命令号也不能恢复。
@@ -222,8 +238,13 @@ class Delivery:
         digest = sha256(data).hexdigest()
         try:
             ref = self.upload(self.access, key, data, digest)
-            if self.fetch(self.access, ref) != data:
+            if not isinstance(ref, UUID):
+                raise DomainError(ErrorCode.RECOVERY_REQUIRED, "成果引用无效")
+            stored = self.fetch(self.access, ref)
+            if type(stored) is not bytes or stored != data:
                 raise DomainError(ErrorCode.RECOVERY_REQUIRED, "成果回读失败")
+        except (FileNotFoundError, KeyError):
+            raise DomainError(ErrorCode.RECOVERY_REQUIRED, "成果对象待对账") from None
         except OSError:
             raise DomainError(ErrorCode.EFFECT_UNKNOWN, "上传结果待对账") from None
         with self.engine.begin() as conn:
@@ -233,6 +254,10 @@ class Delivery:
                 and self.gate.require(conn, doc, request.report_id, request.proof) != approval
             ):
                 raise DomainError(ErrorCode.REVIEW_BLOCKED, "审核依据已变化")
+            if formal:
+                # 审核门禁执行读取校验。回查签核期间若发布权限被撤回，即使
+                # 仍有读取权限，也不能把已上传的隔离对象登记为正式成果。
+                self._check(conn, doc, action)
             created = conn.scalar(
                 text("""
                 INSERT INTO artifact(id,tenant_id,project_id,actor,trace_id,material_id,
@@ -308,9 +333,15 @@ class Delivery:
             self._active(conn, doc, key)
         try:
             data = self.fetch(self.access, ref)
+        except (FileNotFoundError, KeyError):
+            raise DomainError(ErrorCode.RECOVERY_REQUIRED, "成果对象待对账") from None
         except OSError:
             raise DomainError(ErrorCode.DEPENDENCY_UNAVAILABLE, "成果读取失败") from None
-        if len(data) != view.size or sha256(data).hexdigest() != view.content_hash:
+        if (
+            type(data) is not bytes
+            or len(data) != view.size
+            or sha256(data).hexdigest() != view.content_hash
+        ):
             raise DomainError(ErrorCode.RECOVERY_REQUIRED, "成果完整性异常")
         with self.engine.begin() as conn:
             if self._active(conn, doc, key) != view:
