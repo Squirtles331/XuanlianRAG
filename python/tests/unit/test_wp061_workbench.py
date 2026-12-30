@@ -180,6 +180,71 @@ def test_dashboard_rejects_non_integral_window(limit) -> None:
     assert exc.value.code == ErrorCode.PLAN_LIMIT
 
 
+@pytest.mark.parametrize("failure_at", [1, 2])
+@pytest.mark.parametrize(
+    "code",
+    [ErrorCode.APPROVAL_REQUIRED, ErrorCode.VERSION_CONFLICT, ErrorCode.DEPENDENCY_UNAVAILABLE],
+)
+def test_entry_expiry_does_not_hide_other_entries_or_tasks(failure_at, code) -> None:
+    """单项审批在首次读取或交付复核时过期，其他入口和任务仍可使用。
+
+    版本冲突与依赖故障必须原样报告，不能把异常数据当成普通审批失效。
+    """
+    spec = _revision()
+    project = uuid4()
+    current = Entry(
+        scene="analysis",
+        agent_id=uuid4(),
+        release_id=uuid4(),
+        purpose="analysis",
+        label="资料分析",
+        profile_digest=spec.digest(),
+    )
+    affected = current.model_copy(update={"agent_id": uuid4(), "release_id": uuid4()})
+    task = Shortcut(kind="task", ref=uuid4(), run_id=uuid4(), revision=1)
+    checked = []
+
+    def resolve(conn, access, agent, purpose, release):
+        """一次只改变一个固定入口的解析结果。
+
+        通过调用次数分别覆盖初筛和交付前的复核。
+        """
+        checked.append(agent)
+        if agent == affected.agent_id and checked.count(agent) == failure_at:
+            raise DomainError(code, "入口不可用")
+        return dict(
+            agent_id=str(agent),
+            release_id=str(release),
+            manifest_id=str(release),
+            scope_type="project",
+            scope_id=str(project),
+            purpose=purpose,
+            digest=spec.digest(),
+            definition=spec.model_dump(mode="json"),
+        )
+
+    work = Workbench(
+        SimpleNamespace(project_id=project),
+        lambda *_: nullcontext(),
+        (affected, current),
+        resolve,
+        lambda *_: (task,),
+        lambda *_: True,
+        None,
+        None,
+    )
+    if code != ErrorCode.APPROVAL_REQUIRED:
+        with pytest.raises(DomainError) as exc:
+            work.view()
+        assert exc.value.code == code
+        return
+    visible = work.view()
+    assert visible.entries == (current,)
+    assert visible.items == (task,)
+    assert checked.count(affected.agent_id) == failure_at
+    assert checked.count(current.agent_id) == 2
+
+
 def test_dashboard_rechecks_visible_items_after_scanning() -> None:
     """第二条快捷方式的检查期间，第一条授权可能被撤回。
 
