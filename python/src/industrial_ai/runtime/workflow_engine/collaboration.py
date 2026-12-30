@@ -80,7 +80,7 @@ def resolve_collaboration(
 def advance_collaboration(
     conn: Connection,
     auth: Authority,
-    rev: PlanRevision,
+    rev: PlanRevision | str,
     node_id: str,
     *,
     catalog: NodeCatalog,
@@ -89,13 +89,18 @@ def advance_collaboration(
 ) -> NodeDecision:
     """在父运行的原事务内读取受信派发并推进一次协同波次。
 
+    rev 可以是计划修订或来自 M09 已提交检查点的计划摘要。重启后按摘要恢复。
     read 必须按 M09 当前主体、父租约、发生号与取消状态复查准入，返回
     受权 M07 固定图和原批次。失败时由调用方回滚，不在本端补发或重试。
     """
     if not conn.in_transaction():
         raise DomainError(ErrorCode.STALE_FENCE, "协同派发缺少父运行事务")
     auth = Authority.model_validate(auth)
-    rev = PlanRevision.model_validate(rev)
+    rev = (
+        executor.delegator.plans.restore(conn, auth, rev)
+        if isinstance(rev, str)
+        else PlanRevision.model_validate(rev)
+    )
     graph, batch = read(conn, auth, rev, node_id)
     ir = CompiledIR.model_validate(graph)
     proposal = Proposal.model_validate(batch)

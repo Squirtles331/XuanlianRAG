@@ -4,6 +4,8 @@
 """
 
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
@@ -20,6 +22,7 @@ from industrial_ai.runtime.collaboration.plans import (
     compile_plan,
     stages,
 )
+from industrial_ai.runtime.collaboration.store import Plans
 from industrial_ai.runtime.workflow_definition.catalog import NodeCatalog, Registration
 from industrial_ai.runtime.workflow_definition.compiler import Compiler, Permission
 from industrial_ai.runtime.workflow_definition.contracts import digest
@@ -111,6 +114,38 @@ def fixture():
         ),
     )
     return now, auth, plan, compiler.compile
+
+
+def test_wake_from_persisted_plan_rebuilds_authorized_revision():
+    """重启后可以只持有父检查点摘要，重新加载原计划及对应波次。
+
+    计划已被替换或委派权限收回时，不能按节点名称重新选择其他修订。
+    """
+    now, auth, plan, compile_ir = fixture()
+    rev = compile_plan(plan, auth, now, compile_ir)
+    row = SimpleNamespace(
+        plan_id=plan.plan_id,
+        revision=plan.revision,
+        ir_hash=rev.ir_hash,
+        digest=rev.checksum,
+        body=rev.model_dump(mode="json"),
+    )
+    conn = Mock()
+    conn.in_transaction.return_value = True
+    conn.execute.return_value.one_or_none.return_value = row
+    allowed = Mock(return_value=True)
+    store = Plans(allowed)
+    assert store.restore(conn, auth, rev.checksum) == rev
+    allowed.assert_called_once_with(conn, auth, rev)
+    with pytest.raises(DomainError):
+        store.restore(conn, auth, "0" * 64)
+    allowed.return_value = False
+    with pytest.raises(DomainError):
+        store.restore(conn, auth, rev.checksum)
+    allowed.return_value = True
+    row.ir_hash = "f" * 64
+    with pytest.raises(DomainError):
+        store.restore(conn, auth, rev.checksum)
 
 
 def test_compilation_is_bounded_and_ordered():

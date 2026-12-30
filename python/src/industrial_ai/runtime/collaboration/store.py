@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import Any
 from uuid import UUID
 
+from pydantic import ValidationError
 from sqlalchemy import Connection, text
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
@@ -77,6 +78,52 @@ class Plans:
         if current != rev.checksum:
             raise DomainError(ErrorCode.VERSION_CONFLICT, "协同修订已失效")
         return params
+
+    def restore(self, conn: Connection, auth: Authority, checksum: str) -> PlanRevision:
+        """按 M09 父检查点中的固定摘要恢复协同计划。
+
+        工作进程重启时只需当前身份、外层发生号和已登记摘要。重规划后的旧通知
+        不得自动切换到新版本，调度仍在执行前锁定计划头并核验实时工作权。
+        """
+        if not conn.in_transaction():
+            raise DomainError(ErrorCode.STALE_FENCE, "恢复协同计划需要父运行事务")
+        # 先用发生号对应的唯一约束定位计划。读取时不锁计划头，避免多个唤醒
+        # 同时持共享锁并在委派时互相等待升级。实际派发仍由 lock_head 串行化。
+        row = conn.execute(
+            text("""
+                SELECT p.plan_id,p.revision,r.digest,r.ir_hash,r.body
+                  FROM collaboration_plan p JOIN plan_revision r
+                 USING(tenant_id,project_id,plan_id,revision)
+                 WHERE p.tenant_id=:tenant AND p.project_id=:project
+                   AND p.root_run=:root AND p.parent_run=:parent AND p.occurrence_id=:occ
+                   AND p.owner_id=:owner AND p.release_id=:release AND r.digest=:checksum
+            """),
+            dict(
+                tenant=auth.scope.tenant_id,
+                project=auth.scope.project_id,
+                root=auth.root_run,
+                parent=auth.parent_run,
+                occ=auth.occurrence_id,
+                owner=auth.scope.principal_id,
+                release=auth.master_release,
+                checksum=checksum,
+            ),
+        ).one_or_none()
+        if row is None or row.digest != checksum:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "协同检查点已失效")
+        try:
+            rev = PlanRevision.model_validate(row.body)
+        except ValidationError:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "协同计划快照损坏") from None
+        if (
+            rev.plan.plan_id != row.plan_id
+            or rev.plan.revision != row.revision
+            or rev.ir_hash != row.ir_hash
+            or rev.checksum != checksum
+        ):
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "协同快照与登记信息不一致")
+        self.require(conn, auth, rev)
+        return rev
 
     def create(self, conn: Connection, auth: Authority, rev: PlanRevision) -> None:
         """一处外层节点只能首次登记一个计划，重复登记要求完全同一摘要。
