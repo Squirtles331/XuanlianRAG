@@ -166,13 +166,18 @@ class OutboxRelay:
         operation: str,
         payload: dict[str, Any],
         target: str,
+        *,
+        not_before: datetime | None = None,
     ) -> None:
         """在权威事务内写入 outbox 事件与目标投递行。
 
         参数:
             session: 权威事务会话（调用方保证在同一业务事务内）。
+            not_before: 目标首次领取的最早时刻，须带时区。重投保留原领取时间。
             其余参数: 06 outbox_event/delivery 冻结字段。
         """
+        if not_before is not None and not_before.utcoffset() is None:
+            raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "投递时间缺少时区")
         tenant = UUID(str(tenant_id))
         event = dict(
             tenant_id=tenant,
@@ -196,6 +201,7 @@ class OutboxRelay:
             event_id=event_id,
             target=target,
             status=OutboxStatus.PENDING,
+            next_retry_at=not_before,
         )
 
     def deliver_batch(self, session_scope: Callable[..., Any], batch_size: int = 10) -> int:

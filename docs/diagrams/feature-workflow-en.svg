@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 440" width="1440" height="440" role="img" aria-labelledby="title desc" lang="en">
+  <title id="title">A visual workflow for a project retrospective</title>
+  <desc id="desc">The workflow retrieves weekly reports and meeting minutes. If anything is missing, the project team provides the records and confirms the set is complete. An agent drafts the retrospective from a template and sends it to a person for review.</desc>
+  <style>
+    svg {
+      --paper:#fff;--canvas:#f1f5fb;--border:#cedae9;--ink:#192d46;--muted:#50657c;
+      --primary:#2b50cc;--ice:#e8efff;--teal:#087165;--mint:#e2f7f2;
+      --amber:#935210;--sand:#ffefd0;--wire:#758ba9;
+    }
+    @media (prefers-color-scheme:dark) {
+      svg {
+        --paper:#19283a;--canvas:#101d2d;--border:#38506b;--ink:#eff6ff;--muted:#bacce1;
+        --primary:#a5beff;--ice:#223c69;--teal:#81e2cb;--mint:#113f3e;
+        --amber:#ffd181;--sand:#553b1e;--wire:#8ba9d0;
+      }
+    }
+    text {font:26px "Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;fill:var(--ink)}
+    .head {font-size:26px;font-weight:700}
+    .sub {font-size:20px;fill:var(--muted)}
+    .label {font-size:23px;font-weight:600}
+    .card {fill:var(--paper);stroke:var(--border);stroke-width:2}
+    .line {fill:none;stroke:var(--wire);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+    .divider {stroke:var(--border);stroke-width:1.8}
+    .blue {fill:var(--primary)}
+    .green {fill:var(--teal)}
+    .amber {fill:var(--amber)}
+    .icon {fill:none;stroke:currentColor;stroke-width:2.8;stroke-linejoin:round;stroke-linecap:round}
+  </style>
+  <rect width="1440" height="440" rx="24" fill="var(--canvas)"/>
+  <defs>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="6" cy="6" r="1.5" fill="var(--wire)" opacity=".33"/>
+    </pattern>
+  </defs>
+  <rect width="1440" height="440" rx="24" fill="url(#dots)"/>
+  <path class="line" d="M322 137H397m-10-10 10 10-10 10M683 137H825m-10-10 10 10-10 10M1111 137H1178m-10-10 10 10-10 10M683 159H717Q737 159 737 179V327Q737 347 757 347H825m-10-10 10 10-10 10"/>
+  <path class="line" d="M968 286V198m-10 10 10-10 10 10"/>
+  <text class="green label" x="754" y="117" text-anchor="middle">Yes</text>
+  <text class="amber label" x="755" y="265">No</text>
+  <text class="sub" x="987" y="251">Team confirms all records are in</text>
+  <g transform="translate(36 76)">
+    <rect class="card" width="286" height="122" rx="16"/>
+    <rect x="19" y="18" width="44" height="44" rx="10" fill="var(--ice)"/>
+    <path class="icon" color="var(--primary)" transform="translate(27 26)" d="M18 18L27 27M11 2a9.5 9.5 0 1 0 .01 0"/>
+    <text class="head" x="77" y="50">Search</text>
+    <text class="sub" x="20" y="96">Weekly reports and minutes</text>
+  </g>
+  <g transform="translate(397 76)">
+    <rect class="card" width="286" height="122" rx="16"/>
+    <rect x="19" y="18" width="44" height="44" rx="10" fill="var(--ice)"/>
+    <path class="icon" color="var(--primary)" transform="translate(27 26)" d="M3 14H9Q14 14 14 9V5H26M9 14Q14 14 14 19V23H26M22 1L26 5L22 9M22 19L26 23L22 27"/>
+    <text class="head" x="77" y="50">Check</text>
+    <text class="sub" x="20" y="96">Is the evidence complete?</text>
+  </g>
+  <g transform="translate(825 76)">
+    <rect class="card" width="286" height="122" rx="16"/>
+    <rect x="19" y="18" width="44" height="44" rx="10" fill="var(--mint)"/>
+    <path class="icon" color="var(--teal)" transform="translate(27 26)" d="M3 21L3 26L9 25L26 8L20 2ZM16 6L22 12M15 26H26"/>
+    <text class="head" x="77" y="50">Writing agent</text>
+    <text class="sub" x="20" y="96">Draft from a template</text>
+  </g>
+  <g transform="translate(825 286)">
+    <rect class="card" width="286" height="122" rx="16"/>
+    <rect x="19" y="18" width="44" height="44" rx="10" fill="var(--sand)"/>
+    <path class="icon" color="var(--amber)" transform="translate(27 26)" d="M8 9a6 6 0 1 0 12 0a6 6 0 1 0-12 0M3 26a11 8 0 0 1 22 0"/>
+    <text class="head" x="77" y="50">Team input</text>
+    <text class="sub" x="20" y="96">Add missing records</text>
+  </g>
+  <g transform="translate(1178 76)">
+    <rect class="card" width="226" height="122" rx="16"/>
+    <rect x="18" y="18" width="44" height="44" rx="10" fill="var(--mint)"/>
+    <path class="icon" color="var(--teal)" d="M27 40L36 49L53 31"/>
+    <text class="head" x="76" y="50">Reviewer</text>
+    <text class="sub" x="20" y="96">Facts and citations</text>
+  </g>
+</svg>

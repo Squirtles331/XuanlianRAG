@@ -16,6 +16,7 @@ class Strategy(BaseModel):
     """不可变的候选切片策略，调整参数会生成新的策略摘要。
 
     以 UTF-8 字节数作为字节级分词的保守上界。没有调用模型或下载词表。
+    revision 是数据库中的策略合同版，boundary_revision 独立标识分段算法。
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -25,6 +26,16 @@ class Strategy(BaseModel):
     child_tokens: int = Field(default=400, strict=True, ge=250, le=500)
     overlap_percent: int = Field(default=12, strict=True, ge=10, le=15)
     hard_tokens: Literal[8192] = 8192
+    boundary_revision: Literal[1, 2] = 2
+
+    def storage_json(self) -> str:
+        """按生成时的字段顺序计算幂等键并保存策略。
+
+        初版策略没有边界版本字段。保留其原始序列化，才能按原键读取既有集合。
+        """
+        if self.boundary_revision == 1:
+            return self.model_dump_json(exclude={"boundary_revision"})
+        return self.model_dump_json()
 
 
 @dataclass(frozen=True, slots=True)

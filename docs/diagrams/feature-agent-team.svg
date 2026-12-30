@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 440" width="1440" height="440" role="img" aria-labelledby="title desc" lang="zh-CN">
+  <title id="title">多智能体协作核对交付范围</title>
+  <desc id="desc">需求分析助手与范围核对助手分别查阅两份资料。客户资料和订单记录均有依据，历史附件仅出现在客户需求清单中，交付清单草稿将其标为待确认。</desc>
+  <style>
+    svg {
+      --paper:#fff;--canvas:#f1f5fb;--border:#cedae9;--ink:#192d46;--muted:#50657c;
+      --primary:#2b50cc;--ice:#e8efff;--teal:#087165;--mint:#e2f7f2;
+      --amber:#935210;--sand:#ffefd0;--wire:#758ba9;
+    }
+    @media (prefers-color-scheme:dark) {
+      svg {
+        --paper:#19283a;--canvas:#101d2d;--border:#38506b;--ink:#eff6ff;--muted:#bacce1;
+        --primary:#a5beff;--ice:#223c69;--teal:#81e2cb;--mint:#113f3e;
+        --amber:#ffd181;--sand:#553b1e;--wire:#8ba9d0;
+      }
+    }
+    text {font:26px "Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;fill:var(--ink)}
+    .head {font-size:29px;font-weight:700}
+    .sub {font-size:23px;fill:var(--muted)}
+    .label {font-size:23px;font-weight:600}
+    .card {fill:var(--paper);stroke:var(--border);stroke-width:2}
+    .line {fill:none;stroke:var(--wire);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+    .divider {stroke:var(--border);stroke-width:1.8}
+    .blue {fill:var(--primary)}
+    .green {fill:var(--teal)}
+    .amber {fill:var(--amber)}
+    .icon {fill:none;stroke:currentColor;stroke-width:2.8;stroke-linejoin:round;stroke-linecap:round}
+  </style>
+  <rect width="1440" height="440" rx="24" fill="var(--canvas)"/>
+  <path class="line" d="M622 118H662Q682 118 682 138V302Q682 322 662 322H622M682 220H744m-11-11 11 11-11 11"/>
+  <g transform="translate(30 30)">
+    <rect width="592" height="176" class="card" rx="18"/>
+    <rect x="26" y="24" width="48" height="48" rx="12" fill="var(--ice)"/>
+    <path class="icon" color="var(--primary)" d="M36 36H64V60H36ZM36 44H64M46 44V60M36 52H64"/>
+    <text x="90" y="58" class="head">需求分析助手</text>
+    <text x="28" y="112">迁移客户资料、订单记录及历史附件。</text>
+    <text x="28" y="150" class="sub">客户需求清单　v3　·　第 8 行</text>
+  </g>
+  <g transform="translate(30 234)">
+    <rect width="592" height="176" class="card" rx="18"/>
+    <rect x="26" y="24" width="48" height="48" rx="12" fill="var(--mint)"/>
+    <g class="icon" color="var(--teal)">
+      <circle cx="47" cy="45" r="11"/>
+      <path d="M55 53L65 63M42 45L46 49L52 41"/>
+    </g>
+    <text x="90" y="58" class="head">范围核对助手</text>
+    <text x="28" y="112">本期迁移客户资料和订单记录。</text>
+    <text x="28" y="150" class="sub">项目范围说明　v2　·　第 3 节</text>
+  </g>
+  <g transform="translate(758 30)">
+    <rect class="card" width="652" height="380" rx="18"/>
+    <text x="34" y="58" class="head">交付清单</text>
+    <rect x="174" y="24" width="88" height="44" rx="12" fill="var(--ice)"/>
+    <text x="218" y="54" text-anchor="middle" class="label blue">草稿</text>
+    <text x="616" y="55" text-anchor="end" class="sub">共 3 项</text>
+    <path class="divider" d="M32 90H620M32 156H620M32 222H620"/>
+    <g class="icon" color="var(--teal)">
+      <path d="M38 123l8 8 15-17M38 189l8 8 15-17"/>
+    </g>
+    <g class="icon" color="var(--amber)">
+      <circle cx="49" cy="255" r="13"/><path d="M49 248V256M49 262V263"/>
+    </g>
+    <text x="85" y="132">客户资料</text>
+    <text x="85" y="198">订单记录</text>
+    <text x="85" y="264">历史附件</text>
+    <g text-anchor="end">
+      <text x="616" y="132" class="label green">两份资料一致</text>
+      <text x="616" y="198" class="label green">两份资料一致</text>
+      <text x="616" y="264" class="label amber">待负责人确认</text>
+    </g>
+    <rect x="30" y="294" width="592" height="60" rx="12" fill="var(--sand)"/>
+    <text x="52" y="333" class="amber label">历史附件仅出现在客户需求清单中。</text>
+  </g>
+</svg>

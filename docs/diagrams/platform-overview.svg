@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 924" width="1440" height="924" role="img" aria-labelledby="title description" lang="zh-CN">
+  <title id="title">玄链知库目标架构</title>
+  <desc id="description">工作台通过 Java 委派请求。Python 服务统一管理检索、智能体协作和报告交付。外部模型调用须先通过授权与预算检查。PostgreSQL 保存业务记录，Redis 传送任务，Qdrant 提供向量索引，S3 兼容存储保存文件。</desc>
+  <style>
+    svg {
+      --frame:#f4f7fb; --card:#fff; --edge:#cedbe7;
+      --ink:#172c43; --body:#405872; --muted:#536b83; --line:#457f87;
+      --accent:#066e68; --soft:#ddf5ef; --panel:#f0faf8; --rim:#91cbc3;
+      --blue:#315db1; --ice:#e7effe; --plum:#7750a5; --lilac:#f3eafd;
+    }
+    @media (prefers-color-scheme: dark) {
+      svg {
+        --frame:#111d2b; --card:#19283a; --edge:#33485f;
+        --ink:#f1f6fe; --body:#c1d1e5; --muted:#a5bdd5; --line:#77bdb9;
+        --accent:#72dfcf; --soft:#143f40; --panel:#0e252a; --rim:#316b6a;
+        --blue:#a2c3fe; --ice:#223d63; --plum:#d6b5ff; --lilac:#412e58;
+      }
+    }
+    text { font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; fill:var(--ink) }
+    .panel,.card { fill:var(--frame);stroke:var(--edge);stroke-width:1.6 }
+    .core { fill:var(--panel);stroke:var(--rim) }
+    .card { fill:var(--card) }
+    .heading { font-size:29px;font-weight:700 }
+    .title { font-size:25px;font-weight:650 }
+    .label { font:bold 18px Consolas,monospace;letter-spacing:1.5px;fill:var(--accent) }
+    .body { font-size:21px;fill:var(--body) }
+    .caption { font-size:19px;fill:var(--muted) }
+    .step { font-weight:600;font-size:21px;fill:var(--accent) }
+    .line,.icon { fill:none;stroke:var(--line);stroke-linecap:round;stroke-linejoin:round;stroke-width:2.6 }
+    .icon { stroke:var(--accent);stroke-width:2.1 }
+    .tint { fill:var(--soft) }
+    .blue { --accent:var(--blue);--soft:var(--ice) }
+    .plum { --accent:var(--plum);--soft:var(--lilac) }
+  </style>
+
+  <!-- 浏览器只访问 Java，跨服务委派在 Python 入口重新校验。 -->
+  <g id="access">
+  <rect class="panel" x="16" y="16" width="298" height="674" rx="20"/>
+  <text class="label" x="40" y="56">01 / ACCESS</text>
+  <text class="heading" x="40" y="99">应用接入</text>
+  <rect class="card" x="36" y="130" width="258" height="212" rx="14"/>
+  <g class="blue" transform="translate(56 150)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><rect x="2" y="3" width="24" height="17" rx="2.5"/><path d="M14 20v5m-6 0h12M2 8h24M6 5.6h.3m3 0h.3"/></g></g>
+  <text class="title" x="56" y="234">Web 工作台</text>
+  <text class="body" x="56" y="269">Vue 3 · TypeScript</text>
+  <text class="body" x="56" y="303">选库提问 · 核对原文</text>
+  <path class="line" d="M165 342v69m-8-9 8 9 8-9"/><text class="caption" x="181" y="386">同源请求</text>
+  <rect class="card" x="36" y="416" width="258" height="212" rx="14"/>
+  <g class="blue" transform="translate(56 436)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><path d="M14 2 25 6v7c0 6-5.5 10.4-11 13C8.5 23.4 3 19 3 13V6zM9 14l3.4 3.5 7.1-8"/></g></g>
+  <text class="title" x="56" y="520">Java 接入层</text>
+  <text class="body" x="56" y="555">Spring Boot</text>
+  <text class="body" x="56" y="589">身份校验 · 请求委派</text>
+  <text class="caption" x="165" y="664" text-anchor="middle">浏览器凭据不转发给 Python</text>
+  </g>
+
+  <!-- 知识加工与任务调度属于同一 Python 工程。 -->
+  <g id="application">
+  <rect class="panel core" x="358" y="16" width="724" height="674" rx="20"/>
+  <text class="label" x="382" y="56">02 / PYTHON</text>
+  <text class="heading" x="382" y="99">知识库与多智能体服务</text>
+  <text class="caption" x="921" y="96">FastAPI · Celery</text>
+  <rect class="card" x="378" y="130" width="220" height="212" rx="14"/>
+  <g class="blue" transform="translate(398 150)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><path d="M13 23H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5M7 8h10M7 13h4"/><circle cx="18.5" cy="17.5" r="5.5"/><path d="m22.5 21.5 4 4"/></g></g>
+  <text class="title" x="398" y="234">RAG 问答</text>
+  <text class="body" x="398" y="269">混合检索 · 重排</text>
+  <text class="body" x="398" y="303">原文定位 · 引用核验</text>
+  <rect class="card" x="610" y="130" width="220" height="212" rx="14"/>
+  <g class="jade" transform="translate(630 150)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><circle cx="14" cy="6" r="4"/><circle cx="6" cy="21" r="4"/><circle cx="22" cy="21" r="4"/><path d="m12 9.7-4 7.6m8-7.6 4 7.6M10 21h8"/></g></g>
+  <text class="title" x="630" y="234">智能体协作</text>
+  <text class="body" x="630" y="269">任务委派 · 汇总</text>
+  <text class="body" x="630" y="303">工作流 · 技能与工具</text>
+  <rect class="card" x="842" y="130" width="220" height="212" rx="14"/>
+  <g class="plum" transform="translate(862 150)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><path d="M15 2H6a2 2 0 0 0-2 2v20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V11zm0 0v9h9M9 14h5m-5 5h4m3 0 2 2 3-4"/></g></g>
+  <text class="title" x="862" y="234">报告交付</text>
+  <text class="body" x="862" y="269">事实核对 · 编写</text>
+  <text class="body" x="862" y="303">独立审核 · 人工签核</text>
+  <rect class="card" x="378" y="364" width="684" height="152" rx="14"/>
+  <text class="title" x="398" y="412">共享知识库</text>
+  <text class="caption" x="718" y="410">权限复核 · 版本管理 · 来源追溯</text>
+  <rect class="tint" x="398" y="437" width="112" height="56" rx="10"/><text class="step" x="454" y="473" text-anchor="middle">上传隔离</text><path class="line" d="M518 459l6 6-6 6"/>
+  <rect class="tint" x="531" y="437" width="112" height="56" rx="10"/><text class="step" x="587" y="473" text-anchor="middle">解析清洗</text><path class="line" d="M651 459l6 6-6 6"/>
+  <rect class="tint" x="664" y="437" width="112" height="56" rx="10"/><text class="step" x="720" y="473" text-anchor="middle">父子切片</text><path class="line" d="M784 459l6 6-6 6"/>
+  <rect class="tint" x="797" y="437" width="112" height="56" rx="10"/><text class="step" x="853" y="473" text-anchor="middle">构建索引</text><path class="line" d="M917 459l6 6-6 6"/>
+  <rect class="tint" x="930" y="437" width="112" height="56" rx="10"/><text class="step" x="986" y="473" text-anchor="middle">审核发布</text>
+  <rect class="card" x="378" y="538" width="335" height="132" rx="14"/>
+  <g class="jade" transform="translate(396 556)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><circle cx="14" cy="14" r="11.5"/><path d="M14 7v8l5 2.5"/></g></g>
+  <text class="title" x="460" y="591">任务引擎</text>
+  <text class="body" x="398" y="643">任务调度 · 取消 · 断点恢复</text>
+  <rect class="card" x="727" y="538" width="335" height="132" rx="14"/>
+  <g class="jade" transform="translate(745 556)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><path d="M4 23V5m0 18h21M8 18l5-6 4 3 7-9m-5 0h5v5"/></g></g>
+  <text class="title" x="809" y="591">平台治理</text>
+  <text class="body" x="747" y="643">权限 · 版本发布 · 评测审计</text>
+  </g>
+
+  <!-- 右侧上半部是 Python 模型网关，只有下半部是外部服务。 -->
+  <g id="models">
+  <rect class="panel" x="1126" y="16" width="298" height="674" rx="20"/>
+  <text class="label" x="1150" y="56">03 / MODELS</text>
+  <text class="heading" x="1150" y="99">模型调用</text>
+  <rect class="card" x="1146" y="130" width="258" height="212" rx="14"/>
+  <g class="jade" transform="translate(1166 150)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><rect x="4" y="11" width="20" height="15" rx="3"/><path d="M8 11V8a6 6 0 1 1 12 0v3M14 17v4"/><circle cx="14" cy="17" r="1.2"/></g></g>
+  <text class="title" x="1166" y="234">统一模型网关</text>
+  <text class="body" x="1166" y="269">外发授权 · 数据分级</text>
+  <text class="body" x="1166" y="303">额度预占 · 用量核算</text>
+  <path class="line" d="M1275 342v69m-8-9 8 9 8-9"/><text class="caption" x="1291" y="386">授权通过</text>
+  <rect class="card" x="1146" y="416" width="258" height="212" rx="14"/>
+  <g class="plum" transform="translate(1166 436)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><path d="m14 2 11 6-11 6L3 8zM3 8v12l11 6 11-6V8M14 14v12m-5.5-15L19 5"/></g></g>
+  <text class="title" x="1166" y="520">外部模型 API</text>
+  <text class="body" x="1166" y="555">仅限获批的服务</text>
+  <text class="body" x="1166" y="589">生成 · 嵌入 · 重排</text>
+  <text class="caption" x="1275" y="664" text-anchor="middle">读取权限与外发授权分开</text>
+  </g>
+
+  <g id="storage">
+  <rect class="panel" x="16" y="740" width="1408" height="168" rx="20"/>
+  <text class="label" x="40" y="808">04 / DATA</text>
+  <text class="heading" x="40" y="851">数据存储</text>
+  <rect class="card" x="188" y="764" width="294" height="120" rx="14"/>
+  <g class="blue" transform="translate(204 778)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><ellipse cx="14" cy="6" rx="10.5" ry="4"/><path d="M3.5 6v16c0 5.3 21 5.3 21 0V6M3.5 14c0 5.3 21 5.3 21 0"/></g></g>
+  <text class="title" x="268" y="812">PostgreSQL</text>
+  <text class="body" x="208" y="858">权限 · 版本 · 事实 · 任务</text>
+  <rect class="card" x="494" y="764" width="294" height="120" rx="14"/>
+  <g class="blue" transform="translate(510 778)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><path d="m2 9 12-6 12 6-12 6zM2 14.5l12 6 12-6M2 20l12 6 12-6"/></g></g>
+  <text class="title" x="574" y="812">Redis</text>
+  <text class="body" x="514" y="858">队列传输 · 缓存 · 通知</text>
+  <rect class="card" x="800" y="764" width="294" height="120" rx="14"/>
+  <g class="blue" transform="translate(816 778)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><path d="M4 3v21h21m-14-7 5-6 6 3" /><circle cx="10" cy="18" r="2"/><circle cx="17" cy="9" r="2.8"/><circle cx="23" cy="15" r="2"/></g></g>
+  <text class="title" x="880" y="812">Qdrant</text>
+  <text class="body" x="820" y="858">可重建的向量索引</text>
+  <rect class="card" x="1106" y="764" width="294" height="120" rx="14"/>
+  <g class="blue" transform="translate(1122 778)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><path d="M2 8V6a2 2 0 0 1 2-2h7l3.5 4H24a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 12h24"/></g></g>
+  <text class="title" x="1186" y="812">S3 兼容存储</text>
+  <text class="body" x="1126" y="858">原始资料 · 成果文件</text>
+  </g>
+
+  <path class="line" d="M316 510h39m-10-8 10 8-10 8M1084 236h39m-10-8 10 8-10 8M720 692v45m-8-10 8 10 8-10"/>
+</svg>

@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="882" viewBox="0 0 1120 882" font-family="Segoe UI, Arial, sans-serif" lang="en" role="img"><title>RAG: publishing and retrieval</title>
+<rect x="0" y="0" width="1120" height="882" rx="0" fill="#F1F5FA" stroke="none" stroke-width="1.5"/>
+<rect x="0" y="0" width="1120" height="114" rx="0" fill="#102A43" stroke="none" stroke-width="1.5"/>
+<rect x="33" y="26" width="6" height="62" rx="3" fill="#4CD9B6" stroke="none" stroke-width="1.5"/>
+<text x="58" y="53" text-anchor="start" fill="white" font-size="32" font-weight="700">RAG: publishing and retrieval</text>
+<text x="59" y="87" text-anchor="start" fill="#C4D9EB" font-size="19" font-weight="400">Citations identify the document version, index generation and source location.</text>
+<text x="1084" y="51" text-anchor="end" fill="#64E5C8" font-size="21" font-weight="700">V3.0   /   04</text>
+<text x="1084" y="85" text-anchor="end" fill="#C4D9EB" font-size="18" font-weight="400">Target architecture</text>
+<rect x="32" y="138" width="490" height="56" rx="12" fill="#225ABD" stroke="none" stroke-width="1.5"/>
+<rect x="598" y="138" width="490" height="56" rx="12" fill="#007766" stroke="none" stroke-width="1.5"/>
+<text x="277" y="175" text-anchor="middle" fill="white" font-size="23" font-weight="700">M11–M15    Publish knowledge</text>
+<text x="843" y="175" text-anchor="middle" fill="white" font-size="23" font-weight="700">M16–M17    Answer questions</text>
+<rect x="32" y="214" width="490" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="277" y="248" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">Register the source</text>
+<text x="277" y="279" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">Record its space, version and access rules.</text>
+<path d="M277 300 L277 330" stroke="#527794" stroke-width="2.6"/><path transform="translate(277 330) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="32" y="330" width="490" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="277" y="364" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">Parse and clean</text>
+<text x="277" y="395" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">Keep page numbers, headers, cells and units.</text>
+<path d="M277 416 L277 446" stroke="#527794" stroke-width="2.6"/><path transform="translate(277 446) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="32" y="446" width="490" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="277" y="480" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">Create parent and child chunks</text>
+<text x="277" y="511" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">Use short chunks to find passages in context.</text>
+<path d="M277 532 L277 562" stroke="#527794" stroke-width="2.6"/><path transform="translate(277 562) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="32" y="562" width="490" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="277" y="596" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">Build indexes</text>
+<text x="277" y="627" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">Use approved embeddings and a text index.</text>
+<path d="M277 648 L277 678" stroke="#527794" stroke-width="2.6"/><path transform="translate(277 678) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="32" y="678" width="490" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="277" y="712" text-anchor="middle" fill="#225ABD" font-size="23" font-weight="700">Verify and publish</text>
+<text x="277" y="743" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">Check counts, IDs and hashes before approval.</text>
+<rect x="598" y="214" width="490" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="843" y="248" text-anchor="middle" fill="#007766" font-size="23" font-weight="700">Scope the question</text>
+<text x="843" y="279" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">Use a published index and filter by access.</text>
+<path d="M843 300 L843 330" stroke="#527794" stroke-width="2.6"/><path transform="translate(843 330) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="598" y="330" width="490" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="843" y="364" text-anchor="middle" fill="#007766" font-size="23" font-weight="700">Search in parallel</text>
+<text x="843" y="395" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">Combine Qdrant vectors with PostgreSQL text.</text>
+<path d="M843 416 L843 446" stroke="#527794" stroke-width="2.6"/><path transform="translate(843 446) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="598" y="446" width="490" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="843" y="480" text-anchor="middle" fill="#007766" font-size="23" font-weight="700">Merge and rerank</text>
+<text x="843" y="511" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">Recheck access and versions, then apply RRF.</text>
+<path d="M843 532 L843 562" stroke="#527794" stroke-width="2.6"/><path transform="translate(843 562) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="598" y="562" width="490" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="843" y="596" text-anchor="middle" fill="#007766" font-size="23" font-weight="700">Assemble the context</text>
+<text x="843" y="627" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">Add authorized parent chunks and key evidence.</text>
+<path d="M843 648 L843 678" stroke="#527794" stroke-width="2.6"/><path transform="translate(843 678) rotate(90)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="598" y="678" width="490" height="86" rx="12" fill="white" stroke="#CCDBEA" stroke-width="1.5"/>
+<text x="843" y="712" text-anchor="middle" fill="#007766" font-size="23" font-weight="700">Generate and verify</text>
+<text x="843" y="743" text-anchor="middle" fill="#506781" font-size="19" font-weight="400">Check cited IDs, passages, figures and units.</text>
+<path d="M522 721 H560 V257 H585" fill="none" stroke="#527794" stroke-width="2.6"/><path d="M582 257 L598 257" stroke="#527794" stroke-width="2.6"/><path transform="translate(598 257) rotate(0)" fill="#527794" d="M0 0 L-10 -6 V6 Z"/>
+<rect x="32" y="788" width="1056" height="74" rx="12" fill="#102A43" stroke="none" stroke-width="1.5"/>
+<text x="55" y="834" text-anchor="start" fill="white" font-size="23" font-weight="700">Flag gaps in evidence</text>
+<text x="1064" y="833" text-anchor="end" fill="white" font-size="20" font-weight="400">Cite both sources if they differ. Stop if access cannot be verified.</text>
+</svg>

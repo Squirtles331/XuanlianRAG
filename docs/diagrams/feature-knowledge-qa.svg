@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 440" width="1440" height="440" role="img" aria-labelledby="title desc" lang="zh-CN">
+  <title id="title">知识库问答与原文引用</title>
+  <desc id="desc">提问者想知道谁确认项目成员申请。回答引用《项目协作指南》第 4 节，右侧高亮显示对应的原文和版本。</desc>
+  <style>
+    svg {
+      --paper:#fff;--canvas:#f1f5fb;--border:#cedae9;--ink:#192d46;--muted:#50657c;
+      --primary:#2b50cc;--ice:#e8efff;--teal:#087165;--mint:#e2f7f2;
+      --amber:#935210;--sand:#ffefd0;--wire:#758ba9;
+    }
+    @media (prefers-color-scheme:dark) {
+      svg {
+        --paper:#19283a;--canvas:#101d2d;--border:#38506b;--ink:#eff6ff;--muted:#bacce1;
+        --primary:#a5beff;--ice:#223c69;--teal:#81e2cb;--mint:#113f3e;
+        --amber:#ffd181;--sand:#553b1e;--wire:#8ba9d0;
+      }
+    }
+    text {font:26px "Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;fill:var(--ink)}
+    .head {font-size:29px;font-weight:700}
+    .sub {font-size:23px;fill:var(--muted)}
+    .label {font-size:23px;font-weight:600}
+    .card {fill:var(--paper);stroke:var(--border);stroke-width:2}
+    .line {fill:none;stroke:var(--wire);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+    .divider {stroke:var(--border);stroke-width:1.8}
+    .blue {fill:var(--primary)}
+    .green {fill:var(--teal)}
+    .amber {fill:var(--amber)}
+    .icon {fill:none;stroke:currentColor;stroke-width:2.8;stroke-linejoin:round;stroke-linecap:round}
+  </style>
+  <rect width="1440" height="440" rx="24" fill="var(--canvas)"/>
+  <rect class="card" x="30" y="30" width="1380" height="380" rx="18"/>
+  <path class="divider" d="M784 30V410"/>
+  <g transform="translate(76 69)">
+    <rect x="132" y="0" width="534" height="70" rx="16" fill="var(--ice)"/>
+    <text x="399" y="45" text-anchor="middle">申请加入已有项目，需要谁确认？</text>
+    <svg x="0" y="100" width="53" height="53" viewBox="173 515 256 256">
+      <path class="blue" d="M210.5 729.5C190 710 177.5 690.5 177.5 666C177.5 618.5 250.5 556 328 556C358 556 381.5 566.5 400 585.5C416 602 424.5 620 424.5 639.5C424.5 689 379.5 730 335.5 730C303 730 282 713 282 687.5C282 661 310 640 337 640C357.5 640 370 649.5 370 664C370 674.5 361 682 351 682C343 682 337 677 337 670.5C337 667 339.5 665 343 663.5C340 661.8 337 661 334 661C324 661 317.5 668.5 317.5 677C317.5 692 335.5 701.8 357 701.8C385.5 701.8 402 689 402 668C402 637.5 368.5 607.7 326 607.7C269.5 607.7 203.5 647.5 203.5 699C203.5 710.5 206.5 720 210.5 729.5Z"/>
+    </svg>
+    <text x="68" y="136" class="head">知识问答</text>
+    <text x="0" y="194">由项目负责人确认。申请时请注明加入原因。</text>
+    <rect x="0" y="238" width="451" height="58" rx="12" fill="var(--ice)"/>
+    <text class="blue label" x="22" y="276">[1]　项目协作指南　v3　·　第 4 节</text>
+    <path class="line" d="M466 267H610Q632 267 632 245V222Q632 205 652 205H732" stroke-dasharray="7 7"/>
+    <path class="line" d="M721 195l11 10-11 10"/>
+  </g>
+  <g transform="translate(835 70)">
+    <g class="icon" color="var(--primary)" transform="translate(0 3)">
+      <path d="M3 0H21L32 11V40H3ZM21 0V11H32M10 20H25M10 28H21"/>
+    </g>
+    <text x="54" y="34" class="head">项目协作指南</text>
+    <text x="520" y="32" class="sub" text-anchor="end">版本 3</text>
+    <path class="divider" d="M0 72H525"/>
+    <text x="0" y="128" class="label">第 4 节　项目成员管理</text>
+    <rect x="-12" y="159" width="550" height="103" rx="10" fill="var(--sand)"/>
+    <text x="4" y="198">加入已有项目的申请由项目负责人确认。</text>
+    <text x="4" y="239">申请人须填写加入原因。</text>
+    <text x="0" y="307" class="sub">第 8 页　·　引用 1 / 1</text>
+  </g>
+</svg>

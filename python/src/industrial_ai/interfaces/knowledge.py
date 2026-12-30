@@ -21,6 +21,7 @@ from industrial_ai.knowledge.catalog.contracts import (
     CreateSpace,
     DocumentVersion,
     KnowledgeSpace,
+    ReindexCommand,
     ShareSpace,
     SpacePage,
     Upload,
@@ -240,6 +241,21 @@ def knowledge_router(
         """
         return factory(auth.credentials, request.state.http_trace).publish(document_id, data, key)
 
+    @router.post("/documents/{document_id}/reindex")
+    def reindex(
+        request: Request,
+        auth: Credential,
+        document_id: UUID,
+        data: ReindexCommand,
+        key: IdempotencyKey,
+    ) -> DocumentVersion:
+        """首次启用或切换已经构建的索引代际。
+
+        只接收目标编号和并发前置条件。服务端复核投影和真实审批，
+        本请求不会触发模型调用，也不接受调用者提供签核结论。
+        """
+        return factory(auth.credentials, request.state.http_trace).reindex(document_id, data, key)
+
     @router.post("/documents/{document_id}/revoke")
     def revoke(
         request: Request,
@@ -285,16 +301,27 @@ def knowledge_router(
         document_id: UUID,
         version_id: UUID,
         kind: Level = "child",
+        chunk_set_id: UUID | None = None,
+        chunk_id: UUID | None = None,
         parent_id: UUID | None = None,
         cursor: UUID | None = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 20,
     ) -> ChunkPage:
         """分页预览指定版本的父片或子片及其出处。
 
-        游标只可用于当前集合及筛选范围。读取不创建处理任务，不授予发布权。
+        可通过 chunk_set_id 固定集合，再按 kind 和 chunk_id 定位单片，
+        或用 parent_id 获取该父片下的子片。单片查询不得同时提供游标。
+        宽表可能提前换页，是否还有后续记录以 next_cursor 为准。
         """
         return chunker(auth.credentials, request.state.http_trace).page(
-            document_id, version_id, kind=kind, parent_id=parent_id, cursor=cursor, limit=limit
+            document_id,
+            version_id,
+            kind=kind,
+            chunk_set_id=chunk_set_id,
+            chunk_id=chunk_id,
+            parent_id=parent_id,
+            cursor=cursor,
+            limit=limit,
         )
 
     @router.get("/documents/{document_id}/cleaning")

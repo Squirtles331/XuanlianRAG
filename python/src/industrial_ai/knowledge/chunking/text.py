@@ -8,6 +8,7 @@ import re
 from array import array
 from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Iterator
+from itertools import pairwise
 
 from industrial_ai.contracts.document import Block
 from industrial_ai.contracts.errors import DomainError, ErrorCode
@@ -17,23 +18,26 @@ type _Check = Callable[[], None]
 _CN = r"零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟"
 _ARTICLE = rf"第[{_CN}\d]+[编篇章节条款项](?:之[{_CN}\d]+)?"
 _SECTION = re.compile(_ARTICLE)
+_LINE_SECTION = re.compile(rf"[^\S\r\n]*{_ARTICLE}")
 # 优先匹配条款、日期及完整规格串。符号和尾随的单位是数值的一部分，
 # 不允许在负号、版本点号、百分号、分母或指数之前切断。
 _TERM = r"[a-zA-ZＡ-Ｚａ-ｚ\dµμΩ°℃℉²³%％‰㎡㎏ΦφØø]"
-_JOIN = r"(?:[/.．／_:+±×·~～−–—－-]|(?<=\d)[,，](?=\d))"
+_JOIN = r"(?:[/.．／_:+±×·~～−‐‑–—－-]|(?<=\d)[,，](?=\d))"
 _RUN = rf"{_TERM}+(?:{_JOIN}{_TERM}+)*"
+_GAP = r"[ \t\u00a0\u3000]{0,8}"
 _UNIT = (
     r"(?:千瓦小时|千瓦时|平方毫米|平方米|立方米|兆帕|千帕|摄氏度|毫克|千克|公斤|"
-    r"万吨|毫升|毫米|厘米|公里|千米|万元|亿元|小时|分钟|克|吨|升|米|元|瓦|度|秒|"
-    r"[a-zA-ZµμΩ℃℉°%％‰㎡㎏²³]{1,16})"
+    r"千瓦|兆瓦|毫瓦|万吨|毫升|毫米|厘米|公里|千米|万元|亿元|小时|分钟|"
+    r"克|吨|升|米|元|瓦|帕|度|秒|[a-zA-ZµμΩ℃℉°%％‰㎡㎏²³]{1,16}(?:\^?[23])?)"
 )
 _WORD = re.compile(
     rf"(?:{_ARTICLE}|[（(][{_CN}\d]+[）)]|[{_CN}\d]{{1,16}}、"
     rf"|\d{{1,4}}年(?:\d{{1,2}}月(?:\d{{1,2}}[日号])?)?"
     rf"|(?:GB(?:/T)?|ISO|IEC|DIN|ASTM|JB/T|HG/T)[ \t\u00a0]{{1,8}}(?=\d){_RUN}"
-    rf"|(?:[<>]=?|[≤≥≈])?[+±−－\-￥¥$]?(?:{_RUN})|[^\s])"
+    rf"|(?:(?:[<>]=?|[≤≥≈]){_GAP})?(?:[+±−－\-￥¥$]{_GAP})?{_RUN}|[^\s])"
 )
-_QUANTITY = re.compile(rf"[ \t\u00a0]{{0,8}}{_UNIT}(?:[/／·每]{_UNIT})*")
+_DIMENSIONS = re.compile(rf"(?:{_GAP}(?:±|\+/-|×|～|~){_GAP}(?=\d){_RUN}){{1,4}}")
+_QUANTITY = re.compile(rf"{_GAP}{_UNIT}(?:[/／·每]{_UNIT})*")
 _CONTINUES = re.compile(rf"{_JOIN}?{_TERM}")
 _SPACE = re.compile(r"\s+")
 _BREAKS = frozenset("。；！？.!?;，、,：:")
@@ -58,6 +62,11 @@ def _units(text: str, limit: int, check: _Check) -> Iterator[tuple[int, int]]:
         raw = word[0]
         numeric = any(c.isdecimal() for c in raw)
         if numeric and raw[-1].isdecimal():
+            # 公差或多维尺寸常由排版空格隔开。只连接同一行上明确的运算符和数值，
+            # 避免误吞下一条款、另一型号或不相关的正文。
+            dimensions = _DIMENSIONS.match(text, end)
+            if dimensions:
+                end = dimensions.end()
             suffix = _QUANTITY.match(text, end)
             # 数值后紧邻的字母也可能是下一个型号的开头，例如 MV-001 BB-2020。
             # 如候选单位之后仍有连接符和编号，应交给下一个原子整体解析。
@@ -98,6 +107,7 @@ class _Section:
         self.starts: list[int] = []
         self.offsets = array("I", [0])
         self.costs = array("I", [0])
+        self.boundaries = array("I", [0])
         self.ranks = bytearray([0])
         self.check = check
         self.overlap = strategy.overlap_percent
@@ -115,8 +125,13 @@ class _Section:
                 self.costs.append(self.costs[-1] + join + size)
                 self.offsets.append(base + end)
                 self.ranks.append(priority)
+                # Word 的手动换行仍属于同一个原始段落。只登记段内行首条款的
+                # 原子切点，不能拆造新块或用子串搜索回填重复文字的偏移。
+                if priority == 3 and block.kind != "code" and _LINE_SECTION.match(block.text, end):
+                    self.boundaries.append(len(self.costs) - 1)
                 previous = end
             self.ranks[-1] = 4
+        self.boundaries.append(len(self.costs) - 1)
 
     def _base(self, start: int) -> int:
         """计算从某切点开始的新窗口的实际预算基线。
@@ -217,9 +232,11 @@ def text_groups(blocks: tuple[Block, ...], strategy: Strategy, check: _Check) ->
             ):
                 continue
         section = _Section(blocks[left:i], strategy, check)
-        for start, end in section.spans(0, len(section.costs) - 1, strategy.parent_tokens):
-            children = tuple(
-                section.window(a, b) for a, b in section.spans(start, end, strategy.child_tokens)
-            )
-            yield Group(parent=section.window(start, end), children=children)
+        for first, stop in pairwise(section.boundaries):
+            for start, end in section.spans(first, stop, strategy.parent_tokens):
+                children = tuple(
+                    section.window(a, b)
+                    for a, b in section.spans(start, end, strategy.child_tokens)
+                )
+                yield Group(parent=section.window(start, end), children=children)
         left = i
