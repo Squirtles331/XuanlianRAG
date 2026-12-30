@@ -157,6 +157,30 @@ class PlanRevision(Contract):
     ir_hash: Hash
     waves: tuple[tuple[UUID, ...], ...]
 
+    @model_validator(mode="after")
+    def check_waves(self) -> Self:
+        """验证持久化波次逐项覆盖计划，依赖必须处于更早的完整波次。
+
+        调度和重规划均消费同一份修订，不能信任独立传入的分组结果。
+        """
+        items = {item.item_id: item for item in self.plan.items}
+        completed: set[UUID] = set()
+        for wave in self.waves:
+            if not 1 <= len(wave) <= 4 or len(set(wave)) != len(wave):
+                raise ValueError("协同波次为空、重复或过宽")
+            # 只有完整上一波次可以满足依赖，不能边检查同层边宣布完成。
+            for key in wave:
+                if (
+                    key not in items
+                    or key in completed
+                    or not completed.issuperset(items[key].depends)
+                ):
+                    raise ValueError("协同波次与计划依赖不一致")
+            completed.update(wave)
+        if len(completed) != len(self.plan.items):
+            raise ValueError("协同波次没有覆盖全部任务")
+        return self
+
     @property
     def checksum(self) -> str:
         """固定计划、编译结果与授权边界。
@@ -173,6 +197,9 @@ def stages(
 
     只加屏障，不改变数据依赖。递归和未声明引用先于编译拒绝。
     """
+    # 分层也可被单独调用，复制更新产生的实例必须重新校验父级硬限制。
+    limits = Authority.model_validate(limits)
+    plan = CollaborationPlan.model_validate(plan)
     items = {i.item_id: i for i in plan.items}
     if (
         len(items) != len(plan.items)
