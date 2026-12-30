@@ -3,7 +3,6 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from 'vue-router'
 import { useKnowledgeSpace } from '@/hooks/useKnowledgeSpace'
 import { codePoints } from '@/utils/validation'
-import type { Segment } from '@/types/knowledge'
 import AnswerRecord from './components/AnswerRecord.vue'
 import ErrorPanel from '@/components/ErrorPanel/index.vue'
 import LoadingState from '@/components/LoadingState/index.vue'
@@ -17,34 +16,92 @@ const store = useKnowledgeSpace({
   onReady(space) { if (space.sessionId) void space.loadMessages() },
 })
 const router = useRouter()
-const selectedSegment = ref<Segment | null>(null)
+const selectedMessageId = ref('')
 const selectedIndex = ref(0)
+const selectedMessage = computed(() => store.messages.items.find(item => item.messageId === selectedMessageId.value))
 const sourceDialog = ref<InstanceType<typeof SourceDialog> | null>(null)
 const textarea = ref<HTMLTextAreaElement | null>(null)
 const fieldError = ref('')
+const showHistory = ref(false)
+const historyRequested = ref(false)
 const canAsk = computed(() => store.canAskQuestion)
-const canEdit = computed(() => store.authenticated && !store.accessBlocked && store.space?.canAsk && store.sessionId && !store.busy.write && !store.busy.messages && !store.pending && !store.questionWriteUnresolved && !store.validatingWrite)
 const accessWriteError = computed(() => store.accessBlocked && store.errors.write
   && ['FORBIDDEN', 'NOT_FOUND'].includes(store.errors.write.code) ? store.errors.write : null)
 const pendingReadChannel = computed(() => store.pending?.kind === 'session' ? 'sessions' : 'messages')
-const questionLength = computed(() => codePoints(store.question.trim()))
-function confirmLeaving() { return !store.authenticated || (!store.question.trim() && !store.pending && !store.questionWriteUnresolved && !store.validatingWrite) || window.confirm('离开将清空未提交内容及本次恢复信息。已提交请求可能仍完成，之后请核查历史。继续离开？') }
+const preview = ref('')
+const questionLength = computed(() => codePoints((store.sessionId ? store.question : preview.value).trim()))
+const welcome = computed(() => !store.accessBlocked && !store.messages.items.length && !store.busy.messages
+  && !store.busy.write && !store.errors.messages && !store.pending && !store.messageBack.length && !store.messages.nextCursor)
+const noResults = computed(() => store.messages.items[0]?.resultStatus === 'NO_RESULTS' && !selectedMessage.value)
+const title = computed(() => welcome.value ? '新建问答' : noResults.value ? '没有找到足够的依据' : '知识问答 · 追问与引用')
+const examples = [
+  { name: '设备运行', topic: '运行月报', text: '本月 A-102 运行了多少小时？' },
+  { name: '接入情况', topic: '设备清单', text: '哪些设备尚未接入采集系统？' },
+  { name: '政策条款', topic: '制度资料', text: '哪些条款要求保留原始记录？' },
+  { name: '对照分析', topic: '对照资料', text: '两份周报的统计范围有何差异？' },
+]
+function fillQuestion(text: string) {
+  if (!store.sessionId) {
+    preview.value = text
+    return
+  }
+  if (!canAsk.value) return
+  if (store.question.trim() && store.question !== text && !window.confirm('填入问题将覆盖当前草稿，是否继续？')) return
+  store.question = text
+  fieldError.value = ''
+  textarea.value?.focus?.()
+}
+function confirmLeaving() {
+  return !store.authenticated || (!store.question.trim() && !store.pending && !store.questionWriteUnresolved && !store.validatingWrite)
+    || window.confirm('离开将清空未提交内容及本次恢复信息。已提交请求可能仍完成，之后请核查历史。继续离开？')
+}
 onBeforeRouteLeave(confirmLeaving)
 onBeforeRouteUpdate(confirmLeaving)
-watch([() => store.messages, () => store.epoch, () => store.accessBlocked], () => { selectedSegment.value = null }, { flush: 'sync' })
-async function source(segment: Segment, index: number) {
+
+function clearSource() {
+  selectedMessageId.value = ''
+  selectedIndex.value = 0
+}
+watch([() => store.epoch, () => store.accessBlocked, () => store.sessionId], () => {
+  clearSource()
+  fieldError.value = ''
+  preview.value = ''
+  historyRequested.value = false
+}, { flush: 'sync' })
+watch(() => store.messages, page => {
+  clearSource()
+  // 大屏只默认展示本次已获权的第一处原文。窄屏弹窗必须由用户主动打开。
+  const first = page.items[0]
+  if (first?.segments.length && !store.accessBlocked && window.matchMedia('(min-width: 1200px)').matches) {
+    selectedMessageId.value = first.messageId
+  }
+}, { flush: 'sync' })
+async function source(messageId: string, index: number) {
   const started = store.epoch
-  selectedSegment.value = segment; selectedIndex.value = index
+  selectedMessageId.value = messageId
+  selectedIndex.value = index
   await nextTick()
-  if (started === store.epoch && selectedSegment.value === segment) await sourceDialog.value?.open()
+  if (started === store.epoch && selectedMessage.value?.segments[index]) await sourceDialog.value?.open()
 }
 async function newSession() {
+  if (!store.canCreateSession) return
   if (store.question.trim() && !window.confirm('开始新会话将清空当前未提交内容，是否继续？')) return
   const started = store.epoch
+  const example = preview.value
   const ok = await store.createSession()
   if (started !== store.epoch) return
-  if (ok) await router.push(`/spaces/${store.kbId}/chat?sessionId=${store.sessionId}`)
-  else await checkUnknownWrite()
+  if (!ok) { await checkUnknownWrite(); return }
+  const { kbId, sessionId } = store
+  await router.push(`/spaces/${kbId}/chat?sessionId=${sessionId}`)
+  await nextTick()
+  // 仅带入用户点选的固定示例，不在地址中传递草稿，也不自动提交问题。
+  if (example && store.authenticated && !store.accessBlocked && !store.question && store.kbId === kbId && store.sessionId === sessionId) {
+    store.question = example
+  }
+}
+function readHistory() {
+  historyRequested.value = true
+  void store.loadSessions(!!store.sessions.nextCursor)
 }
 async function checkUnknownWrite() {
   if (store.pending && ['NETWORK_ERROR', 'UPSTREAM_TIMEOUT', 'REQUEST_IN_PROGRESS'].includes(store.errors.write?.code ?? '')) await store.checkPendingHistory()
@@ -53,7 +110,7 @@ async function ask() {
   fieldError.value = ''
   if (!store.question.trim()) fieldError.value = '请输入问题'
   else if (questionLength.value > 2000) fieldError.value = '问题不能超过 2000 个字符'
-  if (fieldError.value) { textarea.value?.focus(); return }
+  if (fieldError.value) { textarea.value?.focus?.(); return }
   const list = document.querySelector('.message-list')
   const follow = !list || list.scrollHeight - list.scrollTop - list.clientHeight < 80
   const scrollTop = list?.scrollTop ?? 0
@@ -64,7 +121,8 @@ async function ask() {
   if (!ok) await checkUnknownWrite()
   if (ok) {
     await nextTick()
-    if (follow) document.querySelector('.answer-record')?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    // 新答案位于列表首部，滚动消息容器即可同时保留顶部的提交回执与问题。
+    if (follow) document.querySelector('.message-list')?.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
     else if (list) list.scrollTop = scrollTop + list.scrollHeight - scrollHeight
   }
 }
@@ -73,29 +131,98 @@ function keydown(event: KeyboardEvent) {
 }
 function dismissPending() { if (window.confirm('原请求可能已保存。结束本次恢复后，请核查历史再开始新的操作。')) store.dismissPending() }
 </script>
+
 <template>
-  <div class="breadcrumb"><RouterLink to="/spaces">知识库</RouterLink><span>/</span><span>{{ store.space?.name ?? '详情' }}</span></div>
+  <div class="page-heading">
+    <div>
+      <div class="breadcrumb">
+        <RouterLink to="/spaces">知识库</RouterLink><span>/</span>
+        <RouterLink :to="`/spaces/${store.kbId}`">{{ store.space?.name ?? '库详情' }}</RouterLink>
+        <span>/</span><span>智能问答</span>
+      </div>
+      <h1>{{ title }}</h1>
+    </div>
+    <div v-if="store.space || store.accessBlocked" class="heading-actions">
+      <RouterLink class="button" :to="`/spaces/${store.kbId}/history`">{{ noResults ? '返回会话列表' : '历史会话' }}</RouterLink>
+      <RouterLink class="button" :to="`/spaces/${store.kbId}/settings`">检索设置</RouterLink>
+      <button v-if="!welcome || store.sessionId" class="primary" :disabled="!store.canCreateSession" @click="newSession">新建会话</button>
+    </div>
+  </div>
   <LoadingState v-if="store.busy.detail" label="正在核查知识库及权限…" />
   <ErrorPanel v-else-if="store.errors.detail" :error="store.errors.detail"><RouterLink to="/spaces">返回知识库列表</RouterLink><ReadRetryButton channel="detail" /></ErrorPanel>
   <template v-else-if="store.space || store.accessBlocked">
     <div v-if="store.accessBlocked" class="warning-panel" role="alert">
       当前会话或资源访问已失效，已停止写入并清除旧内容。
       <ErrorPanel v-if="accessWriteError" :error="accessWriteError" />
+      <ErrorPanel v-if="store.errors.sessions" :error="store.errors.sessions" />
       <RouterLink to="/spaces">返回授权列表</RouterLink>
     </div>
-    <div class="page-heading"><div><h1>{{ store.space?.name ?? '资源不可访问' }}</h1><code class="resource-id">{{ store.kbId }}</code><div class="inline-status"><span class="badge" :class="store.space?.status === 'AVAILABLE' ? 'success' : 'warning'">{{ store.space?.status === 'AVAILABLE' ? '可用' : '不可用' }}</span><span class="muted small">{{ store.space?.canAsk ? '问答可用' : '当前仅可查看已授权历史' }}</span></div></div><div class="heading-actions"><RouterLink class="button" :to="`/spaces/${store.kbId}/settings`">检索设置</RouterLink><button class="primary" :disabled="!store.canCreateSession" @click="newSession">＋ 新建会话</button></div></div>
-    <div v-if="!store.space?.canAsk" class="warning-panel">此知识库当前不可问，或当前账号缺少提问权限。已授权历史仍可查看。</div>
-    <div v-if="!store.accessBlocked && (store.questionWriteUnresolved || store.sessionWriteUnresolved)" class="warning-panel" role="status">{{ store.writePauseMessage }}{{ store.questionWriteUnresolved && !store.questionWaiting ? '当前会话暂停提交新问题。' : '' }}{{ store.sessionWriteUnresolved ? '当前知识库暂停创建会话。' : '' }}可查看已授权历史；切页或重新获权不会解除待核实保护。</div>
-    <div class="workbench-grid" :class="{ 'has-source': selectedSegment }">
-      <section class="conversation panel" aria-label="问答工作区" :aria-busy="!!store.busy.messages || !!store.busy.write">
-        <header class="conversation-heading"><div><h2>{{ store.sessionId ? '问答与历史' : '开始知识检索' }}</h2><span class="small muted">原文片段 · 逐段来源 · 本地授权资料</span></div><RouterLink :to="`/spaces/${store.kbId}/history`">会话历史 →</RouterLink><button v-if="store.sessionId" class="text-button" :disabled="store.busy.messages || store.busy.write || store.accessBlocked || !!store.errors.messages" @click="store.loadMessages()">刷新历史</button></header>
-        <div class="message-list" aria-live="polite" aria-relevant="additions text">
+    <div v-else-if="!store.space?.canAsk" class="warning-panel">此知识库当前不可问，或当前账号缺少提问权限。已授权历史仍可查看。</div>
+    <div v-if="!store.accessBlocked && !store.busy.write && (store.questionWriteUnresolved || store.sessionWriteUnresolved)" class="warning-panel" role="status">{{ store.writePauseMessage }}{{ store.questionWriteUnresolved && !store.questionWaiting ? '当前会话暂停提交新问题。' : '' }}{{ store.sessionWriteUnresolved ? '当前知识库暂停创建会话。' : '' }}可查看已授权历史；切页或重新获权不会解除待核实保护。</div>
+    <div :class="welcome ? 'v3-split chat-welcome' : 'chat-workspace'" :data-source="!!selectedMessage" :data-history="showHistory" :data-empty="noResults">
+      <section v-if="welcome" class="v3-primary">
+        <h2>想先核实什么？</h2>
+        <p class="chat-summary">从授权资料中查找原文和数据。以下是提问示例。</p>
+        <div class="question-examples">
+          <button
+            v-for="item in examples" :key="item.name" class="question-example"
+            :aria-pressed="(store.sessionId ? store.question : preview) === item.text"
+            :disabled="store.sessionId ? !canAsk : !store.canCreateSession" @click="fillQuestion(item.text)"
+          >
+            <strong>{{ item.name }}</strong><span>{{ item.topic }}</span>
+            <span>{{ item.text }}</span><span>{{ store.sessionId ? '填入问题' : '选用示例' }}</span>
+          </button>
+        </div>
+      </section>
+      <aside v-else-if="!noResults && store.space" id="recent-sessions" class="recent-sessions" aria-label="最近会话">
+        <h2>最近会话</h2>
+        <RouterLink class="button" :to="`/spaces/${store.kbId}/history`">查看全部历史会话</RouterLink>
+        <ol v-if="store.sessionId || store.sessions.items.length">
+          <li v-if="store.sessionId && !store.sessions.items.some(item => item.sessionId === store.sessionId)">
+            <div class="recent-session current">
+              <strong>{{ store.messages.items[0]?.question || '当前会话' }}</strong>
+              <span>会话 {{ store.sessionId.slice(-8) }}</span>
+            </div>
+          </li>
+          <li v-for="item in store.sessions.items" :key="item.sessionId">
+            <RouterLink class="recent-session" :class="{ current: item.sessionId === store.sessionId }" :to="`/spaces/${store.kbId}/chat?sessionId=${item.sessionId}`">
+              <strong>{{ item.sessionId === store.sessionId && store.messages.items[0] ? store.messages.items[0].question : '会话 ' + item.sessionId.slice(-8) }}</strong>
+              <time :datetime="item.createdAt">{{ new Date(item.createdAt).toLocaleString('zh-CN') }}</time>
+            </RouterLink>
+          </li>
+        </ol>
+        <template v-if="store.pending?.kind !== 'session'">
+          <LoadingState v-if="store.busy.sessions" label="正在读取会话历史…" />
+          <ErrorPanel v-else-if="store.errors.sessions" :error="store.errors.sessions"><ReadRetryButton channel="sessions" /></ErrorPanel>
+          <button v-else-if="!historyRequested || store.sessions.nextCursor" :disabled="store.busy.write || store.accessBlocked" @click="readHistory">
+            {{ historyRequested ? '加载更早的会话' : '加载会话历史' }}
+          </button>
+          <p v-else class="muted">已显示本次返回的会话</p>
+        </template>
+      </aside>
+      <section class="chat-center" :class="{ 'v3-inspector question-inspector': welcome }" aria-label="问答工作区" :aria-busy="!!store.busy.messages || !!store.busy.write">
+        <h2 v-if="welcome">新建问答</h2>
+        <div v-else-if="store.space" class="chat-toolbar">
+          <button v-if="!noResults" class="text-button history-toggle" :aria-expanded="showHistory" aria-controls="recent-sessions" @click="showHistory = !showHistory">
+            {{ showHistory ? '收起会话' : '最近会话' }}
+          </button>
+          <button v-if="store.sessionId" class="text-button" :disabled="store.busy.messages || store.busy.write || store.accessBlocked || !!store.errors.messages" @click="store.loadMessages()">刷新历史</button>
+        </div>
+        <div v-if="!welcome || store.notice" class="message-list" aria-live="polite" aria-relevant="additions text">
           <div v-if="store.notice" class="info-panel" role="status">{{ store.notice }}</div>
           <LoadingState v-if="store.busy.messages" label="正在重新核查历史与来源权限…" :rows="3" />
           <ErrorPanel v-else-if="store.errors.messages" :error="store.errors.messages"><ReadRetryButton channel="messages" /></ErrorPanel>
-          <div v-else-if="!store.messages.items.length && !store.busy.write && !store.pending" class="empty-state conversation-empty"><span class="empty-symbol">⌕</span><h2>{{ store.sessionId ? '本会话还没有可见问答' : '让资料成为回答的依据' }}</h2><p>{{ store.sessionId ? '输入问题，检索当前知识库中的相关原文。' : '先创建会话，再从授权资料中查找答案。' }}</p><p class="small muted">抽取式检索，不调用模型生成内容。</p></div>
-          <template v-else-if="!store.busy.messages && !store.errors.messages"><AnswerRecord v-for="message in store.messages.items" :key="message.messageId" :message="message" @source="source" /></template>
-          <div v-if="!store.errors.messages && !store.busy.write" class="button-row"><button v-if="store.messageBack.length" :disabled="store.busy.messages" @click="store.previousMessages()">上一页记录</button><button v-if="store.messages.nextCursor" :disabled="store.busy.messages" @click="store.loadMessages(true)">加载更早记录</button></div>
+          <template v-else>
+            <AnswerRecord
+              v-for="message in store.messages.items" :key="message.messageId" :message="message"
+              :selected-index="selectedMessageId === message.messageId ? selectedIndex : undefined"
+              @source="source(message.messageId, $event)"
+            />
+          </template>
+          <div v-if="!store.errors.messages && !store.busy.write" class="button-row">
+            <button v-if="store.messageBack.length" :disabled="store.busy.messages" @click="store.previousMessages()">上一页记录</button>
+            <button v-if="store.messages.nextCursor" :disabled="store.busy.messages" @click="store.loadMessages(true)">加载更早记录</button>
+          </div>
           <LoadingState v-if="store.busy.write" label="正在检索或保存，请稍候…" :rows="2" />
           <div v-if="store.pending && store.errors.write" class="write-recovery">
             <ErrorPanel :error="store.errors.write" />
@@ -117,11 +244,47 @@ function dismissPending() { if (window.confirm('原请求可能已保存。结�
             </section>
           </div>
         </div>
-        <form class="question-form" @submit.prevent="ask"><label for="question">在当前知识库中提问</label><textarea id="question" ref="textarea" v-model="store.question" rows="3" placeholder="输入需要从资料中核查的问题…" :disabled="!canEdit" :aria-invalid="!!fieldError" aria-describedby="question-help question-error" @keydown="keydown" @input="fieldError = ''"></textarea><p id="question-error" class="field-error" role="alert">{{ fieldError }}</p><div class="composer-footer"><span id="question-help" class="small muted">{{ questionLength }}/2000 · Enter 提交，Shift+Enter 换行</span><button class="primary" :disabled="!canAsk">{{ store.busy.write ? '检索中…' : '提交问题 →' }}</button></div></form>
+        <form :class="welcome ? 'new-question-form' : 'question-form'" @submit.prevent="ask">
+          <dl v-if="welcome" class="new-question-fields">
+            <dt>知识库</dt><dd>{{ store.space?.name }}</dd>
+            <dt>问答方式</dt><dd>授权原文检索</dd>
+            <dt>检索范围</dt><dd>当前知识库中可阅读的资料</dd>
+          </dl>
+          <label for="question" :class="{ 'sr-only': !welcome }">输入问题</label>
+          <textarea
+            id="question" ref="textarea" :value="store.sessionId ? store.question : preview" :rows="welcome ? 2 : 3"
+            :placeholder="!store.sessionId ? '先新建会话，再输入问题' : noResults ? '修改问题后重新提问…' : '输入需要从资料中核查的问题…'"
+            :disabled="!canAsk" :aria-invalid="!!fieldError" aria-describedby="question-help question-error"
+            @keydown="keydown" @input="store.question = ($event.target as HTMLTextAreaElement).value; fieldError = ''"
+          ></textarea>
+          <p id="question-error" class="field-error" role="alert">{{ fieldError }}</p>
+          <p v-if="welcome" class="question-tip">
+            {{ store.sessionId ? '仅检索已有阅读权限的资料。提交前可以修改问题。' : '新建会话后可编辑并提交问题。选用示例不会自动发送。' }}
+          </p>
+          <div :class="welcome ? 'question-actions' : 'composer-footer'">
+            <span id="question-help" class="muted">{{ questionLength }}/2000 · Enter 提交，Shift+Enter 换行</span>
+            <button v-if="welcome && !store.sessionId" type="button" class="primary" :disabled="!store.canCreateSession" @click="newSession">新建会话</button>
+            <button v-else type="submit" class="primary" :disabled="!canAsk">{{ store.busy.write ? '检索中…' : '提交问题 →' }}</button>
+          </div>
+        </form>
+        <p v-if="!welcome" class="chat-note">助手回答需核对来源，确认后才可作为事实使用。</p>
       </section>
-      <SourceDialog ref="sourceDialog" :segment="selectedSegment" :index="selectedIndex" :kb-name="store.space?.name ?? '资源不可访问'" @close="selectedSegment = null" />
+      <aside v-if="noResults" class="empty-advice">
+        <h2>补充依据或修改问题</h2>
+        <p>试试更明确的设备名称、时间范围或文档中的关键词。</p>
+        <dl>
+          <dt>已检索</dt><dd>{{ store.space?.name }}</dd>
+          <dt>匹配内容</dt><dd>0 个片段</dd>
+          <dt>引用</dt><dd>0 条</dd>
+          <dt>当前结论</dt><dd>没有找到足够的依据</dd>
+        </dl>
+        <button class="primary" :disabled="!canAsk" @click="fillQuestion(store.messages.items[0].question)">修改原问题</button>
+      </aside>
+      <SourceDialog
+        ref="sourceDialog" :segments="selectedMessage?.segments ?? []" :index="selectedIndex" :kb-name="store.space?.name ?? ''"
+        @close="clearSource" @select="selectedIndex = $event"
+      />
     </div>
-
-    <p class="page-note">当前运行期保存会话与设置；刷新后重新认证可继续查看。<span v-if="store.traceId">追踪 ID：<code>{{ store.traceId }}</code></span></p>
+    <p v-if="store.traceId && (store.pending || store.errors.messages || store.errors.sessions)" class="page-note">追踪 ID：<code>{{ store.traceId }}</code></p>
   </template>
 </template>

@@ -1,100 +1,282 @@
-.workbench-grid{display:grid;
-grid-template-columns:240px minmax(0,1fr);
-gap:16px;
-align-items:start}
-.history-list{padding:16px}
-.history-list nav{display:grid;
-gap:4px}
-.history-empty{color:var(--muted);
-padding:16px 0}
-.session-link{display:flex;
-flex-direction:column;
-gap:4px;
-padding:12px;
-border-left:3px solid transparent;
-color:var(--text);
-border-radius:4px;
-min-height:56px}
-.session-link strong{font-size:13px;
-font-weight:500}
-.session-link time{font-size:11px;
-color:var(--muted)}
-.session-link[aria-current=page]{border-left-color:var(--brand);
-background:var(--accent-bg)}
-.history-foot{border-top:1px solid var(--border);
-padding-top:16px;
-margin:20px 0 0}
-.conversation-heading{padding:16px 20px;
-display:flex;
-align-items:center;
-justify-content:space-between;
-gap:12px;
-border-bottom:1px solid var(--border)}
-.conversation-heading h2{margin-bottom:4px}
-.message-list{padding:24px;
-max-height:calc(100vh - 370px);
-min-height:260px;
-overflow:auto;
-scroll-padding-top:16px}
-.conversation-empty{padding:40px 16px}
-.answer-record{max-width:760px;
-margin:0 auto 32px;
-scroll-margin-top:16px}
-.question-card{margin:0 0 24px auto;
-max-width:82%;
-background:var(--accent-bg);
-padding:12px 16px;
-border-radius:8px}
-.question-card .eyebrow{font-size:10px;
-color:var(--brand);
-margin-bottom:4px}
-.question-card p{white-space:pre-wrap;
-overflow-wrap:anywhere;
-margin:0}
-.answer-meta{display:flex;
-gap:12px;
-align-items:center;
-flex-wrap:wrap;
-margin-bottom:8px}
-.answer-meta time{font-size:12px;
-color:var(--muted)}
-.answer-segment{padding:16px 0;
-border-bottom:1px solid var(--border)}
-.segment-heading{display:flex;
-align-items:center;
-gap:8px;
-margin-bottom:12px}
-.segment-heading h3{margin:0}
-.segment-number{font-size:11px;
-color:var(--brand);
-background:var(--accent-bg);
-border-radius:4px;
-padding:2px 6px}
-.source-text{white-space:pre-wrap;
-overflow-wrap:anywhere;
-line-height:1.65}
-.empty-result{padding:20px;
-background:var(--soft);
-border:1px solid var(--border);
-border-radius:4px}
-.empty-result h3{font-size:16px}
-.question-form{border-top:1px solid var(--border);
-padding:16px 20px;
-background:var(--surface);
-border-radius:0 0 8px 8px}
-.question-form label{font-size:12px;
-color:var(--muted);
-margin-bottom:8px}
-.composer-footer{display:flex;
-align-items:center;
-justify-content:space-between;
-gap:12px}
-.write-recovery{border-top:1px solid var(--border);
-padding-top:16px}
-.checkbox-label{display:flex;
-gap:8px;
-align-items:flex-start;
-margin:12px 0;
-font-size:12px}
-.checkbox-label input{min-height:16px;
-margin-top:2px}
+/* 新建问答和历史列表使用同一组左侧列表、右侧详情尺寸。 */
+.chat-welcome, .history-layout, .chat-workspace {
+  --chat-height: calc(100dvh - var(--bar-height) - var(--head-height));
+  --chat-title: light-dark(#16273f, var(--text));
+  --chat-small: clamp(14px, .7vw, 18px);
+  --chat-muted: clamp(13px, .625vw, 16px);
+  --chat-panel: light-dark(#f6f8fb, var(--soft));
+  --chat-border: light-dark(#e6e6e6, var(--border));
+  --chat-gap: clamp(20px, 1.56vw, 40px);
+  --chat-row: clamp(24px, 1.72vw, 44px);
+}
+:is(.chat-welcome, .history-layout) .v3-primary > h2 {
+  color: var(--chat-title);
+  margin: 0;
+  line-height: 1.5;
+  font-size: clamp(24px, 1.25vw, 32px);
+  font-weight: 700;
+}
+.chat-summary {
+  color: var(--muted);
+  margin: clamp(12px, 1vw, 26px) 0 clamp(28px, 2.72vw, 70px);
+}
+.question-examples {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(16px, .86vw, 22px) clamp(18px, 1.1vw, 28px);
+}
+.question-example {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: space-between;
+  gap: 18px 8px;
+  min-height: clamp(192px, 10.24vw, 262px);
+  padding: clamp(18px, 1.17vw, 30px);
+  text-align: left;
+  border-color: light-dark(#e2e6ec, var(--border));
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.question-example[aria-pressed="true"] {border-color: var(--brand); background: var(--accent-bg)}
+.question-example strong {color: var(--chat-title); font-size: clamp(18px, .9vw, 23px)}
+.question-example span:first-of-type {
+  background: var(--accent-bg);
+  color: var(--brand);
+  border-radius: 8px;
+  text-align: center;
+  padding: 7px clamp(10px, 1.46vw, 38px);
+  font-size: clamp(14px, .66vw, 17px);
+}
+.question-example span:nth-of-type(2) {grid-column: 1 / -1; font-weight: 400; color: light-dark(#475465, var(--muted))}
+.question-example span:last-child {grid-column: 1 / -1; font-size: var(--chat-small); color: var(--brand)}
+.question-example:disabled > * {color: var(--muted)}
+.question-inspector {
+  display: flex;
+  flex-direction: column;
+  background: var(--chat-panel);
+  border-color: var(--chat-border);
+}
+.question-inspector > h2 {
+  color: var(--chat-title);
+  font-size: clamp(22px, 1.13vw, 29px);
+  line-height: 1.5;
+  padding-bottom: var(--chat-gap);
+  border-bottom: 1px solid var(--chat-border);
+  margin: 0 0 var(--chat-row);
+}
+.new-question-form {display: flex; flex: 1; flex-direction: column; min-width: 0}
+.new-question-fields, .history-meta {margin: 0}
+.question-inspector :is(dt, label) {color: var(--muted); font-size: var(--chat-small); margin-bottom: clamp(8px, .58vw, 15px); font-weight: 400}
+.question-inspector dd {margin: 0; font-weight: 500}
+.new-question-fields dd, .new-question-form textarea {
+  padding: clamp(10px, .58vw, 15px) clamp(12px, .74vw, 19px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  min-height: clamp(48px, 2.46vw, 63px);
+}
+.new-question-fields dd {margin-bottom: var(--chat-row)}
+.new-question-form textarea {height: clamp(68px, 2.46vw, 80px)}
+.question-inspector .question-tip {
+  font-size: clamp(15px, .74vw, 19px);
+  color: var(--brand);
+  border-radius: 12px;
+  background: var(--accent-bg);
+  padding: clamp(16px, .94vw, 24px);
+  margin: auto 0 clamp(24px, 2.15vw, 55px);
+  min-height: clamp(90px, 5.94vw, 152px);
+}
+.new-question-form .question-tip {background: var(--success-bg); color: var(--success)}
+.new-question-form .field-error {margin-bottom: clamp(24px, 3.3vw, 84px)}
+.new-question-form .field-error:empty {min-height: 0}
+.question-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: clamp(12px, .78vw, 20px);
+  border-top: 1px solid var(--chat-border);
+  padding-top: clamp(24px, 2.1vw, 54px);
+}
+.question-actions:empty {display: none}
+.question-actions > * {flex: 295 1 120px; min-width: 0}
+.question-actions > .primary {flex-grow: 380}
+.question-actions :is(button, .button) {min-height: clamp(46px, 2.42vw, 62px); font-size: var(--chat-small)}
+.question-actions .muted, .composer-footer .muted {font-size: var(--chat-muted)}
+.history-tabs {display: flex; border-bottom: 1px solid var(--chat-border); margin-bottom: clamp(16px, 1.2vw, 31px)}
+.history-tabs span {padding: 0 6px clamp(12px, .98vw, 25px) 0; color: var(--brand); border-bottom: 4px solid; font-weight: 500}
+.history-records {list-style: none; padding: 0; margin: 0}
+.history-records li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: clamp(104px, 6.64vw, 170px);
+  border-bottom: 1px solid var(--chat-border);
+  padding-right: clamp(16px, 1.4vw, 36px);
+}
+.history-records li.selected {border-radius: 10px; border-color: transparent; background: var(--chat-panel)}
+.history-records button {
+  flex: 1;
+  align-self: stretch;
+  flex-direction: column;
+  align-items: start;
+  gap: clamp(8px, .7vw, 18px);
+  min-width: 0;
+  padding: clamp(12px, 1vw, 26px);
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.history-records button:hover {background: var(--accent-bg)}
+.history-records strong {font-size: clamp(17px, .9vw, 23px); font-weight: 500}
+.history-records time {font-size: clamp(14px, .74vw, 19px); color: var(--muted); font-weight: 400}
+.history-records a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: clamp(88px, 7.22vw, 185px);
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--accent-bg);
+  font-size: clamp(14px, .66vw, 17px);
+}
+.history-meta dd {font-size: clamp(16px, .86vw, 22px); margin-bottom: clamp(26px, 2.85vw, 73px)}
+.history-count {font-size: var(--chat-small); color: var(--muted); margin: clamp(24px, 3.4vw, 87px) 0 0}
+
+/* 会话与来源各自滚动，消息列表留出独立的输入区，长原文不挤出视口。 */
+.chat-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 417fr) minmax(0, 1863fr);
+  min-height: var(--chat-height);
+  --chat-pad: clamp(28px, 3.63vw, 93px);
+}
+.chat-workspace[data-source="true"] {grid-template-columns: minmax(0, 417fr) minmax(0, 1217fr) minmax(0, 646fr)}
+.chat-workspace > * {min-width: 0; overflow-wrap: anywhere}
+.recent-sessions {
+  background: var(--bg);
+  padding: var(--chat-row) clamp(16px, 1.32vw, 34px);
+  min-height: 0;
+  max-height: max(520px, var(--chat-height));
+  overflow: auto;
+  font-size: clamp(15px, .66vw, 17px);
+}
+.recent-sessions h2 {font-size: var(--chat-muted); color: var(--muted); font-weight: 500; margin: 0 0 16px}
+.recent-sessions > :is(.button, button) {width: 100%; min-height: clamp(46px, 2.27vw, 58px)}
+.recent-sessions ol {list-style: none; padding: 0; margin: clamp(20px, 2.34vw, 60px) -12px}
+.recent-session {display: grid; gap: 10px; color: var(--text); padding: 10px 16px; margin-bottom: 18px}
+.recent-session.current {background: var(--surface); border-radius: 12px}
+.recent-session strong {overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500}
+.recent-session :is(span, time) {color: var(--muted); font-size: clamp(13px, .59vw, 15px)}
+.chat-workspace .chat-center {
+  display: flex;
+  flex-direction: column;
+  height: max(540px, var(--chat-height));
+  padding: 0 var(--chat-pad);
+  width: 100%;
+  max-width: 1480px;
+  justify-self: center;
+}
+.chat-workspace .chat-center:first-child {grid-column: 1 / -1}
+.chat-toolbar {display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: var(--chat-muted)}
+.chat-toolbar button:last-child {margin-left: auto}
+.chat-toolbar .history-toggle {display: none}
+.message-list {min-height: 0; overflow: auto; overflow-wrap: anywhere; scroll-padding: 16px}
+.chat-workspace .message-list {flex: 1; padding: 12px 6px; margin: 0 -2px 18px}
+.chat-welcome .message-list {flex: none; margin-bottom: 16px}
+.answer-record {margin: 0 0 var(--chat-row); scroll-margin-top: 12px}
+.answer-record time {display: block; text-align: center; color: var(--muted); font-size: clamp(13px, .59vw, 15px)}
+.question-card {
+  margin: clamp(24px, 2.3vw, 59px) 0 clamp(24px, 2.34vw, 60px) auto;
+  padding: clamp(14px, .9vw, 23px) clamp(16px, 1.25vw, 32px);
+  max-width: 86%;
+  width: fit-content;
+  min-width: min(61%, 623px);
+  background: light-dark(#eef3ff, var(--accent-bg));
+  border-radius: 18px;
+}
+.question-card p, .source-text {white-space: pre-wrap; overflow-wrap: anywhere; margin: 0}
+.answer-meta {display: flex; align-items: center; gap: clamp(10px, .94vw, 24px); margin-bottom: clamp(24px, 2.15vw, 55px); flex-wrap: wrap}
+.answer-icon {display: block; width: 24px; height: 24px; border-radius: 6px; background: url('../v3/logo.svg') center / contain no-repeat}
+.answer-meta h2 {font-size: 1rem; margin: 0; font-weight: 700}
+.answer-meta .muted {font-size: var(--chat-muted)}
+.answer-segment + .answer-segment {margin-top: clamp(24px, 1.56vw, 40px)}
+.answer-segment .source-text {font-size: clamp(16px, .82vw, 21px); line-height: 1.55}
+.citation-button {
+  justify-content: flex-start;
+  margin: clamp(14px, 1vw, 26px) 0 0;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  min-height: clamp(44px, 2.1vw, 54px);
+  max-width: 100%;
+  padding-inline: clamp(12px, 1vw, 26px);
+  font-size: var(--chat-muted);
+  border-color: var(--chat-border);
+}
+.citation-button span {min-width: 0}
+.citation-button[aria-expanded="true"] {background: light-dark(#eef3ff, var(--accent-bg)); color: light-dark(#305bc7, var(--brand)); border-color: transparent}
+.answer-snapshot {font-size: clamp(13px, .66vw, 17px); margin: clamp(24px, 1.9vw, 49px) 0 0}
+.write-recovery {padding: 16px 0; border-top: 1px solid var(--chat-border)}
+.write-recovery .button-row {margin: 16px 0}
+.write-recovery .session-link {display: block; margin-bottom: 8px}
+.question-form {
+  background: var(--surface);
+  border: 1px solid var(--chat-border);
+  border-radius: 16px;
+  padding: clamp(12px, 1vw, 26px) clamp(14px, 1.13vw, 29px) clamp(14px, 1.32vw, 34px);
+}
+.question-form textarea {border: 0; width: 100%; display: block; min-height: 72px; padding: 0; border-radius: 0}
+.question-form textarea::placeholder {color: var(--muted)}
+.question-form:focus-within {border-color: var(--brand)}
+.question-form .field-error {margin: 0 0 18px}
+.composer-footer {display: flex; gap: 12px; flex-wrap: wrap; justify-content: space-between; align-items: center}
+.composer-footer button {min-width: clamp(110px, 6vw, 153px); font-size: var(--chat-muted); margin-left: auto}
+.chat-note {font-size: clamp(13px, .59vw, 15px); color: var(--muted); text-align: center; margin: clamp(14px, 1.25vw, 32px) 0 clamp(16px, 2.1vw, 54px)}
+.chat-workspace[data-empty="true"] {
+  background: var(--bg);
+  padding: clamp(18px, 1.88vw, 48px);
+  gap: clamp(18px, 1.1vw, 28px);
+  grid-template-columns: minmax(0, 1392fr) minmax(0, 764fr);
+}
+.chat-workspace[data-empty="true"] .chat-center, .empty-advice {
+  border: 1px solid var(--chat-border);
+  border-radius: 16px;
+  background: var(--surface);
+  padding: var(--chat-gap);
+  max-width: none;
+}
+.chat-workspace[data-empty="true"] .chat-center {height: max(530px, calc(var(--chat-height) - 3.76vw)); grid-column: auto}
+.empty-result h3, .empty-advice h2 {font-size: clamp(19px, .94vw, 24px); margin-bottom: 24px}
+.empty-advice > p {border-radius: 12px; background: var(--warning-bg); color: var(--warning); padding: 24px; font-size: var(--chat-small)}
+.empty-advice dl {display: grid; grid-template-columns: 30% minmax(0, 1fr); margin: var(--chat-gap) 0; font-size: var(--chat-small)}
+.empty-advice :is(dt, dd) {padding: var(--chat-gap) 0; border-bottom: 1px solid var(--chat-border); margin: 0}
+.empty-advice dt {color: var(--muted)}
+
+@media (max-width: 1799px) {
+  .chat-workspace {grid-template-columns: minmax(0, 1fr); --chat-pad: clamp(24px, 2.4vw, 44px)}
+  .chat-workspace[data-source="true"] {grid-template-columns: minmax(0, 1fr) minmax(340px, 34%)}
+  .chat-workspace[data-history="false"] .recent-sessions {display: none}
+  .chat-workspace[data-history="true"]:not([data-empty="true"]) {grid-template-columns: minmax(216px, 23%) minmax(0, 1fr)}
+  .chat-workspace[data-history="true"][data-source="true"] {grid-template-columns: minmax(200px, 21%) minmax(0, 1fr) minmax(320px, 30%)}
+  .chat-toolbar .history-toggle {display: inline-flex}
+}
+@media (max-width: 1199px) {
+  .chat-workspace, .chat-workspace[data-source="true"], .chat-workspace[data-empty="true"],
+  .chat-workspace[data-history="true"]:not([data-empty="true"]), .chat-workspace[data-history="true"][data-source="true"] {grid-template-columns: minmax(0, 1fr)}
+  .recent-sessions {max-height: 44dvh; padding-inline: var(--page-gutter)}
+  .chat-workspace .chat-center {padding-inline: var(--page-gutter)}
+  .question-inspector .question-tip {min-height: auto}
+}
+@media (max-width: 767px) {
+  .question-examples {grid-template-columns: minmax(0, 1fr); gap: 12px}
+  .question-example {min-height: 0; gap: 12px; padding: 14px}
+  .chat-workspace .chat-center {height: max(520px, calc(var(--chat-height) - 64px))}
+  .question-card {max-width: 96%}
+  .question-form {padding-bottom: max(12px, env(safe-area-inset-bottom))}
+  .question-form textarea {height: 72px}
+  .chat-workspace[data-empty="true"] {padding: 12px}
+  .history-records li {padding-right: 6px}
+  .history-records button {padding: 10px}
+  .history-records strong {font-size: 15px}
+  .empty-advice dl {grid-template-columns: minmax(80px, 1fr) minmax(0, 2fr)}
+}

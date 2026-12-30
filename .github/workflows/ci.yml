@@ -1,7 +1,4 @@
-# CI 流水线（WP-011 交付物）：与本地门禁完全一致的命令序列。
-# 真实性说明：本文件为配置交付物；本阶段所有门禁命令已在本地真实执行
-# 并留存证据（evidence/step-013-*.md）。CI 服务上的集成作业需服务侧
-# PG/Redis（services 段），与本机独立实例等价。
+# WP-011 仅使用合成数据和临时测试服务。模型调用、业务验收和审批独立执行。
 name: ci
 on:
   push:
@@ -13,48 +10,125 @@ permissions:
 
 jobs:
   quality:
-    # 类型声明、私有凭据的 NTFS 权限和回环测试均依赖真实 Windows。
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v4
+        with:
+          version: "0.11.20"
+          python-version: "3.14"
+      - run: uv lock --check
+      - run: uv sync --locked
+      - run: uv run --no-sync python tools/validate_starter.py --self-test
+      - run: uv run --no-sync python tools/check_evidence.py --output evidence-digests.json
+      - name: 静态检查 ruff
+        run: uv run --no-sync ruff check src tests tools migrations
+      - name: ruff 格式检查
+        run: uv run --no-sync ruff format --check src tests tools migrations
+      - name: 类型检查 mypy
+        run: uv run --no-sync mypy
+      - name: 中文注释门禁
+        run: uv run --no-sync python tools/check_comments.py
+      - name: 分层架构门禁
+        run: uv run --no-sync python tools/check_architecture.py
+      - name: 密钥扫描门禁
+        run: uv run --no-sync python tools/check_secrets.py
+      - run: uv build --wheel
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: python-evidence
+          path: evidence-digests.json
+          if-no-files-found: error
+
+  windows-tests:
+    # 登记文件的访问控制依赖真实 NTFS。知识库的完整四轨都在 Windows 执行。
+    permissions:
+      contents: read
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      PYTHONUTF8: "1"
+      COVERAGE_RCFILE: tools/ci_coveragerc
+      COVERAGE_FILE: coverage.sqlite.windows
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v4
+        with:
+          version: "0.11.20"
+          python-version: "3.14"
+      - run: uv sync --locked
+      - name: 单元、契约、安全、知识库环回集成和 WP-037 领域测试
+        run: |
+          ./.github/ci/windows-owner.ps1
+          uv run --no-sync coverage run -m pytest -o "addopts=-ra --strict-markers" tests/unit tests/contract tests/security tests/integration/kb_slice tests/wp037 -q --junitxml=windows-tests.xml --basetemp="$env:RUNNER_TEMP\python-tests"
+      - run: uv run --no-sync python tools/check_ci_reports.py --junit windows-tests.xml
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: python-tests-windows
+          path: |
+            coverage.sqlite.windows
+            windows-tests.xml
+          if-no-files-found: error
+
+  supply-chain:
+    # 完整安装含 Windows 条件依赖。仅将校验后的公开包名与固定版本用于 PyPI 查询。
+    permissions:
+      contents: read
     runs-on: windows-latest
     timeout-minutes: 20
     env:
       PYTHONUTF8: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@v4
         with:
+          version: "0.11.20"
           python-version: "3.14"
-      - name: 锁定安装（可复现）
-        run: uv sync --locked
-      - name: 静态检查 ruff
-        run: uv run ruff check src tests tools
-      - name: ruff 格式检查
-        run: uv run ruff format --check src tests tools
-      - name: 类型检查 mypy
-        run: uv run mypy
-      - name: 中文注释门禁
-        run: uv run python tools/check_comments.py
-      - name: 分层架构门禁
-        run: uv run python tools/check_architecture.py
-      - name: 密钥扫描门禁
-        run: uv run python tools/check_secrets.py
-      - name: 离线测试（unit+contract）
-        run: |
-          ./.github/ci/windows-owner.ps1
-          uv run pytest tests/unit tests/contract -q --basetemp="${{ runner.temp }}\unit-tests"
-      - name: 知识库回环集成测试
-        run: |
-          ./.github/ci/windows-owner.ps1
-          uv run pytest tests/integration/kb_slice -q -m integration --basetemp="${{ runner.temp }}\loopback-tests"
+      - run: uv sync --locked
+      - run: uv run --no-sync python tools/check_supply_chain.py --output-dir supply
+      - run: >-
+          uv run --no-sync python -m pip_audit -r supply/public-pins.txt
+          --disable-pip --no-deps --strict --vulnerability-service pypi
+          --format json --output supply/audit.json
+      - run: uv run --no-sync python tools/check_supply_chain.py --audit-report supply/audit.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: python-supply-chain
+          path: supply/
+          if-no-files-found: error
 
   integration:
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # 凭据只供下方临时 PostgreSQL 容器使用，连接串不携带密码。
+      PGPASSWORD: postgres
+      INDUSTRIAL_DATABASE_URL: postgresql+psycopg://postgres@127.0.0.1:54329/s01_migration_test
+      INDUSTRIAL_TEST_PG_URL: postgresql+psycopg://postgres@127.0.0.1:54329/s01_migration_test
+      INDUSTRIAL_TEST_REDIS_URL: redis://127.0.0.1:6399/0
+      COVERAGE_RCFILE: tools/ci_coveragerc
+      COVERAGE_FILE: coverage.sqlite.linux
     services:
       postgres:
         image: postgres:16.4
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: ds0058_wp018
+          POSTGRES_DB: s01_migration_test
         ports:
           - 54329:5432
         options: >-
@@ -68,21 +142,60 @@ jobs:
           --health-cmd "redis-cli ping"
           --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@v4
         with:
+          version: "0.11.20"
           python-version: "3.14"
       - run: uv sync --locked
-      - name: 真实容器集成测试
-        env:
-          # 此密码只供本次作业在本机创建的 PostgreSQL 容器使用。
-          PGPASSWORD: postgres
-          INDUSTRIAL_TEST_PG_URL: postgresql+psycopg://postgres@127.0.0.1:54329/ds0058_wp018
-          INDUSTRIAL_TEST_REDIS_URL: redis://127.0.0.1:6399/0
-        run: |
-          export INDUSTRIAL_DATABASE_URL="$INDUSTRIAL_TEST_PG_URL"
-          uv run alembic upgrade head
-          uv run pytest tests/integration --ignore=tests/integration/kb_slice -q -m integration
+      - run: uv run --no-sync alembic upgrade head
+      - run: uv run --no-sync alembic current --check-heads
+      - name: 真实 PostgreSQL 和 Redis 集成，知识库环回组由 windows-tests 执行
+        run: >-
+          uv run --no-sync coverage run -m pytest -o "addopts=-ra --strict-markers"
+          tests/integration --ignore=tests/integration/kb_slice
+          -q --junitxml=integration-tests.xml
+      - run: uv run --no-sync python tools/check_ci_reports.py --junit integration-tests.xml
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: python-tests-linux
+          path: |
+            coverage.sqlite.linux
+            integration-tests.xml
+          if-no-files-found: error
+
+  coverage:
+    needs: [windows-tests, integration]
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      COVERAGE_RCFILE: tools/ci_coveragerc
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v4
+        with:
+          version: "0.11.20"
+          python-version: "3.14"
+      - run: uv sync --locked
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: python-tests-*
+          merge-multiple: true
+          path: reports
+      - run: uv run --no-sync coverage combine reports/coverage.sqlite.windows reports/coverage.sqlite.linux
+      - run: uv run --no-sync coverage json -o coverage.json
+      - run: uv run --no-sync python tools/check_ci_reports.py --coverage coverage.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: python-coverage
+          path: coverage.json
+          if-no-files-found: error
 
   web:
     name: Web CI
@@ -114,6 +227,10 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: Verify separate design and product builds
+        run: |
+          npm run build:design
+          node qa/check-build.mjs
 
   java:
     name: Java CI

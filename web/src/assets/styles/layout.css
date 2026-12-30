@@ -1,82 +1,34 @@
-.app-layout{display:flex;
-min-height:100vh}
-.sidebar{width:216px;
-flex-shrink:0;
-background:var(--surface);
-border-right:1px solid var(--border);
-padding:28px 16px 16px;
-display:flex;
-flex-direction:column;
-position:fixed;
-inset:0 auto 0 0;
-z-index:3}
-.brand{display:flex;
-gap:12px;
-align-items:center;
-color:var(--text);
-font-size:18px;
-font-weight:600;
-margin-bottom:40px;
-padding-left:8px}
-.brand:hover{text-decoration:none}
-.brand small{display:block;
-font-size:11px;
-font-weight:400;
-color:var(--muted);
-letter-spacing:2px}
-.brand-mark{width:36px;
-height:36px;
-background:var(--brand);
-display:inline-grid;
-place-items:center;
-color:var(--on-brand);
-font-size:18px;
-border-radius:8px;
-font-weight:600}
-.nav-label{font-size:11px;
-color:var(--muted);
-letter-spacing:1px;
-padding:0 12px;
-margin-bottom:12px}
-.sidebar nav{display:grid;
-gap:8px}
-.sidebar nav a{display:flex;
-gap:12px;
-align-items:center;
-padding:12px;
-color:var(--muted);
-border-radius:4px;
-font-weight:500}
-.sidebar nav a.selected{background:var(--accent-bg);
-color:var(--brand)}
-.sidebar-foot{margin-top:auto;
-padding:16px 8px 0;
-font-size:12px;
-color:var(--muted);
-border-top:1px solid var(--border)}
-.sidebar-foot p{margin:8px 0 0;
-font-size:11px}
-.status-dot{display:inline-block;
-width:6px;
-height:6px;
-border-radius:50%;
-background:var(--success);
-margin-right:4px}
-.app-body{margin-left:216px;
-width:calc(100% - 216px);
-min-width:0}
-.topbar{height:48px;
-display:flex;
-align-items:center;
-justify-content:space-between;
-padding:0 24px;
-background:var(--surface);
-border-bottom:1px solid var(--border)}
-.topbar-account{display:flex;
-align-items:center;
-gap:16px}
-.main-content{padding:20px 24px;
-max-width:1488px;
-margin:0 auto;
-outline:none}
-.mobile-menu,.mobile-history{display:none}
+.sidebar {position:fixed;inset:var(--bar-height) auto 0 0;width:var(--nav-width);z-index:4}
+.app-body {margin-left:var(--nav-width);padding-top:var(--bar-height);min-width:0}
+.topbar {position:fixed;z-index:6;inset:0 0 auto 0;display:flex;align-items:center;padding:0 128px 0 16px;gap:20px;height:var(--bar-height);background:var(--bg);font-size:14px}
+.topbar nav {display:flex;align-items:center;gap:24px}
+.topbar nav a {color:var(--text)}
+.topbar nav .router-link-exact-active {color:var(--brand)}
+.topbar-account {margin-left:auto;color:var(--muted)}
+.topbar button.text-button {min-height:26px;padding-block:0}
+.mobile-menu {display:none}
+.theme-control {position:fixed;top:1px;right:10px;z-index:7}
+.theme-control select {font-size:14px;background:var(--bg);border:none;min-height:28px;padding:1px 6px}
+.main-content {min-width:0;outline:none}
+.main-content > :is(.error-panel,.warning-panel,.info-panel,.page-note,.loading-state) {margin:16px var(--page-gutter)}
+.main-content > .page-heading {min-height:var(--head-height);padding:18px var(--page-gutter);margin:0;border-bottom:1px solid var(--border);flex-wrap:wrap;overflow-wrap:anywhere}
+.main-content > .page-heading > * {min-width:0}
+.page-heading h1 {margin:0;line-height:1.5;font-size:clamp(22px,1.1vw,28px);font-weight:700}
+.page-heading .breadcrumb {margin:0 0 18px;font-size:clamp(14px,.625vw,16px);flex-wrap:wrap}
+.v3-split {display:grid;grid-template-columns:minmax(0,1472fr) minmax(0,808fr);min-height:calc(100dvh - var(--bar-height) - var(--head-height))}
+.v3-primary,.v3-inspector {min-width:0;overflow-wrap:anywhere}
+.v3-primary {padding:var(--page-gutter)}
+.v3-inspector {padding:clamp(24px,2.15vw,55px);background:color-mix(in srgb,var(--surface),var(--brand) 4%);border-left:1px solid var(--border)}
+@media (max-width:1799px) { :root {--nav-width:232px;--bar-height:42px;--head-height:110px} .theme-control {top:6px} }
+@media (max-width:1199px) { :root {--nav-width:72px} .v3-split {grid-template-columns:minmax(0,1fr);min-height:0} .v3-inspector {border-left:0;border-top:1px solid var(--border)} }
+@media (max-width:767px) {
+  :root {--nav-width:0px;--page-gutter:16px;--bar-height:56px;--head-height:86px}
+  .sidebar,.topbar nav,.topbar-account,.topbar img {display:none}
+  .topbar {gap:6px;padding:0 108px 0 8px}
+  .topbar strong {margin-right:auto}
+  .topbar button.mobile-menu {display:flex;border:none;background:transparent;padding:0;font-size:22px;min-width:40px}
+  .theme-control {top:13px;right:6px}
+  .main-content > .page-heading {gap:12px}
+  .v3-inspector {padding:16px}
+  .page-heading .breadcrumb {margin-bottom:8px}
+}

@@ -1,0 +1,4108 @@
+{
+  "clean_ir": {
+    "$defs": {
+      "BBox": {
+        "maxItems": 4,
+        "minItems": 4,
+        "prefixItems": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          }
+        ],
+        "type": "array"
+      },
+      "Block": {
+        "additionalProperties": false,
+        "description": "顺序稳定的一个段落、列表项、代码段、标题或表格。\n\n文字不从表格重复拼接。标题路径保留到当前块所在层级。",
+        "properties": {
+          "locator": {
+            "$ref": "#/$defs/Locator"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Index"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "bbox": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/BBox"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "line": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Index"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "end_line": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Index"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "order": {
+            "$ref": "#/$defs/Index"
+          },
+          "kind": {
+            "$ref": "#/$defs/Kind"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 1000000,
+            "title": "Text",
+            "type": "string"
+          },
+          "headings": {
+            "default": [],
+            "items": {
+              "maxLength": 1024,
+              "type": "string"
+            },
+            "maxItems": 16,
+            "title": "Headings",
+            "type": "array"
+          },
+          "table_id": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Locator"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "cells": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/TableCell"
+            },
+            "maxItems": 50000,
+            "title": "Cells",
+            "type": "array"
+          },
+          "sheet": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sheet"
+          }
+        },
+        "required": [
+          "locator",
+          "order",
+          "kind"
+        ],
+        "title": "Block",
+        "type": "object"
+      },
+      "Code": {
+        "pattern": "^[A-Z][A-Z0-9_]{0,79}$",
+        "type": "string"
+      },
+      "Digest": {
+        "pattern": "^[0-9a-f]{64}$",
+        "type": "string"
+      },
+      "Format": {
+        "enum": [
+          "pdf",
+          "docx",
+          "xlsx",
+          "csv",
+          "txt",
+          "md"
+        ],
+        "type": "string"
+      },
+      "Index": {
+        "maximum": 2147483647,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "Kind": {
+        "enum": [
+          "paragraph",
+          "heading",
+          "list",
+          "table",
+          "code"
+        ],
+        "type": "string"
+      },
+      "Locator": {
+        "maxLength": 512,
+        "minLength": 1,
+        "type": "string"
+      },
+      "PageRef": {
+        "additionalProperties": false,
+        "description": "可核对的物理页面。\n\n不为没有固定分页的文档推造页码。",
+        "properties": {
+          "page": {
+            "$ref": "#/$defs/Index"
+          },
+          "width": {
+            "exclusiveMinimum": 0,
+            "title": "Width",
+            "type": "number"
+          },
+          "height": {
+            "exclusiveMinimum": 0,
+            "title": "Height",
+            "type": "number"
+          }
+        },
+        "required": [
+          "page",
+          "width",
+          "height"
+        ],
+        "title": "PageRef",
+        "type": "object"
+      },
+      "ParseWarning": {
+        "additionalProperties": false,
+        "description": "仅使用固定警告码和原件位置。\n\n不保存解析器的原始错误消息、文件路径或栈。",
+        "properties": {
+          "code": {
+            "pattern": "^[A-Z][A-Z0-9_]{0,79}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "locator": {
+            "$ref": "#/$defs/Locator"
+          }
+        },
+        "required": [
+          "code",
+          "locator"
+        ],
+        "title": "ParseWarning",
+        "type": "object"
+      },
+      "QualityIssue": {
+        "additionalProperties": false,
+        "description": "定位需要复核的质量信号。\n\n解析器可能只给出包内部件位置，不能据此臆造块序号。",
+        "properties": {
+          "source": {
+            "enum": [
+              "parser",
+              "cleaner"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "code": {
+            "$ref": "#/$defs/Code"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Index"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "locator": {
+            "$ref": "#/$defs/Locator"
+          }
+        },
+        "required": [
+          "source",
+          "code",
+          "order",
+          "locator"
+        ],
+        "title": "QualityIssue",
+        "type": "object"
+      },
+      "SourceMapping": {
+        "additionalProperties": false,
+        "description": "将相同内容指向更早的来源，保留双方实际块序号和位置。\n\n仅高置信页边重复从正文视图隐藏。重复表格和其他重复项必须保留结构。",
+        "properties": {
+          "rule_version": {
+            "const": "m13.1",
+            "default": "m13.1",
+            "title": "Rule Version",
+            "type": "string"
+          },
+          "rule": {
+            "enum": [
+              "REPEATED_MARGIN",
+              "DUPLICATE"
+            ],
+            "title": "Rule",
+            "type": "string"
+          },
+          "order": {
+            "$ref": "#/$defs/Index"
+          },
+          "target": {
+            "$ref": "#/$defs/Index"
+          },
+          "old_locator": {
+            "$ref": "#/$defs/Locator"
+          },
+          "new_locator": {
+            "$ref": "#/$defs/Locator"
+          },
+          "before_hash": {
+            "$ref": "#/$defs/Digest"
+          },
+          "after_hash": {
+            "$ref": "#/$defs/Digest"
+          }
+        },
+        "required": [
+          "rule",
+          "order",
+          "target",
+          "old_locator",
+          "new_locator",
+          "before_hash",
+          "after_hash"
+        ],
+        "title": "SourceMapping",
+        "type": "object"
+      },
+      "TableCell": {
+        "additionalProperties": false,
+        "description": "表格单元格与可选的表头锚点。\n\n合并单元格只记录起始格及跨度。公式缓存按原始字符串保存，不求值。",
+        "properties": {
+          "locator": {
+            "$ref": "#/$defs/Locator"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Index"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "bbox": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/BBox"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "line": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Index"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "end_line": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Index"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "row": {
+            "$ref": "#/$defs/Index"
+          },
+          "column": {
+            "$ref": "#/$defs/Index"
+          },
+          "text": {
+            "maxLength": 65536,
+            "title": "Text",
+            "type": "string"
+          },
+          "row_span": {
+            "$ref": "#/$defs/Index",
+            "default": 1
+          },
+          "col_span": {
+            "$ref": "#/$defs/Index",
+            "default": 1
+          },
+          "header": {
+            "default": false,
+            "title": "Header",
+            "type": "boolean"
+          },
+          "header_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Locator"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "formula": {
+            "anyOf": [
+              {
+                "maxLength": 65536,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Formula"
+          },
+          "cached": {
+            "anyOf": [
+              {
+                "maxLength": 65536,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cached"
+          }
+        },
+        "required": [
+          "locator",
+          "row",
+          "column",
+          "text"
+        ],
+        "title": "TableCell",
+        "type": "object"
+      },
+      "TransformationLog": {
+        "additionalProperties": false,
+        "description": "一次字段处理的完整轨迹。\n\ncell 为原始单元格的顺序号，从一开始。空值代表块本身。仅实际改写时\n留存改写前的字段，方便对照和恢复。日期与单位提示独立于清洗正文。",
+        "properties": {
+          "rule_version": {
+            "const": "m13.1",
+            "default": "m13.1",
+            "title": "Rule Version",
+            "type": "string"
+          },
+          "order": {
+            "$ref": "#/$defs/Index"
+          },
+          "cell": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Index"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "old_locator": {
+            "$ref": "#/$defs/Locator"
+          },
+          "new_locator": {
+            "$ref": "#/$defs/Locator"
+          },
+          "before_hash": {
+            "$ref": "#/$defs/Digest"
+          },
+          "after_hash": {
+            "$ref": "#/$defs/Digest"
+          },
+          "original": {
+            "anyOf": [
+              {
+                "maxLength": 1000000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/$defs/Code"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Rules",
+            "type": "array"
+          },
+          "hints": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "enum": [
+                    "UNIT",
+                    "DATE"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "maxLength": 32,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              ],
+              "type": "array"
+            },
+            "maxItems": 16,
+            "title": "Hints",
+            "type": "array"
+          }
+        },
+        "required": [
+          "order",
+          "cell",
+          "old_locator",
+          "new_locator",
+          "before_hash",
+          "after_hash",
+          "original",
+          "rules",
+          "hints"
+        ],
+        "title": "TransformationLog",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "description": "独立版本的清洗内容与完整转换血缘。\n\n结构位置、标题路径、公式缓存和所有原始块都保留。下游按 body 读取去除\n重复页边的视图，按 blocks 读取可逆对照。人工处理不修改此记录。",
+    "properties": {
+      "format": {
+        "$ref": "#/$defs/Format"
+      },
+      "pages": {
+        "items": {
+          "$ref": "#/$defs/PageRef"
+        },
+        "maxItems": 256,
+        "title": "Pages",
+        "type": "array"
+      },
+      "blocks": {
+        "items": {
+          "$ref": "#/$defs/Block"
+        },
+        "maxItems": 10000,
+        "minItems": 1,
+        "title": "Blocks",
+        "type": "array"
+      },
+      "warnings": {
+        "items": {
+          "$ref": "#/$defs/ParseWarning"
+        },
+        "maxItems": 256,
+        "title": "Warnings",
+        "type": "array"
+      },
+      "encoding": {
+        "anyOf": [
+          {
+            "enum": [
+              "utf-8",
+              "utf-8-sig"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Encoding"
+      },
+      "delimiter": {
+        "anyOf": [
+          {
+            "enum": [
+              ",",
+              ";",
+              "\t",
+              "|"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Delimiter"
+      },
+      "schema_version": {
+        "const": 1,
+        "default": 1,
+        "title": "Schema Version",
+        "type": "integer"
+      },
+      "rule_version": {
+        "const": "m13.1",
+        "default": "m13.1",
+        "title": "Rule Version",
+        "type": "string"
+      },
+      "clean_id": {
+        "format": "uuid",
+        "title": "Clean Id",
+        "type": "string"
+      },
+      "parse_id": {
+        "format": "uuid",
+        "title": "Parse Id",
+        "type": "string"
+      },
+      "parse_digest": {
+        "$ref": "#/$defs/Digest"
+      },
+      "parser_version": {
+        "const": "m12.1",
+        "title": "Parser Version",
+        "type": "string"
+      },
+      "tenant_id": {
+        "format": "uuid",
+        "title": "Tenant Id",
+        "type": "string"
+      },
+      "project_id": {
+        "format": "uuid",
+        "title": "Project Id",
+        "type": "string"
+      },
+      "space_id": {
+        "format": "uuid",
+        "title": "Space Id",
+        "type": "string"
+      },
+      "document_id": {
+        "format": "uuid",
+        "title": "Document Id",
+        "type": "string"
+      },
+      "version_id": {
+        "format": "uuid",
+        "title": "Version Id",
+        "type": "string"
+      },
+      "source_ref": {
+        "format": "uuid",
+        "title": "Source Ref",
+        "type": "string"
+      },
+      "source_digest": {
+        "$ref": "#/$defs/Digest"
+      },
+      "classification": {
+        "enum": [
+          "D1_public",
+          "D2_internal",
+          "D3_restricted"
+        ],
+        "title": "Classification",
+        "type": "string"
+      },
+      "changes": {
+        "items": {
+          "$ref": "#/$defs/TransformationLog"
+        },
+        "maxItems": 60000,
+        "title": "Changes",
+        "type": "array"
+      },
+      "mappings": {
+        "items": {
+          "$ref": "#/$defs/SourceMapping"
+        },
+        "maxItems": 10000,
+        "title": "Mappings",
+        "type": "array"
+      },
+      "issues": {
+        "items": {
+          "$ref": "#/$defs/QualityIssue"
+        },
+        "maxItems": 60000,
+        "title": "Issues",
+        "type": "array"
+      }
+    },
+    "required": [
+      "format",
+      "pages",
+      "blocks",
+      "warnings",
+      "clean_id",
+      "parse_id",
+      "parse_digest",
+      "parser_version",
+      "tenant_id",
+      "project_id",
+      "space_id",
+      "document_id",
+      "version_id",
+      "source_ref",
+      "source_digest",
+      "classification",
+      "changes",
+      "mappings",
+      "issues"
+    ],
+    "title": "CleanIR",
+    "type": "object"
+  },
+  "postgres": {
+    "version": [
+      {
+        "version_num": "0013"
+      }
+    ],
+    "columns": [
+      {
+        "table_name": "clean_review",
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "table_name": "clean_review",
+        "column_name": "tenant_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "table_name": "clean_review",
+        "column_name": "project_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "table_name": "clean_review",
+        "column_name": "clean_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "table_name": "clean_review",
+        "column_name": "actor_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "table_name": "clean_review",
+        "column_name": "trace_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "table_name": "clean_review",
+        "column_name": "key_hash",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "table_name": "clean_review",
+        "column_name": "decision",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "table_name": "clean_review",
+        "column_name": "created_at",
+        "data_type": "timestamp with time zone",
+        "is_nullable": "NO",
+        "column_default": "now()"
+      },
+      {
+        "table_name": "clean_revision",
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "table_name": "clean_revision",
+        "column_name": "tenant_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "table_name": "clean_revision",
+        "column_name": "project_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "table_name": "clean_revision",
+        "column_name": "document_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "table_name": "clean_revision",
+        "column_name": "version_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "table_name": "clean_revision",
+        "column_name": "parse_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "table_name": "clean_revision",
+        "column_name": "parse_digest",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "table_name": "clean_revision",
+        "column_name": "rule_version",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "table_name": "clean_revision",
+        "column_name": "schema_version",
+        "data_type": "integer",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "table_name": "clean_revision",
+        "column_name": "actor_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "table_name": "clean_revision",
+        "column_name": "trace_id",
+        "data_type": "uuid",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "table_name": "clean_revision",
+        "column_name": "result_digest",
+        "data_type": "character varying",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "table_name": "clean_revision",
+        "column_name": "clean_ir",
+        "data_type": "jsonb",
+        "is_nullable": "NO",
+        "column_default": null
+      },
+      {
+        "table_name": "clean_revision",
+        "column_name": "created_at",
+        "data_type": "timestamp with time zone",
+        "is_nullable": "NO",
+        "column_default": "now()"
+      }
+    ],
+    "constraints": [
+      {
+        "relation": "clean_review",
+        "conname": "clean_review_clean_id_key",
+        "definition": "UNIQUE (clean_id)"
+      },
+      {
+        "relation": "clean_review",
+        "conname": "clean_review_decision_check",
+        "definition": "CHECK (((decision)::text = ANY ((ARRAY['acknowledge'::character varying, 'request_correction'::character varying])::text[])))"
+      },
+      {
+        "relation": "clean_review",
+        "conname": "clean_review_key_hash_check",
+        "definition": "CHECK (((key_hash)::text ~ '^[0-9a-f]{64}$'::text))"
+      },
+      {
+        "relation": "clean_review",
+        "conname": "clean_review_pkey",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "relation": "clean_review",
+        "conname": "clean_review_tenant_id_project_id_actor_id_key_hash_key",
+        "definition": "UNIQUE (tenant_id, project_id, actor_id, key_hash)"
+      },
+      {
+        "relation": "clean_review",
+        "conname": "clean_review_tenant_id_project_id_clean_id_fkey",
+        "definition": "FOREIGN KEY (tenant_id, project_id, clean_id) REFERENCES clean_revision(tenant_id, project_id, id)"
+      },
+      {
+        "relation": "clean_revision",
+        "conname": "clean_revision_check",
+        "definition": "CHECK ((((jsonb_typeof(clean_ir) = 'object'::text) AND (jsonb_typeof((clean_ir -> 'blocks'::text)) = 'array'::text) AND ((jsonb_array_length((clean_ir -> 'blocks'::text)) >= 1) AND (jsonb_array_length((clean_ir -> 'blocks'::text)) <= 10000)) AND (jsonb_typeof((clean_ir -> 'changes'::text)) = 'array'::text) AND (jsonb_typeof((clean_ir -> 'mappings'::text)) = 'array'::text) AND (jsonb_typeof((clean_ir -> 'issues'::text)) = 'array'::text) AND ((clean_ir ->> 'clean_id'::text) = (id)::text) AND ((clean_ir ->> 'parse_id'::text) = (parse_id)::text) AND ((clean_ir ->> 'parse_digest'::text) = (parse_digest)::text) AND ((clean_ir ->> 'tenant_id'::text) = (tenant_id)::text) AND ((clean_ir ->> 'project_id'::text) = (project_id)::text) AND ((clean_ir ->> 'document_id'::text) = (document_id)::text) AND ((clean_ir ->> 'version_id'::text) = (version_id)::text) AND ((clean_ir ->> 'rule_version'::text) = (rule_version)::text) AND ((clean_ir ->> 'schema_version'::text) = (schema_version)::text)) IS TRUE))"
+      },
+      {
+        "relation": "clean_revision",
+        "conname": "clean_revision_pkey",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "relation": "clean_revision",
+        "conname": "clean_revision_result_digest_check",
+        "definition": "CHECK (((result_digest)::text ~ '^[0-9a-f]{64}$'::text))"
+      },
+      {
+        "relation": "clean_revision",
+        "conname": "clean_revision_schema_version_check",
+        "definition": "CHECK ((schema_version = 1))"
+      },
+      {
+        "relation": "clean_revision",
+        "conname": "clean_revision_tenant_id_project_id_document_id_version_id_fkey",
+        "definition": "FOREIGN KEY (tenant_id, project_id, document_id, version_id, parse_id, parse_digest) REFERENCES parse_revision(tenant_id, project_id, document_id, version_id, id, result_digest)"
+      },
+      {
+        "relation": "clean_revision",
+        "conname": "clean_revision_tenant_id_project_id_id_key",
+        "definition": "UNIQUE (tenant_id, project_id, id)"
+      },
+      {
+        "relation": "clean_revision",
+        "conname": "uq_clean_origin",
+        "definition": "UNIQUE (tenant_id, project_id, parse_id, rule_version)"
+      },
+      {
+        "relation": "parse_revision",
+        "conname": "uq_clean_source",
+        "definition": "UNIQUE (tenant_id, project_id, document_id, version_id, id, result_digest)"
+      }
+    ],
+    "triggers": [
+      {
+        "tgname": "clean_review_append_only",
+        "definition": "CREATE TRIGGER clean_review_append_only BEFORE DELETE OR UPDATE ON public.clean_review FOR EACH ROW EXECUTE FUNCTION reject_knowledge_overwrite()"
+      },
+      {
+        "tgname": "clean_revision_append_only",
+        "definition": "CREATE TRIGGER clean_revision_append_only BEFORE DELETE OR UPDATE ON public.clean_revision FOR EACH ROW EXECUTE FUNCTION reject_knowledge_overwrite()"
+      }
+    ]
+  },
+  "openapi": {
+    "openapi": "3.1.0",
+    "info": {
+      "title": "industrial-ai",
+      "version": "0.1.0"
+    },
+    "paths": {
+      "/api/v1/knowledge-spaces": {
+        "get": {
+          "tags": [
+            "knowledge"
+          ],
+          "summary": "List Spaces",
+          "description": "列出当前主体可见的资料空间。\n\n下一页使用服务端游标，每次查询重新核对权限。",
+          "operationId": "list_spaces_api_v1_knowledge_spaces_get",
+          "security": [
+            {
+              "AgentBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "cursor",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Cursor"
+              }
+            },
+            {
+              "name": "limit",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "maximum": 100,
+                "minimum": 1,
+                "default": 20,
+                "title": "Limit"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/SpacePage"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "请求格式无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "需要有效的身份凭据",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "当前无权执行该操作",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "版本或幂等键冲突",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "请求字段无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "429": {
+              "description": "请求已达到限额",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "服务暂不可用",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "post": {
+          "tags": [
+            "knowledge"
+          ],
+          "summary": "Create Space",
+          "description": "在当前授权范围创建资料空间。\n\n租户与所有者由服务端身份确定。",
+          "operationId": "create_space_api_v1_knowledge_spaces_post",
+          "security": [
+            {
+              "AgentBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "title": "Idempotency-Key"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateSpace"
+                }
+              }
+            }
+          },
+          "responses": {
+            "201": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/KnowledgeSpace"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "请求格式无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "需要有效的身份凭据",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "当前无权执行该操作",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "版本或幂等键冲突",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "请求字段无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "429": {
+              "description": "请求已达到限额",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "服务暂不可用",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/v1/knowledge-spaces/{space_id}/bindings": {
+        "post": {
+          "tags": [
+            "knowledge"
+          ],
+          "summary": "Bind Space",
+          "description": "维护空间的显式共享关系。\n\n共享范围仍受访问时的实时权限约束。",
+          "operationId": "bind_space_api_v1_knowledge_spaces__space_id__bindings_post",
+          "security": [
+            {
+              "AgentBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "space_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "title": "Space Id"
+              }
+            },
+            {
+              "name": "Idempotency-Key",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "title": "Idempotency-Key"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareSpace"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Binding"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "请求格式无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "需要有效的身份凭据",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "当前无权执行该操作",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "版本或幂等键冲突",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "请求字段无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "429": {
+              "description": "请求已达到限额",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "服务暂不可用",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/v1/documents/uploads": {
+        "post": {
+          "tags": [
+            "knowledge"
+          ],
+          "summary": "Upload",
+          "description": "将新文档原件上传至隔离区。\n\nJSON 请求体最大 12 MiB。登记版本后仍需安全扫描。",
+          "operationId": "upload_api_v1_documents_uploads_post",
+          "security": [
+            {
+              "AgentBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "title": "Idempotency-Key"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Upload"
+                }
+              }
+            }
+          },
+          "responses": {
+            "201": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/DocumentVersion"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "请求格式无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "需要有效的身份凭据",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "当前无权执行该操作",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "版本或幂等键冲突",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "请求字段无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "429": {
+              "description": "请求已达到限额",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "服务暂不可用",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/v1/documents/progress": {
+        "get": {
+          "tags": [
+            "knowledge"
+          ],
+          "summary": "Batch Progress",
+          "description": "按原版列表汇总扫描和解析进度。\n\n仅允许一个查询参数，沿用受保护路由的重复参数拒绝规则。",
+          "operationId": "batch_progress_api_v1_documents_progress_get",
+          "security": [
+            {
+              "AgentBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "version_ids",
+              "in": "query",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 36,
+                "maxLength": 739,
+                "description": "用英文逗号分隔的 1 至 20 个不重复的标准 UUID",
+                "title": "Version Ids"
+              },
+              "description": "用英文逗号分隔的 1 至 20 个不重复的标准 UUID"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/BatchProgress"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "请求格式无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "需要有效的身份凭据",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "当前无权执行该操作",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "版本或幂等键冲突",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "请求字段无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "429": {
+              "description": "请求已达到限额",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "服务暂不可用",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/v1/documents/{document_id}/versions": {
+        "post": {
+          "tags": [
+            "knowledge"
+          ],
+          "summary": "Add Version",
+          "description": "为指定文档登记新版本。\n\nJSON 请求体最大 12 MiB。旧版内容不因本次上传被覆盖。",
+          "operationId": "add_version_api_v1_documents__document_id__versions_post",
+          "security": [
+            {
+              "AgentBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "document_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "title": "Document Id"
+              }
+            },
+            {
+              "name": "Idempotency-Key",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "title": "Idempotency-Key"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddVersion"
+                }
+              }
+            }
+          },
+          "responses": {
+            "201": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/DocumentVersion"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "请求格式无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "需要有效的身份凭据",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "当前无权执行该操作",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "版本或幂等键冲突",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "请求字段无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "429": {
+              "description": "请求已达到限额",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "服务暂不可用",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/v1/documents/{document_id}/process": {
+        "post": {
+          "tags": [
+            "knowledge"
+          ],
+          "summary": "Process",
+          "description": "同步执行原件安全扫描和分类检查。\n\n此操作不创建索引，也不返回异步入库任务。",
+          "operationId": "process_api_v1_documents__document_id__process_post",
+          "security": [
+            {
+              "AgentBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "document_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "title": "Document Id"
+              }
+            },
+            {
+              "name": "Idempotency-Key",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "title": "Idempotency-Key"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionCommand"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/DocumentVersion"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "请求格式无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "需要有效的身份凭据",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "当前无权执行该操作",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "版本或幂等键冲突",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "请求字段无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "429": {
+              "description": "请求已达到限额",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "服务暂不可用",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/v1/documents/{document_id}/publish": {
+        "post": {
+          "tags": [
+            "knowledge"
+          ],
+          "summary": "Publish",
+          "description": "发布已通过索引核验的版本。\n\n未完成索引、核验失败或权限不足时拒绝发布。",
+          "operationId": "publish_api_v1_documents__document_id__publish_post",
+          "security": [
+            {
+              "AgentBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "document_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "title": "Document Id"
+              }
+            },
+            {
+              "name": "Idempotency-Key",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "title": "Idempotency-Key"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionCommand"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/DocumentVersion"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "请求格式无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "需要有效的身份凭据",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "当前无权执行该操作",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "版本或幂等键冲突",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "请求字段无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "429": {
+              "description": "请求已达到限额",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "服务暂不可用",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/v1/documents/{document_id}/revoke": {
+        "post": {
+          "tags": [
+            "knowledge"
+          ],
+          "summary": "Revoke",
+          "description": "撤销指定版本的可见性。\n\n后续原件访问须依据权威状态重新判断。",
+          "operationId": "revoke_api_v1_documents__document_id__revoke_post",
+          "security": [
+            {
+              "AgentBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "document_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "title": "Document Id"
+              }
+            },
+            {
+              "name": "Idempotency-Key",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "title": "Idempotency-Key"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionCommand"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/DocumentVersion"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "请求格式无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "需要有效的身份凭据",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "当前无权执行该操作",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "版本或幂等键冲突",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "请求字段无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "429": {
+              "description": "请求已达到限额",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "服务暂不可用",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/v1/documents/{document_id}": {
+        "delete": {
+          "tags": [
+            "knowledge"
+          ],
+          "summary": "Delete",
+          "description": "提交带版本约束的文档删除命令。\n\n客户端没有直接清理存储路径的权限。",
+          "operationId": "delete_api_v1_documents__document_id__delete",
+          "security": [
+            {
+              "AgentBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "document_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "title": "Document Id"
+              }
+            },
+            {
+              "name": "Idempotency-Key",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "title": "Idempotency-Key"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionCommand"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/DocumentVersion"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "请求格式无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "需要有效的身份凭据",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "当前无权执行该操作",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "版本或幂等键冲突",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "请求字段无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "429": {
+              "description": "请求已达到限额",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "服务暂不可用",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/v1/documents/{document_id}/quality": {
+        "get": {
+          "tags": [
+            "knowledge"
+          ],
+          "summary": "Quality",
+          "description": "检查指定原版的解析警告、结构计数和抽样位置。\n\n不解析新文档，不返回正文。未经扫描、原件已撤销或没有结果时明确拒绝。",
+          "operationId": "quality_api_v1_documents__document_id__quality_get",
+          "security": [
+            {
+              "AgentBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "document_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "title": "Document Id"
+              }
+            },
+            {
+              "name": "version_id",
+              "in": "query",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "title": "Version Id"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ParseQuality"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "请求格式无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "需要有效的身份凭据",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "当前无权执行该操作",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "版本或幂等键冲突",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "请求字段无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "429": {
+              "description": "请求已达到限额",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "服务暂不可用",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/v1/documents/{document_id}/cleaning": {
+        "get": {
+          "tags": [
+            "knowledge"
+          ],
+          "summary": "Cleaning Quality",
+          "description": "查看指定原版的清洗质量与警告页。\n\n查询不会启动清洗。修订不存在时明确返回无证据，禁止伪造零异常。",
+          "operationId": "cleaning_quality_api_v1_documents__document_id__cleaning_get",
+          "security": [
+            {
+              "AgentBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "document_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "title": "Document Id"
+              }
+            },
+            {
+              "name": "version_id",
+              "in": "query",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "title": "Version Id"
+              }
+            },
+            {
+              "name": "offset",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "maximum": 60000,
+                "minimum": 0,
+                "default": 0,
+                "title": "Offset"
+              }
+            },
+            {
+              "name": "limit",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "maximum": 100,
+                "minimum": 1,
+                "default": 20,
+                "title": "Limit"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/QualityReport"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "请求格式无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "需要有效的身份凭据",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "当前无权执行该操作",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "版本或幂等键冲突",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "请求字段无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "429": {
+              "description": "请求已达到限额",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "服务暂不可用",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/v1/documents/{document_id}/cleaning/changes/{index}": {
+        "get": {
+          "tags": [
+            "knowledge"
+          ],
+          "summary": "Cleaning Change",
+          "description": "按日志序号查看有权限复核的单字段对照。\n\n序号从一开始。要求对指定修订复核权限，响应禁止缓存。",
+          "operationId": "cleaning_change_api_v1_documents__document_id__cleaning_changes__index__get",
+          "security": [
+            {
+              "AgentBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "document_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "title": "Document Id"
+              }
+            },
+            {
+              "name": "index",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "title": "Index"
+              }
+            },
+            {
+              "name": "version_id",
+              "in": "query",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "title": "Version Id"
+              }
+            },
+            {
+              "name": "clean_id",
+              "in": "query",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "title": "Clean Id"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/FieldComparison"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "请求格式无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "需要有效的身份凭据",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "当前无权执行该操作",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "版本或幂等键冲突",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "请求字段无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "429": {
+              "description": "请求已达到限额",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "服务暂不可用",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/v1/documents/{document_id}/cleaning/review": {
+        "post": {
+          "tags": [
+            "knowledge"
+          ],
+          "summary": "Review Cleaning",
+          "description": "记录指定修订的人工已阅或要求更正决定。\n\n处置不产生发布审批或正式签核，不能消除原始警告。",
+          "operationId": "review_cleaning_api_v1_documents__document_id__cleaning_review_post",
+          "security": [
+            {
+              "AgentBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "document_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "title": "Document Id"
+              }
+            },
+            {
+              "name": "Idempotency-Key",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "title": "Idempotency-Key"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewCommand"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/QualityReport"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "请求格式无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "需要有效的身份凭据",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "当前无权执行该操作",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "版本或幂等键冲突",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "请求字段无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "429": {
+              "description": "请求已达到限额",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "服务暂不可用",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/v1/documents/{document_id}/versions/{version_id}": {
+        "get": {
+          "tags": [
+            "knowledge"
+          ],
+          "summary": "Describe",
+          "description": "查看指定版本的元数据和处理状态。\n\n请求必须同时绑定文档及版本。",
+          "operationId": "describe_api_v1_documents__document_id__versions__version_id__get",
+          "security": [
+            {
+              "AgentBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "document_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "title": "Document Id"
+              }
+            },
+            {
+              "name": "version_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "title": "Version Id"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/DocumentVersion"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "请求格式无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "需要有效的身份凭据",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "当前无权执行该操作",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "版本或幂等键冲突",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "请求字段无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "429": {
+              "description": "请求已达到限额",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "服务暂不可用",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/api/v1/documents/{document_id}/versions/{version_id}/content": {
+        "get": {
+          "tags": [
+            "knowledge"
+          ],
+          "summary": "Download",
+          "description": "经实时授权代理下载指定版本原件。\n\n服务端直接返回已核验的字节，不签发可重复使用的存储地址。",
+          "operationId": "download_api_v1_documents__document_id__versions__version_id__content_get",
+          "security": [
+            {
+              "AgentBearer": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "document_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "title": "Document Id"
+              }
+            },
+            {
+              "name": "version_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "title": "Version Id"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/octet-stream": {
+                  "schema": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "请求格式无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "需要有效的身份凭据",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "当前无权执行该操作",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "版本或幂等键冲突",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "请求字段无效",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "429": {
+              "description": "请求已达到限额",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "服务暂不可用",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ApiProblem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "AddVersion": {
+          "properties": {
+            "filename": {
+              "type": "string",
+              "maxLength": 255,
+              "minLength": 1,
+              "title": "Filename"
+            },
+            "media_type": {
+              "type": "string",
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "Media Type"
+            },
+            "source_ref": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Source Ref"
+            },
+            "content_base64": {
+              "type": "string",
+              "maxLength": 11184812,
+              "minLength": 4,
+              "title": "Content Base64"
+            },
+            "expected_revision": {
+              "$ref": "#/components/schemas/Revision"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "filename",
+            "media_type",
+            "source_ref",
+            "content_base64",
+            "expected_revision"
+          ],
+          "title": "AddVersion",
+          "description": "在指定文档的现有修订上追加原版。\n\n旧版本不会因为上传或处理新版本而自动撤销。"
+        },
+        "ApiProblem": {
+          "properties": {
+            "code": {
+              "$ref": "#/components/schemas/ErrorCode"
+            },
+            "message": {
+              "type": "string",
+              "title": "Message"
+            },
+            "trace_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Trace Id"
+            },
+            "retryable": {
+              "type": "boolean",
+              "title": "Retryable"
+            },
+            "details": {
+              "items": {
+                "$ref": "#/components/schemas/ErrorDetail"
+              },
+              "type": "array",
+              "title": "Details"
+            }
+          },
+          "type": "object",
+          "required": [
+            "code",
+            "message",
+            "trace_id",
+            "retryable",
+            "details"
+          ],
+          "title": "ApiProblem",
+          "description": "受保护接口的公开错误结构。\n\n只返回错误分类和跟踪号，原始凭据、输入及内部异常不参与序列化。"
+        },
+        "BatchProgress": {
+          "properties": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/VersionProgress"
+              },
+              "type": "array",
+              "maxItems": 20,
+              "minItems": 1,
+              "title": "Items"
+            },
+            "scanned": {
+              "type": "integer",
+              "title": "Scanned"
+            },
+            "parsed": {
+              "type": "integer",
+              "title": "Parsed"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "items",
+            "scanned",
+            "parsed"
+          ],
+          "title": "BatchProgress",
+          "description": "按请求次序返回本批原版的处理进度。\n\n统计已通过扫描和已有当前解析修订的数量，不推测失败原因或后台运行状态。"
+        },
+        "Binding": {
+          "properties": {
+            "space_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Space Id"
+            },
+            "subject_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Subject Id"
+            },
+            "active": {
+              "type": "boolean",
+              "title": "Active"
+            },
+            "revision": {
+              "$ref": "#/components/schemas/Revision"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "space_id",
+            "subject_id",
+            "active",
+            "revision"
+          ],
+          "title": "Binding",
+          "description": "共享修订的公开视图。\n\n只返回目标和授权结果，不返回其他接收人的信息。"
+        },
+        "CreateSpace": {
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "Name"
+            },
+            "kind": {
+              "$ref": "#/components/schemas/ScopeKind"
+            },
+            "agent_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent Id"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "name",
+            "kind"
+          ],
+          "title": "CreateSpace",
+          "description": "新建一个资料空间。\n\n项目由请求上下文绑定。智能体空间必须附带授权对象的精确标识。"
+        },
+        "DocumentVersion": {
+          "properties": {
+            "space_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Space Id"
+            },
+            "document_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            },
+            "version_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            },
+            "version": {
+              "$ref": "#/components/schemas/Revision"
+            },
+            "revision": {
+              "$ref": "#/components/schemas/Revision"
+            },
+            "owner_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Owner Id"
+            },
+            "filename": {
+              "type": "string",
+              "title": "Filename"
+            },
+            "media_type": {
+              "type": "string",
+              "title": "Media Type"
+            },
+            "source_ref": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Source Ref"
+            },
+            "size": {
+              "type": "integer",
+              "title": "Size"
+            },
+            "retain_until": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Retain Until"
+            },
+            "classification": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/DataLevel"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "state": {
+              "$ref": "#/components/schemas/State"
+            },
+            "generation_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Generation Id"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "space_id",
+            "document_id",
+            "version_id",
+            "version",
+            "revision",
+            "owner_id",
+            "filename",
+            "media_type",
+            "source_ref",
+            "size",
+            "retain_until",
+            "classification",
+            "state",
+            "generation_id"
+          ],
+          "title": "DocumentVersion",
+          "description": "原版元数据。\n\n修订号属于文档，版本序号属于不可变原件。没有存储路径、内部摘要或原文。"
+        },
+        "FieldComparison": {
+          "properties": {
+            "clean_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Clean Id"
+            },
+            "index": {
+              "$ref": "#/components/schemas/Index"
+            },
+            "order": {
+              "$ref": "#/components/schemas/Index"
+            },
+            "cell": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Index"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "locator": {
+              "$ref": "#/components/schemas/Locator"
+            },
+            "rules": {
+              "items": {
+                "$ref": "#/components/schemas/Code"
+              },
+              "type": "array",
+              "title": "Rules"
+            },
+            "before": {
+              "type": "string",
+              "title": "Before"
+            },
+            "after": {
+              "type": "string",
+              "title": "After"
+            },
+            "hints": {
+              "items": {
+                "prefixItems": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              "type": "array",
+              "title": "Hints"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "clean_id",
+            "index",
+            "order",
+            "cell",
+            "locator",
+            "rules",
+            "before",
+            "after",
+            "hints"
+          ],
+          "title": "FieldComparison",
+          "description": "经复核权限检查后按序号查看单个变更。\n\n只显示选中的原字段和清洗字段，禁止把正文带入普通质量报告或审计日志。"
+        },
+        "KnowledgeSpace": {
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "Name"
+            },
+            "kind": {
+              "$ref": "#/components/schemas/ScopeKind"
+            },
+            "agent_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent Id"
+            },
+            "space_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Space Id"
+            },
+            "project_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            },
+            "owner_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Owner Id"
+            },
+            "revision": {
+              "$ref": "#/components/schemas/Revision"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "name",
+            "kind",
+            "space_id",
+            "project_id",
+            "owner_id",
+            "revision"
+          ],
+          "title": "KnowledgeSpace",
+          "description": "目录中的空间摘要。\n\n修订号每次变更共享规则都会增加，用于并发控制。"
+        },
+        "ParseQuality": {
+          "properties": {
+            "document_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            },
+            "version_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            },
+            "parse_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Parse Id"
+            },
+            "parser_version": {
+              "type": "string",
+              "title": "Parser Version"
+            },
+            "format": {
+              "$ref": "#/components/schemas/Format"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "parsed",
+                "needs_review"
+              ],
+              "title": "Status"
+            },
+            "pages": {
+              "type": "integer",
+              "title": "Pages"
+            },
+            "blocks": {
+              "type": "integer",
+              "title": "Blocks"
+            },
+            "tables": {
+              "type": "integer",
+              "title": "Tables"
+            },
+            "cells": {
+              "type": "integer",
+              "title": "Cells"
+            },
+            "warnings": {
+              "items": {
+                "$ref": "#/components/schemas/ParseWarning"
+              },
+              "type": "array",
+              "title": "Warnings"
+            },
+            "samples": {
+              "items": {
+                "$ref": "#/components/schemas/Sample"
+              },
+              "type": "array",
+              "title": "Samples"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "document_id",
+            "version_id",
+            "parse_id",
+            "parser_version",
+            "format",
+            "status",
+            "pages",
+            "blocks",
+            "tables",
+            "cells",
+            "warnings",
+            "samples"
+          ],
+          "title": "ParseQuality",
+          "description": "受授权的解析阶段质检摘要。\n\n仅反映格式提取情况，后续清洗和人工审定各自记录。"
+        },
+        "QualityReport": {
+          "properties": {
+            "document_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            },
+            "version_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            },
+            "parse_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Parse Id"
+            },
+            "clean_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Clean Id"
+            },
+            "rule_version": {
+              "type": "string",
+              "title": "Rule Version"
+            },
+            "status": {
+              "$ref": "#/components/schemas/CheckStatus"
+            },
+            "blocks": {
+              "type": "integer",
+              "title": "Blocks"
+            },
+            "cells": {
+              "type": "integer",
+              "title": "Cells"
+            },
+            "changed_fields": {
+              "type": "integer",
+              "title": "Changed Fields"
+            },
+            "annotated_fields": {
+              "type": "integer",
+              "title": "Annotated Fields"
+            },
+            "duplicate_blocks": {
+              "type": "integer",
+              "title": "Duplicate Blocks"
+            },
+            "hidden_margins": {
+              "type": "integer",
+              "title": "Hidden Margins"
+            },
+            "issue_count": {
+              "type": "integer",
+              "title": "Issue Count"
+            },
+            "issues": {
+              "items": {
+                "$ref": "#/components/schemas/QualityIssue"
+              },
+              "type": "array",
+              "title": "Issues"
+            },
+            "next_offset": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Next Offset"
+            },
+            "samples": {
+              "items": {
+                "$ref": "#/components/schemas/ChangeSample"
+              },
+              "type": "array",
+              "title": "Samples"
+            },
+            "log_count": {
+              "type": "integer",
+              "title": "Log Count"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "document_id",
+            "version_id",
+            "parse_id",
+            "clean_id",
+            "rule_version",
+            "status",
+            "blocks",
+            "cells",
+            "changed_fields",
+            "annotated_fields",
+            "duplicate_blocks",
+            "hidden_margins",
+            "issue_count",
+            "issues",
+            "next_offset",
+            "samples",
+            "log_count"
+          ],
+          "title": "QualityReport",
+          "description": "清洗质量的可分页快照。\n\n异常保留最初定位，处置结果不能改变警告数或清除其他警告。"
+        },
+        "ReviewCommand": {
+          "properties": {
+            "version_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            },
+            "clean_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Clean Id"
+            },
+            "decision": {
+              "$ref": "#/components/schemas/Decision"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "version_id",
+            "clean_id",
+            "decision"
+          ],
+          "title": "ReviewCommand",
+          "description": "只针对一个确定的清洗修订提交异常处置。\n\n确认已阅或请求更正均不签署事实、替换原件或批准发布。"
+        },
+        "ShareSpace": {
+          "properties": {
+            "subject_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Subject Id"
+            },
+            "active": {
+              "type": "boolean",
+              "title": "Active"
+            },
+            "expected_revision": {
+              "$ref": "#/components/schemas/Revision"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "subject_id",
+            "active",
+            "expected_revision"
+          ],
+          "title": "ShareSpace",
+          "description": "由所有者显式挂接或撤销同项目主体的共享。\n\n共享仅增加候选可见性，读取仍逐次与 M01 和批准范围取交。"
+        },
+        "SpacePage": {
+          "properties": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/KnowledgeSpace"
+              },
+              "type": "array",
+              "title": "Items"
+            },
+            "next_cursor": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Next Cursor"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "items",
+            "next_cursor"
+          ],
+          "title": "SpacePage",
+          "description": "已授权的空间页。\n\n游标只能指向本页已返回的对象。"
+        },
+        "Upload": {
+          "properties": {
+            "filename": {
+              "type": "string",
+              "maxLength": 255,
+              "minLength": 1,
+              "title": "Filename"
+            },
+            "media_type": {
+              "type": "string",
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "Media Type"
+            },
+            "source_ref": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Source Ref"
+            },
+            "content_base64": {
+              "type": "string",
+              "maxLength": 11184812,
+              "minLength": 4,
+              "title": "Content Base64"
+            },
+            "space_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Space Id"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "filename",
+            "media_type",
+            "source_ref",
+            "content_base64",
+            "space_id"
+          ],
+          "title": "Upload",
+          "description": "首次登记原件。\n\n文档、原版和存储引用标识均由服务端分配。"
+        },
+        "VersionCommand": {
+          "properties": {
+            "version_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            },
+            "expected_revision": {
+              "$ref": "#/components/schemas/Revision"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "version_id",
+            "expected_revision"
+          ],
+          "title": "VersionCommand",
+          "description": "只接受精确的版本定位和文档级并发前置条件。\n\n不接受由外部声明的扫描结果、索引就绪状态或审批信息。"
+        },
+        "ChangeSample": {
+          "properties": {
+            "index": {
+              "$ref": "#/components/schemas/Index"
+            },
+            "order": {
+              "$ref": "#/components/schemas/Index"
+            },
+            "cell": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Index"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "locator": {
+              "$ref": "#/components/schemas/Locator"
+            },
+            "rules": {
+              "items": {
+                "$ref": "#/components/schemas/Code"
+              },
+              "type": "array",
+              "title": "Rules"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "index",
+            "order",
+            "cell",
+            "locator",
+            "rules"
+          ],
+          "title": "ChangeSample",
+          "description": "提供变化字段的脱敏抽查引用。\n\n只显示规则和定位，实际前后值只能在重新授权后查看。"
+        },
+        "CheckStatus": {
+          "type": "string",
+          "enum": [
+            "clean",
+            "needs_review",
+            "acknowledged",
+            "correction_required"
+          ]
+        },
+        "Code": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{0,79}$"
+        },
+        "DataLevel": {
+          "type": "string",
+          "enum": [
+            "D1_public",
+            "D2_internal",
+            "D3_restricted",
+            "D4_prohibited"
+          ],
+          "title": "DataLevel",
+          "description": "数据分级 D1~D4（05_MODEL_SECURITY_RELEASE.md 冻结枚举）。\n\n职责与不变式约束见模块级说明；不承载跨模块私有实现。"
+        },
+        "Decision": {
+          "type": "string",
+          "enum": [
+            "acknowledge",
+            "request_correction"
+          ]
+        },
+        "ErrorCode": {
+          "type": "string",
+          "enum": [
+            "AUTH_INVALID",
+            "PRICE_UNKNOWN",
+            "ACL_DENIED",
+            "REVOKED",
+            "EGRESS_DENIED",
+            "DATA_RESTRICTED",
+            "QUOTA_EXCEEDED",
+            "RATE_LIMIT",
+            "BUDGET_PENDING",
+            "PROVIDER_AUTH",
+            "PROVIDER_UNAVAILABLE",
+            "MODEL_SCHEMA_INVALID",
+            "EMBED_SPACE_MISMATCH",
+            "INDEX_NOT_READY",
+            "DOC_UNSUPPORTED",
+            "DOC_CORRUPT",
+            "SCAN_REQUIRED",
+            "DOC_LIMIT",
+            "NO_EVIDENCE",
+            "EVIDENCE_REVOKED",
+            "CITATION_INVALID",
+            "FLOW_INVALID",
+            "NODE_DISABLED",
+            "VARIABLE_CONFLICT",
+            "PLAN_LIMIT",
+            "DELEGATION_DENIED",
+            "DEADLINE_EXCEEDED",
+            "VERSION_CONFLICT",
+            "STALE_FENCE",
+            "EFFECT_UNKNOWN",
+            "HUMAN_EXPIRED",
+            "REVIEW_BLOCKED",
+            "APPROVAL_REQUIRED",
+            "DEPENDENCY_UNAVAILABLE",
+            "RECOVERY_REQUIRED"
+          ],
+          "title": "ErrorCode",
+          "description": "错误码枚举（08 状态/错误最小枚举冻结值 + 模块规格授权补全）。\n\nPRICE_UNKNOWN 为 M02 模块规格（\"价格未知不自动调用付费API\"）授权\n补全码：最小枚举语义不变，仅扩展可诊断分类。\n职责与不变式约束见模块级说明；本类不承载跨模块私有实现。"
+        },
+        "ErrorDetail": {
+          "properties": {
+            "type": {
+              "type": "string",
+              "title": "Type",
+              "description": "明细类型标识，如字段名或资源类型"
+            },
+            "message": {
+              "type": "string",
+              "title": "Message",
+              "description": "脱敏说明，不含原文与 secret",
+              "default": ""
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "title": "ErrorDetail",
+          "description": "错误明细项：结构稳定，禁止自由扩展字段。\n\n职责与不变式约束见模块级说明；本类不承载跨模块私有实现。"
+        },
+        "Format": {
+          "type": "string",
+          "enum": [
+            "pdf",
+            "docx",
+            "xlsx",
+            "csv",
+            "txt",
+            "md"
+          ]
+        },
+        "Index": {
+          "type": "integer",
+          "maximum": 2147483647.0,
+          "minimum": 1.0
+        },
+        "Locator": {
+          "type": "string",
+          "maxLength": 512,
+          "minLength": 1
+        },
+        "ParseWarning": {
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]{0,79}$",
+              "title": "Code"
+            },
+            "locator": {
+              "$ref": "#/components/schemas/Locator"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "code",
+            "locator"
+          ],
+          "title": "ParseWarning",
+          "description": "仅使用固定警告码和原件位置。\n\n不保存解析器的原始错误消息、文件路径或栈。"
+        },
+        "QualityIssue": {
+          "properties": {
+            "source": {
+              "type": "string",
+              "enum": [
+                "parser",
+                "cleaner"
+              ],
+              "title": "Source"
+            },
+            "code": {
+              "$ref": "#/components/schemas/Code"
+            },
+            "order": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Index"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "locator": {
+              "$ref": "#/components/schemas/Locator"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "source",
+            "code",
+            "order",
+            "locator"
+          ],
+          "title": "QualityIssue",
+          "description": "定位需要复核的质量信号。\n\n解析器可能只给出包内部件位置，不能据此臆造块序号。"
+        },
+        "Revision": {
+          "type": "integer",
+          "maximum": 9.223372036854776e+18,
+          "minimum": 1.0
+        },
+        "Sample": {
+          "properties": {
+            "order": {
+              "$ref": "#/components/schemas/Index"
+            },
+            "kind": {
+              "$ref": "#/components/schemas/Kind"
+            },
+            "locator": {
+              "$ref": "#/components/schemas/Locator"
+            },
+            "page": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Index"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "line": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Index"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "bbox": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/BBox"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "order",
+            "kind",
+            "locator",
+            "page",
+            "line",
+            "bbox"
+          ],
+          "title": "Sample",
+          "description": "提供少量抽样定位，方便回到原件复查。\n\n不复制正文、公式、存储路径或完整标题。"
+        },
+        "ScopeKind": {
+          "type": "string",
+          "enum": [
+            "public",
+            "enterprise",
+            "project",
+            "personal",
+            "agent"
+          ],
+          "title": "ScopeKind",
+          "description": "资料的用途范围。\n\n公共资料同样受租户和项目的显式授权限制，不存在匿名访问。"
+        },
+        "State": {
+          "type": "string",
+          "enum": [
+            "QUARANTINED",
+            "READY",
+            "PUBLISHED",
+            "REVOKED",
+            "DELETED"
+          ],
+          "title": "State",
+          "description": "目录可见的原版生命周期。\n\nREADY 只表示原件可进入后续处理，索引核验与发布是单独步骤。"
+        },
+        "VersionProgress": {
+          "properties": {
+            "document_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            },
+            "version_id": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            },
+            "state": {
+              "$ref": "#/components/schemas/State"
+            },
+            "parsed": {
+              "type": "boolean",
+              "title": "Parsed"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "document_id",
+            "version_id",
+            "state",
+            "parsed"
+          ],
+          "title": "VersionProgress",
+          "description": "只列出一个精确原版的已登记事实。\n\n目录状态与解析修订相互独立，不能由 READY 推断解析、索引或发布成功。"
+        },
+        "BBox": {
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "type": "array",
+          "maxItems": 4,
+          "minItems": 4
+        },
+        "Kind": {
+          "type": "string",
+          "enum": [
+            "paragraph",
+            "heading",
+            "list",
+            "table",
+            "code"
+          ]
+        }
+      },
+      "securitySchemes": {
+        "AgentBearer": {
+          "type": "http",
+          "scheme": "bearer"
+        }
+      }
+    }
+  }
+}

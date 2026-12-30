@@ -129,17 +129,20 @@ def test_pg_connection_recovery_after_kill() -> None:
     from sqlalchemy import text
 
     engine = _pg_engine()
-    with engine.connect() as conn:
-        conn.execute(text("SELECT 1"))
-    # 服务端终止该库全部连接（真实故障注入，非桩实现）。
-    with engine.connect() as admin:
-        admin.execute(
-            text(
-                "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
-                "WHERE datname='s01_migration_test' AND pid <> pg_backend_pid()"
+    # 管理连接来自独立连接池，目标连接已归还原池。只终止自己的
+    # 空闲连接，避免误伤同库的其他用例，也避免连接池复用管理连接而假通过。
+    control = _pg_engine()
+    try:
+        with engine.connect() as conn:
+            victim = conn.scalar(text("SELECT pg_backend_pid()"))
+        with control.connect() as admin:
+            assert (
+                admin.scalar(text("SELECT pg_terminate_backend(:pid, 5000)"), {"pid": victim})
+                is True
             )
-        )
-        admin.commit()
-    # 池内旧连接已失效；下一次连接经 pool_pre_ping 自动重建（真实恢复）。
-    with engine.connect() as conn:
-        assert conn.execute(text("SELECT 1")).scalar() == 1
+        with engine.connect() as conn:
+            assert conn.scalar(text("SELECT pg_backend_pid()")) != victim
+            assert conn.scalar(text("SELECT 1")) == 1
+    finally:
+        control.dispose()
+        engine.dispose()

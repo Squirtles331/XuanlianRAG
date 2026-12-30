@@ -11,7 +11,9 @@ import org.springframework.context.annotation.Profile;
 /** 业务组件与应用装配共享同一个开发门禁，未启用时根本不注册路由。 */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@Profile("dev & !prod & !production")
-@ConditionalOnProperty(name = "KB_DEV_ENABLED", havingValue = "true")
+@Profile(KbDevelopment.DEV_PROFILE)
+@ConditionalOnProperty(name = KbDevelopment.DEV_ENABLED, havingValue = "true")
 public @interface KbDevelopment {
+    String DEV_PROFILE = "dev & !prod & !production";
+    String DEV_ENABLED = "KB_DEV_ENABLED";
 }

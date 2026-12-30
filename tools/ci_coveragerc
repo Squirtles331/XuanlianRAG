@@ -1,0 +1,5 @@
+[run]
+branch = True
+source = src/industrial_ai
+relative_files = True
+data_file = coverage.sqlite

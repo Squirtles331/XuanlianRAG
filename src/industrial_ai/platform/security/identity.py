@@ -1,10 +1,8 @@
 """M01 可信身份验证：声明校验、撤销检查与委托解析（WP-013）。
 
 实现边界（M01-R01/R02 + IN01 缺口声明）：
-- 真实 Java issuer 契约未提供（IN01 NOT_PROVIDED），本模块实现身份端口与
-  本地声明验证器（issuer/audience/expiry/撤销/租户一致性），真实联调轨
-  BLOCKED 待 IN01。验证器接受外部注入的签名公钥集（测试注入测试密钥），
-  生产部署必须注入经审批的 issuer 公钥（M01-FUNC 合同检查点）。
+- 真实 Java issuer 契约待 IN01。此处仅提供本地 HMAC 声明验证，
+  真实联调需按获批契约注入身份端口，禁止把测试凭据用于生产。
 - 伪造 claim、跨租户 claim、过期、撤销后重放一律拒绝（fail-closed）。
 - 畸形 claim 字段（exp/tenant/sub/policy_revision）fail-closed 为统一
   DomainError(AUTH_INVALID)，不泄漏原文/secret，不抛裸异常冒充「拒绝」。
@@ -97,7 +95,7 @@ class IdentityVerifier:
         expected = hmac.new(
             key.encode(), repr(sorted(claims.items())).encode(), "sha256"
         ).hexdigest()
-        if not hmac.compare_digest(signature, expected):
+        if not signature.isascii() or not hmac.compare_digest(signature, expected):
             self._reject_verify(tenant_id, claims, "签名校验失败", str(kid))
 
         required = ("iss", "aud", "exp", "sub", "tenant", "policy_revision")
@@ -107,11 +105,24 @@ class IdentityVerifier:
         if claims["iss"] != self._issuer or claims["aud"] != self._audience:
             self._reject_verify(tenant_id, claims, "issuer/audience 不匹配")
 
-        try:
-            exp_ts = float(claims["exp"])
-        except (ValueError, TypeError):
-            self._reject_verify(tenant_id, claims, "声明字段格式非法: exp")
-        exp = datetime.fromtimestamp(exp_ts, tz=UTC)
+        # 转换与比较均在受控边界内完成。非法时间戳、无穷大和布尔值
+        # 都不能变成无期限授权，也不能把底层日期异常传到 HTTP 层。
+        def timestamp(field: str) -> datetime:
+            """把声明时间规范为 UTC，越界时统一拒绝并审计。
+
+            调用方已检查字段存在，日志只包含字段名。
+            """
+            value = claims[field]
+            if isinstance(value, bool):
+                self._reject_verify(tenant_id, claims, f"声明字段格式非法: {field}")
+            try:
+                return datetime.fromtimestamp(float(value), tz=UTC)
+            except (ValueError, TypeError, OverflowError, OSError):
+                self._reject_verify(tenant_id, claims, f"声明字段格式非法: {field}")
+
+        exp = timestamp("exp")
+        if "nbf" in claims and timestamp("nbf") > now:
+            self._reject_verify(tenant_id, claims, "凭据尚未生效")
         if exp <= now:
             self._reject_verify(tenant_id, claims, "声明已过期")
         jti = str(claims.get("jti", ""))
@@ -132,15 +143,27 @@ class IdentityVerifier:
         if claim_tenant != tenant_id:
             self._reject_verify(tenant_id, claims, "租户不一致")
 
-        roles = tuple(str(r) for r in claims.get("roles", []))
-        scopes = tuple(str(s) for s in claims.get("scopes", []))
+        # 拒绝映射和单个字符串，防止迭代键名或字符产生额外角色。
+        for name in ("roles", "scopes"):
+            items = claims.get(name, ())
+            if not isinstance(items, (list, tuple)) or not all(
+                isinstance(item, str) and item.strip() for item in items
+            ):
+                self._reject_verify(tenant_id, claims, f"声明字段格式非法: {name}")
+        roles = tuple(claims.get("roles", ()))
+        scopes = tuple(claims.get("scopes", ()))
         try:
             principal_id = UUID(str(claims["sub"]))
         except (ValueError, TypeError):
             self._reject_verify(tenant_id, claims, "声明字段格式非法: sub")
+        raw_revision = claims["policy_revision"]
+        if not isinstance(raw_revision, (int, str)) or isinstance(raw_revision, bool):
+            self._reject_verify(tenant_id, claims, "声明字段格式非法: policy_revision")
         try:
-            policy_revision = int(claims["policy_revision"])
-        except (ValueError, TypeError):
+            policy_revision = int(raw_revision)
+        except ValueError:
+            self._reject_verify(tenant_id, claims, "声明字段格式非法: policy_revision")
+        if policy_revision < 1:
             self._reject_verify(tenant_id, claims, "声明字段格式非法: policy_revision")
         return Principal(
             principal_id=principal_id,
@@ -168,19 +191,29 @@ class IdentityVerifier:
         now = now or datetime.now(UTC)
         if delegation.grantor_id != grantor.principal_id:
             self._reject_delegation(delegation, grantor, tenant_id, "委托签发主体与提供主体不一致")
-        if delegation.expires_at <= now:
+        if delegation.expires_at.tzinfo is None or delegation.expires_at <= now:
             self._reject_delegation(delegation, grantor, tenant_id, "委托已过期")
-        if delegation.tenant_id != tenant_id:
+        if delegation.tenant_id != tenant_id or grantor.tenant_id != tenant_id:
             self._reject_delegation(delegation, grantor, tenant_id, "委托跨租户")
-        if delegation.policy_revision != policy_revision:
+        if (
+            delegation.policy_revision != policy_revision
+            or grantor.policy_revision != policy_revision
+        ):
             self._reject_delegation(delegation, grantor, tenant_id, "委托绑定策略版本与当前不一致")
+        # 受托方有效期只能缩短。授权人的版本或有效期发生变化后，
+        # 旧凭据不得凭一条更长的委派记录恢复权限。
+        expires = delegation.expires_at
+        if grantor.expires_at is not None:
+            if grantor.expires_at.tzinfo is None or grantor.expires_at <= now:
+                self._reject_delegation(delegation, grantor, tenant_id, "委托人凭据已过期")
+            expires = min(expires, grantor.expires_at)
         grantee = Principal(
             principal_id=delegation.grantee_id,
             tenant_id=tenant_id,
             roles=(),
             scopes=(),
             policy_revision=policy_revision,
-            expires_at=delegation.expires_at,
+            expires_at=expires,
         )
         excess = delegation.actions - self._actions_of(grantor)
         if excess:

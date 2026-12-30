@@ -1,0 +1,187 @@
+{
+  "source": "https://ardot.tencent.com/file/762439363313813?node_id=4%3A1",
+  "created": "2026-12-30T02:25:43.671Z",
+  "workingTreeBase": "3be28df3f3bf9b8172c4639b11297916b9896f77",
+  "node": "v22.23.4",
+  "platform": "win32",
+  "arch": "x64",
+  "runs": [
+    {
+      "command": "node qa/check-build.mjs",
+      "started": "2026-12-30T02:23:54.8849555Z",
+      "finished": "2026-12-30T02:23:55.0740282Z",
+      "exit_code": 0,
+      "sha256": "964f0064b94a78698a79f7164aa38fb8c6d0d78395d5b7e855f7f5b40d98f491",
+      "output": [
+        "业务和验收构建产物分离检查通过"
+      ]
+    },
+    {
+      "command": "npm run build:design",
+      "started": "2026-12-30T02:23:44.5190263Z",
+      "finished": "2026-12-30T02:23:54.0623490Z",
+      "exit_code": 0,
+      "sha256": "2632d3dd0c7dcce619039df32c1f43078da501f1f830f58463f0cb43e52429c5",
+      "output": [
+        "> kb-local-web@0.1.0 build:design",
+        "> vue-tsc --noEmit && vite build --config config/vite/acceptance.ts",
+        "",
+        "vite v7.3.8 building client environment for production...",
+        "transforming...",
+        "✓ 75 modules transformed.",
+        "rendering chunks...",
+        "computing gzip size...",
+        "../target/acceptance-dist/index.html                      1.44 kB │ gzip:  0.60 kB",
+        "../target/acceptance-dist/assets/factory-Php2ncp-.svg    32.11 kB │ gzip:  8.00 kB",
+        "../target/acceptance-dist/assets/index-DdzKCyDm.css      36.10 kB │ gzip:  8.06 kB",
+        "../target/acceptance-dist/assets/pages-B08-Dtp8XB0Z.js   11.69 kB │ gzip:  2.68 kB",
+        "../target/acceptance-dist/assets/pages-B07-DEcXjrEa.js   32.30 kB │ gzip:  5.92 kB",
+        "../target/acceptance-dist/assets/pages-B05-CteoIYu2.js   49.02 kB │ gzip:  8.22 kB",
+        "../target/acceptance-dist/assets/pages-B06-ClKFjPX-.js   50.06 kB │ gzip:  8.75 kB",
+        "../target/acceptance-dist/assets/pages-B03-D9axdpbf.js   51.95 kB │ gzip:  9.57 kB",
+        "../target/acceptance-dist/assets/pages-B01-BcPmJWou.js   65.64 kB │ gzip: 11.63 kB",
+        "../target/acceptance-dist/assets/pages-B02-BE3iExpv.js   95.87 kB │ gzip: 16.49 kB",
+        "../target/acceptance-dist/assets/pages-A01-CIMGrFq0.js  110.86 kB │ gzip: 13.22 kB",
+        "../target/acceptance-dist/assets/pages-B04-_xXcDFoU.js  120.79 kB │ gzip: 20.51 kB",
+        "../target/acceptance-dist/assets/index-6osslmjy.js      253.85 kB │ gzip: 82.84 kB",
+        "✓ built in 2.50s"
+      ]
+    },
+    {
+      "command": "npm run test:flows",
+      "started": "2026-12-30T02:24:13.0073690Z",
+      "finished": "2026-12-30T02:24:32.1729031Z",
+      "exit_code": 0,
+      "sha256": "dd15c675c2f12694e0ae05d66a311e5220d995801910e28cd722637dcb2a0803",
+      "output": [
+        "> kb-local-web@0.1.0 test:flows",
+        "> node qa/flows.mjs",
+        "",
+        "web\\target\\flows-2026-12-30T02-24-14-753Z-cZr1eH",
+        "{\"finished\":\"2026-12-30T02:24:32.139Z\",\"total\":41,\"passed\":41,\"failed\":[]}"
+      ]
+    },
+    {
+      "command": "node qa/check-layers.mjs visual-2026-12-30T02-23-19-956Z-fZKvqN",
+      "started": "2026-12-30T02:25:33.7446563Z",
+      "finished": "2026-12-30T02:25:33.9722439Z",
+      "exit_code": 0,
+      "sha256": "25b1b23cc02beaa01ecf69b80711df7a6eaed439ca29a72a188d335cf31f01a4",
+      "output": [
+        "{\"run\":\"visual-2026-12-30T02-23-19-956Z-fZKvqN\",\"frames\":[{\"id\":\"A01.01\",\"count\":16,\"maxDelta\":0,\"sha256\":\"043dd0949102b3890ae671b11daee3daae707c08ceec018c7b9282f870be6552\"},{\"id\":\"A01.02\",\"count\":18,\"maxDelta\":0,\"sha256\":\"18a3f3775a2cb2bee0184e81ff0f516e43b483489b5a0db36eb6bc7eda85ff5c\"},{\"id\":\"A01.03\",\"count\":11,\"maxDelta\":0,\"sha256\":\"df7878d154e552841fb0defd5d54ddff60cd15ffab4f56864c6f6c7d755aafb4\"},{\"id\":\"A01.04\",\"count\":15,\"maxDelta\":0,\"sha256\":\"94f2e25453a47d373b2d22c6e8509b2bd81d0eda5a612b3cf93b9c5c18f8591a\"},{\"id\":\"A01.05\",\"count\":13,\"maxDelta\":0,\"sha256\":\"5dd98fb41c0cf1d96eaf744431e3cdea5e0b892b2cba0ae170375609a24460f9\"},{\"id\":\"A01.06\",\"count\":15,\"maxDelta\":0,\"sha256\":\"2eda90e74bf567f9c4b053ab39a953d7a827d3f9fb7e1a09ff24116dee01a0f0\"},{\"id\":\"A01.07\",\"count\":13,\"maxDelta\":0,\"sha256\":\"20319ab10908ba894f89c2fa900d0c1402eed41cbebc371a206077206e508638\"},{\"id\":\"A01.08\",\"count\":13,\"maxDelta\":0,\"sha256\":\"1d209d4a26deb4854c9e4527a170982c2c58f062817e832d0d02f8b70318477d\"},{\"id\":\"A01.09\",\"count\":13,\"maxDelta\":0,\"sha256\":\"f335981c5bbf23a13d2615f70f4f5116309fda7c9384af90dd92171d314d0068\"},{\"id\":\"A01.10\",\"count\":44,\"maxDelta\":0,\"sha256\":\"8e3fcfe0c71655144f6795f955ea2fff06dbaab2239fca99d154b9262b77bb47\"},{\"id\":\"A01.11\",\"count\":44,\"maxDelta\":0,\"sha256\":\"727b39eadd77600b0dd63efc6c3dcc5951f9a06882e8f11d6fc450499c39ab21\"},{\"id\":\"A01.12\",\"count\":42,\"maxDelta\":0,\"sha256\":\"45da0999b25d3218878114c33c4168dcd54351b6834d3def616e0a0300ffd167\"},{\"id\":\"A01.13\",\"count\":44,\"maxDelta\":0,\"sha256\":\"434214dc386e17020685b0e313d8adfc47fd791f21d3e5766c78c28efdf01ce8\"},{\"id\":\"A01.14\",\"count\":41,\"maxDelta\":0,\"sha256\":\"ef687b56e141d5836d2d9c060264160186e3c935c956d7f7be16aa218d086fc0\"},{\"id\":\"A01.15\",\"count\":41,\"maxDelta\":0,\"sha256\":\"3af691512c06a73f798143b03b79884fb831f84831a35db075d13d87c2db09bf\"},{\"id\":\"A01.16\",\"count\":44,\"maxDelta\":0,\"sha256\":\"9fd81c61e0e57100e759e1c46833adadb87a1ca990d72e226dda293edcf0dfc9\"},{\"id\":\"A01.17\",\"count\":52,\"maxDelta\":0,\"sha256\":\"16ea8ccdf3623d6fbb24caae926065ba79dcaace1e7b6cc52cc74499b0b61fd5\"},{\"id\":\"A01.18\",\"count\":44,\"maxDelta\":0,\"sha256\":\"dae46c719263340f7d7041f3e44b6069478fea29116fd84ba8121b0577c722cb\"},{\"id\":\"A01.19\",\"count\":44,\"maxDelta\":0,\"sha256\":\"343af07277052881a0f4d984fb3a94c22e55e3306e0dfcf1b7b7dd21d9802c3f\"},{\"id\":\"A01.20\",\"count\":44,\"maxDelta\":0,\"sha256\":\"b303b388b37f55020b110a5a2fafcbc6434b760af93c393a454ef0f877d19afe\"},{\"id\":\"A01.21\",\"count\":44,\"maxDelta\":0,\"sha256\":\"c56e4e26ff46376bda1b18ce831a84788767dfd2e73e9ebeed7be3fd47097408\"},{\"id\":\"A01.22\",\"count\":44,\"maxDelta\":0,\"sha256\":\"683bf18360b2ee0bb9136deead5b25216d318c5da9d9e2a5d9434ecd76e0a32f\"},{\"id\":\"A01.23\",\"count\":44,\"maxDelta\":0,\"sha256\":\"f485750e0c0dad479ce5d65bf8e7e01ed980863eb14f0f3a0b0e5ff7329c8b70\"},{\"id\":\"A01.24\",\"count\":44,\"maxDelta\":0,\"sha256\":\"8f57286f8c2136ea516b5907900de267b95a02ae6361eacc04e906678136b973\"},{\"id\":\"A01.25\",\"count\":15,\"maxDelta\":0,\"sha256\":\"da8d7b4e6a94331cac14768f4b71fb5a8047042d820c80da01128e5bc08fc8eb\"},{\"id\":\"A01.26\",\"count\":13,\"maxDelta\":0,\"sha256\":\"aa1348846e23099ca4e71b32cb0385283d0ed8c5f2e3d9241509c0b22f1990f0\"},{\"id\":\"A01.27\",\"count\":44,\"maxDelta\":0,\"sha256\":\"b461e7b5e5c04e1bbdf119eedd3d9b03d4235bde028010221dccc42af6e95e47\"},{\"id\":\"B01.01\",\"count\":35,\"maxDelta\":0,\"sha256\":\"72f78ce3c3eca2e413dda8537c36dbfa020ae66d15ccc0499660460d7b4f69de\"},{\"id\":\"B01.02\",\"count\":34,\"maxDelta\":0,\"sha256\":\"38a951063e1fcc9d717e309356c2b395b1990644918b83eedd65f578f105978b\"},{\"id\":\"B01.03\",\"count\":46,\"maxDelta\":0,\"sha256\":\"ee7236a223201fa07c2352a9a09a0d61bb75d862e86da2be009f8161be6e1169\"},{\"id\":\"B01.04\",\"count\":41,\"maxDelta\":0,\"sha256\":\"219ce1d6331c1b272b9d237326ef4aa8a81a7bf887a636effdd935f290899571\"},{\"id\":\"B01.05\",\"count\":52,\"maxDelta\":0,\"sha256\":\"522c4afa8b9a0d105ed1d53deb5332aa501ed6a40b26310977e7679a1e46bcd3\"},{\"id\":\"B01.06\",\"count\":45,\"maxDelta\":0,\"sha256\":\"8543e2802bf2800c0848add4e967c7fe5600b7cb358f324ce5e2124bb452f8ab\"},{\"id\":\"B01.07\",\"count\":42,\"maxDelta\":0,\"sha256\":\"0af9a22cd4746c3e9e251fec97e222b950f0dec6aaacebd6ad4e00d545c836be\"},{\"id\":\"B01.08\",\"count\":39,\"maxDelta\":0,\"sha256\":\"822594978aa79fee5c749aa2d7034e3081077517c3035ec14ba541466994a99e\"},{\"id\":\"B01.09\",\"count\":42,\"maxDelta\":0,\"sha256\":\"8389a511104d5f86310d6995a5f155006d0fee9cad8d6b1cb6f1755b1263e06e\"},{\"id\":\"B01.10\",\"count\":60,\"maxDelta\":0,\"sha256\":\"f9258487642644a16a60332b780d9f8da520439aaa6fcdd510e8721ad9eb4b67\"},{\"id\":\"B01.11\",\"count\":60,\"maxDelta\":0,\"sha256\":\"7ddcc32db50c2e4a06b855bec6fd1c3e87461436b0170209620eb86125ffca84\"},{\"id\":\"B01.12\",\"count\":49,\"maxDelta\":0,\"sha256\":\"73c463f183f147065e9ca04f5780663bef71c174d747a48b3675897e7439f325\"},{\"id\":\"B02.01\",\"count\":42,\"maxDelta\":0,\"sha256\":\"c87636b2bd933da98f4c452c213931b9bff8ebfdece238751e1d30f123b25c51\"},{\"id\":\"B02.02\",\"count\":36,\"maxDelta\":0,\"sha256\":\"534522fd2207bf2cdb9a96c101c5a3adeca4be32a5ffc929d0eafe4e57b1f7bd\"},{\"id\":\"B02.03\",\"count\":33,\"maxDelta\":0,\"sha256\":\"c278ccb1a8accbb7246c9dd84944579f42707d424c5af2d9ec8c8993a9c30651\"},{\"id\":\"B02.04\",\"count\":48,\"maxDelta\":0,\"sha256\":\"94a77643349507807ce36d9dcc346e237aaeb433bfd0fc9bded6a2eba558b32d\"},{\"id\":\"B02.05\",\"count\":59,\"maxDelta\":0,\"sha256\":\"d6217e8c300af37568a713b25011b72d15f5f324d8a8c8663976420f274f01f4\"},{\"id\":\"B02.06\",\"count\":64,\"maxDelta\":0,\"sha256\":\"78fd9ae09dcccc22212d3410f688261ed75df59458afd54a72a9a30b3616ad72\"},{\"id\":\"B02.07\",\"count\":33,\"maxDelta\":0,\"sha256\":\"9ee87942ab20c95fff1141b55ceddb1113f5734e459f6ec954829375e93a2617\"},{\"id\":\"B02.08\",\"count\":33,\"maxDelta\":0,\"sha256\":\"66c1d826867119fe9fd063370d26fad53b9fa96b0ec80f8848ee56e9a0133f62\"},{\"id\":\"B02.09\",\"count\":43,\"maxDelta\":0,\"sha256\":\"b345f51edeca7cf2914a3977f76e488c39c6b95fcbb1ccb6f8849f2085d313a5\"},{\"id\":\"B02.10\",\"count\":36,\"maxDelta\":0,\"sha256\":\"8776db5d3d1728c18a2874522ea45d5c0b1d1377273eb87d9631ef0218d5074f\"},{\"id\":\"B02.11\",\"count\":41,\"maxDelta\":0,\"sha256\":\"21d7abf7e1b2766c776c5be0388a8be487421ad808c61f716b8aca77c6cec421\"},{\"id\":\"B02.12\",\"count\":45,\"maxDelta\":0,\"sha256\":\"03447aabbf2dd400a9e4e21a3f912f55f6be09cdc0f7cd0710a4f1a599478546\"},{\"id\":\"B02.13\",\"count\":31,\"maxDelta\":0,\"sha256\":\"031ebc71074d76f5f1e5a9f7c8415bc0281a6a788579f68189e4989dc666e1fe\"},{\"id\":\"B02.14\",\"count\":39,\"maxDelta\":0,\"sha256\":\"f39519a28ca2fe60aedbf21121f7fc7b268a245f111a8fff3efb18fd7bbdacb1\"},{\"id\":\"B02.15\",\"count\":35,\"maxDelta\":0,\"sha256\":\"7188c3df844e1a556bb92872ecaeaaef32b74aee96cd1e6121ae0a01a8d99c7b\"},{\"id\":\"B02.16\",\"count\":35,\"maxDelta\":0,\"sha256\":\"4a1a2cd71b294431edfe371de164a2f603be9c18bac4bf11b08d30258234dece\"},{\"id\":\"B02.17\",\"count\":31,\"maxDelta\":0,\"sha256\":\"124a890c1121687f6464e93a52edc53d93d066c313494f3163fbec70973cdd33\"},{\"id\":\"B02.18\",\"count\":31,\"maxDelta\":0,\"sha256\":\"75ff7941ebfd61751ef0434e76f2d39c57cd53a1f2b99f83c71475c2fc9459ec\"},{\"id\":\"B03.01\",\"count\":43,\"maxDelta\":0,\"sha256\":\"f9d7592714c0d3009af47358249d571f3b08d3fe3aafa4f9dad7335292b551b9\"},{\"id\":\"B03.02\",\"count\":63,\"maxDelta\":0,\"sha256\":\"e59cfd64b3d493b748d949f5bc28f48f3b660396f0d75b87d965bc9fdee9bf47\"},{\"id\":\"B03.03\",\"count\":68,\"maxDelta\":0,\"sha256\":\"ece88fccae12ca65989d71799ff511a5e8d0fee313451bdde9411ae9eab9e3e6\"},{\"id\":\"B03.04\",\"count\":43,\"maxDelta\":0,\"sha256\":\"72b207aeb6053aea6bf8de4a321528805ea971a3e3555336e6481dabe1ce4f6d\"},{\"id\":\"B03.05\",\"count\":42,\"maxDelta\":0,\"sha256\":\"f1b7e36d5366c940d6981a8de622c8736305aaf30147be67fe1563377e6ae89e\"},{\"id\":\"B03.06\",\"count\":39,\"maxDelta\":0,\"sha256\":\"11534d3c112a70d6778125f6e6a664d79642e6e2727d3f8135a928620f172967\"},{\"id\":\"B03.07\",\"count\":41,\"maxDelta\":0,\"sha256\":\"ba1aec60b677b79918478bdfa40d3470d33170d0ec5e9110ab3a41da204a40dd\"},{\"id\":\"B03.08\",\"count\":41,\"maxDelta\":0,\"sha256\":\"7dca2cf4184494610b267594d13595269397cba98fc5cc913c3cbac7d1a2006e\"},{\"id\":\"B03.09\",\"count\":35,\"maxDelta\":0,\"sha256\":\"22efd2e046974f1104dc566ed2493e0cb35437694477b968bf1edab63134c116\"},{\"id\":\"B04.01\",\"count\":42,\"maxDelta\":0,\"sha256\":\"eb90d8380a1439190db0a4fb35faf766a32001438d17d48b0e504089e95997bb\"},{\"id\":\"B04.02\",\"count\":71,\"maxDelta\":0,\"sha256\":\"a59766e642319c522e3c0c0d64dc42ad6fcbd6f48e74ab7740ac82054875fd85\"},{\"id\":\"B04.03\",\"count\":79,\"maxDelta\":0,\"sha256\":\"f9a69c336b44d8818decdf713f2bc63e20ae0a2664c5e0305c2508904b827134\"},{\"id\":\"B04.04\",\"count\":73,\"maxDelta\":0,\"sha256\":\"a16072749b1903f6dc90bdd114cba31e47fccf257e710d7a0b40462f02f47af5\"},{\"id\":\"B04.05\",\"count\":70,\"maxDelta\":0,\"sha256\":\"db9a716b322944c8e3e27ac6b7c9ac8dd966f1173e533c6bd709965a0cb104a8\"},{\"id\":\"B04.06\",\"count\":41,\"maxDelta\":0,\"sha256\":\"538238643f982b61f30baf71b9f76d6676882494a52f50d3d3dc9e87d99b6705\"},{\"id\":\"B04.07\",\"count\":41,\"maxDelta\":0,\"sha256\":\"52c043fbc1e26e272eac5b44827c99932377aa42e9821d323c8669ff23251ef4\"},{\"id\":\"B04.08\",\"count\":39,\"maxDelta\":0,\"sha256\":\"98486ddbecff8419a3015f99b813afd6e28b4e893601f0b9347b2468f0cd0b9f\"},{\"id\":\"B04.09\",\"count\":35,\"maxDelta\":0,\"sha256\":\"ef1aa17bb12bf22aa403e1834613764e7c9e9b3331a3d9acfe8943e06025ae4b\"},{\"id\":\"B04.10\",\"count\":46,\"maxDelta\":0,\"sha256\":\"dd4e8cf2bfb39c9c7e099110e806df9a7f82f228c01479c6ce6eb14a1e608f88\"},{\"id\":\"B04.11\",\"count\":53,\"maxDelta\":0,\"sha256\":\"26a797b2ff9848c0d564bbf72899534d1a5482ee99e6cd861755ec63ee933df4\"},{\"id\":\"B04.12\",\"count\":41,\"maxDelta\":0,\"sha256\":\"8998027391ecf667bd8bcc371f07276f95f059d7740e4e62fa0167c18b21fd4f\"},{\"id\":\"B04.13\",\"count\":43,\"maxDelta\":0,\"sha256\":\"0c9e156d8a5367ac2c9620d541409fcd85cf289491de75b700c555acb463639a\"},{\"id\":\"B04.14\",\"count\":35,\"maxDelta\":0,\"sha256\":\"df6736ff05eec21399776ba6f59c278c12c362f44f1dba02bdde80974c10d0a7\"},{\"id\":\"B04.15\",\"count\":43,\"maxDelta\":0,\"sha256\":\"e2aad547158d154862e4840d950180b20c15b01f62efe387de978019d196bd04\"},{\"id\":\"B04.16\",\"count\":40,\"maxDelta\":0,\"sha256\":\"269c37644e62b6b97369701080613b72aaa7dc206fff14f73294cff398db6f7d\"},{\"id\":\"B04.17\",\"count\":43,\"maxDelta\":0,\"sha256\":\"341ee23fe7f91f35db1f7486fabd1c6bbd42ac08a2fc42b12d1475e889f920df\"},{\"id\":\"B04.18\",\"count\":43,\"maxDelta\":0,\"sha256\":\"58b2c1b4003735376fecdc50d14e4dd9aa65233c6b3012301a510aca8d7eff10\"},{\"id\":\"B04.19\",\"count\":38,\"maxDelta\":0,\"sha256\":\"388fb9d734961a641d43325b600094cd06093a21f4fa8e0d876c2d3c5b5232f9\"},{\"id\":\"B04.20\",\"count\":38,\"maxDelta\":0,\"sha256\":\"6988e5eb616fb737260d0d8a7928fa39c3e1287d5f9c03d4477fdcef229b5796\"},{\"id\":\"B05.01\",\"count\":52,\"maxDelta\":0,\"sha256\":\"ce438a96fa80f33bad1abdb3988b76cfbb6bcdb5c900e5478e9120b5af7d17c0\"},{\"id\":\"B05.02\",\"count\":43,\"maxDelta\":0,\"sha256\":\"f4e7f1a18555cff97729b134309db84b17168d48280ff1024282cdf9ab1e8073\"},{\"id\":\"B05.03\",\"count\":57,\"maxDelta\":0,\"sha256\":\"aa8d01f39ff165b6d13b668401f52819525f98498a4bd07735bf1931b00cbc85\"},{\"id\":\"B05.04\",\"count\":34,\"maxDelta\":0,\"sha256\":\"fd680c4d340fb776dabb6b00032122a52941f890745d10cef18585fb576bbce4\"},{\"id\":\"B05.05\",\"count\":41,\"maxDelta\":0,\"sha256\":\"e03f43770466705ca0dd985516cc0e0e66029f6a5dbbef87c2ef98bdf4f609ca\"},{\"id\":\"B05.06\",\"count\":43,\"maxDelta\":0,\"sha256\":\"2eccae25e2d447043cadf6c5156e7c6933a455b14914de8fe8ce995cf5980d92\"},{\"id\":\"B05.07\",\"count\":35,\"maxDelta\":0,\"sha256\":\"f54d12f2c4fae45e86a3022ac4e6d992118c1841d95bd77e2d6223ed4940afee\"},{\"id\":\"B05.08\",\"count\":34,\"maxDelta\":0,\"sha256\":\"941ea92457da8d56c0c161c1cc24ef5355ac818dd0b6f3b3a8fde0058c09835f\"},{\"id\":\"B05.09\",\"count\":37,\"maxDelta\":0,\"sha256\":\"b4bfcd7e0e09d3fe7dc262048cf194ad67d8a18fca252673263e192626194676\"},{\"id\":\"B06.01\",\"count\":34,\"maxDelta\":0,\"sha256\":\"36abcd2610fc213007bd83d92eaa14dba3695347401d57a1e9ab8bce4cf7f273\"},{\"id\":\"B06.02\",\"count\":68,\"maxDelta\":0,\"sha256\":\"f5a839dc8b59761bc6997e8b144bb0d96eefea2965049e8b5de8318231b15acd\"},{\"id\":\"B06.03\",\"count\":42,\"maxDelta\":0,\"sha256\":\"95f86460af1374387d2f10f12d0160096cd2278208553288dba91e215973ae67\"},{\"id\":\"B06.04\",\"count\":43,\"maxDelta\":0,\"sha256\":\"89c7ee762e1f102c52493887d2339b5e5f7a738dd8afe3a74fef6a904b9f608b\"},{\"id\":\"B06.05\",\"count\":53,\"maxDelta\":0,\"sha256\":\"5ba638ef2806d476a41a43e8138530692c4133d587e33670236aa2946b498a6c\"},{\"id\":\"B06.06\",\"count\":43,\"maxDelta\":0,\"sha256\":\"b3f5e8627664a2d133e2cdb258e98d5d824a8e2c3bbd24663bdd4576483d96e6\"},{\"id\":\"B06.07\",\"count\":35,\"maxDelta\":0,\"sha256\":\"6eb13139e2f684359b2966ba3c65a51c0c508e594a780f9e39513fb8dc33bb39\"},{\"id\":\"B06.08\",\"count\":29,\"maxDelta\":0,\"sha256\":\"04e979de5dba4e8426b9169b2b3fb64999aff42e13ab2ccb35fe20b0a6d56954\"},{\"id\":\"B06.09\",\"count\":37,\"maxDelta\":0,\"sha256\":\"6f438d1eb8341a79b4a3f4ef09943e618bbbb7ebffe9dedaa2ec58d5dbbc74bb\"},{\"id\":\"B07.01\",\"count\":42,\"maxDelta\":0,\"sha256\":\"02afae39042382cbb5e6906fef2a4695cdf9d6b3c24f9ec293d4e8bab03003b7\"},{\"id\":\"B07.02\",\"count\":56,\"maxDelta\":0,\"sha256\":\"1bb5fc50b1a3228e438d989f7f679c47177b1279f6fdabbdec93d2f819fc0a26\"},{\"id\":\"B07.03\",\"count\":37,\"maxDelta\":0,\"sha256\":\"563bca21237d731d8264925d725602a00421036ec131404412ab24f083824332\"},{\"id\":\"B07.04\",\"count\":45,\"maxDelta\":0,\"sha256\":\"a329ba29056269ed1bb3d59e3c15b19a1874b88b85961fe5a5cca580e96ade5d\"},{\"id\":\"B07.05\",\"count\":32,\"maxDelta\":0,\"sha256\":\"4921e5c4c02ddea96a350b7ae125dacf67b315299bfa8582b45fea7c39b155b5\"},{\"id\":\"B07.06\",\"count\":35,\"maxDelta\":0,\"sha256\":\"e5f4986020bd0e1e011e7f8cd989a31c59ec0276531d0b7843f0dd443dab64a3\"},{\"id\":\"B08.01\",\"count\":52,\"maxDelta\":0,\"sha256\":\"eb31c0b2a4d413d718b459dcb0534aa3dafc3d784b71dfe6a44ccc54d4a371a0\"},{\"id\":\"B08.02\",\"count\":37,\"maxDelta\":0,\"sha256\":\"738a14ee7067cf5f72072ba92bffe99278e2c088fb793abbc76313b6731fee17\"}]}",
+        "{\"navigation\":{\"frames\":81,\"nodesPerFrame\":36,\"maxDelta\":0.5,\"sha256\":\"fa57d801676cfe0ee3defb177a71bd7a89fa9833dd173be826dd614d4191b36c\"},\"total\":112,\"points\":4584,\"maxDelta\":0}"
+      ]
+    },
+    {
+      "command": "npm run lint",
+      "started": "2026-12-30T02:23:22.6619257Z",
+      "finished": "2026-12-30T02:23:27.2251709Z",
+      "exit_code": 0,
+      "sha256": "c470ac54575c37e7b19bd7a034c657e68200da497c1268430d5c8b8ae551926e",
+      "output": [
+        "> kb-local-web@0.1.0 lint",
+        "> eslint . --max-warnings 0"
+      ]
+    },
+    {
+      "command": "npm run test:product -- --screenshots",
+      "started": "2026-12-30T02:23:55.8144193Z",
+      "finished": "2026-12-30T02:24:12.2918143Z",
+      "exit_code": 0,
+      "sha256": "97ae2d5c9accb4e2118c32d3a60f7edc389336e141094129d18b7852de61ff66",
+      "output": [
+        "> kb-local-web@0.1.0 test:product",
+        "> node qa/product.mjs --screenshots",
+        "",
+        "web\\target\\product-2026-12-30T02-23-58-082Z-F6T404",
+        "{\"status\":\"PASS\",\"mode\":\"isolated-browser-fixtures\",\"version\":\"145.0.7632.6\",\"screens\":[\"登录\",\"授权目录\",\"知识库详情\",\"设置编辑\",\"保存冲突\",\"采用最新值\",\"重新编辑\",\"输入校验\",\"设置生效\",\"新建问答\",\"问答\",\"历史会话\",\"零命中\"],\"widths\":[2560,1440,1200,1199,768,375,320],\"requests\":[\"GET\",\"GET\",\"GET\",\"GET\",\"PUT\",\"GET\",\"GET\",\"GET\",\"GET\",\"PUT\",\"GET\",\"PUT\",\"GET\",\"GET\",\"POST\",\"GET\",\"GET\",\"POST\",\"GET\",\"GET\",\"GET\",\"GET\",\"POST\",\"GET\"],\"violations\":[]}"
+      ]
+    },
+    {
+      "command": "npm run build",
+      "started": "2026-12-30T02:23:34.8130008Z",
+      "finished": "2026-12-30T02:23:43.8631140Z",
+      "exit_code": 0,
+      "sha256": "e7b956265d3ddcdd15d4c027ff13e83f25dedc6989066c9b66a21a8f4b49b1eb",
+      "output": [
+        "> kb-local-web@0.1.0 build",
+        "> vue-tsc --noEmit && vite build",
+        "",
+        "vite v7.3.8 building client environment for production...",
+        "transforming...",
+        "✓ 121 modules transformed.",
+        "rendering chunks...",
+        "computing gzip size...",
+        "dist/index.html                                                               0.47 kB │ gzip:  0.32 kB",
+        "dist/assets/factory-Php2ncp-.svg                                             32.11 kB │ gzip:  8.00 kB",
+        "dist/assets/index-BGd8xbNH.css                                               37.66 kB │ gzip:  8.66 kB",
+        "dist/assets/login-9F5jZeNm.js                                                 0.06 kB │ gzip:  0.08 kB",
+        "dist/assets/useKnowledgeSpace-CGBh2UF1.js                                     0.35 kB │ gzip:  0.26 kB",
+        "dist/assets/index.vue_vue_type_script_setup_true_lang-Ci6KRZFJ.js             0.98 kB │ gzip:  0.61 kB",
+        "dist/assets/SpaceInspector.vue_vue_type_script_setup_true_lang-CQmauOah.js    1.88 kB │ gzip:  0.98 kB",
+        "dist/assets/detail-Bg_D6nvv.js                                                2.58 kB │ gzip:  1.31 kB",
+        "dist/assets/spaces-CvaiIifT.js                                                4.23 kB │ gzip:  2.01 kB",
+        "dist/assets/history-BKnwTZm5.js                                               5.21 kB │ gzip:  2.21 kB",
+        "dist/assets/settings-DNsngZrS.js                                             15.19 kB │ gzip:  5.29 kB",
+        "dist/assets/chat-sNDEdUJB.js                                                 22.64 kB │ gzip:  8.63 kB",
+        "dist/assets/index-CzVAlN6c.js                                               172.85 kB │ gzip: 63.15 kB",
+        "✓ built in 1.86s"
+      ]
+    },
+    {
+      "command": "npm test",
+      "started": "2026-12-30T02:23:27.8807915Z",
+      "finished": "2026-12-30T02:23:34.1468563Z",
+      "exit_code": 0,
+      "sha256": "159f23a5fd2ac8a53224f6615dc2e29b5ec4ea8975a404ee9f6c975720bbd76f",
+      "output": [
+        "> kb-local-web@0.1.0 test",
+        "> vitest run",
+        "",
+        "",
+        " RUN  v4.1.12 web",
+        "",
+        "",
+        " Test Files  15 passed (15)",
+        "      Tests  285 passed (285)",
+        "   Start at  10:23:29",
+        "   Duration  4.70s (transform 13.97s, setup 0ms, import 28.51s, tests 5.89s, environment 18ms)"
+      ]
+    },
+    {
+      "command": "npm run test:visual",
+      "started": "2026-12-30T02:23:18.2305630Z",
+      "finished": "2026-12-30T02:25:22.5218973Z",
+      "exit_code": 0,
+      "sha256": "71093c296dd7e34a351604022e2a86fa34bcba300d473be06a0d017914637967",
+      "output": [
+        "> kb-local-web@0.1.0 test:visual",
+        "> node qa/visual.mjs",
+        "",
+        "web\\target\\visual-2026-12-30T02-23-19-956Z-fZKvqN",
+        "完成检查 20",
+        "完成检查 40",
+        "完成检查 60",
+        "完成检查 80",
+        "完成检查 100",
+        "完成检查 120",
+        "完成检查 140",
+        "完成检查 160",
+        "完成检查 180",
+        "完成检查 200",
+        "完成检查 220",
+        "完成检查 240",
+        "完成检查 260",
+        "完成检查 280",
+        "完成检查 300",
+        "完成检查 320",
+        "完成检查 340",
+        "完成检查 360",
+        "完成检查 380",
+        "完成检查 400",
+        "完成检查 420",
+        "{\"finished\":\"2026-12-30T02:25:22.467Z\",\"coverage\":{\"layers\":112,\"canvas\":1,\"containersOnly\":119,\"unmeasured\":31},\"geometry\":{\"total\":263,\"passed\":232,\"failed\":0,\"unmeasured\":31,\"markers\":4838},\"responsive\":{\"total\":160,\"passed\":160,\"failed\":0},\"pixels\":{\"compared\":0,\"changed\":0,\"missing\":263,\"sizeMismatch\":0,\"notRun\":0},\"failures\":0}"
+      ]
+    }
+  ]
+}

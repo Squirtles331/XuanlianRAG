@@ -162,6 +162,9 @@ class Task(Base, TenantMixin, TimestampMixin):
     payload_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     owner: Mapped[UUID] = mapped_column(Uuid(), nullable=False)
     request_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    project_id: Mapped[UUID | None] = mapped_column(Uuid())
+    agent_id: Mapped[UUID | None] = mapped_column(Uuid())
+    purpose: Mapped[str | None] = mapped_column(String(64))
     status: Mapped[TaskStatus] = mapped_column(String(16), default=TaskStatus.OPEN, nullable=False)
 
     __table_args__ = (
@@ -183,6 +186,9 @@ class TaskRun(Base, TenantMixin, TimestampMixin):
     root_run_id: Mapped[UUID] = mapped_column(Uuid(), nullable=False)
     parent_run_id: Mapped[UUID | None] = mapped_column(Uuid(), nullable=True)
     run_kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    row_version: Mapped[int] = mapped_column(BigInteger, default=1, server_default="1")
+    retry_of: Mapped[UUID | None] = mapped_column(Uuid())
+    trace_id: Mapped[UUID | None] = mapped_column(Uuid())
     release_id: Mapped[UUID | None] = mapped_column(Uuid(), nullable=True)
     status: Mapped[RunStatus] = mapped_column(String(32), default=RunStatus.CREATED, nullable=False)
     error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
@@ -233,6 +239,7 @@ class StepAttempt(Base, TenantMixin, TimestampMixin):
     attempt_no: Mapped[int] = mapped_column(Integer, nullable=False)
     lease_owner: Mapped[str | None] = mapped_column(String(128), nullable=True)
     lease_expires: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     fence: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False)
 
@@ -329,6 +336,7 @@ class ExecutionReceipt(Base, TenantMixin):
     response_ref: Mapped[str | None] = mapped_column(Text, nullable=True)
     external_idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
     effect_status: Mapped[str] = mapped_column(String(32), nullable=False)
+    committed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (Index("uq_effect_key", "tenant_id", "effect_key", unique=True),)
 

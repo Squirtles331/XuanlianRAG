@@ -6,10 +6,11 @@
 """
 
 import os
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import Engine, select, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 
 from industrial_ai.bootstrap.settings import Environment, Settings
@@ -33,27 +34,6 @@ from industrial_ai.infrastructure.persistence.uow import RunStateCAS
 pytestmark = pytest.mark.integration
 
 
-def _clean_tables(engine) -> None:
-    """清空运行时与投递表：集成库跨运行持久，保证用例幂等可重跑。"""
-    from sqlalchemy import text
-
-    with engine.begin() as conn:
-        for table in (
-            "inbox_receipt",
-            "outbox_delivery",
-            "outbox_event",
-            "execution_receipt",
-            "human_action_request",
-            "task_event",
-            "runtime_variable",
-            "step_attempt",
-            "step_run",
-            "task_run",
-            "task",
-        ):
-            conn.execute(text(f"TRUNCATE TABLE {table} CASCADE"))
-
-
 PG_URL = os.environ.get(
     "INDUSTRIAL_TEST_PG_URL",
     "postgresql+psycopg://postgres@localhost:54329/s01_migration_test",
@@ -74,7 +54,38 @@ def _pg_engine():
     return engine
 
 
-def test_pg_migration_upgrade_downgrade_upgrade() -> None:
+@pytest.fixture
+def isolated_pg(monkeypatch):
+    """为本例分配全新命名空间，迁移演练只触及当前测试创建的表。
+
+    早期集成用例清理公共表会影响其他工作包，且无法安全回退已有会话。
+    这里同时固定应用引擎和 Alembic 实际读取的地址，保留真实主库全部回退保护。
+    """
+    admin = _pg_engine()
+    schema = "migration_" + uuid4().hex
+    with admin.begin() as conn:
+        conn.exec_driver_sql(f'CREATE SCHEMA "{schema}"')
+    try:
+        url = make_url(PG_URL).update_query_dict({"options": "-csearch_path=" + schema})
+        scoped_url = url.render_as_string(hide_password=False)
+        monkeypatch.setenv("INDUSTRIAL_DATABASE_URL", scoped_url)
+        engine = create_engine_from_settings(
+            Settings(environment=Environment.TEST, database_url=scoped_url)
+        )
+        try:
+            with engine.connect() as conn:
+                assert conn.scalar(text("SELECT current_schema()")) == schema
+            yield engine
+        finally:
+            engine.dispose()
+    finally:
+        # 名字只由本例随机生成，CREATE 成功后才允许清理，绝不使用请求或环境提供的表名。
+        with admin.begin() as conn:
+            conn.exec_driver_sql(f'DROP SCHEMA "{schema}" CASCADE')
+        admin.dispose()
+
+
+def test_pg_migration_upgrade_downgrade_upgrade(isolated_pg: Engine) -> None:
     """POS：真实 PG 上执行完整迁移演练（升级→降级→再升级）。
 
     异常与事务/幂等约束见模块级说明与冻结契约。
@@ -83,26 +94,21 @@ def test_pg_migration_upgrade_downgrade_upgrade() -> None:
     from alembic.config import Config
     from alembic.script import ScriptDirectory
 
-    engine = _pg_engine()
-    _clean_tables(engine)
-    _clean_tables(engine)
-    _clean_tables(engine)
-    engine.dispose()
     cfg = Config("alembic.ini")
-    cfg.set_main_option("sqlalchemy.url", PG_URL)
     command.upgrade(cfg, "head")
+    with isolated_pg.connect() as conn:
+        assert conn.scalar(text("SELECT to_regclass('task_run')")) is not None
     command.downgrade(cfg, "base")
+    with isolated_pg.connect() as conn:
+        assert conn.scalar(text("SELECT to_regclass('task_run')")) is None
     command.upgrade(cfg, "head")
     # 升级后校验 alembic 版本与权威表真实存在。
-    engine2 = create_engine_from_settings(
-        Settings(environment=Environment.TEST, database_url=PG_URL)
-    )
-    with engine2.connect() as conn:
+    with isolated_pg.connect() as conn:
         version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
         tables = {
             row[0]
             for row in conn.execute(
-                text("SELECT tablename FROM pg_tables WHERE schemaname='public'")
+                text("SELECT tablename FROM pg_tables WHERE schemaname=current_schema()")
             )
         }
     # 从本次迁移使用的脚本目录独立读取预期版本，避免新增迁移后断言过期。
@@ -120,12 +126,12 @@ def test_pg_migration_upgrade_downgrade_upgrade() -> None:
     } <= tables
 
 
-def test_pg_concurrent_cas_single_winner() -> None:
+def test_pg_concurrent_cas_single_winner(isolated_pg: Engine) -> None:
     """NEG：两个并发 session 对同一 run 的 CAS 竞争只有一方成功。
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    engine = _pg_engine()
+    engine = isolated_pg
     Base.metadata.create_all(engine)
     factory = make_session_factory(engine)
     with session_scope(factory) as s:
@@ -160,12 +166,12 @@ def test_pg_concurrent_cas_single_winner() -> None:
         assert ok_b is False
 
 
-def test_pg_tenant_unique_constraint_real() -> None:
+def test_pg_tenant_unique_constraint_real(isolated_pg: Engine) -> None:
     """NEG：真实 PG 唯一索引拒绝同租户重复幂等键。
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    engine = _pg_engine()
+    engine = isolated_pg
     Base.metadata.create_all(engine)
     factory = make_session_factory(engine)
     with session_scope(factory) as s:
@@ -193,12 +199,12 @@ def test_pg_tenant_unique_constraint_real() -> None:
         s.rollback()
 
 
-def test_pg_outbox_relay_real_delivery() -> None:
+def test_pg_outbox_relay_real_delivery(isolated_pg: Engine) -> None:
     """POS：真实 PG 上的 outbox 领取/投递/状态写回。
 
     异常与事务/幂等约束见模块级说明与冻结契约。
     """
-    engine = _pg_engine()
+    engine = isolated_pg
     Base.metadata.create_all(engine)
     transport = MemoryTransport()
     relay = OutboxRelay(engine, transport)

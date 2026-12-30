@@ -1,24 +1,33 @@
 <script setup lang="ts">
-import { useRoute } from 'vue-router'
+import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import ProductNav from '@/components/ProductNav.vue'
 import type { NavigationLink } from '@/config/navigation'
 
-defineProps<{ links: NavigationLink[]; collapsed: boolean }>()
-const emit = defineEmits<{ toggle: [] }>()
+const props = defineProps<{ links: NavigationLink[] }>()
 const route = useRoute()
+const router = useRouter()
+const unavailable = ref<HTMLDialogElement | null>(null)
+const needsSpace = ref(false)
+const current = computed(() => ['chat','settings','history'].includes(String(route.name)) ? 'B02' : 'B04')
+function open(id: string) {
+  if (id === 'B04') return router.push('/spaces')
+  if (id === 'B02' || id === 'new') {
+    const link = props.links.find(item => item.path.endsWith('/chat'))
+    if (link) return router.push(link.path)
+    needsSpace.value = true
+  } else needsSpace.value = false
+  unavailable.value?.showModal()
+}
 </script>
 
 <template>
   <aside class="sidebar">
-    <RouterLink class="brand" to="/spaces" aria-label="知库 · 知识库列表"><span class="brand-mark">知</span><span>知库<small>知识工作台</small></span></RouterLink>
-    <p class="nav-label">工作空间</p>
-    <nav aria-label="主导航">
-      <RouterLink
-        v-for="link in links" :key="link.path" :to="link.path"
-        :aria-label="link.label" :title="link.label" :class="{ selected: route.path === link.path }"
-        :aria-current="route.path === link.path ? 'page' : undefined"
-      ><span class="nav-icon" aria-hidden="true">{{ link.icon }}</span><span class="nav-text">{{ link.label }}</span></RouterLink>
-    </nav>
-    <button class="nav-toggle" :aria-expanded="!collapsed" aria-label="收起或展开导航" @click="emit('toggle')">{{ collapsed ? '→' : '← 收起导航' }}</button>
-    <div class="sidebar-foot">原文检索 · 来源可追溯<p>当前运行期的知识工作空间</p></div>
+    <ProductNav :current="current" :enabled="['B02','B04']" account="个人中心 · 未接入" @open="open" />
+    <dialog ref="unavailable" aria-labelledby="service-heading">
+      <h2 id="service-heading">{{ needsSpace ? '选择知识库' : '功能未接入' }}</h2>
+      <p>{{ needsSpace ? '请先在知识中心选择有提问权限的知识库。' : '此功能尚未接入当前服务，可在知识中心使用已授权的功能。' }}</p>
+      <button class="primary" @click="unavailable?.close()">知道了</button>
+    </dialog>
   </aside>
 </template>

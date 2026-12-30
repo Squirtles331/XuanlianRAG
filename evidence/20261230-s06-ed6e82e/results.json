@@ -1,0 +1,3771 @@
+{
+  "version": "3.0",
+  "phase": "S06",
+  "package": "WP-038",
+  "steps": [
+    "STEP-075",
+    "STEP-076"
+  ],
+  "commit": "ed6e82eeb94706abb7213b5de3fcf74fdcc03c50",
+  "implementation": "fb4c4bd8c3780bca16b4a41bdb5d7170b0f24aa5",
+  "schema": "0012",
+  "manifest": null,
+  "image": null,
+  "fixture_version": "ed6e82eeb94706abb7213b5de3fcf74fdcc03c50",
+  "files": [
+    "migrations/versions/0012_parse_revision.py",
+    "pyproject.toml",
+    "src/industrial_ai/bootstrap/knowledge.py",
+    "src/industrial_ai/bootstrap/parse_worker.py",
+    "src/industrial_ai/interfaces/knowledge.py",
+    "src/industrial_ai/kb_slice/private_registry.py",
+    "src/industrial_ai/knowledge/catalog/contracts.py",
+    "src/industrial_ai/knowledge/catalog/service.py",
+    "src/industrial_ai/knowledge/parser/__init__.py",
+    "src/industrial_ai/knowledge/parser/contracts.py",
+    "src/industrial_ai/knowledge/parser/isolation.py",
+    "src/industrial_ai/knowledge/parser/office.py",
+    "src/industrial_ai/knowledge/parser/pdf.py",
+    "src/industrial_ai/knowledge/parser/service.py",
+    "src/industrial_ai/knowledge/parser/text.py",
+    "tests/contract/test_wp037_http.py",
+    "tests/contract/test_wp038_office.py",
+    "tests/contract/test_wp038_pdf.py",
+    "tests/contract/test_wp038_text.py",
+    "tests/integration/test_wp038_b03.py",
+    "tests/integration/test_wp038_parser.py",
+    "tests/unit/test_wp038_boundary.py",
+    "tools/check_supply_chain.py",
+    "uv.lock"
+  ],
+  "environment": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "components": [
+      "2026-12-30T09:42:34.2055102+08:00",
+      "Python 3.14.5 (main, Jun  2 2026, 22:34:49) [MSC v.1944 64 bit (AMD64)]",
+      "pg_ctl (PostgreSQL) 16.14",
+      "Redis server v=5.0.14.1 sha=ec77f72d:0 malloc=jemalloc-5.2.1-redis bits=64 build=5627b8177c9289c"
+    ],
+    "coverage_rc": "tools/ci_coveragerc",
+    "isolated_database": "wp038_verified_test",
+    "loopback_only": true,
+    "network_models": false,
+    "docker": false,
+    "closed": "2026-12-30T10:02:24.1389418+08:00 Redis and PostgreSQL dedicated listeners closed"
+  },
+  "dependencies": [
+    {
+      "name": "pdfminer.six",
+      "version": "20260107",
+      "requires_python": ">=3.10",
+      "license_expression": "MIT",
+      "url": "https://pypi.org/pypi/pdfminer.six/20260107/json",
+      "advisories": [],
+      "locked_artifacts_checked": 2
+    },
+    {
+      "name": "cryptography",
+      "version": "51.0.1",
+      "requires_python": "!=3.9.0,!=3.9.1,>=3.9",
+      "license_expression": "Apache-2.0 OR BSD-3-Clause",
+      "url": "https://pypi.org/pypi/cryptography/51.0.1/json",
+      "advisories": [],
+      "locked_artifacts_checked": 56
+    },
+    {
+      "name": "cffi",
+      "version": "2.1.1",
+      "requires_python": ">=3.10",
+      "license_expression": "MIT-0",
+      "url": "https://pypi.org/pypi/cffi/2.1.1/json",
+      "advisories": [],
+      "locked_artifacts_checked": 39
+    },
+    {
+      "name": "pycparser",
+      "version": "3.12",
+      "requires_python": ">=3.11",
+      "license_expression": "BSD-3-Clause",
+      "url": "https://pypi.org/pypi/pycparser/3.12/json",
+      "advisories": [],
+      "locked_artifacts_checked": 2
+    }
+  ],
+  "scope": "仅合成资料。虚构身份和扫描分类回执，实际回环 HTTP、PostgreSQL、Redis、私有原件与隔离解析进程。未运行外部模型或企业评审。",
+  "sha256": {
+    "uv.lock": "ad4bc765213f4ce1632484e5870ab3037f63c8ab69a720af0a1a4636cfd25503",
+    "pyproject.toml": "a9dbc0f8a5e64b7603f406763c47a28af4aea1b3482445f709eb942d31b02b32",
+    "deliverables/wp038/pypi.json": "81730e703dcce42c669a8839bf290bf0e0d799aa314811abfc27c44d7e308d24",
+    "deliverables/wp038/ed6e82e/supply/licenses.json": "ef5ab3c3d090d7dc9fc1cde3c71c13a6beb0b9de74fd540fb99b6265b1510bb9",
+    "deliverables/wp038/ed6e82e/supply/public-pins.txt": "56182325815c4945229929df603365b4420b3e47c587340a76c6accb854e9a54",
+    "deliverables/wp038/ed6e82e/supply/sbom.cdx.json": "eedd3e0c5fbc7c45fff79a39460cc38f69c190442cc2892b00bb1da3dd2f4773",
+    "deliverables/wp038/ed6e82e/wheel/industrial_ai-0.1.0-py3-none-any.whl": "2aae7ac93c629be3149e6a7c0a73a3e671c3613f857e82cd5df6a59e3912b37d",
+    "deliverables/wp038/ed6e82e/summary.json": "6e04e78097897076b9ae051f72fafda9375ca24e321d83f1268d33a57b42527c",
+    "deliverables/wp038/ed6e82e/worker-summary.json": "4174a21e019b345bd51798f0b2ed82c94183315764b3967b318de5752a43dfd0"
+  },
+  "upgrade": {
+    "command": "python -m alembic upgrade head",
+    "exit": 0,
+    "output": [
+      "INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.",
+      "INFO  [alembic.runtime.migration] Will assume transactional DDL.",
+      "INFO  [alembic.runtime.migration] Running upgrade  -> 0001, 初始运行时迁移：S01 已实现域的权威表。",
+      "INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, 运行时辅助表迁移：变量/事件/人审/回执/Outbox 投递。",
+      "INFO  [alembic.runtime.migration] Running upgrade 0002 -> 0003, S02 治理/资源/发布权威表迁移（06 冻结基线）。",
+      "INFO  [alembic.runtime.migration] Running upgrade 0003 -> 0004, M02 权威资源表迁移：逐预留/配额/价格版本/逐预留对账（06 冻结基线）。",
+      "INFO  [alembic.runtime.migration] Running upgrade 0004 -> 0005, M02 被放弃尝试对账迁移：追加明细表与外键/唯一约束（仅 ADD）。",
+      "INFO  [alembic.runtime.migration] Running upgrade 0005 -> 0006, WP-018 发布增强迁移：ConfigRevision/schema、逐 Agent 灰度、运行固定。",
+      "INFO  [alembic.runtime.migration] Running upgrade 0006 -> 0007, M05 智能体定义、不可变修订、发布关联、用途范围和幂等回执。",
+      "INFO  [alembic.runtime.migration] Running upgrade 0007 -> 0008, M09 任务范围、运行版本、重试来源、检查点和命令回执。",
+      "INFO  [alembic.runtime.migration] Running upgrade 0008 -> 0009, M09 过期扫描、步骤重试时间和权威回执完成时间。",
+      "INFO  [alembic.runtime.migration] Running upgrade 0009 -> 0010, M06 会话与运行详情，以及 M09 人工决定的版本和命令摘要。",
+      "INFO  [alembic.runtime.migration] Running upgrade 0010 -> 0011, 知识空间和原件目录的租户隔离约束。",
+      "INFO  [alembic.runtime.migration] Running upgrade 0011 -> 0012, 登记不可变的解析修订。"
+    ]
+  },
+  "final-gates": [
+    "2026-12-30T09:59:54.0357015+08:00 git rev-parse HEAD",
+    "ed6e82eeb94706abb7213b5de3fcf74fdcc03c50",
+    "exit=0",
+    "2026-12-30T09:59:54.0934599+08:00 uv lock --check --offline",
+    "Resolved 97 packages in 1ms",
+    "exit=0",
+    "2026-12-30T09:59:54.1513528+08:00 uv build --offline --wheel --out-dir deliverables/wp038/ed6e82e/wheel",
+    "Building wheel...",
+    "Successfully built deliverables\\wp038\\ed6e82e\\wheel\\industrial_ai-0.1.0-py3-none-any.whl",
+    "exit=0",
+    "2026-12-30T09:59:54.9691013+08:00 ruff check src tests tools migrations",
+    "All checks passed!",
+    "exit=0",
+    "2026-12-30T09:59:55.0093896+08:00 ruff format --check src tests tools migrations",
+    "292 files already formatted",
+    "exit=0",
+    "2026-12-30T09:59:55.0569948+08:00 python -m mypy",
+    "Success: no issues found in 110 source files",
+    "exit=0",
+    "2026-12-30T09:59:55.5781916+08:00 python -m mypy --platform linux",
+    "Success: no issues found in 110 source files",
+    "exit=0",
+    "2026-12-30T10:00:03.0077178+08:00 python tools/check_comments.py",
+    "注释规范检查 PASS（模块/公开对象多行中文 Docstring，无伪注释/占位）",
+    "exit=0",
+    "2026-12-30T10:00:04.2265440+08:00 python tools/check_architecture.py",
+    "分层架构检查 PASS（domain 纯净/contracts 无ORM/interfaces 不触infra/infrastructure 不触interfaces/全包 PEP649）",
+    "exit=0",
+    "2026-12-30T10:00:04.5578996+08:00 python tools/check_secrets.py",
+    "密钥扫描 PASS（未发现硬编码密钥；secret 均经外部注入引用）",
+    "exit=0",
+    "2026-12-30T10:00:04.8414356+08:00 python tools/validate_starter.py --self-test",
+    "Negative fixture checks: 4",
+    "Static package PASS | modules=27 | phases=13 | work_packages=78 | steps=156 | requirements=150 | cases=368 | gates=17",
+    "仅规格静态校验通过；未执行产品代码、真实模型、真实业务和生产验收。",
+    "exit=0",
+    "2026-12-30T10:00:05.0594008+08:00 python tools/check_evidence.py",
+    "台账证据核查通过，核对 42 份归档",
+    "exit=0",
+    "2026-12-30T10:00:08.5417983+08:00 python tools/check_supply_chain.py --output-dir deliverables/wp038/ed6e82e/supply",
+    "Resolved 97 packages in 1ms",
+    "warning: `uv export --format=cyclonedx1.5` is experimental and may change without warning. Pass `--preview-features sbom-export` to disable this warning.",
+    "已核对锁、SBOM 和许可证，共 96 个公开包，未执行 CVE 查询",
+    "exit=0",
+    "2026-12-30T10:00:08.8862928+08:00 python -m alembic current --check-heads",
+    "INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.",
+    "INFO  [alembic.runtime.migration] Will assume transactional DDL.",
+    "0012 (head)",
+    "exit=0",
+    "2026-12-30T10:01:47.9778882+08:00 python tools/check_ci_reports.py --junit deliverables/wp038/ed6e82e/final-offline.xml",
+    "JUnit 实际通过 1735 项，无跳过",
+    "exit=0",
+    "2026-12-30T10:01:48.2359283+08:00 python tools/check_ci_reports.py --junit deliverables/wp038/ed6e82e/final-pg.xml",
+    "JUnit 实际通过 308 项，无跳过",
+    "exit=0",
+    "2026-12-30T10:01:48.4648727+08:00 python -m coverage combine --keep deliverables/wp038/ed6e82e/coverage-final.offline deliverables/wp038/ed6e82e/coverage-final.pg",
+    "Combined 2 files",
+    "exit=0",
+    "2026-12-30T10:01:48.9780622+08:00 python -m coverage json -o deliverables/wp038/ed6e82e/summary.json",
+    "Combined 2 files",
+    "Wrote JSON report to deliverables/wp038/ed6e82e/summary.json",
+    "exit=0",
+    "2026-12-30T10:01:51.4020036+08:00 python tools/check_ci_reports.py --coverage deliverables/wp038/ed6e82e/summary.json",
+    "以下覆盖率建议值尚未获企业批准，仅报告差距",
+    "整体行 9905/10569 (93.72%)，未命中 664，建议 ≥85%，差 0.00 个百分点",
+    "整体分支 3197/3660 (87.35%)，未命中 463，建议 ≥75%，差 0.00 个百分点",
+    "授权分支 135/152 (88.82%)，未命中 17，建议 ≥90%，差 1.18 个百分点",
+    "状态机分支 2/4 (50.00%)，未命中 2，建议 ≥90%，差 40.00 个百分点",
+    "预算分支 171/216 (79.17%)，未命中 45，建议 ≥90%，差 10.83 个百分点",
+    "对账分支 63/92 (68.48%)，未命中 29，建议 ≥90%，差 21.52 个百分点",
+    "联合发布分支 653/764 (85.47%)，未命中 111，建议 ≥90%，差 4.53 个百分点",
+    "正式成果发布 M25 尚无独立覆盖率，不能以联合发布 M04 的数据替代",
+    "exit=0"
+  ],
+  "regression": {
+    "offline": {
+      "command": "python -m coverage run -m pytest -o \"addopts=-ra --strict-markers\" tests/unit tests/security tests/contract tests/integration/kb_slice --junitxml=deliverables/wp038/ed6e82e/final-offline.xml -q --tb=short",
+      "exit": 0,
+      "start": "2026-12-30T09:59:54.0355752+08:00",
+      "end": "2026-12-30T10:00:56.8316519+08:00",
+      "stdout_stderr": [
+        "........................................................................ [  4%]",
+        "........................................................................ [  8%]",
+        "........................................................................ [ 12%]",
+        "........................................................................ [ 16%]",
+        "........................................................................ [ 20%]",
+        "........................................................................ [ 24%]",
+        "........................................................................ [ 29%]",
+        "........................................................................ [ 33%]",
+        "........................................................................ [ 37%]",
+        "........................................................................ [ 41%]",
+        "........................................................................ [ 45%]",
+        "........................................................................ [ 49%]",
+        "........................................................................ [ 53%]",
+        "........................................................................ [ 58%]",
+        "........................................................................ [ 62%]",
+        "........................................................................ [ 66%]",
+        "........................................................................ [ 70%]",
+        "........................................................................ [ 74%]",
+        "........................................................................ [ 78%]",
+        "........................................................................ [ 82%]",
+        "........................................................................ [ 87%]",
+        "........................................................................ [ 91%]",
+        "........................................................................ [ 95%]",
+        "........................................................................ [ 99%]",
+        ".......                                                                  [100%]",
+        "============================== warnings summary ===============================",
+        ".venv\\Lib\\site-packages\\fastapi\\testclient.py:1",
+        "  <project>\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.",
+        "    from starlette.testclient import TestClient as TestClient  # noqa",
+        "",
+        "-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html",
+        "1735 passed, 1 warning in 60.66s (0:01:00)"
+      ],
+      "modules": {
+        "tests.unit.kb_slice.test_kb_state": 11,
+        "tests.unit.test_budget": 24,
+        "tests.unit.test_contracts": 6,
+        "tests.unit.test_ds0027_attempt_ledger": 2,
+        "tests.unit.test_egress": 24,
+        "tests.unit.test_gates.TestCommentsGate": 2,
+        "tests.unit.test_gates.TestArchitectureGate": 3,
+        "tests.unit.test_gates.TestSecretsGate": 1,
+        "tests.unit.test_gateway": 26,
+        "tests.unit.test_health": 4,
+        "tests.unit.test_logging.TestSanitize": 2,
+        "tests.unit.test_logging.TestJsonFormatter": 3,
+        "tests.unit.test_outbox.TestAtLeastOnceDelivery": 2,
+        "tests.unit.test_outbox.TestFailureRecovery": 1,
+        "tests.unit.test_outbox.TestEffectKey": 2,
+        "tests.unit.test_persistence.TestUnitOfWork": 2,
+        "tests.unit.test_persistence.TestRunStateCAS": 3,
+        "tests.unit.test_persistence.TestTenantIsolation": 1,
+        "tests.unit.test_releases": 14,
+        "tests.unit.test_security": 17,
+        "tests.unit.test_settings.TestEnvironmentSeparation": 4,
+        "tests.unit.test_settings.TestLoadSettings": 2,
+        "tests.unit.test_wp010_recovery": 9,
+        "tests.unit.test_wp011_ci": 20,
+        "tests.unit.test_wp013_identity": 33,
+        "tests.unit.test_wp014_contract": 6,
+        "tests.unit.test_wp014_verify": 29,
+        "tests.unit.test_wp015_remediation": 4,
+        "tests.unit.test_wp015_verify": 25,
+        "tests.unit.test_wp016_adapter": 22,
+        "tests.unit.test_wp016_egress": 12,
+        "tests.unit.test_wp016_governance": 18,
+        "tests.unit.test_wp016_routing": 12,
+        "tests.unit.test_wp016_schema": 14,
+        "tests.unit.test_wp016_stream": 12,
+        "tests.unit.test_wp016_verify_adapter": 9,
+        "tests.unit.test_wp016_verify_gateway": 14,
+        "tests.unit.test_wp016_verify_m02_merged": 2,
+        "tests.unit.test_wp017_embedding_rerank": 24,
+        "tests.unit.test_wp017_remediation_price_revision": 4,
+        "tests.unit.test_wp017_remediation_quota": 3,
+        "tests.unit.test_wp017_verify_core": 146,
+        "tests.unit.test_wp018_r1_remediation": 13,
+        "tests.unit.test_wp018_r2_remediation": 6,
+        "tests.unit.test_wp018_r3_remediation": 3,
+        "tests.unit.test_wp018_release_core": 18,
+        "tests.unit.test_wp018_rollout": 10,
+        "tests.unit.test_wp018_verify_core": 15,
+        "tests.unit.test_wp018_verify_r1": 12,
+        "tests.unit.test_wp018_verify_r2": 4,
+        "tests.unit.test_wp018_verify_r3": 3,
+        "tests.unit.test_wp019_models": 12,
+        "tests.unit.test_wp020_states": 37,
+        "tests.unit.test_wp021_leases": 7,
+        "tests.unit.test_wp022_schema": 62,
+        "tests.unit.test_wp023_human_policy": 18,
+        "tests.unit.test_wp023_sse_cursor": 11,
+        "tests.unit.test_wp037_blobs": 17,
+        "tests.unit.test_wp037_policy": 15,
+        "tests.unit.test_wp038_boundary": 29,
+        "tests.security.kb_slice.test_kb_authorization": 18,
+        "tests.security.kb_slice.test_kb_registry": 12,
+        "tests.security.kb_slice.test_r1_remediation": 20,
+        "tests.security.kb_slice.test_r2_private_registry": 26,
+        "tests.security.test_wp013_scope": 9,
+        "tests.security.test_wp013_security": 8,
+        "tests.security.test_wp014_security": 10,
+        "tests.security.test_wp014_verify_security": 12,
+        "tests.security.test_wp016_security": 10,
+        "tests.security.test_wp016_verify_security": 7,
+        "tests.security.test_wp017_security": 9,
+        "tests.security.test_wp017_verify_security": 18,
+        "tests.security.test_wp018_nullable_quantifiers": 73,
+        "tests.security.test_wp018_r2_security": 3,
+        "tests.security.test_wp018_r3_security": 2,
+        "tests.security.test_wp018_release_security": 16,
+        "tests.security.test_wp018_verify_security": 14,
+        "tests.security.test_wp019_models_security": 38,
+        "tests.security.test_wp021_security": 52,
+        "tests.security.test_wp023_human_scope": 5,
+        "tests.security.test_wp037_scanning": 65,
+        "tests.contract.kb_slice.test_kb_http": 23,
+        "tests.contract.test_wp015_contract": 12,
+        "tests.contract.test_wp016_contract": 9,
+        "tests.contract.test_wp016_verify_contract": 9,
+        "tests.contract.test_wp017_contract": 12,
+        "tests.contract.test_wp017_verify_contract": 25,
+        "tests.contract.test_wp018_release_contract": 8,
+        "tests.contract.test_wp018_verify_contract": 7,
+        "tests.contract.test_wp019_http": 33,
+        "tests.contract.test_wp019_models_contract": 2,
+        "tests.contract.test_wp020_contracts": 45,
+        "tests.contract.test_wp020_http": 16,
+        "tests.contract.test_wp022_contracts": 34,
+        "tests.contract.test_wp022_execution": 7,
+        "tests.contract.test_wp023_human_http": 10,
+        "tests.contract.test_wp023_sse_http": 4,
+        "tests.contract.test_wp024_http": 36,
+        "tests.contract.test_wp037_http": 27,
+        "tests.contract.test_wp038_office": 45,
+        "tests.contract.test_wp038_pdf": 26,
+        "tests.contract.test_wp038_text": 49,
+        "tests.integration.kb_slice.test_kb_loopback": 1,
+        "tests.integration.kb_slice.test_r1_business_trace": 1,
+        "tests.integration.kb_slice.test_r2_private_reload": 1
+      },
+      "tests": 1735,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 60.602,
+      "junit_sha256": "959632159292b3b55b94476f45a40bd339856f01064890399813d52999c676f3",
+      "failed": []
+    },
+    "pg": {
+      "command": "python -m coverage run -m pytest -o \"addopts=-ra --strict-markers\" tests/integration --ignore=tests/integration/kb_slice --junitxml=deliverables/wp038/ed6e82e/final-pg.xml -q --tb=short",
+      "exit": 0,
+      "start": "2026-12-30T09:59:55.6158813+08:00",
+      "end": "2026-12-30T10:01:47.0973894+08:00",
+      "stdout_stderr": [
+        "........................................................................ [ 23%]",
+        "........................................................................ [ 46%]",
+        "........................................................................ [ 70%]",
+        "........................................................................ [ 93%]",
+        "....................                                                     [100%]",
+        "============================== warnings summary ===============================",
+        ".venv\\Lib\\site-packages\\fastapi\\testclient.py:1",
+        "  <project>\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.",
+        "    from starlette.testclient import TestClient as TestClient  # noqa",
+        "",
+        "-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html",
+        "308 passed, 1 warning in 108.64s (0:01:48)"
+      ],
+      "modules": {
+        "tests.integration.test_ds0027_attempt_reconciliation": 4,
+        "tests.integration.test_observability": 4,
+        "tests.integration.test_pg_persistence": 4,
+        "tests.integration.test_redis_broker": 4,
+        "tests.integration.test_s02_platform": 6,
+        "tests.integration.test_wp010_scheduler": 5,
+        "tests.integration.test_wp013_identity": 3,
+        "tests.integration.test_wp014_verify": 2,
+        "tests.integration.test_wp015_ledger": 10,
+        "tests.integration.test_wp015_ledger_r2_fault": 4,
+        "tests.integration.test_wp015_migration_r2_verify": 8,
+        "tests.integration.test_wp015_verify": 10,
+        "tests.integration.test_wp016_f6_attempt_reconciliation": 2,
+        "tests.integration.test_wp016_integration": 6,
+        "tests.integration.test_wp016_verify_integration": 5,
+        "tests.integration.test_wp016_verify_m02_merged": 8,
+        "tests.integration.test_wp017_integration": 7,
+        "tests.integration.test_wp017_verify_integration": 11,
+        "tests.integration.test_wp018_governance_pg": 13,
+        "tests.integration.test_wp018_r1_remediation_pg": 6,
+        "tests.integration.test_wp018_release_pg_integration": 6,
+        "tests.integration.test_wp018_verify_integration": 11,
+        "tests.integration.test_wp018_verify_r1_integration": 7,
+        "tests.integration.test_wp019_registry": 7,
+        "tests.integration.test_wp019_schema": 4,
+        "tests.integration.test_wp020_schema": 5,
+        "tests.integration.test_wp020_tasks": 9,
+        "tests.integration.test_wp021_effects": 12,
+        "tests.integration.test_wp021_recovery": 4,
+        "tests.integration.test_wp021_worker": 7,
+        "tests.integration.test_wp022_journal": 2,
+        "tests.integration.test_wp023_human_decisions": 9,
+        "tests.integration.test_wp023_human_scope_pg": 15,
+        "tests.integration.test_wp023_m09_protocol": 6,
+        "tests.integration.test_wp023_sse_pg": 5,
+        "tests.integration.test_wp023_sse_revocation": 12,
+        "tests.integration.test_wp024_agent_runs": 6,
+        "tests.integration.test_wp024_journal_retry": 12,
+        "tests.integration.test_wp037_catalog": 25,
+        "tests.integration.test_wp038_b03": 3,
+        "tests.integration.test_wp038_parser": 19
+      },
+      "tests": 308,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 108.617,
+      "junit_sha256": "992ade3ccfdb62d67d21d2574a912fa0cbf574c737f949b39014dc943dafe1ab",
+      "failed": []
+    }
+  },
+  "test_index_columns": [
+    "module",
+    "test",
+    "seconds"
+  ],
+  "passed_tests": [
+    [
+      "tests.unit.test_gates.TestCommentsGate",
+      "test_real_codebase_passes",
+      1.304
+    ],
+    [
+      "tests.unit.test_gates.TestCommentsGate",
+      "test_violation_fixture_fails",
+      0.113
+    ],
+    [
+      "tests.unit.test_gates.TestArchitectureGate",
+      "test_real_src_passes",
+      0.36
+    ],
+    [
+      "tests.unit.test_gates.TestArchitectureGate",
+      "test_bad_layer_import_fails",
+      0.111
+    ],
+    [
+      "tests.unit.test_gates.TestArchitectureGate",
+      "test_future_import_fails",
+      0.105
+    ],
+    [
+      "tests.unit.test_gates.TestSecretsGate",
+      "test_real_codebase_passes",
+      0.293
+    ],
+    [
+      "tests.unit.test_wp011_ci",
+      "test_invalid_evidence_fails[commit-HEAD]",
+      0.158
+    ],
+    [
+      "tests.unit.test_wp011_ci",
+      "test_invalid_evidence_fails[commit-0000000000000000000000000000000000000000]",
+      0.181
+    ],
+    [
+      "tests.unit.test_wp011_ci",
+      "test_invalid_evidence_fails[state-NA]",
+      0.166
+    ],
+    [
+      "tests.unit.test_wp011_ci",
+      "test_invalid_evidence_fails[evidence-value3]",
+      0.167
+    ],
+    [
+      "tests.unit.test_wp011_ci",
+      "test_invalid_evidence_fails[evidence-value4]",
+      0.2
+    ],
+    [
+      "tests.unit.test_wp011_ci",
+      "test_invalid_evidence_fails[evidence-value5]",
+      0.217
+    ],
+    [
+      "tests.unit.test_wp011_ci",
+      "test_invalid_evidence_fails[defect_refs-value6]",
+      0.21
+    ],
+    [
+      "tests.unit.test_wp011_ci",
+      "test_junit_required_cases[<testsuite tests=\"1\"><testcase/></testsuite>-True]",
+      0.23
+    ],
+    [
+      "tests.unit.test_wp011_ci",
+      "test_junit_required_cases[<testsuite tests=\"0\"/>-False]",
+      0.203
+    ],
+    [
+      "tests.unit.test_wp011_ci",
+      "test_junit_required_cases[<testsuite tests=\"2\"><testcase/></testsuite>-False]",
+      0.2
+    ],
+    [
+      "tests.unit.test_wp011_ci",
+      "test_junit_required_cases[<testsuite tests=\"1\"><testcase><skipped/></testcase></testsuite>-False]",
+      0.196
+    ],
+    [
+      "tests.unit.test_wp011_ci",
+      "test_junit_required_cases[<testsuite tests=\"1\"><testcase><error/></testcase></testsuite>-False]",
+      0.194
+    ],
+    [
+      "tests.unit.test_wp011_ci",
+      "test_junit_required_cases[<testsuite tests=\"1\" failures=\"1\"><testcase/></testsuite>-False]",
+      0.18
+    ],
+    [
+      "tests.unit.test_wp011_ci",
+      "test_incomplete_coverage_fails[False]",
+      0.174
+    ],
+    [
+      "tests.unit.test_wp011_ci",
+      "test_incomplete_coverage_fails[True]",
+      0.206
+    ],
+    [
+      "tests.unit.test_wp011_ci",
+      "test_lock_sbom_and_license_rejections",
+      0.066
+    ],
+    [
+      "tests.unit.test_wp011_ci",
+      "test_audit_incomplete_or_vulnerable_fails[missing]",
+      0.307
+    ],
+    [
+      "tests.unit.test_wp011_ci",
+      "test_audit_incomplete_or_vulnerable_fails[skipped]",
+      0.3
+    ],
+    [
+      "tests.unit.test_wp011_ci",
+      "test_audit_incomplete_or_vulnerable_fails[vulnerable]",
+      0.267
+    ],
+    [
+      "tests.unit.test_wp011_ci",
+      "test_audit_incomplete_or_vulnerable_fails[drift]",
+      0.264
+    ],
+    [
+      "tests.unit.test_wp037_blobs",
+      "test_scope_and_immutable_replay",
+      0.027
+    ],
+    [
+      "tests.unit.test_wp037_blobs",
+      "test_lost_or_changed_original[None]",
+      0.006
+    ],
+    [
+      "tests.unit.test_wp037_blobs",
+      "test_lost_or_changed_original[short]",
+      0.006
+    ],
+    [
+      "tests.unit.test_wp037_blobs",
+      "test_lost_or_changed_original[xxxxxxxxxxxxxxxx]",
+      0.006
+    ],
+    [
+      "tests.unit.test_wp037_blobs",
+      "test_invalid_uploads_do_not_leave_files",
+      0.004
+    ],
+    [
+      "tests.unit.test_wp037_blobs",
+      "test_disk_failure_cleans_only_own_file",
+      0.012
+    ],
+    [
+      "tests.unit.test_wp037_blobs",
+      "test_no_path_supplied_by_caller",
+      0.006
+    ],
+    [
+      "tests.unit.test_wp037_blobs",
+      "test_refuse_hardlink_to_another_file",
+      0.011
+    ],
+    [
+      "tests.unit.test_wp037_blobs",
+      "test_replacement_before_open",
+      0.007
+    ],
+    [
+      "tests.unit.test_wp037_blobs",
+      "test_no_follow_directory_links",
+      0.007
+    ],
+    [
+      "tests.unit.test_wp037_blobs",
+      "test_concurrent_upload_never_replaces_winner",
+      0.009
+    ],
+    [
+      "tests.unit.test_wp037_blobs",
+      "test_collect_rechecks_references_and_age",
+      0.013
+    ],
+    [
+      "tests.unit.test_wp037_blobs",
+      "test_collect_recovers_interrupted_link",
+      0.009
+    ],
+    [
+      "tests.unit.test_wp037_blobs",
+      "test_collect_is_fail_closed",
+      0.006
+    ],
+    [
+      "tests.unit.test_wp037_blobs",
+      "test_collect_rechecks_file_after_query[replace]",
+      0.009
+    ],
+    [
+      "tests.unit.test_wp037_blobs",
+      "test_collect_rechecks_file_after_query[touch]",
+      0.006
+    ],
+    [
+      "tests.unit.test_wp037_blobs",
+      "test_collect_rechecks_file_after_query[gone]",
+      0.006
+    ],
+    [
+      "tests.unit.test_wp037_policy",
+      "test_tc037_positive_release_and_pinned_link",
+      0.005
+    ],
+    [
+      "tests.unit.test_wp037_policy",
+      "test_different_original_never_reuses_receipts[tenant_id]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp037_policy",
+      "test_different_original_never_reuses_receipts[project_id]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp037_policy",
+      "test_different_original_never_reuses_receipts[space_id]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp037_policy",
+      "test_different_original_never_reuses_receipts[document_id]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp037_policy",
+      "test_different_original_never_reuses_receipts[version_id]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp037_policy",
+      "test_different_original_never_reuses_receipts[digest]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp037_policy",
+      "test_negative_read_states[QUARANTINED-None-None-SCAN_REQUIRED]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp037_policy",
+      "test_negative_read_states[READY-None-None-SCAN_REQUIRED]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp037_policy",
+      "test_negative_read_states[READY-D2_internal-requested2-ACL_DENIED]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp037_policy",
+      "test_negative_read_states[REVOKED-D2_internal-None-ACL_DENIED]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp037_policy",
+      "test_negative_read_states[DELETED-D2_internal-None-ACL_DENIED]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp037_policy",
+      "test_negative_read_states[PUBLISHED-D2_internal-requested5-ACL_DENIED]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp037_policy",
+      "test_negative_read_states[READY-D4_prohibited-None-DATA_RESTRICTED]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp037_policy",
+      "test_negative_unverified_or_missing_proofs",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_position_integrity_after_transport[txt-changes0]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_position_integrity_after_transport[txt-changes1]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_position_integrity_after_transport[txt-changes2]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_position_integrity_after_transport[pdf-changes3]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_position_integrity_after_transport[pdf-changes4]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_position_integrity_after_transport[pdf-changes5]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_position_integrity_after_transport[docx-changes6]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_position_integrity_after_transport[xlsx-changes7]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_position_integrity_after_transport[csv-changes8]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_position_integrity_after_transport[txt-changes9]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_position_integrity_after_transport[txt-changes10]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_position_integrity_after_transport[txt-changes11]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_table_anchors_and_positions[changes0]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_table_anchors_and_positions[changes1]",
+      0.0
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_table_anchors_and_positions[changes2]",
+      0.0
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_table_anchors_and_positions[changes3]",
+      0.0
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_table_anchors_and_positions[changes4]",
+      0.0
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_table_anchors_and_positions[changes5]",
+      0.0
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_table_anchors_and_positions[changes6]",
+      0.0
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_table_anchors_and_positions[changes7]",
+      0.0
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_limits_and_sampling",
+      0.062
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_real_isolated_input_rejections[a.txt-secret-1e-05-DEADLINE_EXCEEDED]",
+      0.013
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_real_isolated_input_rejections[b.txt-secret-inf-DOC_LIMIT]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_real_isolated_input_rejections[c.txt-data2-15-DOC_LIMIT]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_real_isolated_input_rejections[d.txt-\\x80secret-15-DOC_CORRUPT]",
+      0.386
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_real_isolated_input_rejections[e.txt- -15-DOC_CORRUPT]",
+      0.396
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_real_isolated_input_rejections[name5-secret-15-DOC_LIMIT]",
+      0.001
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_real_isolated_input_rejections[../secret.txt-x-15-DOC_UNSUPPORTED]",
+      0.374
+    ],
+    [
+      "tests.unit.test_wp038_boundary",
+      "test_cancelled_child_releases_slot",
+      0.402
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_broad_acl_rejected_before_payload[False-file]",
+      0.165
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_broad_acl_rejected_before_payload[False-directory]",
+      0.166
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_broad_acl_rejected_before_payload[True-file]",
+      0.164
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_broad_acl_rejected_before_payload[True-directory]",
+      0.163
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_atomic_replace_revalidates_and_recovers",
+      0.132
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_unsafe_path_never_opens[\\\\\\\\server\\\\share\\\\private\\\\x.json]",
+      0.002
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_unsafe_path_never_opens[\\\\\\\\?\\\\C:\\\\private\\\\x.json]",
+      0.002
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_unsafe_path_never_opens[C:\\\\private\\\\x.json:secret]",
+      0.001
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_unsafe_path_never_opens[C:\\\\private\\\\..\\\\x.json]",
+      0.002
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_unsafe_path_never_opens[C:\\\\private.\\\\x.json]",
+      0.002
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_unsafe_path_never_opens[C:\\\\private \\\\x.json]",
+      0.002
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_unsafe_path_never_opens[relative.json]",
+      0.001
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_only_fixed_drive_before_open[0]",
+      0.002
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_only_fixed_drive_before_open[1]",
+      0.002
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_only_fixed_drive_before_open[2]",
+      0.002
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_only_fixed_drive_before_open[4]",
+      0.002
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_only_fixed_drive_before_open[5]",
+      0.002
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_only_fixed_drive_before_open[6]",
+      0.002
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_hardlink_rejected_before_read",
+      0.256
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_junction_ancestor_rejected",
+      0.071
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_read_uses_validated_handle_during_replace",
+      0.059
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_disabled_slice_keeps_platform_entrypoint",
+      0.047
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_unconfirmable_security_fails_closed[GetSecurityInfo-5]",
+      0.057
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_unconfirmable_security_fails_closed[EqualSid-0]",
+      0.072
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_unconfirmable_security_fails_closed[GetAclInformation-0]",
+      0.079
+    ],
+    [
+      "tests.security.kb_slice.test_r2_private_registry",
+      "test_r2_unconfirmable_security_fails_closed[GetAce-0]",
+      0.062
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_allowed_inputs[\\u8bb0\\u5f55.TXT-text/plain-\\xe8\\x99\\x9a\\xe6\\x9e\\x84\\xe8\\xae\\xb0\\xe5\\xbd\\x95]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_allowed_inputs[\\u9879\\u76ee-1.md-text/markdown-\\xef\\xbb\\xbf# Title\\n]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_allowed_inputs[\\u8bd5\\u9a8c 2.csv-text/csv-a,b\\r\\nc,\\td]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_allowed_inputs[\\u56fe\\u6837.pdf-application/pdf-%PDF-1.7\\n1 0 obj << /Type/Page >> endobj\\n%%EOF\\n]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_allowed_inputs[\\u64cd\\u4f5c\\u6307\\u5357\\uff08\\u65b0\\u7248\\uff09.docx-application/vnd.openxmlformats-officedocument.wordprocessingml.document-data4]",
+      0.003
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_allowed_inputs[\\u5de5\\u827a.xlsx-application/vnd.openxmlformats-officedocument.spreadsheetml.sheet-data5]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_allowed_inputs[\\u672a\\u538b\\u7f29.docx-application/vnd.openxmlformats-officedocument.wordprocessingml.document-data6]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_names[.txt]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_names[../\\u62a5\\u544a.txt]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_names[C:\\\\\\u8d44\\u6599\\\\\\u62a5\\u544a.txt]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_names[\\u9644\\u4ef6.txt:\\u8d44\\u6599.txt]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_names[NUL.txt]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_names[lpt1.txt]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_names[\\u8d44\\u6599.txt.]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_names[ \\u8d44\\u6599.txt]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_names[\\u8d44\\u6599\\uff0etxt]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_names[\\u8d44\\u6599\\u202etxt.txt]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_names[\\u8d44\\u6599\\x00.txt]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_names[\\u63a7\\u5236%2f.txt]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_names[\\u672a\\u6279\\u51c6.exe]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_names[filename13]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_invalid_metadata[None]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_invalid_metadata[37]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_invalid_metadata[text/plain]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_invalid_headers[a.txt-text/csv-a-DOC_UNSUPPORTED]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_invalid_headers[a.txt-text/plain--DOC_CORRUPT]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_invalid_headers[a.txt-text/plain-\\xff\\x00-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_invalid_headers[a.txt-text/plain-abc\\x00-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_invalid_headers[a.txt-text/plain-\\xef\\xbb\\xbf%PDF-1.7-DOC_UNSUPPORTED]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_invalid_headers[a.pdf-application/pdf-%PDF-1.4-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_invalid_headers[a.pdf-application/pdf-%PDF-1.4\\n/Type /Pages\\n%%EOF-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_invalid_headers[a.docx-application/vnd.openxmlformats-officedocument.wordprocessingml.document-PK\\x03\\x04-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_invalid_headers[a.docx-application/vnd.openxmlformats-officedocument.wordprocessingml.document-payload8-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_invalid_headers[a.docx-application/vnd.openxmlformats-officedocument.wordprocessingml.document-payload9-DOC_CORRUPT]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_pdf_unsafe_objects[/Encrypt]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_pdf_unsafe_objects[/ObjStm]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_pdf_unsafe_objects[/OpenAction]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_pdf_unsafe_objects[/JavaScript]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_pdf_unsafe_objects[/J#53]",
+      0.0
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_pdf_unsafe_objects[/URI]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_office_parts[../\\u8d44\\u6599.xml-<r/>]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_office_parts[/\\u7edd\\u5bf9.xml-<r/>]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_office_parts[word\\\\..\\\\\\u8d44\\u6599.xml-<r/>]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_office_parts[word/%2e%2e/\\u8d44\\u6599.xml-<r/>]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_office_parts[Word/Document.xml-<r/>]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_office_parts[word/vbaProject.bin-data]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_office_parts[word/\\u9644\\u4ef6.zip-PK\\x03\\x04]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_office_parts[word/extra.xml-<Default ContentType=\"application/macroEnabled\"/>]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_office_parts[word/extra.xml-<Override ContentType=\"application/vnd.ms-office.vbaProject\"/>]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_office_parts[word/extra.xml-<r><oleObject/></r>]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_office_parts[word/extra.xml-<r><instrText/></r>]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_office_parts[word/extra.xml-<!DOCTYPE root><root/>]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_office_parts[word/extra.xml-<?xml-stylesheet href=\"data\" ?><root/>]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_office_parts[word/extra.xml-<r><f>HYPER&#76;INK(1)</f></r>]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_office_parts[word/extra.xml-<r><f><inner/></f></r>]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_office_parts[word/extra.xml-<r><f>[other]sheet!A1</f></r>]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_office_parts[word/extra.xml-<r xml:base=\"https://invalid\"/>]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_office_parts[word/_rels/document.xml.rels-<Relationship TargetMode=\"External\" Target=\"X\"/>]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_unsafe_office_parts[word/_rels/document.xml.rels-<Relationship Target=\"https&#58;//invalid\"/>]",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_symlink_and_corruption",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_wrong_declared_size",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_archive_header_integrity",
+      0.002
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_manifest_and_primary_part",
+      0.001
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_resource_limits",
+      0.01
+    ],
+    [
+      "tests.security.test_wp037_scanning",
+      "test_combined_part_budget",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_space_commands_bind_only_agent_spaces[public]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_space_commands_bind_only_agent_spaces[enterprise]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_space_commands_bind_only_agent_spaces[project]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_space_commands_bind_only_agent_spaces[personal]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_space_commands_bind_only_agent_spaces[agent]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_invalid_names_and_untrusted_fields_are_rejected",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_originals_require_canonical_base64",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_all_revision_commands_require_positive_int64",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_knowledge_openapi_exposes_only_protected_catalog_actions",
+      0.179
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_knowledge_commands_fail_closed[GET-/api/v1/knowledge-spaces-None]",
+      0.109
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_knowledge_commands_fail_closed[GET-/api/v1/documents/progress?version_ids={version_id}-None]",
+      0.108
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_knowledge_commands_fail_closed[GET-/api/v1/documents/{document_id}/quality?version_id={version_id}-None]",
+      0.129
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_knowledge_commands_fail_closed[GET-/api/v1/documents/{document_id}/versions/{version_id}-None]",
+      0.105
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_knowledge_commands_fail_closed[GET-/api/v1/documents/{document_id}/versions/{version_id}/content-None]",
+      0.102
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_knowledge_commands_fail_closed[POST-/api/v1/knowledge-spaces-data5]",
+      0.111
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_knowledge_commands_fail_closed[POST-/api/v1/knowledge-spaces/{space_id}/bindings-data6]",
+      0.329
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_knowledge_commands_fail_closed[POST-/api/v1/documents/uploads-data7]",
+      0.107
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_knowledge_commands_fail_closed[POST-/api/v1/documents/{document_id}/versions-data8]",
+      0.118
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_knowledge_commands_fail_closed[POST-/api/v1/documents/{document_id}/process-data9]",
+      0.119
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_knowledge_commands_fail_closed[POST-/api/v1/documents/{document_id}/publish-data10]",
+      0.129
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_knowledge_commands_fail_closed[POST-/api/v1/documents/{document_id}/revoke-data11]",
+      0.111
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_knowledge_commands_fail_closed[DELETE-/api/v1/documents/{document_id}-data12]",
+      0.107
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_unverified_context_and_revocation_cannot_reach_catalog",
+      0.206
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_metadata_limit_headers_and_request_ambiguity",
+      0.153
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_upload_boundaries_before_json_parsing[/api/v1/documents/uploads-data0]",
+      0.143
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_upload_boundaries_before_json_parsing[/api/v1/documents/{document_id}/versions-data1]",
+      0.165
+    ],
+    [
+      "tests.contract.test_wp037_http",
+      "test_chunked_upload_stops_reading_at_first_oversize_chunk",
+      0.112
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_office_samples_meet_upload_contract",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_docx_headings_lists_and_table_locations",
+      0.002
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_xlsx_tables_formulas_labels_and_caches",
+      0.002
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_word_styles_spacing_and_original_positions",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_sheet_zero_cache_error_and_shared_formula",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_sparse_and_blank_worksheet",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_invalid_spreadsheets[<sheetData><row r=\"0\"/></sheetData>-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_invalid_spreadsheets[<sheetData><row r=\"2\"/><row r=\"1\"/></sheetData>-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_invalid_spreadsheets[<sheetData><row><c r=\"XFE1\"/></row></sheetData>-DOC_LIMIT]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_invalid_spreadsheets[<sheetData><row><c r=\"A1\"/><c r=\"A1\"/></row></sheetData>-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_invalid_spreadsheets[<sheetData><row><c r=\"B2\"/></row></sheetData>-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_invalid_spreadsheets[<sheetData><row><c r=\"AA-1\"/></row></sheetData>-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_invalid_spreadsheets[<sheetData><row><c t=\"s\"><v>2</v></c></row></sheetData>-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_invalid_spreadsheets[<sheetData><row><c t=\"b\"><v>2</v></c></row></sheetData>-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_invalid_spreadsheets[<sheetData><row><c><v>NaN</v></c></row></sheetData>-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_invalid_spreadsheets[<sheetData><row><c t=\"unknown\"/></row></sheetData>-DOC_UNSUPPORTED]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_invalid_spreadsheets[<sheetData><row><c><f/></c></row></sheetData>-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_invalid_spreadsheets[<sheetData/><mergeCells><mergeCell ref=\"B1:A1\"/></mergeCells>-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_invalid_spreadsheets[<sheetData/><mergeCells><mergeCell ref=\"A1:XFD1048576\"/></mergeCells>-DOC_LIMIT]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_invalid_spreadsheets[<sheetData/><mergeCells><mergeCell ref=\"A1:B1\"/><mergeCell ref=\"B1:C1\"/></mergeCells>-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_invalid_spreadsheets[sheet14-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_invalid_spreadsheets[<dimension ref=\"A1\"/>-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_invalid_word_tables[body0-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_invalid_word_tables[body1-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_invalid_word_tables[body2-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_invalid_word_tables[body3-DOC_LIMIT]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_invalid_word_tables[body4-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_invalid_word_tables[<w:tc><w:tbl/></w:tc>-DOC_UNSUPPORTED]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_word_wrapped_table_content[table-control]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_word_wrapped_table_content[table-custom]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_word_wrapped_table_content[row-control]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_word_wrapped_table_content[row-custom]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_word_wrapped_table_content[cell-control]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_word_wrapped_table_content[cell-custom]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_word_nested_paragraph_in_textbox",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_word_inline_controls_and_tab_positions",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_no_empty_success[docx]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_no_empty_success[xlsx]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_office_corruption_and_unsafe_links",
+      0.003
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_ambiguous_or_unusable_values_rejected[<v>1</v><v>2</v>]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_ambiguous_or_unusable_values_rejected[<f> </f>]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_ambiguous_or_unusable_values_rejected[<v>&#65533;</v>]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_missing_or_invalid_office_parts",
+      0.002
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_hidden_sheet_and_merge_placeholders",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_office",
+      "test_extreme_cell_or_repeated_header_fails_closed",
+      0.007
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_columns_and_continuation_header_reference",
+      0.079
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_separate_tables_and_merged_cells",
+      0.036
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_partial_scan_preserves_actual_pages_and_warns",
+      0.051
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_never_returns_empty_or_unsafe_result[scan]",
+      0.018
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_never_returns_empty_or_unsafe_result[blank]",
+      0.016
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_never_returns_empty_or_unsafe_result[replacement]",
+      0.022
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_never_returns_empty_or_unsafe_result[invalid]",
+      0.018
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_never_returns_empty_or_unsafe_result[crop]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_never_returns_empty_or_unsafe_result[units]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_never_returns_empty_or_unsafe_result[zero-pages]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_never_returns_empty_or_unsafe_result[bad-count]",
+      0.015
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_never_returns_empty_or_unsafe_result[page-limit]",
+      0.003
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_never_returns_empty_or_unsafe_result[encrypted]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_never_returns_empty_or_unsafe_result[broken]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_never_returns_empty_or_unsafe_result[eof]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_never_returns_empty_or_unsafe_result[oversize]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_never_returns_empty_or_unsafe_result[ratio]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_never_returns_empty_or_unsafe_result[truncated]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_never_returns_empty_or_unsafe_result[filter]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_bounded_content_streams[Flate]",
+      0.017
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_bounded_content_streams[A85]",
+      0.017
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_bounded_content_streams[Hex]",
+      0.015
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_untrusted_page_counts_and_stream_filters",
+      0.015
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_negative_complexity_limits",
+      0.064
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_malformed_grid_falls_back_to_located_text",
+      0.016
+    ],
+    [
+      "tests.contract.test_wp038_pdf",
+      "test_adjacent_cell_boxes_and_sparse_out_of_order_text",
+      0.018
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_txt_heading_path_physical_lines_and_raw_numbers",
+      0.003
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_plain_quantities_do_not_replace_heading",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_md_headings_tables_and_code_are_ordered",
+      0.002
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_md_table_at_end_and_empty_heading_markers",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_md_setext_and_unclosed_fences",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_md_escaped_pipe_text_does_not_create_a_table",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_md_unstructured_bars_and_jagged_rows",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_csv_physical_field_positions_quoting_and_exact_values[False-,]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_csv_physical_field_positions_quoting_and_exact_values[False-;]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_csv_physical_field_positions_quoting_and_exact_values[False-\\t]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_csv_physical_field_positions_quoting_and_exact_values[False-|]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_csv_physical_field_positions_quoting_and_exact_values[True-,]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_csv_physical_field_positions_quoting_and_exact_values[True-;]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_csv_physical_field_positions_quoting_and_exact_values[True-\\t]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_csv_physical_field_positions_quoting_and_exact_values[True-|]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_csv_directive_and_sparse_records",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_csv_single_column_and_ambiguous_dialect_are_flagged",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_garbled_or_empty_text_rejected[csv-\\xff]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_garbled_or_empty_text_rejected[csv-\\x00bad]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_garbled_or_empty_text_rejected[csv-\\x7f]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_garbled_or_empty_text_rejected[csv- \\r\\n\\t]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_garbled_or_empty_text_rejected[csv-\\xef\\xbb\\xbf]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_garbled_or_empty_text_rejected[csv-a\\xef\\xbf\\xbd]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_garbled_or_empty_text_rejected[md-\\xff]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_garbled_or_empty_text_rejected[md-\\x00bad]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_garbled_or_empty_text_rejected[md-\\x7f]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_garbled_or_empty_text_rejected[md- \\r\\n\\t]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_garbled_or_empty_text_rejected[md-\\xef\\xbb\\xbf]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_garbled_or_empty_text_rejected[md-a\\xef\\xbf\\xbd]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_garbled_or_empty_text_rejected[txt-\\xff]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_garbled_or_empty_text_rejected[txt-\\x00bad]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_garbled_or_empty_text_rejected[txt-\\x7f]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_garbled_or_empty_text_rejected[txt- \\r\\n\\t]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_garbled_or_empty_text_rejected[txt-\\xef\\xbb\\xbf]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_garbled_or_empty_text_rejected[txt-a\\xef\\xbf\\xbd]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_invalid_csv_has_no_partial_output[sep=:\\na:b-DOC_UNSUPPORTED]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_invalid_csv_has_no_partial_output[sep=,\\n-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_invalid_csv_has_no_partial_output[,,\\n,,-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_invalid_csv_has_no_partial_output[a,b\\n1,\"unclosed-DOC_CORRUPT]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_invalid_csv_has_no_partial_output[a;b\\n1;\"unclosed-DOC_CORRUPT]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_invalid_csv_has_no_partial_output[a;b\\n1;\"suffix\"invalid-DOC_CORRUPT]",
+      0.0
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_invalid_csv_has_no_partial_output[raw6-DOC_LIMIT]",
+      0.002
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_invalid_csv_has_no_partial_output[raw7-DOC_LIMIT]",
+      0.004
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_invalid_csv_has_no_partial_output[raw8-DOC_LIMIT]",
+      0.002
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_text_resource_limits[txt-raw0]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_text_resource_limits[txt-raw1]",
+      0.006
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_text_resource_limits[md-raw2]",
+      0.001
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_text_resource_limits[md-raw3]",
+      0.311
+    ],
+    [
+      "tests.contract.test_wp038_text",
+      "test_text_resource_limits[md-raw4]",
+      0.012
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_space_scopes_and_project_binding[public]",
+      0.104
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_space_scopes_and_project_binding[enterprise]",
+      0.086
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_space_scopes_and_project_binding[project]",
+      0.079
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_space_scopes_and_project_binding[personal]",
+      0.082
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_space_scopes_and_project_binding[agent]",
+      0.11
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_space_pagination_create_replay_and_no_self_grants",
+      0.121
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_tc037_quarantine_missing_and_wrong_receipts",
+      0.237
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_index_generation_is_verified_and_live",
+      0.339
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_private_knowledge_share_approval_acl_and_unbind",
+      0.25
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_tc037_cross_tenant_same_filename_and_missing_bytes",
+      0.257
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_failed_new_version_keeps_old_until_whole_document_deleted",
+      0.275
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_path_and_archive_attacks_leave_no_registered_files",
+      0.109
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_optimistic_versions_concurrent_idempotency_and_outbox",
+      0.211
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_collection_keeps_registered_raw_and_immutable_versions",
+      0.145
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_controlled_api_submission_scan_publication_and_removal",
+      0.829
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_latest_only_admin_cannot_delete_whole_document",
+      0.152
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_immutable_blob_hash",
+      0.098
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_agent_binding_refuses_non_agent_resource",
+      0.174
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_replay_missing_blob_and_revoked_version",
+      0.166
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_policy_revision_changes_while_checking_generation",
+      0.204
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_retired_agent_and_wrong_project_cannot_access_catalog",
+      0.147
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_public_scope_never_weakens_classification[D2_internal]",
+      0.136
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_public_scope_never_weakens_classification[D4_prohibited]",
+      0.109
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_orphan_after_real_rollback_is_not_visible",
+      0.122
+    ],
+    [
+      "tests.integration.test_wp037_catalog",
+      "test_retention_blocks_read_and_rescan_but_allows_revocation",
+      0.188
+    ],
+    [
+      "tests.integration.test_wp038_b03",
+      "test_b03_project_personal_version_retention_and_batch_progress",
+      2.107
+    ],
+    [
+      "tests.integration.test_wp038_b03",
+      "test_b03_progress_rejects_ambiguous_unknown_and_revoked",
+      0.655
+    ],
+    [
+      "tests.integration.test_wp038_b03",
+      "test_b03_progress_rechecks_generation_and_acl",
+      0.191
+    ],
+    [
+      "tests.integration.test_wp038_parser",
+      "test_tc038_six_formats_from_scanned_event_to_ir[pdf]",
+      0.944
+    ],
+    [
+      "tests.integration.test_wp038_parser",
+      "test_tc038_six_formats_from_scanned_event_to_ir[docx]",
+      0.786
+    ],
+    [
+      "tests.integration.test_wp038_parser",
+      "test_tc038_six_formats_from_scanned_event_to_ir[xlsx]",
+      0.73
+    ],
+    [
+      "tests.integration.test_wp038_parser",
+      "test_tc038_six_formats_from_scanned_event_to_ir[csv]",
+      0.642
+    ],
+    [
+      "tests.integration.test_wp038_parser",
+      "test_tc038_six_formats_from_scanned_event_to_ir[md]",
+      0.739
+    ],
+    [
+      "tests.integration.test_wp038_parser",
+      "test_tc038_six_formats_from_scanned_event_to_ir[txt]",
+      0.708
+    ],
+    [
+      "tests.integration.test_wp038_parser",
+      "test_tc038_parse_failures_never_create_results[scan]",
+      0.598
+    ],
+    [
+      "tests.integration.test_wp038_parser",
+      "test_tc038_parse_failures_never_create_results[corrupt]",
+      0.787
+    ],
+    [
+      "tests.integration.test_wp038_parser",
+      "test_tc038_parse_failures_never_create_results[count]",
+      0.776
+    ],
+    [
+      "tests.integration.test_wp038_parser",
+      "test_tc038_reject_unsafe_before_queue[encrypted]",
+      0.078
+    ],
+    [
+      "tests.integration.test_wp038_parser",
+      "test_tc038_reject_unsafe_before_queue[pages]",
+      0.084
+    ],
+    [
+      "tests.integration.test_wp038_parser",
+      "test_tc038_revocation_during_processing_and_delivery",
+      0.678
+    ],
+    [
+      "tests.integration.test_wp038_parser",
+      "test_concurrent_redelivery_immutable_parse_and_no_duplicate_events",
+      0.824
+    ],
+    [
+      "tests.integration.test_wp038_parser",
+      "test_tenant_missing_object_and_revocation_block_historical_access",
+      0.68
+    ],
+    [
+      "tests.integration.test_wp038_parser",
+      "test_forbidden_classification_and_new_version_failure",
+      0.724
+    ],
+    [
+      "tests.integration.test_wp038_parser",
+      "test_quality_endpoint_checks_live_acl_and_omits_body",
+      0.953
+    ],
+    [
+      "tests.integration.test_wp038_parser",
+      "test_late_fence_failure_rolls_back_both_records",
+      1.163
+    ],
+    [
+      "tests.integration.test_wp038_parser",
+      "test_stale_checkpoint_cannot_replay_cached_result",
+      0.725
+    ],
+    [
+      "tests.integration.test_wp038_parser",
+      "test_approval_revoked_while_reading_result",
+      0.646
+    ]
+  ],
+  "cases": {
+    "TC-038-POS": {
+      "track": "OFFLINE",
+      "state": "PASS",
+      "scope": "六种格式的结构、中文样本原值与来源",
+      "passed_tests_zero_based": [
+        206,
+        207,
+        250,
+        251,
+        276,
+        278,
+        283,
+        284,
+        285,
+        286,
+        287,
+        288,
+        289,
+        290
+      ]
+    },
+    "TC-038-NEG": {
+      "track": "OFFLINE",
+      "state": "PASS",
+      "scope": "损坏、超限、错误编码、扫描件、结构串位与进程取消",
+      "passed_tests_zero_based": [
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        211,
+        212,
+        213,
+        214,
+        215,
+        216,
+        217,
+        218,
+        219,
+        220,
+        221,
+        222,
+        223,
+        224,
+        225,
+        226,
+        227,
+        228,
+        229,
+        230,
+        231,
+        232,
+        233,
+        234,
+        235,
+        236,
+        237,
+        238,
+        241,
+        242,
+        243,
+        253,
+        254,
+        255,
+        256,
+        257,
+        258,
+        259,
+        260,
+        261,
+        262,
+        263,
+        264,
+        265,
+        266,
+        267,
+        268,
+        273,
+        293,
+        294,
+        295,
+        296,
+        297,
+        298,
+        299,
+        300,
+        301,
+        302,
+        303,
+        304,
+        305,
+        306,
+        307,
+        308,
+        309,
+        310,
+        311,
+        312,
+        313,
+        314,
+        315,
+        316,
+        317,
+        318,
+        319,
+        320,
+        321,
+        322,
+        323,
+        324
+      ]
+    },
+    "TC-038-INTEGRATION-1": {
+      "track": "INTEGRATION",
+      "state": "PASS",
+      "scope": "实际 PG、M01、私有目录、扫描事件、进程、并发重放、撤权、质检与回滚",
+      "passed_tests_zero_based": [
+        353,
+        354,
+        355,
+        356,
+        357,
+        358,
+        359,
+        360,
+        361,
+        362,
+        363,
+        364,
+        365,
+        366,
+        367,
+        368,
+        369,
+        370,
+        371
+      ]
+    },
+    "M12-FUNC": {
+      "track": "CONTRACT",
+      "state": "PASS",
+      "scope": "格式合同、标题层级、坐标、跨页表头、合并、数值与缓存、解压限制、路径、宏及外链、警告和抽样",
+      "passed_tests_zero_based": [
+        205,
+        206,
+        207,
+        208,
+        209,
+        210,
+        211,
+        212,
+        213,
+        214,
+        215,
+        216,
+        217,
+        218,
+        219,
+        220,
+        221,
+        222,
+        223,
+        224,
+        225,
+        226,
+        227,
+        228,
+        229,
+        230,
+        231,
+        232,
+        233,
+        234,
+        235,
+        236,
+        237,
+        238,
+        239,
+        240,
+        241,
+        242,
+        243,
+        244,
+        245,
+        246,
+        247,
+        248,
+        249,
+        250,
+        251,
+        252,
+        253,
+        254,
+        255,
+        256,
+        257,
+        258,
+        259,
+        260,
+        261,
+        262,
+        263,
+        264,
+        265,
+        266,
+        267,
+        268,
+        269,
+        270,
+        271,
+        272,
+        273,
+        274,
+        275,
+        276,
+        277,
+        278,
+        279,
+        280,
+        281,
+        282,
+        283,
+        284,
+        285,
+        286,
+        287,
+        288,
+        289,
+        290,
+        291,
+        292,
+        293,
+        294,
+        295,
+        296,
+        297,
+        298,
+        299,
+        300,
+        301,
+        302,
+        303,
+        304,
+        305,
+        306,
+        307,
+        308,
+        309,
+        310,
+        311,
+        312,
+        313,
+        314,
+        315,
+        316,
+        317,
+        318,
+        319,
+        320,
+        321,
+        322,
+        323,
+        324,
+        353,
+        354,
+        355,
+        356,
+        357,
+        358,
+        368
+      ],
+      "supporting_tests_zero_based": [
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127,
+        128,
+        129,
+        130,
+        131,
+        132,
+        133,
+        134,
+        135,
+        136,
+        137,
+        138,
+        139,
+        140,
+        141,
+        142,
+        143,
+        144,
+        145,
+        146,
+        147,
+        148,
+        149,
+        150,
+        151,
+        152,
+        153,
+        154,
+        155,
+        156,
+        157,
+        158,
+        159,
+        160,
+        161,
+        162,
+        163,
+        164,
+        165,
+        166,
+        167,
+        168,
+        169,
+        170,
+        171,
+        172,
+        173,
+        174,
+        175,
+        176,
+        177
+      ]
+    },
+    "M12-EDGE": {
+      "track": "CONTRACT",
+      "state": "PASS",
+      "scope": "中文多栏、跨页、合并、损坏、加密、扫描、乱码、恶意压缩、结构歧义及无空成功",
+      "passed_tests_zero_based": [
+        205,
+        206,
+        207,
+        208,
+        209,
+        210,
+        211,
+        212,
+        213,
+        214,
+        215,
+        216,
+        217,
+        218,
+        219,
+        220,
+        221,
+        222,
+        223,
+        224,
+        225,
+        226,
+        227,
+        228,
+        229,
+        230,
+        231,
+        232,
+        233,
+        234,
+        235,
+        236,
+        237,
+        238,
+        239,
+        240,
+        241,
+        242,
+        243,
+        244,
+        245,
+        246,
+        247,
+        248,
+        249,
+        250,
+        251,
+        252,
+        253,
+        254,
+        255,
+        256,
+        257,
+        258,
+        259,
+        260,
+        261,
+        262,
+        263,
+        264,
+        265,
+        266,
+        267,
+        268,
+        269,
+        270,
+        271,
+        272,
+        273,
+        274,
+        275,
+        276,
+        277,
+        278,
+        279,
+        280,
+        281,
+        282,
+        283,
+        284,
+        285,
+        286,
+        287,
+        288,
+        289,
+        290,
+        291,
+        292,
+        293,
+        294,
+        295,
+        296,
+        297,
+        298,
+        299,
+        300,
+        301,
+        302,
+        303,
+        304,
+        305,
+        306,
+        307,
+        308,
+        309,
+        310,
+        311,
+        312,
+        313,
+        314,
+        315,
+        316,
+        317,
+        318,
+        319,
+        320,
+        321,
+        322,
+        323,
+        324,
+        359,
+        360,
+        361,
+        362,
+        363
+      ],
+      "supporting_tests_zero_based": [
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127,
+        128,
+        129,
+        130,
+        131,
+        132,
+        133,
+        134,
+        135,
+        136,
+        137,
+        138,
+        139,
+        140,
+        141,
+        142,
+        143,
+        144,
+        145,
+        146,
+        147,
+        148,
+        149,
+        150,
+        151,
+        152,
+        153,
+        154,
+        155,
+        156,
+        157,
+        158,
+        159,
+        160,
+        161,
+        162,
+        163,
+        164,
+        165,
+        166,
+        167,
+        168,
+        169,
+        170,
+        171,
+        172,
+        173,
+        174,
+        175,
+        176,
+        177
+      ]
+    },
+    "B03-E2E": {
+      "track": "E2E",
+      "state": "PASS",
+      "scope": "真实回环 HTTP、项目和个人空间、上传隔离、分级、原版、追加版本、批量处理进度、移除留存、撤权与代际",
+      "passed_tests_zero_based": [
+        350,
+        351,
+        352
+      ]
+    },
+    "TC-038-HUMAN-2": {
+      "track": "HUMAN",
+      "state": "BLOCKED",
+      "scope": "缺 IN03 客户授权、分级、保留策略与真实样本评审",
+      "passed_tests_zero_based": []
+    }
+  },
+  "revalidation": {
+    "WP-037": [
+      "TC-037-POS",
+      "TC-037-NEG",
+      "TC-037-SECURITY-1",
+      "TC-037-INTEGRATION-2",
+      "M11-FUNC",
+      "M11-EDGE"
+    ],
+    "WP-011": [
+      "TC-011-POS",
+      "TC-011-NEG"
+    ],
+    "basis": "按原验收报告映射，见 passed_tests 的 wp037、wp011、test_gates 与 final-gates。其他模块回归按模块统计。"
+  },
+  "coverage": {
+    "total": {
+      "covered_lines": 9905,
+      "num_statements": 10569,
+      "percent_covered": 92.07955583667159,
+      "percent_covered_display": "92",
+      "missing_lines": 664,
+      "excluded_lines": 71,
+      "percent_statements_covered": 93.71747563629482,
+      "percent_statements_covered_display": "94",
+      "num_branches": 3660,
+      "num_partial_branches": 413,
+      "covered_branches": 3197,
+      "missing_branches": 463,
+      "percent_branches_covered": 87.34972677595628,
+      "percent_branches_covered_display": "87"
+    },
+    "modules": {
+      "src/industrial_ai/bootstrap/knowledge.py": {
+        "covered_lines": 30,
+        "num_statements": 31,
+        "percent_covered": 94.87179487179488,
+        "percent_covered_display": "95",
+        "missing_lines": 1,
+        "excluded_lines": 3,
+        "percent_statements_covered": 96.7741935483871,
+        "percent_statements_covered_display": "97",
+        "num_branches": 8,
+        "num_partial_branches": 1,
+        "covered_branches": 7,
+        "missing_branches": 1,
+        "percent_branches_covered": 87.5,
+        "percent_branches_covered_display": "88"
+      },
+      "src/industrial_ai/bootstrap/parse_worker.py": {
+        "covered_lines": 0,
+        "num_statements": 49,
+        "percent_covered": 0.0,
+        "percent_covered_display": "0",
+        "missing_lines": 49,
+        "excluded_lines": 0,
+        "percent_statements_covered": 0.0,
+        "percent_statements_covered_display": "0",
+        "num_branches": 10,
+        "num_partial_branches": 0,
+        "covered_branches": 0,
+        "missing_branches": 10,
+        "percent_branches_covered": 0.0,
+        "percent_branches_covered_display": "0"
+      },
+      "src/industrial_ai/interfaces/knowledge.py": {
+        "covered_lines": 93,
+        "num_statements": 93,
+        "percent_covered": 100.0,
+        "percent_covered_display": "100",
+        "missing_lines": 0,
+        "excluded_lines": 4,
+        "percent_statements_covered": 100.0,
+        "percent_statements_covered_display": "100",
+        "num_branches": 14,
+        "num_partial_branches": 0,
+        "covered_branches": 14,
+        "missing_branches": 0,
+        "percent_branches_covered": 100.0,
+        "percent_branches_covered_display": "100"
+      },
+      "src/industrial_ai/knowledge/__init__.py": {
+        "covered_lines": 0,
+        "num_statements": 0,
+        "percent_covered": 100.0,
+        "percent_covered_display": "100",
+        "missing_lines": 0,
+        "excluded_lines": 0,
+        "percent_statements_covered": 100.0,
+        "percent_statements_covered_display": "100",
+        "num_branches": 0,
+        "num_partial_branches": 0,
+        "covered_branches": 0,
+        "missing_branches": 0,
+        "percent_branches_covered": 100.0,
+        "percent_branches_covered_display": "100"
+      },
+      "src/industrial_ai/knowledge/catalog/__init__.py": {
+        "covered_lines": 0,
+        "num_statements": 0,
+        "percent_covered": 100.0,
+        "percent_covered_display": "100",
+        "missing_lines": 0,
+        "excluded_lines": 0,
+        "percent_statements_covered": 100.0,
+        "percent_statements_covered_display": "100",
+        "num_branches": 0,
+        "num_partial_branches": 0,
+        "covered_branches": 0,
+        "missing_branches": 0,
+        "percent_branches_covered": 100.0,
+        "percent_branches_covered_display": "100"
+      },
+      "src/industrial_ai/knowledge/catalog/blobs.py": {
+        "covered_lines": 155,
+        "num_statements": 169,
+        "percent_covered": 92.3076923076923,
+        "percent_covered_display": "92",
+        "missing_lines": 14,
+        "excluded_lines": 7,
+        "percent_statements_covered": 91.71597633136095,
+        "percent_statements_covered_display": "92",
+        "num_branches": 52,
+        "num_partial_branches": 3,
+        "covered_branches": 49,
+        "missing_branches": 3,
+        "percent_branches_covered": 94.23076923076923,
+        "percent_branches_covered_display": "94"
+      },
+      "src/industrial_ai/knowledge/catalog/contracts.py": {
+        "covered_lines": 66,
+        "num_statements": 66,
+        "percent_covered": 100.0,
+        "percent_covered_display": "100",
+        "missing_lines": 0,
+        "excluded_lines": 0,
+        "percent_statements_covered": 100.0,
+        "percent_statements_covered_display": "100",
+        "num_branches": 6,
+        "num_partial_branches": 0,
+        "covered_branches": 6,
+        "missing_branches": 0,
+        "percent_branches_covered": 100.0,
+        "percent_branches_covered_display": "100"
+      },
+      "src/industrial_ai/knowledge/catalog/policy.py": {
+        "covered_lines": 23,
+        "num_statements": 23,
+        "percent_covered": 100.0,
+        "percent_covered_display": "100",
+        "missing_lines": 0,
+        "excluded_lines": 0,
+        "percent_statements_covered": 100.0,
+        "percent_statements_covered_display": "100",
+        "num_branches": 14,
+        "num_partial_branches": 0,
+        "covered_branches": 14,
+        "missing_branches": 0,
+        "percent_branches_covered": 100.0,
+        "percent_branches_covered_display": "100"
+      },
+      "src/industrial_ai/knowledge/catalog/scanning.py": {
+        "covered_lines": 216,
+        "num_statements": 216,
+        "percent_covered": 100.0,
+        "percent_covered_display": "100",
+        "missing_lines": 0,
+        "excluded_lines": 0,
+        "percent_statements_covered": 100.0,
+        "percent_statements_covered_display": "100",
+        "num_branches": 116,
+        "num_partial_branches": 0,
+        "covered_branches": 116,
+        "missing_branches": 0,
+        "percent_branches_covered": 100.0,
+        "percent_branches_covered_display": "100"
+      },
+      "src/industrial_ai/knowledge/catalog/service.py": {
+        "covered_lines": 239,
+        "num_statements": 252,
+        "percent_covered": 93.02325581395348,
+        "percent_covered_display": "93",
+        "missing_lines": 13,
+        "excluded_lines": 3,
+        "percent_statements_covered": 94.84126984126983,
+        "percent_statements_covered_display": "95",
+        "num_branches": 92,
+        "num_partial_branches": 11,
+        "covered_branches": 81,
+        "missing_branches": 11,
+        "percent_branches_covered": 88.04347826086956,
+        "percent_branches_covered_display": "88"
+      },
+      "src/industrial_ai/knowledge/catalog/spaces.py": {
+        "covered_lines": 144,
+        "num_statements": 157,
+        "percent_covered": 88.29268292682927,
+        "percent_covered_display": "88",
+        "missing_lines": 13,
+        "excluded_lines": 3,
+        "percent_statements_covered": 91.71974522292993,
+        "percent_statements_covered_display": "92",
+        "num_branches": 48,
+        "num_partial_branches": 11,
+        "covered_branches": 37,
+        "missing_branches": 11,
+        "percent_branches_covered": 77.08333333333333,
+        "percent_branches_covered_display": "77"
+      },
+      "src/industrial_ai/knowledge/parser/__init__.py": {
+        "covered_lines": 0,
+        "num_statements": 0,
+        "percent_covered": 100.0,
+        "percent_covered_display": "100",
+        "missing_lines": 0,
+        "excluded_lines": 0,
+        "percent_statements_covered": 100.0,
+        "percent_statements_covered_display": "100",
+        "num_branches": 0,
+        "num_partial_branches": 0,
+        "covered_branches": 0,
+        "missing_branches": 0,
+        "percent_branches_covered": 100.0,
+        "percent_branches_covered_display": "100"
+      },
+      "src/industrial_ai/knowledge/parser/contracts.py": {
+        "covered_lines": 168,
+        "num_statements": 176,
+        "percent_covered": 93.25396825396825,
+        "percent_covered_display": "93",
+        "missing_lines": 8,
+        "excluded_lines": 0,
+        "percent_statements_covered": 95.45454545454545,
+        "percent_statements_covered_display": "95",
+        "num_branches": 76,
+        "num_partial_branches": 9,
+        "covered_branches": 67,
+        "missing_branches": 9,
+        "percent_branches_covered": 88.15789473684211,
+        "percent_branches_covered_display": "88"
+      },
+      "src/industrial_ai/knowledge/parser/isolation.py": {
+        "covered_lines": 63,
+        "num_statements": 99,
+        "percent_covered": 63.77952755905512,
+        "percent_covered_display": "64",
+        "missing_lines": 36,
+        "excluded_lines": 0,
+        "percent_statements_covered": 63.63636363636363,
+        "percent_statements_covered_display": "64",
+        "num_branches": 28,
+        "num_partial_branches": 4,
+        "covered_branches": 18,
+        "missing_branches": 10,
+        "percent_branches_covered": 64.28571428571429,
+        "percent_branches_covered_display": "64"
+      },
+      "src/industrial_ai/knowledge/parser/office.py": {
+        "covered_lines": 353,
+        "num_statements": 357,
+        "percent_covered": 98.01084990958408,
+        "percent_covered_display": "98",
+        "missing_lines": 4,
+        "excluded_lines": 0,
+        "percent_statements_covered": 98.8795518207283,
+        "percent_statements_covered_display": "99",
+        "num_branches": 196,
+        "num_partial_branches": 7,
+        "covered_branches": 189,
+        "missing_branches": 7,
+        "percent_branches_covered": 96.42857142857143,
+        "percent_branches_covered_display": "96"
+      },
+      "src/industrial_ai/knowledge/parser/pdf.py": {
+        "covered_lines": 321,
+        "num_statements": 336,
+        "percent_covered": 93.9922480620155,
+        "percent_covered_display": "94",
+        "missing_lines": 15,
+        "excluded_lines": 0,
+        "percent_statements_covered": 95.53571428571429,
+        "percent_statements_covered_display": "96",
+        "num_branches": 180,
+        "num_partial_branches": 16,
+        "covered_branches": 164,
+        "missing_branches": 16,
+        "percent_branches_covered": 91.11111111111111,
+        "percent_branches_covered_display": "91"
+      },
+      "src/industrial_ai/knowledge/parser/service.py": {
+        "covered_lines": 90,
+        "num_statements": 99,
+        "percent_covered": 87.59689922480621,
+        "percent_covered_display": "88",
+        "missing_lines": 9,
+        "excluded_lines": 0,
+        "percent_statements_covered": 90.9090909090909,
+        "percent_statements_covered_display": "91",
+        "num_branches": 30,
+        "num_partial_branches": 7,
+        "covered_branches": 23,
+        "missing_branches": 7,
+        "percent_branches_covered": 76.66666666666667,
+        "percent_branches_covered_display": "77"
+      },
+      "src/industrial_ai/knowledge/parser/text.py": {
+        "covered_lines": 245,
+        "num_statements": 245,
+        "percent_covered": 100.0,
+        "percent_covered_display": "100",
+        "missing_lines": 0,
+        "excluded_lines": 0,
+        "percent_statements_covered": 100.0,
+        "percent_statements_covered_display": "100",
+        "num_branches": 112,
+        "num_partial_branches": 0,
+        "covered_branches": 112,
+        "missing_branches": 0,
+        "percent_branches_covered": 100.0,
+        "percent_branches_covered_display": "100"
+      }
+    }
+  },
+  "worker_smoke": {
+    "command": "python -I -B -m coverage run --append -m industrial_ai.bootstrap.parse_worker",
+    "runs": [
+      {
+        "case": "pdf",
+        "elapsed": 1.253,
+        "exit": 0,
+        "stderr_length": 0,
+        "reply_sha256": "213e8cf223b332459eabedf946321d529ef6b94ba37289c7cf57c19ff89a0fcd",
+        "blocks": 6,
+        "format": "pdf"
+      },
+      {
+        "case": "docx",
+        "elapsed": 1.174,
+        "exit": 0,
+        "stderr_length": 0,
+        "reply_sha256": "79a75db9020bdd6b020f32a4385c4ab95a2ee25a3fa93c589ba75c2e453e15c2",
+        "blocks": 6,
+        "format": "docx"
+      },
+      {
+        "case": "xlsx",
+        "elapsed": 1.194,
+        "exit": 0,
+        "stderr_length": 0,
+        "reply_sha256": "69e769056c8468269eceaab79e688c59f71137bc5ec41122954dc7e28123e873",
+        "blocks": 2,
+        "format": "xlsx"
+      },
+      {
+        "case": "txt",
+        "elapsed": 1.205,
+        "exit": 0,
+        "stderr_length": 0,
+        "reply_sha256": "68282646b17b0d4d55d615d623da9cad2f840c8ef8f8859dc157128d642b27cf",
+        "blocks": 1,
+        "format": "txt"
+      },
+      {
+        "case": "md",
+        "elapsed": 1.264,
+        "exit": 0,
+        "stderr_length": 0,
+        "reply_sha256": "11aaf0d53902ba4de72ca11cbb307a9022b846cac0b37a64bbbce48634cd8f3e",
+        "blocks": 2,
+        "format": "md"
+      },
+      {
+        "case": "csv",
+        "elapsed": 1.244,
+        "exit": 0,
+        "stderr_length": 0,
+        "reply_sha256": "0d789380aa25163c7a297b7b81504a8eae49fe8169a8863ecff0fed385da8cfe",
+        "blocks": 1,
+        "format": "csv"
+      },
+      {
+        "case": "txt",
+        "elapsed": 1.226,
+        "exit": 0,
+        "stderr_length": 0,
+        "reply_sha256": "29c8ba1cb57477cc23372c3807b6f471c04d38a3be74bdfd2481feac9a658e74",
+        "error": "DOC_CORRUPT"
+      },
+      {
+        "case": "bad-header",
+        "elapsed": 1.173,
+        "exit": 0,
+        "stderr_length": 0,
+        "reply_sha256": "7fd8bbebf76385dd241d1e7435fc8f9d10c8ac2340458e739a264b027002069e",
+        "error": "DOC_LIMIT"
+      }
+    ],
+    "coverage": {
+      "covered_lines": 40,
+      "num_statements": 49,
+      "percent_covered": 81.35593220338983,
+      "percent_covered_display": "81",
+      "missing_lines": 9,
+      "excluded_lines": 0,
+      "percent_statements_covered": 81.63265306122449,
+      "percent_statements_covered_display": "82",
+      "num_branches": 10,
+      "num_partial_branches": 2,
+      "covered_branches": 8,
+      "missing_branches": 2,
+      "percent_branches_covered": 80.0,
+      "percent_branches_covered_display": "80"
+    },
+    "prior_failure": {
+      "exit": 1,
+      "error": "AssertionError: b'!DOC_LIMIT'",
+      "reason": "初次对未分帧头误用乱码断言"
+    },
+    "retest_exit": 0,
+    "inputs": "test_wp038_pdf.sample_pdf、test_wp038_office.sample_docx 和 sample_xlsx、三份合成短文本、非法 UTF-8、无换行请求头。仅统计独立探测，不合并到主套件。"
+  },
+  "defects": {
+    "DEF-021": {
+      "level": "低",
+      "case": "TC-038-NEG",
+      "reproduction": "PDF 页数反例提前返回损坏错误",
+      "cause": "替换页数文本破坏交叉引用偏移",
+      "files": "fb4c4bd test_wp038_pdf.py",
+      "action": "生成实际 257 页文件，断言拒绝超限",
+      "retest": "pdf-1 → pdf-3"
+    },
+    "DEF-022": {
+      "level": "高",
+      "case": "M12-EDGE",
+      "reproduction": "页边界竖线绕过复杂度计数，断线表格误作合并单元格",
+      "cause": "将零宽线当成字形过滤，未核对内部线段端点",
+      "files": "fb4c4bd pdf.py",
+      "action": "区分字形和网格边界，断线降级为带警告的可定位文本",
+      "retest": "pdf-2 → pdf-3"
+    },
+    "DEF-023": {
+      "level": "中",
+      "case": "M12-FUNC",
+      "reproduction": "Word 未支持容器内文字无警告，垂直合并后的原始列位置断言错误",
+      "cause": "叶子元素真值丢失，测试忽略物理占位",
+      "files": "fb4c4bd office.py 与 test_wp038_office.py",
+      "action": "显式检查文字并报告警告，按真实 tc 序号核对",
+      "retest": "office-2 → office-3 → office-4"
+    },
+    "DEF-024": {
+      "level": "高",
+      "case": "M12-EDGE",
+      "reproduction": "缺失工作表、边界框、物理行号及重复位置、错列表头可通过传输校验",
+      "cause": "单字段校验未覆盖格式和跨块引用",
+      "files": "fb4c4bd contracts.py",
+      "action": "联合校验格式、坐标和同表同列表头，拒绝悬空引用",
+      "retest": "position-red → position-retest"
+    },
+    "DEF-025": {
+      "level": "高",
+      "case": "TC-038-INTEGRATION-1",
+      "reproduction": "落库期间取消、缓存重放及读取中撤批仍可能返回成功",
+      "cause": "末次权限或租约校验早于交付",
+      "files": "fb4c4bd parser/service.py 和 catalog/service.py",
+      "action": "复核当前授权与检查点，迟到取消在同事务撤销修订和投递",
+      "retest": "fence-red → fence-retest"
+    },
+    "DEF-026": {
+      "level": "中",
+      "case": "TC-011-POS",
+      "reproduction": "Linux 目标类型检查不能解析 Windows 专用接口",
+      "cause": "条件表达式或运行时平台判断不能收窄平台类型",
+      "files": "fb4c4bd isolation.py 和 private_registry.py",
+      "action": "通过显式平台分支保留 Windows 行为，复测两种类型目标",
+      "retest": "linux-mypy → linux-mypy-2 和 windows-mypy-2"
+    },
+    "DEF-027": {
+      "level": "中",
+      "case": "TC-011-POS",
+      "reproduction": "新增依赖首次未通过许可证门禁",
+      "cause": "已知列表缺少 cffi 与 cryptography 的具体许可表达式",
+      "files": "fb4c4bd check_supply_chain.py",
+      "action": "核对发行包许可文本，按包名、版本与表达式精确匹配",
+      "retest": "final-gates 供应链及 99 个文件核验"
+    },
+    "DEF-028": {
+      "level": "高",
+      "case": "M12-EDGE",
+      "reproduction": "Word 包装的行、列或段落丢值错位，段落制表位误入原文",
+      "cause": "只枚举直接子级且混读排版与正文",
+      "files": "ed6e82e office.py",
+      "action": "拒绝不能可靠定位的嵌套块，保留行内控件，隔离段落属性",
+      "retest": "docxwrap-red → docxwrap-green"
+    },
+    "DEF-029": {
+      "level": "低",
+      "case": "B03-E2E",
+      "reproduction": "整份索引代际缺失的反例误期望审批错误",
+      "cause": "没有将代际核验与审批条件分开",
+      "files": "ed6e82e test_wp038_b03.py",
+      "action": "分别断言 INDEX_NOT_READY 与 APPROVAL_REQUIRED",
+      "retest": "progress-1 → progress-2"
+    },
+    "DEF-030": {
+      "level": "低",
+      "case": "TC-011-POS",
+      "reproduction": "开发期类型校验发现 Office 局部代码位置错误、文本块类型过宽及批次映射缺少类型",
+      "cause": "局部变量作用域和类型约束不完整",
+      "files": "ed6e82e office.py、text.py、catalog/service.py",
+      "action": "修正作用域并明确类型，完整复测两个平台目标",
+      "retest": "office-mypy-1 与 text-mypy1 → final-gates mypy"
+    },
+    "DEF-031": {
+      "level": "低",
+      "case": "TC-038-NEG",
+      "reproduction": "独立进程补测将无行尾的请求头误期望为损坏文件",
+      "cause": "请求头分帧上限与文件内容错误的断言混用",
+      "files": "ed6e82e 本机补测脚本",
+      "action": "按入口合同分别断言未分帧 DOC_LIMIT 与乱码 DOC_CORRUPT",
+      "retest": "worker_smoke 首次失败 → 8 项复测"
+    }
+  },
+  "development": {
+    "pdf-1": {
+      "tests": 22,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.63,
+      "junit_sha256": "8a8df1051ed16453a6550388d81c7cfdb7e326d6644d77513679cd9c72c1fd28",
+      "failed": [
+        "tests.contract.test_wp038_pdf.test_never_returns_empty_or_unsafe_result[page-limit]"
+      ],
+      "log_sha256": "3aea0d2906b6d6251cb7d339748fd16128cd6c8687c6b780550ccbca4e339f4d",
+      "summary": "1 failed, 21 passed in 0.67s",
+      "pytest_exit": 1,
+      "reproduce": "python -m pytest -o \"addopts=-ra --strict-markers\" -q --tb=short tests/contract/test_wp038_pdf.py"
+    },
+    "pdf-2": {
+      "tests": 26,
+      "failures": 2,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 1.139,
+      "junit_sha256": "20b46660b9a19bfb6e0d430004de4ab4621ed47ac507b3ba2d82c439d62c53bb",
+      "failed": [
+        "tests.contract.test_wp038_pdf.test_negative_complexity_limits",
+        "tests.contract.test_wp038_pdf.test_malformed_grid_falls_back_to_located_text"
+      ],
+      "log_sha256": "7e2ddc23f70fa8edce2ffc532834235906632cb720329520d1f868a8ba70fc09",
+      "summary": "2 failed, 24 passed in 1.20s",
+      "pytest_exit": 1,
+      "reproduce": "python -m pytest -o \"addopts=-ra --strict-markers\" -q --tb=short tests/contract/test_wp038_pdf.py"
+    },
+    "pdf-3": {
+      "tests": 26,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 1.093,
+      "junit_sha256": "ae55f5fb78f710ee17802286e9d3ec4d3c72fc2c3517d879355740a0d7a4228c",
+      "failed": [],
+      "log_sha256": "877b389d3d7fc3c24e6079088784ca6da4690e4ff643e44c2ff417b486a9b058",
+      "summary": "26 passed in 1.14s",
+      "pytest_exit": 0,
+      "reproduce": "python -m pytest -o \"addopts=-ra --strict-markers\" -q --tb=short tests/contract/test_wp038_pdf.py"
+    },
+    "office-2": {
+      "tests": 31,
+      "failures": 2,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.439,
+      "junit_sha256": "69dc361657494b65b3e59345cf1a53edb5347f42a2b5b4840f1ebc6c46e50547",
+      "failed": [
+        "tests.contract.test_wp038_office.test_docx_headings_lists_and_table_locations",
+        "tests.contract.test_wp038_office.test_word_styles_spacing_and_original_positions"
+      ],
+      "log_sha256": "61617c8753e6dc7902038d380f3ed2f3a34b70bdc8d31315e4d397a5f3825fae",
+      "summary": "2 failed, 29 passed in 0.50s",
+      "pytest_exit": 1,
+      "reproduce": "python -m pytest -o \"addopts=-ra --strict-markers\" -q --tb=short tests/contract/test_wp038_office.py"
+    },
+    "office-3": {
+      "tests": 31,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.411,
+      "junit_sha256": "b93bef8d8c6fd3aa220f96c5dc88554e2e15a614abd0d3c5360e40a3615b8201",
+      "failed": [],
+      "log_sha256": "c872b56fee58903aa410ef4d5f406163015abf35081880eb1cac4a6cab68397c",
+      "summary": "31 passed in 0.46s",
+      "pytest_exit": 0,
+      "reproduce": "python -m pytest -o \"addopts=-ra --strict-markers\" -q --tb=short tests/contract/test_wp038_office.py"
+    },
+    "office-4": {
+      "tests": 37,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.41,
+      "junit_sha256": "e0278f22ad835527f977a4726b3dbefc0318b6959d880dd4765d454ca429fc64",
+      "failed": [],
+      "log_sha256": "505ae3972d0f94df9f9fc1e262f2fc6f40cb644761746c993c91055cba3350a1",
+      "summary": "37 passed in 0.46s",
+      "pytest_exit": 0,
+      "reproduce": "python -m pytest -o \"addopts=-ra --strict-markers\" -q --tb=short tests/contract/test_wp038_office.py"
+    },
+    "text-results4": {
+      "tests": 49,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.259,
+      "junit_sha256": "b4bf64f0d4bad26b27b244c463ec6d0c68c814f3a53148d1707ca30bc2abd71d",
+      "failed": [],
+      "log_sha256": "03b217e83b2f56471acf5112edca0bda4566366f76e9114379167f4d58d5716b",
+      "summary": "49 passed in 0.31s",
+      "pytest_exit": 0,
+      "reproduce": "python -m pytest -o \"addopts=-ra --strict-markers\" -q --tb=short tests/contract/test_wp038_text.py"
+    },
+    "position-red": {
+      "tests": 29,
+      "failures": 12,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 2.511,
+      "junit_sha256": "13aa1cac7e4c2498e52c64c0fd79d92236b99dcd0071d4d529c91664de5ed75c",
+      "failed": [
+        "tests.unit.test_wp038_boundary.test_position_integrity_after_transport[txt-changes0]",
+        "tests.unit.test_wp038_boundary.test_position_integrity_after_transport[txt-changes1]",
+        "tests.unit.test_wp038_boundary.test_position_integrity_after_transport[pdf-changes3]",
+        "tests.unit.test_wp038_boundary.test_position_integrity_after_transport[docx-changes6]",
+        "tests.unit.test_wp038_boundary.test_position_integrity_after_transport[xlsx-changes7]",
+        "tests.unit.test_wp038_boundary.test_table_anchors_and_positions[changes0]",
+        "tests.unit.test_wp038_boundary.test_table_anchors_and_positions[changes1]",
+        "tests.unit.test_wp038_boundary.test_table_anchors_and_positions[changes2]",
+        "tests.unit.test_wp038_boundary.test_table_anchors_and_positions[changes3]",
+        "tests.unit.test_wp038_boundary.test_table_anchors_and_positions[changes4]",
+        "tests.unit.test_wp038_boundary.test_table_anchors_and_positions[changes5]",
+        "tests.unit.test_wp038_boundary.test_table_anchors_and_positions[changes7]"
+      ],
+      "log_sha256": "95fff964eacf916a358282dfab5c735fc67bcc31bee58f2c867803e3f372faef",
+      "summary": "12 failed, 17 passed in 2.54s",
+      "pytest_exit": 1,
+      "reproduce": "python -m pytest -o \"addopts=-ra --strict-markers\" -q --tb=short tests/unit/test_wp038_boundary.py"
+    },
+    "position-retest": {
+      "tests": 166,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 8.934,
+      "junit_sha256": "5ecabaa956a1285dcea263a6a12f244f8145a99f62ae9ffd59b8680797f58aff",
+      "failed": [],
+      "log_sha256": "a90304ab0a2eaf98c7dd757f52f93b02ac9a36b51eb8cba7801fa1ca5923a8d1",
+      "summary": "166 passed, 1 warning in 8.93s",
+      "pytest_exit": 0,
+      "reproduce": "python -m pytest -o \"addopts=-ra --strict-markers\" -q --tb=short tests/contract/test_wp037_http.py tests/contract/test_wp038_office.py tests/contract/test_wp038_pdf.py tests/contract/test_wp038_text.py tests/unit/test_wp038_boundary.py"
+    },
+    "fence-red": {
+      "tests": 3,
+      "failures": 3,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 4.152,
+      "junit_sha256": "682b285489b0677cc7ab533d4292950ee35948feab3465956fa6ebd57ce947eb",
+      "failed": [
+        "tests.integration.test_wp038_parser.test_late_fence_failure_rolls_back_both_records",
+        "tests.integration.test_wp038_parser.test_stale_checkpoint_cannot_replay_cached_result",
+        "tests.integration.test_wp038_parser.test_approval_revoked_while_reading_result"
+      ],
+      "log_sha256": "3b31aa3412248b083279b081e3dd33c9330e4a4ed9ec5b90774fec540e963efa",
+      "summary": "3 failed, 16 deselected, 1 warning in 4.35s",
+      "pytest_exit": 1,
+      "reproduce": "python -m pytest -o \"addopts=-ra --strict-markers\" -q --tb=short tests/integration/test_wp038_parser.py"
+    },
+    "fence-retest": {
+      "tests": 19,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 13.995,
+      "junit_sha256": "b58b096455058399156a82a17f536e187a9c553923e3d4b60038e05e2d715c43",
+      "failed": [],
+      "log_sha256": "b1b6a77fb2e365805c422cb7b8c1921c052297bc7b600139e4945d1054566842",
+      "summary": "19 passed, 1 warning in 14.02s",
+      "pytest_exit": 0,
+      "reproduce": "python -m pytest -o \"addopts=-ra --strict-markers\" -q --tb=short tests/integration/test_wp038_parser.py"
+    },
+    "docxwrap-red": {
+      "tests": 45,
+      "failures": 8,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.335,
+      "junit_sha256": "9455b94c40c647c3a0d5365c6be64ef5536bf1a50fc36459b02504d9d055e49d",
+      "failed": [
+        "tests.contract.test_wp038_office.test_word_wrapped_table_content[table-control]",
+        "tests.contract.test_wp038_office.test_word_wrapped_table_content[table-custom]",
+        "tests.contract.test_wp038_office.test_word_wrapped_table_content[row-control]",
+        "tests.contract.test_wp038_office.test_word_wrapped_table_content[row-custom]",
+        "tests.contract.test_wp038_office.test_word_wrapped_table_content[cell-control]",
+        "tests.contract.test_wp038_office.test_word_wrapped_table_content[cell-custom]",
+        "tests.contract.test_wp038_office.test_word_nested_paragraph_in_textbox",
+        "tests.contract.test_wp038_office.test_word_inline_controls_and_tab_positions"
+      ],
+      "log_sha256": "9de846b77067e76af433812c091bd21597bb9d8049f89e55cfbe70e8b4064362",
+      "summary": "8 failed, 37 passed in 0.38s",
+      "pytest_exit": 1,
+      "reproduce": "python -m pytest -o \"addopts=-ra --strict-markers\" -q --tb=short tests/contract/test_wp038_office.py"
+    },
+    "docxwrap-green": {
+      "tests": 45,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 0.137,
+      "junit_sha256": "4668f4d0a254e82ec3eddf1305d29b7410d5f48727fe88da86f77a0dce4cbb8a",
+      "failed": [],
+      "log_sha256": "a79560968e1284e9a042cacae1c45741e86d1d926bcdc05085261b8ec065744e",
+      "summary": "45 passed in 0.18s",
+      "pytest_exit": 0,
+      "reproduce": "python -m pytest -o \"addopts=-ra --strict-markers\" -q --tb=short tests/contract/test_wp038_office.py"
+    },
+    "progress-1": {
+      "tests": 30,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 5.353,
+      "junit_sha256": "69d8c28c479accc870e4f557b955a292c705160f0b6b55c817c3cd68a7d54d85",
+      "failed": [
+        "tests.integration.test_wp038_b03.test_b03_progress_rechecks_generation_and_acl"
+      ],
+      "log_sha256": "a5323a6a4220ad5014e5f3ea191935d3641ef5ee91b755ddcfbe8581be694d02",
+      "summary": "1 failed, 29 passed, 1 warning in 5.37s",
+      "pytest_exit": 1,
+      "reproduce": "python -m pytest -o \"addopts=-ra --strict-markers\" -q --tb=short tests/contract/test_wp037_http.py tests/integration/test_wp038_b03.py"
+    },
+    "progress-2": {
+      "tests": 30,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 4.644,
+      "junit_sha256": "8af423b7f262957533a9b112e2fd59021f96d06f5e28e4984049945fbe9aea07",
+      "failed": [],
+      "log_sha256": "409432295831db97337e486f340215a40e50fed77aa2564220a4ac8465ce7056",
+      "summary": "30 passed, 1 warning in 4.74s",
+      "pytest_exit": 0,
+      "reproduce": "python -m pytest -o \"addopts=-ra --strict-markers\" -q --tb=short tests/contract/test_wp037_http.py tests/integration/test_wp038_b03.py"
+    },
+    "final-offline": {
+      "tests": 1725,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 89.143,
+      "junit_sha256": "36b09edc8be5d62407f8a9b092ee587da0bac3437de87f5ef6248e1cf4a2d14e",
+      "failed": [],
+      "log_sha256": "c1fc643332c775a42100203ad5c16c08a590b7412463724242d796e0356248c3",
+      "summary": "1725 passed, 1 warning in 89.16s (0:01:29)",
+      "pytest_exit": 0,
+      "reproduce": "python -m pytest -o \"addopts=-ra --strict-markers\" -q --tb=short tests/contract/kb_slice/test_kb_http.py tests/contract/test_wp015_contract.py tests/contract/test_wp016_contract.py tests/contract/test_wp016_verify_contract.py tests/contract/test_wp017_contract.py tests/contract/test_wp017_verify_contract.py tests/contract/test_wp018_release_contract.py tests/contract/test_wp018_verify_contract.py tests/contract/test_wp019_http.py tests/contract/test_wp019_models_contract.py tests/contract/test_wp020_contracts.py tests/contract/test_wp020_http.py tests/contract/test_wp022_contracts.py tests/contract/test_wp022_execution.py tests/contract/test_wp023_human_http.py tests/contract/test_wp023_sse_http.py tests/contract/test_wp024_http.py tests/contract/test_wp037_http.py tests/contract/test_wp038_office.py tests/contract/test_wp038_pdf.py tests/contract/test_wp038_text.py tests/integration/kb_slice/test_kb_loopback.py tests/integration/kb_slice/test_r1_business_trace.py tests/integration/kb_slice/test_r2_private_reload.py tests/security/kb_slice/test_kb_authorization.py tests/security/kb_slice/test_kb_registry.py tests/security/kb_slice/test_r1_remediation.py tests/security/kb_slice/test_r2_private_registry.py tests/security/test_wp013_scope.py tests/security/test_wp013_security.py tests/security/test_wp014_security.py tests/security/test_wp014_verify_security.py tests/security/test_wp016_security.py tests/security/test_wp016_verify_security.py tests/security/test_wp017_security.py tests/security/test_wp017_verify_security.py tests/security/test_wp018_nullable_quantifiers.py tests/security/test_wp018_r2_security.py tests/security/test_wp018_r3_security.py tests/security/test_wp018_release_security.py tests/security/test_wp018_verify_security.py tests/security/test_wp019_models_security.py tests/security/test_wp021_security.py tests/security/test_wp023_human_scope.py tests/security/test_wp037_scanning.py tests/unit/kb_slice/test_kb_state.py tests/unit/test_budget.py tests/unit/test_contracts.py tests/unit/test_ds0027_attempt_ledger.py tests/unit/test_egress.py tests/unit/test_gates/TestArchitectureGate.py tests/unit/test_gates/TestCommentsGate.py tests/unit/test_gates/TestSecretsGate.py tests/unit/test_gateway.py tests/unit/test_health.py tests/unit/test_logging/TestJsonFormatter.py tests/unit/test_logging/TestSanitize.py tests/unit/test_outbox/TestAtLeastOnceDelivery.py tests/unit/test_outbox/TestEffectKey.py tests/unit/test_outbox/TestFailureRecovery.py tests/unit/test_persistence/TestRunStateCAS.py tests/unit/test_persistence/TestTenantIsolation.py tests/unit/test_persistence/TestUnitOfWork.py tests/unit/test_releases.py tests/unit/test_security.py tests/unit/test_settings/TestEnvironmentSeparation.py tests/unit/test_settings/TestLoadSettings.py tests/unit/test_wp010_recovery.py tests/unit/test_wp011_ci.py tests/unit/test_wp013_identity.py tests/unit/test_wp014_contract.py tests/unit/test_wp014_verify.py tests/unit/test_wp015_remediation.py tests/unit/test_wp015_verify.py tests/unit/test_wp016_adapter.py tests/unit/test_wp016_egress.py tests/unit/test_wp016_governance.py tests/unit/test_wp016_routing.py tests/unit/test_wp016_schema.py tests/unit/test_wp016_stream.py tests/unit/test_wp016_verify_adapter.py tests/unit/test_wp016_verify_gateway.py tests/unit/test_wp016_verify_m02_merged.py tests/unit/test_wp017_embedding_rerank.py tests/unit/test_wp017_remediation_price_revision.py tests/unit/test_wp017_remediation_quota.py tests/unit/test_wp017_verify_core.py tests/unit/test_wp018_r1_remediation.py tests/unit/test_wp018_r2_remediation.py tests/unit/test_wp018_r3_remediation.py tests/unit/test_wp018_release_core.py tests/unit/test_wp018_rollout.py tests/unit/test_wp018_verify_core.py tests/unit/test_wp018_verify_r1.py tests/unit/test_wp018_verify_r2.py tests/unit/test_wp018_verify_r3.py tests/unit/test_wp019_models.py tests/unit/test_wp020_states.py tests/unit/test_wp021_leases.py tests/unit/test_wp022_schema.py tests/unit/test_wp023_human_policy.py tests/unit/test_wp023_sse_cursor.py tests/unit/test_wp037_blobs.py tests/unit/test_wp037_policy.py tests/unit/test_wp038_boundary.py",
+      "commit": "fb4c4bd8c3780bca16b4a41bdb5d7170b0f24aa5",
+      "command": "python -m coverage run -m pytest -o \"addopts=-ra --strict-markers\" tests/unit tests/security tests/contract tests/integration/kb_slice --junitxml=deliverables/wp038/final-offline.xml -q --tb=short"
+    },
+    "final-pg": {
+      "tests": 305,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 110.852,
+      "junit_sha256": "3c685fe39278af3586e2bf41cb47ea05b7ae97dd8902659925d4aa1712a5f288",
+      "failed": [],
+      "log_sha256": "04efa5870d90deb4669e5854d32c9579ab929331314d29d37760ebe7f43b45fb",
+      "summary": "305 passed, 1 warning in 110.85s (0:01:50)",
+      "pytest_exit": 0,
+      "reproduce": "python -m pytest -o \"addopts=-ra --strict-markers\" -q --tb=short tests/integration/test_ds0027_attempt_reconciliation.py tests/integration/test_observability.py tests/integration/test_pg_persistence.py tests/integration/test_redis_broker.py tests/integration/test_s02_platform.py tests/integration/test_wp010_scheduler.py tests/integration/test_wp013_identity.py tests/integration/test_wp014_verify.py tests/integration/test_wp015_ledger.py tests/integration/test_wp015_ledger_r2_fault.py tests/integration/test_wp015_migration_r2_verify.py tests/integration/test_wp015_verify.py tests/integration/test_wp016_f6_attempt_reconciliation.py tests/integration/test_wp016_integration.py tests/integration/test_wp016_verify_integration.py tests/integration/test_wp016_verify_m02_merged.py tests/integration/test_wp017_integration.py tests/integration/test_wp017_verify_integration.py tests/integration/test_wp018_governance_pg.py tests/integration/test_wp018_r1_remediation_pg.py tests/integration/test_wp018_release_pg_integration.py tests/integration/test_wp018_verify_integration.py tests/integration/test_wp018_verify_r1_integration.py tests/integration/test_wp019_registry.py tests/integration/test_wp019_schema.py tests/integration/test_wp020_schema.py tests/integration/test_wp020_tasks.py tests/integration/test_wp021_effects.py tests/integration/test_wp021_recovery.py tests/integration/test_wp021_worker.py tests/integration/test_wp022_journal.py tests/integration/test_wp023_human_decisions.py tests/integration/test_wp023_human_scope_pg.py tests/integration/test_wp023_m09_protocol.py tests/integration/test_wp023_sse_pg.py tests/integration/test_wp023_sse_revocation.py tests/integration/test_wp024_agent_runs.py tests/integration/test_wp024_journal_retry.py tests/integration/test_wp037_catalog.py tests/integration/test_wp038_parser.py",
+      "commit": "fb4c4bd8c3780bca16b4a41bdb5d7170b0f24aa5",
+      "command": "python -m coverage run -m pytest -o \"addopts=-ra --strict-markers\" tests/integration --ignore=tests/integration/kb_slice --junitxml=deliverables/wp038/final-pg.xml -q --tb=short"
+    }
+  },
+  "checks_before_commit": {
+    "linux-mypy": [
+      "src\\industrial_ai\\kb_slice\\private_registry.py:45: error: Module has no attribute \"WinDLL\"  [attr-defined]",
+      "src\\industrial_ai\\kb_slice\\private_registry.py:46: error: Module has no attribute \"WinDLL\"  [attr-defined]",
+      "src\\industrial_ai\\knowledge\\parser\\isolation.py:118: error: Module has no attribute \"CREATE_NO_WINDOW\"  [attr-defined]",
+      "Found 3 errors in 2 files (checked 110 source files)"
+    ],
+    "linux-mypy-2": [
+      "Success: no issues found in 110 source files"
+    ],
+    "windows-mypy-2": [
+      "Success: no issues found in 110 source files"
+    ],
+    "office-mypy-1": [
+      "src\\industrial_ai\\knowledge\\parser\\office.py:117: error: Missing return statement  [return]",
+      "src\\industrial_ai\\knowledge\\parser\\office.py:303: error: Name \"seen\" is not defined  [name-defined]",
+      "src\\industrial_ai\\knowledge\\parser\\office.py:303: error: Name \"rid\" is not defined; did you mean \"id\"?  [name-defined]",
+      "src\\industrial_ai\\knowledge\\parser\\office.py:304: error: Name \"link\" is not defined  [name-defined]",
+      "src\\industrial_ai\\knowledge\\parser\\office.py:305: error: Name \"target\" is not defined  [name-defined]",
+      "src\\industrial_ai\\knowledge\\parser\\office.py:308: error: Name \"target\" is not defined  [name-defined]",
+      "src\\industrial_ai\\knowledge\\parser\\office.py:312: error: Name \"sheets\" is not defined; did you mean \"_sheet\"?  [name-defined]",
+      "src\\industrial_ai\\knowledge\\parser\\office.py:312: error: Name \"rid\" is not defined; did you mean \"id\"?  [name-defined]",
+      "src\\industrial_ai\\knowledge\\parser\\office.py:314: error: Cannot determine type of \"shared\"  [has-type]",
+      "src\\industrial_ai\\knowledge\\parser\\office.py:314: error: Name \"shared\" is used before definition  [used-before-def]",
+      "src\\industrial_ai\\knowledge\\parser\\office.py:317: error: No return value expected  [return-value]",
+      "src\\industrial_ai\\knowledge\\parser\\office.py:317: error: Name \"sheets\" is not defined; did you mean \"_sheet\"?  [name-defined]",
+      "Found 12 errors in 1 file (checked 2 source files)"
+    ],
+    "office-mypy-2": [
+      "Success: no issues found in 2 source files"
+    ],
+    "text-mypy1": [
+      "src\\industrial_ai\\knowledge\\parser\\text.py:367: error: Argument 1 to \"add\" of \"Builder\" has incompatible type \"str\"; expected \"Literal['paragraph', 'heading', 'list', 'table', 'code']\"  [arg-type]",
+      "Found 1 error in 1 file (checked 1 source file)"
+    ],
+    "text-mypy2": [
+      "Success: no issues found in 2 source files"
+    ],
+    "position-green": [
+      "ERROR: file or directory not found: tests/contract/test_wp038*.py",
+      "no tests ran in 0.08s"
+    ],
+    "pre-supply": [
+      "Resolved 97 packages in 1ms",
+      "warning: `uv export --format=cyclonedx1.5` is experimental and may change without warning. Pass `--preview-features sbom-export` to disable this warning.",
+      "已核对锁、SBOM 和许可证，共 96 个公开包，未执行 CVE 查询"
+    ]
+  },
+  "prior_diagnostics": [
+    "PowerShell 将测试路径通配符原样传入，position-green 未收集用例，改为传递展开后的文件列表。",
+    "依赖首轮检查拒绝新增许可表达式，原始失败输出未单独存档。复核记录见 dependencies 及 final-gates。",
+    "批量查询局部字典初次 mypy 未注解，补充 UUID 映射类型后 Windows 和 Linux 类型目标均通过。"
+  ]
+}

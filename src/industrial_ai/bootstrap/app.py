@@ -13,17 +13,30 @@ from fastapi import FastAPI, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
+from industrial_ai.bootstrap.agents import AgentAccess, RunFactory, install_agents
+from industrial_ai.bootstrap.knowledge import CatalogFactory, install_knowledge
 from industrial_ai.bootstrap.settings import Settings, load_settings
 from industrial_ai.infrastructure.persistence.base import create_engine_from_settings
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    *,
+    agent_access: AgentAccess | None = None,
+    registered_strategies: frozenset[str] = frozenset(),
+    agent_runs: RunFactory | None = None,
+    catalog_factory: CatalogFactory | None = None,
+) -> FastAPI:
     """构建 FastAPI 应用实例。
 
     参数:
         settings: 配置对象；None 时按环境变量加载（生产入口传 env="prod"）。
+        agent_access: 注册表、任务和资料目录共用的服务端凭据解析器。
+        registered_strategies: 服务端审核通过的策略键集合，不接受动态代码。
+        agent_runs: 服务端注入的独立运行工厂，未配置时提交请求将被拒绝。
+        catalog_factory: 负责装配受控原件与安全策略的目录工厂，缺失时拒绝访问。
     返回:
-        FastAPI: 已注册探针路由的应用。
+        FastAPI: 已注册探针、受保护智能体、任务与资料目录路由的应用。
     """
     settings = settings or load_settings()
     app = FastAPI(title="industrial-ai", version="0.1.0", docs_url=None, redoc_url=None)
@@ -63,6 +76,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ready"}
 
     app.state.settings = settings
+    install_agents(app, engine, agent_access, registered_strategies, agent_runs)
+    install_knowledge(app, engine, agent_access, catalog_factory)
     from industrial_ai.kb_slice.api import install
 
     install(app, settings)
@@ -81,4 +96,6 @@ def main() -> None:
     # 主机/端口须由部署配置显式提供（候选值经批准后进入配置基线）。
     app = create_app(settings)
     host = "127.0.0.1" if hasattr(app.state, "kb_service") else "0.0.0.0"
-    uvicorn.run(app, host=host, port=8000, access_log=not hasattr(app.state, "kb_service"))
+    # 注册表和本地知识库都可能收到包含业务文本的查询参数。
+    # 原始访问日志会记录 URL，改由各接口仅输出固定操作名、状态和追踪号。
+    uvicorn.run(app, host=host, port=8000, access_log=False)

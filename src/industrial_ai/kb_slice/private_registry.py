@@ -6,6 +6,7 @@
 import ctypes as c
 import os
 import re
+import sys
 from contextlib import ExitStack
 from ctypes import wintypes as w
 from pathlib import Path
@@ -39,11 +40,30 @@ def _require(value: Any) -> None:
         raise OSError("private registry boundary rejected")
 
 
+def _system_library(name: str) -> c.CDLL:
+    """仅在 Windows 加载固定的系统库。
+
+    让其他平台在访问平台特有接口之前明确拒绝，不改变句柄校验。
+    """
+    if sys.platform == "win32":
+        return c.WinDLL(name, use_last_error=True)
+    raise OSError("private registry boundary rejected")
+
+
 class _Windows:
+    """封装私有登记文件所需的 Windows 系统调用。
+
+    只支持逐次校验文件句柄权限的平台。
+    """
+
     def __init__(self) -> None:
+        """装配系统接口并核对平台。
+
+        库名称来自固定代码，不接收外部路径。
+        """
         _require(os.name == "nt")
-        self.kernel = c.WinDLL("kernel32", use_last_error=True)
-        self.security = c.WinDLL("advapi32", use_last_error=True)
+        self.kernel = _system_library("kernel32")
+        self.security = _system_library("advapi32")
         declarations: tuple[tuple[Any, str, list[Any], Any], ...] = (
             (self.kernel, "GetDriveTypeW", [w.LPCWSTR], w.UINT),
             (self.kernel, "GetCurrentProcess", [], w.HANDLE),

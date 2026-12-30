@@ -1,6 +1,5 @@
 package com.industrialai.kb.config;
 
-import java.nio.file.Path;
 import java.time.Clock;
 
 import com.industrialai.kb.common.security.DevAccess;
@@ -26,39 +25,31 @@ import org.springframework.core.env.Environment;
 class KbDevConfiguration {
 
     @Bean
-    DevAccess devAccess(Environment environment) {
-        String directory = environment.getProperty("KB_JAVA_RUNTIME_DIR");
-        String file = environment.getProperty("KB_JAVA_REGISTRY_FILE");
-        if (directory == null || directory.isBlank() || file == null || file.isBlank()) {
-            throw new IllegalStateException("缺少 Java 私有运行目录或凭据登记路径");
-        }
+    KbLocalSettings localSettings(Environment environment) {
+        return KbLocalSettings.development(environment);
+    }
+
+    @Bean
+    DevAccess devAccess(KbLocalSettings settings) {
         try {
-            return new DevAccess(Path.of(directory), Path.of(file), Clock.systemUTC());
+            return new DevAccess(settings.runtimeDirectory, settings.registryFile, Clock.systemUTC());
         } catch (RuntimeException invalid) {
             throw new IllegalStateException("本地 Java 凭据登记的位置、权限或格式无效");
         }
     }
 
     @Bean(destroyMethod = "close")
-    PythonClient pythonClient(Environment environment) {
-        return new PythonClient(port(environment, "KB_PYTHON_PORT", 8000));
+    PythonClient pythonClient(KbLocalSettings settings) {
+        return new PythonClient(settings.pythonPort);
     }
 
     @Bean
-    KbRequestReader kbRequestReader(Environment environment, @Qualifier("validator") Validator validator) {
-        return new KbRequestReader(port(environment, "KB_BROWSER_PORT", 5173), validator);
+    KbRequestReader kbRequestReader(KbLocalSettings settings, @Qualifier("validator") Validator validator) {
+        return new KbRequestReader(settings.browserPort, validator);
     }
 
     @Bean
     KbService kbService(DevAccess access, PythonClient client) {
         return new DefaultKbService(access, client);
-    }
-
-    private static int port(Environment env, String key, int fallback) {
-        int port = env.getProperty(key, Integer.class, fallback);
-        if (port < 1 || port > 65_535) {
-            throw new IllegalStateException("开发配置端口超出有效范围");
-        }
-        return port;
     }
 }

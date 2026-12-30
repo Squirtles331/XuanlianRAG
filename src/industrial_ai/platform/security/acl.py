@@ -122,8 +122,22 @@ class AclEvaluator:
         held: set[Action] = set()
         for role in principal.roles:
             held |= ROLE_ACTIONS.get(role, set())
+        # 批量查询不能把某一资源的动作拼到另一资源上。旧的单对象
+        # 调用可以省略资源号，但只有视图明确绑定一个对象才允许推断。
+        resource = scope.resource_id
+        if resource is None:
+            candidates = {entry.resource_id for entry in acl.entries}
+            if len(candidates) != 1:
+                raise self._deny(principal, scope, action, "授权对象不唯一")
+            resource = candidates.pop()
+        if object_version is not None and object_version != acl.object_version:
+            raise self._deny(principal, scope, action, "授权绑定对象版本不匹配")
         allowed_actions: set[Action] = set()
         for entry in acl.entries:
+            if entry.resource_id != resource:
+                continue
+            if entry.required_object_version not in (None, acl.object_version):
+                continue
             subject_match = (
                 entry.subject_id == principal.principal_id
                 if entry.subject_id is not None
@@ -139,18 +153,12 @@ class AclEvaluator:
             raise self._deny(principal, scope, action, "模型可外发权限不足")
         if action not in effective:
             raise self._deny(principal, scope, action, f"动作 {action.value} 未授权（默认拒绝）")
-        # 6. 对象版本绑定：授权限定版本时必须一致（旧版本重放拒绝）。
-        for entry in acl.entries:
-            if action in entry.actions and entry.required_object_version:
-                target = object_version or acl.object_version
-                if entry.required_object_version != target:
-                    raise self._deny(principal, scope, action, "授权绑定对象版本不匹配")
         # 放行决策同样记录审计（best-effort），reason 与返回判定一致。
         self._audit_record(
             tenant_id=principal.tenant_id,
             actor_id=principal.principal_id,
             action=action.value,
-            object_ref=str(scope.resource_id or scope.tenant_id),
+            object_ref=str(resource),
             allowed=True,
             reason="授权求交通过",
         )

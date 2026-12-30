@@ -1,0 +1,1091 @@
+{
+  "source": "https://ardot.tencent.com/file/762439363313813?node_id=4%3A1",
+  "referenceImages": "BLOCKED",
+  "externalIntegration": "NOT_RUN",
+  "metadata": {
+    "started": "2026-12-30T02:23:19.956Z",
+    "origin": "http://127.0.0.1:5174",
+    "tolerance": 4,
+    "desktop": {
+      "width": 2560,
+      "height": 1392,
+      "name": "design"
+    },
+    "widths": [
+      {
+        "width": 1920,
+        "height": 1080,
+        "name": "1920"
+      },
+      {
+        "width": 1440,
+        "height": 900,
+        "name": "1440"
+      },
+      {
+        "width": 1200,
+        "height": 820,
+        "name": "1200"
+      },
+      {
+        "width": 1199,
+        "height": 820,
+        "name": "1199"
+      },
+      {
+        "width": 768,
+        "height": 1024,
+        "name": "768"
+      },
+      {
+        "width": 375,
+        "height": 812,
+        "name": "375"
+      },
+      {
+        "width": 320,
+        "height": 640,
+        "name": "320"
+      }
+    ],
+    "zoom": {
+      "width": 1280,
+      "height": 696,
+      "name": "zoom-200-simulated"
+    },
+    "node": "v22.23.4",
+    "browser": "145.0.7632.6",
+    "commit": "3be28df3f3bf9b8172c4639b11297916b9896f77",
+    "manifestSha256": "7b69c40b2e446ee6b2f3067d55406f6c695ff05a221e7c425a4e6e8bf478d23d",
+    "screens": [
+      "A01.01",
+      "A01.02",
+      "A01.03",
+      "A01.04",
+      "A01.05",
+      "A01.06",
+      "A01.07",
+      "A01.08",
+      "A01.09",
+      "A01.10",
+      "A01.11",
+      "A01.12",
+      "A01.13",
+      "A01.14",
+      "A01.15",
+      "A01.16",
+      "A01.17",
+      "A01.18",
+      "A01.19",
+      "A01.20",
+      "A01.21",
+      "A01.22",
+      "A01.23",
+      "A01.24",
+      "A01.25",
+      "A01.26",
+      "A01.27",
+      "B01.01",
+      "B01.02",
+      "B01.03",
+      "B01.04",
+      "B01.05",
+      "B01.06",
+      "B01.07",
+      "B01.08",
+      "B01.09",
+      "B01.10",
+      "B01.11",
+      "B01.12",
+      "B02.01",
+      "B02.02",
+      "B02.03",
+      "B02.04",
+      "B02.05",
+      "B02.06",
+      "B02.07",
+      "B02.08",
+      "B02.09",
+      "B02.10",
+      "B02.11",
+      "B02.12",
+      "B02.13",
+      "B02.14",
+      "B02.15",
+      "B02.16",
+      "B02.17",
+      "B02.18",
+      "B03.01",
+      "B03.02",
+      "B03.03",
+      "B03.04",
+      "B03.05",
+      "B03.06",
+      "B03.07",
+      "B03.08",
+      "B03.09",
+      "B04.01",
+      "B04.02",
+      "B04.03",
+      "B04.04",
+      "B04.05",
+      "B04.06",
+      "B04.07",
+      "B04.08",
+      "B04.09",
+      "B04.10",
+      "B04.11",
+      "B04.12",
+      "B04.13",
+      "B04.14",
+      "B04.15",
+      "B04.16",
+      "B04.17",
+      "B04.18",
+      "B04.19",
+      "B04.20",
+      "B05.01",
+      "B05.02",
+      "B05.03",
+      "B05.04",
+      "B05.05",
+      "B05.06",
+      "B05.07",
+      "B05.08",
+      "B05.09",
+      "B06.01",
+      "B06.02",
+      "B06.03",
+      "B06.04",
+      "B06.05",
+      "B06.06",
+      "B06.07",
+      "B06.08",
+      "B06.09",
+      "B07.01",
+      "B07.02",
+      "B07.03",
+      "B07.04",
+      "B07.05",
+      "B07.06",
+      "B08.01",
+      "B08.02",
+      "B08.03",
+      "B08.04",
+      "B08.05",
+      "B08.06",
+      "B08.07",
+      "B08.08",
+      "B08.09",
+      "B09.01",
+      "B09.02",
+      "B09.03",
+      "B09.04",
+      "B09.05",
+      "B09.06",
+      "B09.07",
+      "B09.08",
+      "B09.09",
+      "B10.01",
+      "B10.02",
+      "B10.03",
+      "B10.04",
+      "B10.05",
+      "B10.06",
+      "B10.07",
+      "B10.08",
+      "B10.09",
+      "B11.01",
+      "B11.02",
+      "B11.03",
+      "B11.04",
+      "B11.05",
+      "B11.06",
+      "B11.07",
+      "B11.08",
+      "B11.09",
+      "B12.01",
+      "B12.02",
+      "B12.03",
+      "B12.04",
+      "B12.05",
+      "B12.06",
+      "B12.07",
+      "B12.08",
+      "B12.09",
+      "B12.10",
+      "B12.11",
+      "B12.12",
+      "B12.13",
+      "B12.14",
+      "B12.15",
+      "B12.16",
+      "B12.17",
+      "B12.18",
+      "B13.01",
+      "B13.02",
+      "B13.03",
+      "B13.04",
+      "B13.05",
+      "B13.06",
+      "B13.07",
+      "B13.08",
+      "B13.09",
+      "B13.10",
+      "B13.11",
+      "B13.12",
+      "B13.13",
+      "B13.14",
+      "B13.15",
+      "B13.16",
+      "B13.17",
+      "B13.18",
+      "B13.19",
+      "B14.01",
+      "B14.02",
+      "B14.03",
+      "B14.04",
+      "B14.05",
+      "B14.06",
+      "B14.07",
+      "B14.08",
+      "B14.09",
+      "B14.10",
+      "B14.11",
+      "B14.12",
+      "B14.13",
+      "B14.14",
+      "B14.15",
+      "B14.16",
+      "B14.17",
+      "B14.18",
+      "B14.19",
+      "B14.20",
+      "B15.01",
+      "B15.02",
+      "B15.03",
+      "B15.04",
+      "B15.05",
+      "B15.06",
+      "B15.07",
+      "B15.08",
+      "B15.09",
+      "B16.01",
+      "B16.02",
+      "B16.03",
+      "B16.04",
+      "B16.05",
+      "B16.06",
+      "B16.07",
+      "B16.08",
+      "B16.09",
+      "B16.10",
+      "B16.11",
+      "B16.12",
+      "B16.13",
+      "B16.14",
+      "B16.15",
+      "B16.16",
+      "B16.17",
+      "B16.18",
+      "B17.01",
+      "B17.02",
+      "B17.03",
+      "B17.04",
+      "B17.05",
+      "B17.06",
+      "B17.07",
+      "B17.08",
+      "B17.09",
+      "B17.10",
+      "B17.11",
+      "B17.12",
+      "B17.13",
+      "B17.14",
+      "B17.15",
+      "B17.16",
+      "B18.01",
+      "B18.02",
+      "B18.03",
+      "B18.04",
+      "B18.05",
+      "B18.06",
+      "B18.07",
+      "B18.08",
+      "B18.09",
+      "B18.10",
+      "B18.11",
+      "B18.12",
+      "B18.13",
+      "B18.14",
+      "B18.15",
+      "B18.16",
+      "B18.17"
+    ],
+    "responsiveSample": [
+      "A01.01",
+      "B01.01",
+      "B02.01",
+      "B02.04",
+      "B03.01",
+      "B04.01",
+      "B05.01",
+      "B06.01",
+      "B07.01",
+      "B08.01",
+      "B09.01",
+      "B10.01",
+      "B11.01",
+      "B12.01",
+      "B13.01",
+      "B14.01",
+      "B15.01",
+      "B16.01",
+      "B17.01",
+      "B18.01"
+    ]
+  },
+  "visual": {
+    "finished": "2026-12-30T02:25:22.467Z",
+    "coverage": {
+      "layers": 112,
+      "canvas": 1,
+      "containersOnly": 119,
+      "unmeasured": 31
+    },
+    "geometry": {
+      "total": 263,
+      "passed": 232,
+      "failed": 0,
+      "unmeasured": 31,
+      "markers": 4838
+    },
+    "responsive": {
+      "total": 160,
+      "passed": 160,
+      "failed": 0
+    },
+    "pixels": {
+      "compared": 0,
+      "changed": 0,
+      "missing": 263,
+      "sizeMismatch": 0,
+      "notRun": 0
+    },
+    "failures": []
+  },
+  "originalLayers": {
+    "navigation": {
+      "frames": 81,
+      "nodesPerFrame": 36,
+      "maxDelta": 0.5,
+      "sha256": "fa57d801676cfe0ee3defb177a71bd7a89fa9833dd173be826dd614d4191b36c"
+    },
+    "total": 112,
+    "points": 4584,
+    "maxDelta": 0
+  },
+  "flows": {
+    "metadata": {
+      "started": "2026-12-30T02:24:14.753Z",
+      "origin": "http://127.0.0.1:5174",
+      "viewport": {
+        "width": 2560,
+        "height": 1392
+      },
+      "node": "v22.23.4",
+      "browser": "145.0.7632.6",
+      "commit": "3be28df3f3bf9b8172c4639b11297916b9896f77",
+      "testSha256": "56ac9e72b9eea9a1d588fbca70c5976c8e8d4cb6fdafbf85c03b7a9c10d536f7"
+    },
+    "summary": {
+      "finished": "2026-12-30T02:24:32.139Z",
+      "total": 41,
+      "passed": 41,
+      "failed": []
+    },
+    "cases": [
+      {
+        "name": "段落草稿与合并",
+        "status": "PASS",
+        "screens": [
+          "B08.03",
+          "B08.05",
+          "B08.03"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "Ardot 节点与审核员导航",
+        "status": "PASS",
+        "screens": [
+          "B01.10",
+          "B01.11",
+          "A01.01"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "目录和会话筛选",
+        "status": "PASS",
+        "screens": [
+          "B04.01",
+          "B04.16",
+          "B02.04"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "登录",
+        "status": "PASS",
+        "screens": [
+          "A01.01",
+          "A01.07",
+          "B01.07",
+          "B01.01"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "画布映射与撤销",
+        "status": "PASS",
+        "screens": [
+          "B14.03",
+          "B14.07"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "流程/知识问答",
+        "status": "PASS",
+        "screens": [
+          "B02.01",
+          "B02.02",
+          "B02.04",
+          "B02.06",
+          "B05.02"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "流程/资料分析",
+        "status": "PASS",
+        "screens": [
+          "B03.02",
+          "B03.03",
+          "B04.02",
+          "B04.04",
+          "B04.05",
+          "B04.06"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "设置冲突",
+        "status": "PASS",
+        "screens": [
+          "B02.13",
+          "B02.18",
+          "B02.17",
+          "B02.14",
+          "B02.16",
+          "B02.13",
+          "B02.14",
+          "B02.17",
+          "B02.15"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "流程/企业诊断",
+        "status": "PASS",
+        "screens": [
+          "B05.05",
+          "B06.01",
+          "B06.02",
+          "B06.03",
+          "B06.05",
+          "B06.06",
+          "B06.07"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "流程/建设规划",
+        "status": "PASS",
+        "screens": [
+          "B07.01",
+          "B07.02",
+          "B07.03",
+          "B07.04",
+          "B07.05",
+          "B07.06"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "流程/材料编写",
+        "status": "PASS",
+        "screens": [
+          "B08.01",
+          "B08.02",
+          "B08.03",
+          "B08.05",
+          "B08.06"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "流程/审核整改",
+        "status": "PASS",
+        "screens": [
+          "B09.03",
+          "B09.04",
+          "B09.05",
+          "B09.06",
+          "B09.07"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "流程/成果交付",
+        "status": "PASS",
+        "screens": [
+          "B10.02",
+          "B10.03",
+          "B10.04",
+          "B10.05",
+          "B10.06",
+          "B10.07"
+        ],
+        "confirmations": 1,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "审批/知识共享/通过",
+        "status": "PASS",
+        "screens": [
+          "B04.15",
+          "B04.16",
+          "B04.17",
+          "B04.18",
+          "B04.20"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "流程/经验沉淀",
+        "status": "PASS",
+        "screens": [
+          "B18.02",
+          "B18.03",
+          "B18.14",
+          "B18.15",
+          "B18.16",
+          "B18.04",
+          "B18.05",
+          "B18.07",
+          "B18.08"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "审批/知识共享/退回",
+        "status": "PASS",
+        "screens": [
+          "B04.15",
+          "B04.16",
+          "B04.17",
+          "B04.19",
+          "B04.15"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "审批/助手发布/通过",
+        "status": "PASS",
+        "screens": [
+          "B13.07",
+          "B13.10",
+          "B13.11",
+          "B13.12",
+          "B13.08"
+        ],
+        "confirmations": 1,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "审批/助手发布/退回",
+        "status": "PASS",
+        "screens": [
+          "B13.07",
+          "B13.10",
+          "B13.11",
+          "B13.13",
+          "B13.07"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "审批/助手回滚/通过",
+        "status": "PASS",
+        "screens": [
+          "B13.14",
+          "B13.15",
+          "B13.16",
+          "B13.17",
+          "B13.19"
+        ],
+        "confirmations": 1,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "审批/助手回滚/退回",
+        "status": "PASS",
+        "screens": [
+          "B13.14",
+          "B13.15",
+          "B13.16",
+          "B13.18",
+          "B13.14"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "审批/流程发布/通过",
+        "status": "PASS",
+        "screens": [
+          "B14.08",
+          "B14.13",
+          "B14.14",
+          "B14.15",
+          "B14.09"
+        ],
+        "confirmations": 1,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "审批/流程发布/退回",
+        "status": "PASS",
+        "screens": [
+          "B14.08",
+          "B14.13",
+          "B14.14",
+          "B14.16",
+          "B14.08"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "审批/流程回滚/通过",
+        "status": "PASS",
+        "screens": [
+          "B14.10",
+          "B14.17",
+          "B14.18",
+          "B14.11",
+          "B14.12"
+        ],
+        "confirmations": 1,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "审批/流程回滚/退回",
+        "status": "PASS",
+        "screens": [
+          "B14.10",
+          "B14.17",
+          "B14.18",
+          "B14.19",
+          "B14.10"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "审批/指标共享/通过",
+        "status": "PASS",
+        "screens": [
+          "B16.04",
+          "B16.10",
+          "B16.11",
+          "B16.12",
+          "B16.14"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "审批/指标共享/退回",
+        "status": "PASS",
+        "screens": [
+          "B16.04",
+          "B16.10",
+          "B16.11",
+          "B16.13",
+          "B16.04"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "审批/订阅升级/通过",
+        "status": "PASS",
+        "screens": [
+          "B16.08",
+          "B16.15",
+          "B16.16",
+          "B16.17",
+          "B16.09"
+        ],
+        "confirmations": 1,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "审批/治理回滚/通过",
+        "status": "PASS",
+        "screens": [
+          "B17.11",
+          "B17.13",
+          "B17.14",
+          "B17.15",
+          "B17.12"
+        ],
+        "confirmations": 1,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "审批/订阅升级/退回",
+        "status": "PASS",
+        "screens": [
+          "B16.08",
+          "B16.15",
+          "B16.16",
+          "B16.18",
+          "B16.07",
+          "B16.08"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "审批/策略灰度/通过",
+        "status": "PASS",
+        "screens": [
+          "B18.08",
+          "B18.10",
+          "B18.11",
+          "B18.12",
+          "B17.10"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "审批/治理回滚/退回",
+        "status": "PASS",
+        "screens": [
+          "B17.11",
+          "B17.13",
+          "B17.14",
+          "B17.16",
+          "B17.11"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "审批/策略灰度/退回",
+        "status": "PASS",
+        "screens": [
+          "B18.08",
+          "B18.10",
+          "B18.11",
+          "B18.13",
+          "B18.08"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "审批/用例入库/通过",
+        "status": "PASS",
+        "screens": [
+          "B18.03",
+          "B18.14",
+          "B18.15",
+          "B18.16",
+          "B18.04"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "角色/项目顾问",
+        "status": "PASS",
+        "screens": [
+          "A01.10",
+          "B01.01",
+          "B02.04",
+          "B08.03",
+          "B02.04"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "审批/用例入库/退回",
+        "status": "PASS",
+        "screens": [
+          "B18.03",
+          "B18.14",
+          "B18.15",
+          "B18.17",
+          "B18.03"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "角色/项目负责人",
+        "status": "PASS",
+        "screens": [
+          "B05.02",
+          "B05.06",
+          "B12.04",
+          "B15.05",
+          "B12.04"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "角色/行业专家与审核员",
+        "status": "PASS",
+        "screens": [
+          "B06.06",
+          "B09.04",
+          "B09.09",
+          "B09.06",
+          "B09.09"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "角色/知识运营",
+        "status": "PASS",
+        "screens": [
+          "B04.02",
+          "B04.04",
+          "B04.06",
+          "B04.10",
+          "B04.06"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "角色/智能体编排人员",
+        "status": "PASS",
+        "screens": [
+          "B13.02",
+          "B13.03",
+          "B14.03",
+          "B14.06",
+          "B14.03"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "角色/平台运维与安全",
+        "status": "PASS",
+        "screens": [
+          "B17.01",
+          "B17.03",
+          "B17.04",
+          "B17.09",
+          "B17.04"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      },
+      {
+        "name": "角色/只读成员",
+        "status": "PASS",
+        "screens": [
+          "A01.19",
+          "B08.07",
+          "B10.09",
+          "B08.07"
+        ],
+        "confirmations": 0,
+        "check": "complete",
+        "errors": []
+      }
+    ]
+  },
+  "product": {
+    "status": "PASS",
+    "mode": "isolated-browser-fixtures",
+    "version": "145.0.7632.6",
+    "screens": [
+      "登录",
+      "授权目录",
+      "知识库详情",
+      "设置编辑",
+      "保存冲突",
+      "采用最新值",
+      "重新编辑",
+      "输入校验",
+      "设置生效",
+      "新建问答",
+      "问答",
+      "历史会话",
+      "零命中"
+    ],
+    "widths": [
+      2560,
+      1440,
+      1200,
+      1199,
+      768,
+      375,
+      320
+    ],
+    "requests": [
+      "GET",
+      "GET",
+      "GET",
+      "GET",
+      "PUT",
+      "GET",
+      "GET",
+      "GET",
+      "GET",
+      "PUT",
+      "GET",
+      "PUT",
+      "GET",
+      "GET",
+      "POST",
+      "GET",
+      "GET",
+      "POST",
+      "GET",
+      "GET",
+      "GET",
+      "GET",
+      "POST",
+      "GET"
+    ],
+    "violations": []
+  },
+  "previousFailures": {
+    "geometry": [
+      {
+        "id": "B13.02",
+        "viewport": "design",
+        "errors": [
+          "control-geometry"
+        ]
+      }
+    ],
+    "flows": [
+      "设置冲突",
+      "审批/订阅升级/退回"
+    ]
+  },
+  "unmeasured": [
+    "B08.03",
+    "B08.05",
+    "B08.07",
+    "B08.08",
+    "B09.04",
+    "B09.06",
+    "B10.04",
+    "B10.06",
+    "B11.02",
+    "B12.02",
+    "B12.05",
+    "B12.10",
+    "B12.11",
+    "B12.12",
+    "B12.13",
+    "B13.03",
+    "B13.04",
+    "B13.05",
+    "B14.06",
+    "B14.08",
+    "B14.09",
+    "B14.11",
+    "B14.12",
+    "B15.03",
+    "B16.05",
+    "B16.06",
+    "B17.05",
+    "B17.06",
+    "B17.07",
+    "B18.02",
+    "B18.09"
+  ]
+}

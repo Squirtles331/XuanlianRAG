@@ -1,89 +1,14 @@
-@media(min-width:768px) and (max-width:1199px){.sidebar{width:72px;
-padding:24px 8px}
-.app-body{margin-left:72px;
-width:calc(100% - 72px)}
-.brand{padding:0;
-justify-content:center}
-.brand>span:last-child,.sidebar nav .nav-text,.nav-label,.sidebar-foot,.nav-toggle{display:none}
-.sidebar nav a{justify-content:center;
-padding:12px 4px}
-.main-content{padding:24px;
-grid-template-columns:repeat(8,minmax(0,1fr))}
-.workbench-grid.has-source{grid-template-columns:minmax(0,1fr)}
-.detail-actions{grid-template-columns:repeat(8,minmax(0,1fr))}
-.action-card{grid-column:span 4}
-.action-card:last-child{grid-column:1/-1}
-.page-heading{flex-wrap:wrap}
-.history-row{flex-wrap:wrap}
+@media(prefers-reduced-motion:reduce){
+  *{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
-@media(max-width:767px){.sidebar{display:none}
-.app-body,.nav-collapsed .app-body{margin:0;
-width:100%}
-.main-content{padding:24px 16px;
-grid-template-columns:repeat(4,minmax(0,1fr));
-gap:0 16px}
-.topbar{padding:0 16px;
-gap:8px}
-.topbar>span{display:none}
-.topbar-account{gap:8px;
-padding-right:118px}
-.theme-control{right:12px}
-.mobile-menu{display:inline-flex}
-.page-heading{align-items:flex-start;
-flex-wrap:wrap;
-gap:16px}
-.heading-actions{width:100%}
-.workbench-grid,.workbench-grid.has-source{grid-template-columns:minmax(0,1fr)}
-.detail-actions{grid-template-columns:repeat(4,minmax(0,1fr));
-gap:16px}
-.action-card{grid-column:1/-1;
-padding:20px}
-.detail-fields{grid-template-columns:1fr;
-gap:8px}
-.detail-fields dd{margin-bottom:12px}
-.history-page{padding:16px}
-.history-row{flex-direction:column;
-align-items:flex-start;
-gap:12px}
-.message-list{max-height:60dvh;
-min-height:240px;
-padding:16px}
-.conversation-heading{padding:16px;
-flex-wrap:wrap}
-.question-form{position:sticky;
-bottom:0;
-z-index:1;
-padding:16px;
-padding-bottom:max(16px,env(safe-area-inset-bottom))}
-.composer-footer{flex-wrap:wrap}
-.composer-footer button{margin-left:auto}
-.source-dialog{width:100vw;
-max-width:100vw;
-min-height:100dvh;
-border-radius:0}
-.table-toolbar{gap:8px}
-.search-label{width:100%}
-.result-count{margin:0}
-.settings-form,.login-card{padding:20px}
-.login-brand{margin-bottom:24px}
-.login-layout{padding:80px 16px 24px}
-.source-text{word-break:break-word}
-button,.button,select{min-height:44px}
-.table-scroll{max-width:100%}
-.breadcrumb{flex-wrap:wrap}
+@media(pointer:coarse){
+  :root {--bar-height:56px}
+  .theme-control {top:6px}
+  button,.button,input,select,.topbar button.text-button,.theme-control select {min-height:44px;min-width:44px}
+  body:has(.login-layout) .theme-control {top:15px}
 }
-@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;
-transition:none!important;
-animation:none!important}
+@media(max-width:767px){
+  .heading-actions {max-width:100%;flex-wrap:wrap}
+  .button-row > *, .heading-actions > * {min-width:0;overflow-wrap:anywhere}
+  .navigation-dialog {width:min(360px,100%);max-height:100dvh}
 }
-.page-heading>a,.heading-actions>a,.action-card>a,.breadcrumb>a,.conversation-heading>a{min-height:44px;
-display:inline-flex;
-align-items:center}
-@media(pointer:coarse){button,button.text-button,.button,input,select{min-height:44px;
-min-width:44px}
-.table-scroll a{display:inline-flex;
-min-height:44px;
-align-items:center}
-}
-
-.sidebar{overflow-y:auto;max-height:100dvh}

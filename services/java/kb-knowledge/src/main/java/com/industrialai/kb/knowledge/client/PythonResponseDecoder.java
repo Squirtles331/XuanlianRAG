@@ -1,11 +1,8 @@
 package com.industrialai.kb.knowledge.client;
 
-import static com.industrialai.kb.knowledge.exception.KbFailure.Code.CAPACITY_LIMIT;
 import static com.industrialai.kb.knowledge.exception.KbFailure.Code.UPSTREAM_ERROR;
-import static com.industrialai.kb.knowledge.exception.KbFailure.Code.UPSTREAM_UNAVAILABLE;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
@@ -53,39 +50,16 @@ final class PythonResponseDecoder {
         } catch (IllegalArgumentException invalidType) {
             throw new KbFailure(UPSTREAM_ERROR);
         }
-        try (InputStream stream = response.getEntity().getContent()) {
-            JsonNode body = ProtocolJson.read(stream, MAX_RESPONSE_BYTES);
+        try {
+            JsonNode body = ProtocolJson.read(response.getEntity().getContent(), MAX_RESPONSE_BYTES);
             if (response.getCode() == operation.successStatus) {
                 return UpstreamData.verify(operation, input, body);
             }
-            throw translate(response, body, trace);
+            throw KbUpstreamErrors.translate(operation, response, body, trace);
         } catch (SocketTimeoutException timeout) {
             throw timeout;
         } catch (IOException invalidBody) {
             throw new KbFailure(UPSTREAM_ERROR);
         }
-    }
-
-    private static KbFailure translate(ClassicHttpResponse response, JsonNode body, UUID trace) {
-        JsonNode code = body.path("code");
-        JsonNode details = body.path("details");
-        if (!code.isTextual() || !body.path("message").isTextual() || !body.path("retryable").isBoolean()
-                || !details.isArray() || !details.isEmpty() || !trace.toString().equals(body.path("trace_id").textValue())) {
-            return new KbFailure(UPSTREAM_ERROR);
-        }
-        int status = response.getCode();
-        // Python 的 401 属于内部委派失败，不能让前端误清理已通过认证的浏览器身份。
-        if (status == 503 || (status == 401 && code.textValue().equals("INTERNAL_AUTH_FAILED"))) {
-            return new KbFailure(UPSTREAM_UNAVAILABLE);
-        }
-        KbFailure.Code mapped = KbFailure.Code.fromUpstream(status, code.textValue());
-        if (mapped == CAPACITY_LIMIT) {
-            Header[] after = response.getHeaders(HttpHeaders.RETRY_AFTER);
-            if (after.length > 1 || (after.length == 1 && !after[0].getValue().matches("[0-9]{1,10}"))) {
-                return new KbFailure(UPSTREAM_ERROR);
-            }
-            return new KbFailure(mapped, after.length == 1 ? after[0].getValue() : null);
-        }
-        return new KbFailure(mapped);
     }
 }

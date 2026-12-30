@@ -9,6 +9,8 @@ export const server: ServerOptions = {
   port: 5173,
   strictPort: true,
   cors: false,
+  // 保留 Vite 默认的文件限制，并将本地验收数据、日志与业务开发入口隔离。
+  fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/acceptance/**', '**/target/**', '**/deliverables/**'] },
   proxy: { '/api/v1/kb/': { target: 'http://127.0.0.1:8080', changeOrigin: false } },
 }
 
