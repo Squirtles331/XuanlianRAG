@@ -6,6 +6,8 @@ import java.math.BigInteger;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -33,6 +35,9 @@ import com.industrialai.kb.knowledge.model.resp.SpaceResp;
  */
 final class UpstreamData {
 
+    // Python 按规范小写 UUID 文本排序。UUID.compareTo 会按有符号长整数比较，最高位为 1 时顺序不同。
+    private static final Comparator<UUID> ID_ORDER = Comparator.comparing(UUID::toString);
+
     // 定位中的绝对路径也可能紧跟左括号、引号或标签分隔符。
     private static final Pattern SYSTEM_PATH = Pattern.compile(
             "(?:^|[\\p{javaWhitespace}\\p{Zs}\\p{Ps}\\p{Pi}\"'=:：,，;；])(?:[A-Za-z]:[\\\\/]|/|\\\\\\\\)");
@@ -42,11 +47,14 @@ final class UpstreamData {
 
     static Object verify(KbOperation operation, KbRequest request, JsonNode node) {
         return switch (operation) {
-            case LIST_SPACES -> page(node, request.limit(), item -> space(item, null));
+            case LIST_SPACES -> page(node, request.limit(), item -> space(item, null), SpaceResp::kbId,
+                    Comparator.comparing(SpaceResp::kbId, ID_ORDER));
             case GET_SPACE -> space(node, request.kbId());
-            case LIST_SESSIONS -> page(node, request.limit(), item -> session(item, request.kbId()));
+            case LIST_SESSIONS -> historyPage(node, request.limit(), item -> session(item, request.kbId()),
+                    SessionResp::sessionId, SessionResp::createdAt);
             case CREATE_SESSION -> session(node, request.kbId());
-            case LIST_MESSAGES -> page(node, request.limit(), item -> message(item, request));
+            case LIST_MESSAGES -> historyPage(node, request.limit(), item -> message(item, request),
+                    MessageResp::messageId, MessageResp::createdAt);
             case ASK_QUESTION -> askedMessage(node, request);
             case GET_SETTINGS -> settings(node, request.kbId());
             case SAVE_SETTINGS -> savedSettings(node, request);
@@ -121,14 +129,32 @@ final class UpstreamData {
         return result;
     }
 
-    private static <T> PageResp<T> page(JsonNode node, int limit, Function<JsonNode, T> verifyItem) {
+    private static <T> PageResp<T> historyPage(JsonNode node, int limit, Function<JsonNode, T> verifyItem,
+            Function<T, UUID> itemId, Function<T, String> createdAt) {
+        // 用实际时刻比较不同小数精度的 UTC 文本，同刻再按资源标识倒序。保留原始时间文本供前端展示。
+        Comparator<T> newestFirst = Comparator.comparing(createdAt.andThen(Instant::parse))
+                .thenComparing(itemId, ID_ORDER).reversed();
+        return page(node, limit, verifyItem, itemId, newestFirst);
+    }
+
+    private static <T> PageResp<T> page(JsonNode node, int limit, Function<JsonNode, T> verifyItem,
+            Function<T, UUID> itemId, Comparator<T> order) {
         JsonNode items = node.path("items");
         JsonNode cursor = node.path("nextCursor");
         if (!items.isArray() || items.size() > limit || !(cursor.isNull() || cursor.isTextual())) {
             throw new KbFailure(UPSTREAM_ERROR);
         }
         List<T> verified = new ArrayList<>(items.size());
-        items.forEach(item -> verified.add(verifyItem.apply(item)));
+        // 游标绑定上游排序末键，本地重排或剔除重复项会掩盖分页错误。只校验当页，失败时拒绝整页。
+        Set<UUID> seen = new HashSet<>();
+        for (JsonNode item : items) {
+            T current = verifyItem.apply(item);
+            if (!seen.add(itemId.apply(current))
+                    || (!verified.isEmpty() && order.compare(verified.get(verified.size() - 1), current) >= 0)) {
+                throw new KbFailure(UPSTREAM_ERROR);
+            }
+            verified.add(current);
+        }
         return new PageResp<>(verified, cursor.isNull() ? null : text(node, "nextCursor", 1, 512));
     }
 

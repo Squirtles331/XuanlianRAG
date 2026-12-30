@@ -1,0 +1,31 @@
+.tc-hint { color: var(--muted); margin: 0; padding: 0 20px 16px; font-size: 13px }
+.tc-row { padding: 16px 20px; border-top: 1px solid var(--border); display: grid; grid-template-columns: 1.35fr 1fr minmax(140px,auto); align-items: center; gap: 15px }
+.tc-row:hover { background: #f9fbfe }
+.tc-main, .tc-result { min-width: 0; overflow-wrap: anywhere }
+.tc-title { display: block; font-size: 15px; font-weight: 600 }
+.tc-info { margin-top: 7px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; font-size: 13px; color: var(--muted) }
+.tc-result { display: grid; gap: 5px; font-size: 13px; font-variant-numeric: tabular-nums }
+.tc-result > :first-child { color: var(--muted); font-size: 12px }
+.tc-info .tc-pending { color: #925500; background: #fff2d9 }
+.tc-info .tc-failed { color: var(--danger); background: #fff0ef }
+.tc-actions { flex-wrap: wrap }
+.tc-actions button { padding-inline: 5px }
+.tc-help { margin-top: -9px }
+.tc-cron { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+.tc-cron > :first-child, .tc-cron > :last-child { grid-column: 1 / -1 }
+.tc-details { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 13px 20px; margin: 0 }
+.tc-details dt { color: var(--muted) }
+.tc-details dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums }
+@media (max-width: 1100px) {
+  .tc-row { grid-template-columns: 1fr auto; gap: 8px }
+  .tc-result { grid-column: 1; display: block }
+  .tc-result > :first-child { margin-right: 10px }
+  .tc-actions { grid-column: 2; grid-row: 1 / span 2 }
+}
+@media (max-width: 640px) {
+  .tc-row { display: block; padding: 13px 14px 6px }
+  .tc-hint { padding: 0 14px 14px }
+  .tc-result { margin: 9px 0 2px }
+  .tc-actions { justify-content: flex-start; gap: 8px }
+  .tc .toolbar select { flex: 1; min-width: 0 }
+}

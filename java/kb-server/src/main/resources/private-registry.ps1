@@ -63,7 +63,8 @@ public static class PrivateRegistryReader {
 
     // Keep each ancestor open without delete sharing and open each next component without following reparse points.
     // The final file's ACL and payload are checked using the same handle, even across an atomic replacement.
-    public static int Read(string directory, string file, Stream output) {
+    private static int Read(string directory, string file, out byte[] payload) {
+        payload = null;
         string drive = Path.GetPathRoot(directory);
         if (drive == null || drive.Length != 3 || GetDriveTypeW(drive) != FixedDrive
                 || !String.Equals(Path.GetDirectoryName(file), directory, StringComparison.OrdinalIgnoreCase)) {
@@ -110,7 +111,7 @@ public static class PrivateRegistryReader {
                         return 67;
                     }
                     using (var stream = new FileStream(credential, FileAccess.Read)) {
-                        byte[] bytes = new byte[info.SizeLow];
+                        byte[] bytes = payload = new byte[info.SizeLow];
                         int count = 0;
                         while (count < bytes.Length) {
                             int read = stream.Read(bytes, count, bytes.Length - count);
@@ -122,8 +123,6 @@ public static class PrivateRegistryReader {
                         if (stream.ReadByte() != -1) {
                             return 67;
                         }
-                        output.Write(bytes, 0, bytes.Length);
-                        output.Flush();
                         return 0;
                     }
                 }
@@ -133,6 +132,38 @@ public static class PrivateRegistryReader {
                 }
             }
         }
+    }
+
+    // 同一进程只接收固定的单字节读取指令。每次重新打开全部句柄并复核权限，
+    // 释放句柄后才回传长度和字节。负数为错误状态，不回传任何失败请求的数据。
+    public static int Serve(string directory, string file, Stream input, Stream output) {
+        // 路径在进程启动后不再改变。越界时须立即拒绝，不能等调用方写入第一条指令。
+        // 实际读取仍由 Read 逐次复核路径、文件句柄和权限。
+        if (!String.Equals(Path.GetDirectoryName(file), directory, StringComparison.OrdinalIgnoreCase)) {
+            return 64;
+        }
+        int command;
+        while ((command = input.ReadByte()) != -1) {
+            if (command != 1) {
+                return 70;
+            }
+            byte[] payload = null;
+            try {
+                int status = Read(directory, file, out payload);
+                int size = status == 0 ? payload.Length : -status;
+                byte[] header = BitConverter.GetBytes(System.Net.IPAddress.HostToNetworkOrder(size));
+                output.Write(header, 0, header.Length);
+                if (size > 0) {
+                    output.Write(payload, 0, size);
+                }
+                output.Flush();
+            } finally {
+                if (payload != null) {
+                    Array.Clear(payload, 0, payload.Length);
+                }
+            }
+        }
+        return 0;
     }
 
     private static SafeFileHandle Open(string path, uint access, uint share) {
@@ -191,8 +222,8 @@ public static class PrivateRegistryReader {
     }
 }
 '@
-    exit [PrivateRegistryReader]::Read($env:KB_PRIVATE_DIRECTORY, $env:KB_PRIVATE_REGISTRY,
-        [Console]::OpenStandardOutput())
+    exit [PrivateRegistryReader]::Serve($env:KB_PRIVATE_DIRECTORY, $env:KB_PRIVATE_REGISTRY,
+        [Console]::OpenStandardInput(), [Console]::OpenStandardOutput())
 } catch {
     exit 70
 }

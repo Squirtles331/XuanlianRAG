@@ -26,17 +26,31 @@ public final class ProtocolJson {
     private static final Pattern UUID_FORMAT =
             Pattern.compile("[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}");
 
-    private static final ObjectMapper MAPPER = new ObjectMapper(JsonFactory.builder()
-            .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
-            .disable(StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION)
-            .streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(16)
-                    .maxStringLength(16_384).maxNumberLength(1024).build())
-            .build()).enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+    private static final ObjectMapper MAPPER = mapper(16_384);
+    private static final ObjectMapper FILE_MAPPER = mapper(512 * 1024);
+
+    private static ObjectMapper mapper(int stringLimit) {
+        return new ObjectMapper(JsonFactory.builder()
+                .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+                .disable(StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION)
+                .streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(16)
+                        .maxStringLength(stringLimit).maxNumberLength(1024).build())
+                .build()).enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+    }
 
     private ProtocolJson() {
     }
 
     public static JsonNode read(InputStream stream, int limit) throws IOException {
+        return read(stream, limit, MAPPER);
+    }
+
+    /** 只为含有小文件字节的管理台上传和私有快照放宽单个字符串上限。 */
+    public static JsonNode readWithFileContent(InputStream stream, int limit) throws IOException {
+        return read(stream, limit, FILE_MAPPER);
+    }
+
+    private static JsonNode read(InputStream stream, int limit, ObjectMapper mapper) throws IOException {
         byte[] bytes = stream.readNBytes(limit + 1);
         if (bytes.length == 0 || bytes.length > limit) {
             throw new IOException("JSON 长度超出接收范围");
@@ -45,7 +59,7 @@ public final class ProtocolJson {
                 .onMalformedInput(CodingErrorAction.REPORT)
                 .onUnmappableCharacter(CodingErrorAction.REPORT)
                 .decode(ByteBuffer.wrap(bytes)).toString();
-        return MAPPER.readTree(text);
+        return mapper.readTree(text);
     }
 
     public static UUID uuid(String text) {

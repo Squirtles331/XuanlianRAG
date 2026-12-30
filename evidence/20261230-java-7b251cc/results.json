@@ -1,0 +1,643 @@
+{
+  "source": "7b251cc94c3a316b73eff84d0c1a58ad550440b6",
+  "docs": "0eafccefe0eaddda2119cd0e8da23d1d22b00182",
+  "environment": {
+    "os": "Windows 11 NTFS",
+    "java": "17.0.8",
+    "maven": "3.9.11",
+    "powershell": "7.7.0",
+    "node": "v24.9.0",
+    "encoding": "UTF-8"
+  },
+  "commands": [
+    {
+      "id": "store",
+      "directory": "java",
+      "start": "2026-12-30T13:44:01.9768748+08:00",
+      "head": "c77d959de6834760a5979eae86606853058c7501",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> -pl kb-system -am test",
+      "exit": 0,
+      "elapsedSeconds": 10.8643631,
+      "results": [
+        "[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0"
+      ],
+      "logSha256": "EEC250D317CAD73C4D91049A21241E262E7164C86C6715CDCE918ED3592F3F40"
+    },
+    {
+      "id": "api",
+      "directory": "java",
+      "start": "2026-12-30T13:45:40.3181766+08:00",
+      "head": "c77d959de6834760a5979eae86606853058c7501",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> -pl kb-server -am test '-Dsurefire.failIfNoSpecifiedTests=false' '-Dtest=SystemHttpTest#grants*+rejects*,KbStartupValidationTest,KbDefaultsTest,KbExposedSurfaceTest'",
+      "exit": 0,
+      "elapsedSeconds": 30.9959827,
+      "results": [
+        "[INFO] Tests run: 31, Failures: 0, Errors: 0, Skipped: 0"
+      ],
+      "logSha256": "6D0DF9F47560D448D29ED1AF6E3E5DC104BF7F316B7693D99777F57287171342"
+    },
+    {
+      "id": "sys-suite",
+      "directory": "java",
+      "start": "2026-12-30T13:47:15.5949898+08:00",
+      "head": "c77d959de6834760a5979eae86606853058c7501",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> -pl kb-server -am package '-Dsurefire.failIfNoSpecifiedTests=false' '-Dtest=SystemServiceTest,LocalSystemStoreTest,SystemHttpTest,KbStartupValidationTest,KbDefaultsTest,KbExposedSurfaceTest'",
+      "exit": 0,
+      "elapsedSeconds": 34.7424415,
+      "results": [
+        "[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 32, Failures: 0, Errors: 0, Skipped: 0"
+      ],
+      "logSha256": "14E3B40C482851A1080782F093347A04F013044B579660801F2864F9AF2C6FBC"
+    },
+    {
+      "id": "sys-options",
+      "directory": "java",
+      "start": "2026-12-30T13:49:12.7781084+08:00",
+      "head": "c77d959de6834760a5979eae86606853058c7501",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> -pl kb-server -am package '-Dsurefire.failIfNoSpecifiedTests=false' '-Dtest=SystemServiceTest,LocalSystemStoreTest,SystemHttpTest,KbStartupValidationTest,KbDefaultsTest,KbExposedSurfaceTest'",
+      "exit": 0,
+      "elapsedSeconds": 33.3190393,
+      "results": [
+        "[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 32, Failures: 0, Errors: 0, Skipped: 0"
+      ],
+      "logSha256": "3583C7689DE37128A66D38446DE13C0CECE0876AF1C3EB39E9F8F8CD15D473DB"
+    },
+    {
+      "id": "verify",
+      "directory": "java",
+      "start": "2026-12-30T13:53:15.6909663+08:00",
+      "head": "7b251cc94c3a316b73eff84d0c1a58ad550440b6",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> clean verify",
+      "exit": 1,
+      "elapsedSeconds": 97.7775411,
+      "results": [
+        "[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 64, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0",
+        "[ERROR] Tests run: 189, Failures: 1, Errors: 113, Skipped: 0"
+      ],
+      "logSha256": "83736AAC3EAD66AEFA1A37D99C74E646CB007194A3947CF217567DCDFEFF9648"
+    },
+    {
+      "id": "verify-isolated",
+      "directory": "snapshot/java",
+      "start": "2026-12-30T13:55:30.3750555+08:00",
+      "head": "7b251cc94c3a316b73eff84d0c1a58ad550440b6",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> clean verify",
+      "exit": 0,
+      "elapsedSeconds": 159.0622618,
+      "results": [
+        "[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 64, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 189, Failures: 0, Errors: 0, Skipped: 0"
+      ],
+      "logSha256": "966EFAF22D2851826EA4845569E36EF1EFF9734185075743C56855CE13B48281"
+    },
+    {
+      "id": "local-package",
+      "directory": "java",
+      "start": "2026-12-30T13:58:10.0470935+08:00",
+      "head": "0eafccefe0eaddda2119cd0e8da23d1d22b00182",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> -pl kb-server -am clean package '-Dsurefire.failIfNoSpecifiedTests=false' '-Dtest=SystemServiceTest,LocalSystemStoreTest,SystemHttpTest,KbStartupValidationTest,KbDefaultsTest,KbExposedSurfaceTest'",
+      "exit": 0,
+      "elapsedSeconds": 46.4758428,
+      "results": [
+        "[INFO] Tests run: 22, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 33, Failures: 0, Errors: 0, Skipped: 0"
+      ],
+      "logSha256": "709303D606896AC5BCEEF21E552247CF35BD9BF0143F2B171A28206C431DCEB8"
+    }
+  ],
+  "smoke": {
+    "command": "pwsh -NoProfile -File java/scripts/Test-KbLocal.ps1",
+    "exit": 0,
+    "result": {
+      "startedUtc": "2026-12-30T06:00:37.9182032Z",
+      "status": "PASS",
+      "stage": "complete",
+      "probes": 3,
+      "requests": 20,
+      "http": {
+        "422": 3,
+        "404": 2,
+        "200": 8,
+        "201": 7
+      },
+      "checks": {
+        "spaces": {
+          "uniqueItems": 3,
+          "ordered": true,
+          "leadingZeroRejected": true,
+          "pages": 2
+        },
+        "sessions": {
+          "uniqueItems": 3,
+          "ordered": true,
+          "leadingZeroRejected": true,
+          "pages": 2
+        },
+        "sameKeyReplay": true,
+        "messages": {
+          "uniqueItems": 3,
+          "ordered": true,
+          "leadingZeroRejected": true,
+          "pages": 2
+        },
+        "otherUserIsolated": true,
+        "revokedHistoryAndReplayHidden": true,
+        "logSummary": {
+          "total": 20,
+          "success": 15,
+          "clientErrors": 5,
+          "serverErrors": 0,
+          "p95Ms": 1345,
+          "maxMs": 1383
+        }
+      },
+      "cleanup": {
+        "processesStopped": true,
+        "privateDirectoryRemoved": true
+      },
+      "jarSha256": "C1EFEFDAA603A8E5992D297B318C7530C5C59808706240C56416D9F6FEBEEEB9",
+      "exitCode": 0,
+      "finishedUtc": "2026-12-30T06:01:23.8313714Z"
+    },
+    "sha256": "DB04F736ECFAD2BB645A096BF4BD377E73B547051EAF0590F5E2CEBBCF60DA74"
+  },
+  "static": {
+    "command": "python/.venv/Scripts/python.exe -X utf8 tools/validate_starter.py --self-test",
+    "exit": 0,
+    "output": [
+      "Negative fixture checks: 4",
+      "Static package PASS | modules=27 | phases=13 | work_packages=78 | steps=156 | requirements=150 | cases=368 | gates=17",
+      "仅规格静态校验通过；未执行产品代码、真实模型、真实业务和生产验收。"
+    ]
+  },
+  "builds": {
+    "archivedFiles": 83,
+    "comparisonBefore": {
+      "workspace": {
+        "bytes": 3695,
+        "sha256": "C6B9BFDCBFC9FF8F46B046756E85F155AF58F373081C593E612C555D8D3BC09F",
+        "unresolved": true,
+        "modified": "2026-12-30T13:53:43.8617262+08:00"
+      },
+      "export": {
+        "bytes": 8090,
+        "sha256": "A6EEA574426E36C3A682C06E4F1DE6360CB013A212E0E95158C05A38061E18EE",
+        "unresolved": false,
+        "modified": "2026-12-30T13:55:36.6401433+08:00"
+      },
+      "jar": "2026-12-30T13:53:47.5655463+08:00"
+    },
+    "devAccessAfter": "A6EEA574426E36C3A682C06E4F1DE6360CB013A212E0E95158C05A38061E18EE",
+    "isolatedJar": "C1EFEFDAA603A8E5992D297B318C7530C5C59808706240C56416D9F6FEBEEEB9",
+    "workspaceJar": "C1EFEFDAA603A8E5992D297B318C7530C5C59808706240C56416D9F6FEBEEEB9"
+  },
+  "junit": {
+    "totals": {
+      "total": 284.0,
+      "failed": 0.0,
+      "errors": 0.0,
+      "skipped": 0.0
+    },
+    "suites": [
+      {
+        "name": "com.industrialai.kb.common.security.PrivateRegistryTest",
+        "total": 5,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "4AE0D3F253D340E6789437CEBD05F4D1F0407621A22E0073054A4B8B83999A07"
+      },
+      {
+        "name": "com.industrialai.kb.common.util.ProtocolJsonBoundaryTest",
+        "total": 7,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "A1D22753A4ECB8ED3B98703CAC288F715208AF08BD748574B80B102528331622"
+      },
+      {
+        "name": "com.industrialai.kb.common.util.ProtocolJsonTest",
+        "total": 2,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "978AE8A3C2A872664C25CB2F2FF275BDC5F535D03606D49E6A399D89985E54AB"
+      },
+      {
+        "name": "com.industrialai.kb.config.KbStartupValidationTest",
+        "total": 23,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "AB6AC8C2AFCC60A755C433FC163ACF9D3A7F2DE40EE6728212D45DC1D58EF0DE"
+      },
+      {
+        "name": "com.industrialai.kb.KbDefaultsTest",
+        "total": 3,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "36D005B441A0F3486B98DFDA9010858386A592D2EFC913E0B9F839A2F1E2F1A7"
+      },
+      {
+        "name": "com.industrialai.kb.KbHttpTest",
+        "total": 101,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "85B7A2AC3DD3AFD2B235BC3F2B881FFEEA6F838877A4FA0A9BBD156385639959"
+      },
+      {
+        "name": "com.industrialai.kb.knowledge.client.PythonClientDeadlineTest",
+        "total": 1,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "B5D7F341002E4CF836DC5902075A46557C5BE4CC641223AE1065134514EA4C64"
+      },
+      {
+        "name": "com.industrialai.kb.knowledge.client.PythonResponseDecoderTest",
+        "total": 4,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "962D229223D3796463EEC37D06C583C41D47D57A71416A1B575D9434910AABBF"
+      },
+      {
+        "name": "com.industrialai.kb.knowledge.client.SourceLocatorCompatibilityTest",
+        "total": 12,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "AA08855DD2FC83CDAAC4C9EF34372B489416B9D8AA1866E11951543F812BB7E7"
+      },
+      {
+        "name": "com.industrialai.kb.knowledge.client.SourceRankingOrderTest",
+        "total": 2,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "3228105DACB8A6F5D2DF6AB6F2C81D3F737EA95C984843142203A7441733F7E1"
+      },
+      {
+        "name": "com.industrialai.kb.knowledge.client.UpstreamDataTest",
+        "total": 31,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "2D2724DC761AF2BE1E859187662440D530E7380D0181D4B7812F398E1D9C6C2F"
+      },
+      {
+        "name": "com.industrialai.kb.knowledge.controller.KbAccessLoggingTest",
+        "total": 5,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "D940934DB626C6FA54B47BBBCDCAFEDFD303B9106E5943947BF9ED4F8009AE3C"
+      },
+      {
+        "name": "com.industrialai.kb.knowledge.controller.KbExposedSurfaceTest",
+        "total": 3,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "DC9ECB8BC63B6325CB30E532D1619CEB8D525DA9FAD266DD26BC618C580F3FAB"
+      },
+      {
+        "name": "com.industrialai.kb.knowledge.controller.KbHandlerBindingTest",
+        "total": 8,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "49FC8925F19106492A461A27A90F7E12686B720ACB75B5F1178303A176A453C7"
+      },
+      {
+        "name": "com.industrialai.kb.knowledge.controller.KbProfileSurfaceTest",
+        "total": 9,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "8C08C2BFB4D2D3F884F92048B210C92D5E496FA16A55839834920B8286F2AC0A"
+      },
+      {
+        "name": "com.industrialai.kb.knowledge.controller.KbResponseEnvelopeShapeTest",
+        "total": 12,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "208C39C852801DB51BAE49DBAF4F8CFC4E45149798E36F617797D1E56A181D64"
+      },
+      {
+        "name": "com.industrialai.kb.knowledge.controller.KbUpstreamErrorsTest",
+        "total": 14,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "0FFF2983DBA796B136776D389E3C7C49CEB2D9AC97356D59BC85367D6B2A3ACF"
+      },
+      {
+        "name": "com.industrialai.kb.report.AccessReportCommandTest",
+        "total": 16,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "9BEF1D120D9509E421580A1CCC647661B82F7A2F0CF633A53C9D04D76E6955D5"
+      },
+      {
+        "name": "com.industrialai.kb.system.LocalSystemStoreTest",
+        "total": 8,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "9768695BE6E227E6DA3FBC5AAF2AF9FA966FDFB8E051E674D1E8FE4BB40A0442"
+      },
+      {
+        "name": "com.industrialai.kb.system.SystemServiceTest",
+        "total": 14,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "2295E010FDF72B0F77D4BD7605E3A698D1D405C357F6B5F9743300F1692877F3"
+      },
+      {
+        "name": "com.industrialai.kb.SystemHttpTest",
+        "total": 4,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "sha256": "9D1FD1E2B16190A68D65E894BF5F5DE8C44F94513354458B86E27A2CD6FB85A4"
+      }
+    ]
+  },
+  "browser": {
+    "command": "pwsh -NoProfile -File ./scripts/Start-KbSystem.ps1 -Instance check-admin-2 -Port 18576",
+    "workflow": "node deliverables/java-system-20261230/check-final.cjs 2 main",
+    "reload": "node deliverables/java-system-20261230/check-final.cjs 2 reopen",
+    "precheck": [
+      {
+        "checks": [],
+        "requests": [],
+        "external": 0,
+        "errors": 0,
+        "browser": "145.0.7632.6",
+        "status": "FAIL",
+        "stage": "login"
+      },
+      {
+        "checks": [
+          "login"
+        ],
+        "requests": [
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "POST",
+            200
+          ]
+        ],
+        "external": 0,
+        "errors": 0,
+        "browser": "145.0.7632.6",
+        "status": "FAIL",
+        "stage": "department-tree"
+      },
+      {
+        "checks": [
+          "login",
+          "department-tree",
+          "menu-folder",
+          "grant",
+          "user",
+          "profile",
+          "stale-write",
+          "dictionary",
+          "refresh-and-search",
+          "menu-render",
+          "revocation"
+        ],
+        "requests": [
+          [
+            "GET",
+            200
+          ],
+          [
+            "DELETE",
+            409
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ],
+          [
+            "DELETE",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ],
+          [
+            "POST",
+            412
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "POST",
+            200
+          ],
+          [
+            "GET",
+            200
+          ],
+          [
+            "PUT",
+            200
+          ],
+          [
+            "GET",
+            403
+          ]
+        ],
+        "external": 0,
+        "errors": 0,
+        "browser": "145.0.7632.6",
+        "status": "PASS"
+      }
+    ],
+    "widths": [
+      320,
+      390,
+      768,
+      960,
+      1360
+    ],
+    "run": {
+      "checks": [
+        "login",
+        "department-tree",
+        "menu-folder",
+        "grant",
+        "user",
+        "profile",
+        "stale-write",
+        "dictionary",
+        "refresh-and-search",
+        "menu-render",
+        "revocation"
+      ],
+      "requests": [
+        [
+          "GET",
+          200
+        ],
+        [
+          "POST",
+          200
+        ],
+        [
+          "POST",
+          200
+        ],
+        [
+          "DELETE",
+          409
+        ],
+        [
+          "POST",
+          200
+        ],
+        [
+          "PUT",
+          200
+        ],
+        [
+          "POST",
+          200
+        ],
+        [
+          "POST",
+          200
+        ],
+        [
+          "PUT",
+          200
+        ],
+        [
+          "DELETE",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "PUT",
+          200
+        ],
+        [
+          "POST",
+          412
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "POST",
+          200
+        ],
+        [
+          "GET",
+          200
+        ],
+        [
+          "PUT",
+          200
+        ],
+        [
+          "GET",
+          403
+        ]
+      ],
+      "external": 0,
+      "errors": 0,
+      "browser": "145.0.7632.6",
+      "status": "PASS"
+    },
+    "restart": {
+      "checks": [
+        "login",
+        "persistence"
+      ],
+      "requests": [
+        [
+          "GET",
+          200
+        ]
+      ],
+      "external": 0,
+      "errors": 0,
+      "browser": "145.0.7632.6",
+      "status": "PASS"
+    },
+    "cleanup": true,
+    "artifacts": [
+      {
+        "name": "check-final.cjs",
+        "sha256": "2249A69BB4199D5B63D1401DE44D9D834F2DA234A9AD1F70CBFD39D54775819B"
+      },
+      {
+        "name": "instance-2-assign-role.png",
+        "sha256": "00604B771ABE270BF801BBB138F422F512CFE5F1EAC833042D16A51A3E836C6C"
+      },
+      {
+        "name": "instance-2-login.png",
+        "sha256": "58492E34A55D10FEA0B86294278A40A495459159F13EE97D3F219B9BF09162CE"
+      },
+      {
+        "name": "instance-2-management-mobile.png",
+        "sha256": "7D659A778E8C68A64E82AB806BC9376C4827D579798030DC963230D700535B74"
+      },
+      {
+        "name": "instance-2-management.png",
+        "sha256": "E2E2175EB6670812BA942287B963CBC05B3FBE5A26468955493F3BBC86B85934"
+      }
+    ]
+  }
+}

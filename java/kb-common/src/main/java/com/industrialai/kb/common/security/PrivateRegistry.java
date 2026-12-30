@@ -1,15 +1,19 @@
 package com.industrialai.kb.common.security;
 
+import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Pattern;
 
 /**
@@ -19,7 +23,7 @@ import java.util.regex.Pattern;
  * 路径各级重解析属性及实际句柄的 DACL；凭据仅通过私有子进程管道返回。
  * <p>助手不可用、超时或元数据不明均失败关闭。
  */
-final class PrivateRegistry {
+final class PrivateRegistry implements AutoCloseable {
 
     static final int LIMIT = 16_384;
     private static final String DIRECTORY_ENV = "KB_PRIVATE_DIRECTORY";
@@ -31,7 +35,18 @@ final class PrivateRegistry {
     private final Path file;
     private final String executable;
     private final String helper;
+    private static final ScheduledThreadPoolExecutor DEADLINES = new ScheduledThreadPoolExecutor(1, action -> {
+        Thread timer = new Thread(action, "kb-private-registry-timeout");
+        timer.setDaemon(true);
+        return timer;
+    });
+    static {
+        DEADLINES.setRemoveOnCancelPolicy(true);
+    }
     private final Semaphore checks = new Semaphore(8);
+    private final ReentrantLock channel = new ReentrantLock(true);
+    private Process worker;
+    private boolean closed;
 
     PrivateRegistry(Path directory, Path file) {
         this.directory = requireLocalSyntax(directory);
@@ -78,13 +93,31 @@ final class PrivateRegistry {
             throw new IOException("本地凭据检查容量已满");
         }
         try {
-            return readWithWindowsHandle();
+            // 管道严格一问一答。排队与读取共用两秒限时，不能因复用而接受上一轮的结果。
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+            if (!channel.tryLock(2, TimeUnit.SECONDS)) {
+                throw new IOException("本地凭据检查排队超时");
+            }
+            try {
+                if (closed) {
+                    throw new IOException("本地凭据检查已关闭");
+                }
+                if (worker == null || !worker.isAlive()) {
+                    worker = startWorker();
+                }
+                return readWithWindowsHandle(worker, deadline);
+            } finally {
+                channel.unlock();
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Windows 凭据文件检查中断", interrupted);
         } finally {
             checks.release();
         }
     }
 
-    private byte[] readWithWindowsHandle() throws IOException {
+    private Process startWorker() throws IOException {
         ProcessBuilder command = new ProcessBuilder(executable, "-NoLogo", "-NoProfile",
                 "-NonInteractive", "-EncodedCommand", helper);
         command.redirectError(ProcessBuilder.Redirect.DISCARD);
@@ -95,28 +128,66 @@ final class PrivateRegistry {
         });
         env.put(DIRECTORY_ENV, directory.toString());
         env.put(FILE_ENV, file.toString());
-        Process process = command.start();
-        var completed = process.onExit().orTimeout(2, TimeUnit.SECONDS);
-        completed.exceptionally(timeout -> {
-            process.destroyForcibly();
-            return process;
-        });
-        try (InputStream output = process.getInputStream()) {
-            byte[] payload = output.readNBytes(LIMIT + 1);
-            int status = completed.get().exitValue();
-            if (status != 0 || payload.length == 0 || payload.length > LIMIT) {
-                throw new IOException("Windows 凭据文件检查失败，状态 " + status);
+        return command.start();
+    }
+
+    private byte[] readWithWindowsHandle(Process process, long deadline) throws IOException {
+        // 超时后必须销毁整个管道。即使旧进程稍后写完，后续请求也只能使用全新的进程。
+        // 定时器只操作这一次绑定的句柄，避免旧定时器结束下一次检查。
+        AtomicBoolean pending = new AtomicBoolean(true);
+        var timer = DEADLINES.schedule(() -> {
+            if (pending.getAndSet(false)) {
+                process.toHandle().destroyForcibly();
             }
+        }, deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
+        byte[] payload = null;
+        boolean complete = false;
+        try {
+            var command = process.getOutputStream();
+            command.write(1);
+            command.flush();
+            var input = new DataInputStream(process.getInputStream());
+            int size = input.readInt();
+            if (size >= -67 && size <= -64) {
+                throw new IOException("Windows 凭据文件检查失败，状态 " + -size);
+            }
+            if (size <= 0 || size > LIMIT) {
+                throw new IOException("Windows 凭据文件检查响应无效");
+            }
+            payload = new byte[size];
+            input.readFully(payload);
+            if (!pending.getAndSet(false) || System.nanoTime() - deadline >= 0) {
+                throw new IOException("Windows 凭据文件检查超时");
+            }
+            complete = true;
             return payload;
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw new IOException("Windows 凭据文件检查中断", interrupted);
-        } catch (ExecutionException timeout) {
-            throw new IOException("Windows 凭据文件检查未完成", timeout);
         } finally {
-            if (process.isAlive()) {
-                process.destroyForcibly();
+            pending.set(false);
+            timer.cancel(false);
+            if (!complete) {
+                if (payload != null) {
+                    Arrays.fill(payload, (byte) 0);
+                }
+                stopWorker();
             }
+        }
+    }
+
+    private void stopWorker() {
+        if (worker != null) {
+            worker.destroyForcibly();
+            worker = null;
+        }
+    }
+
+    @Override
+    public void close() {
+        channel.lock();
+        try {
+            closed = true;
+            stopWorker();
+        } finally {
+            channel.unlock();
         }
     }
 }

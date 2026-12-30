@@ -2,7 +2,9 @@ package com.industrialai.kb.config;
 
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.UUID;
 
+import com.industrialai.kb.common.util.ProtocolJson;
 import com.industrialai.kb.knowledge.validation.KbDevelopment;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
@@ -19,6 +21,7 @@ final class KbLocalSettings {
     private static final String PYTHON_PORT = "KB_PYTHON_PORT";
     private static final String RUNTIME_DIRECTORY = "KB_JAVA_RUNTIME_DIR";
     private static final String REGISTRY_FILE = "KB_JAVA_REGISTRY_FILE";
+    static final String SYSTEM_ADMIN = "KB_SYSTEM_ADMIN";
 
     final int browserPort;
     final int pythonPort;
@@ -40,10 +43,29 @@ final class KbLocalSettings {
         if ("true".equalsIgnoreCase(enabled) && !environment.acceptsProfiles(Profiles.of(KbDevelopment.DEV_PROFILE))) {
             throw new IllegalStateException("知识库业务要求显式 dev profile，且不可与生产 profile 并用");
         }
+        if (environment.containsProperty(SYSTEM_ADMIN)) {
+            if (!"true".equalsIgnoreCase(enabled)) {
+                throw new IllegalStateException("系统管理要求显式开启本机开发模式");
+            }
+            systemAdmin(environment);
+        }
         if (environment.containsProperty("management.server.port")) {
             throw new IllegalStateException("健康探针须与 Java 服务共用环回监听");
         }
         port(environment, "server.port", 8080, 0);
+    }
+
+    static UUID systemAdmin(Environment environment) {
+        String raw = value(environment, SYSTEM_ADMIN);
+        try {
+            UUID id = ProtocolJson.uuid(raw);
+            if (id.toString().equals(raw)) {
+                return id;
+            }
+        } catch (IllegalArgumentException invalid) {
+            // 启动错误只说明配置项，避免泄露传入值。
+        }
+        throw new IllegalStateException("KB_SYSTEM_ADMIN 必须为规范小写 UUID");
     }
 
     static KbLocalSettings development(Environment environment) {
