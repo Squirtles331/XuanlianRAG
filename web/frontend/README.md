@@ -1,6 +1,6 @@
 # 知库助手 · 本机工作台与设计验收
 
-后台管理应用独立位于 [admin](admin/README.md)，由 Java 在同源 `/admin/` 提供。下文的 Ardot 页面、业务接口、命令和验收统计均对应前台。
+后台管理应用位于同级目录 [web/admin](../admin/README.md)，由 Java 在同源 `/admin/` 提供。下文的 Ardot 页面、业务接口、命令和验收统计均对应前台。
 
 前端使用 Vue 3、Vite、TypeScript、原生 CSS、Pinia、Vue Router 和 Headless UI。业务应用注册 263 个定稿入口，知识库功能通过同源 Java BFF 调用[八项知识库接口](../../java/openapi.yaml)。服务边界和交互约定见[工作台架构决策](../../docs/adr/ADR-KB-0208-workspace.md)。
 
