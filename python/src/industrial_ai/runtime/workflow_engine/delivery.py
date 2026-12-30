@@ -287,10 +287,24 @@ def deliver(
     报告和签核定位交给 M24。后续 M25 还须自行复核审核、权限、对象和文件版本。
     """
     request = Delivery.model_validate(request)
+    if not all(
+        ref.int
+        for ref in (
+            request.tenant_id,
+            request.project_id,
+            request.run_id,
+            request.step_id,
+            request.material_id,
+            request.report_id,
+            request.proof_id,
+        )
+    ):
+        raise DomainError(ErrorCode.ACL_DENIED, "交付任务、材料或签核未绑定")
     ir = authorize(conn, request)
     node = next((n for n in ir.graph.nodes if n.node_id == request.node_id), None)
     if (
         ir.fingerprint() != request.ir_digest
+        or ir.semantic_digest != ir.graph.semantic_digest()
         or not node
         or node.type_key != "artifact"
         or node.config != {"mode": "formal", "format": request.format}
@@ -312,6 +326,12 @@ def deliver(
         raise DomainError(ErrorCode.REVIEW_BLOCKED, "交付签核已变化")
     key = digest([request.model_dump(mode="json"), signature])
     receipt = Handover.model_validate(register(conn, request, signature, key))
-    if receipt.command_digest != key or receipt.decision_digest != signature:
+    # 登记可能已经成功，缺少正式版本或发布身份要走对账，不能再次创建成果。
+    if (
+        receipt.command_digest != key
+        or receipt.decision_digest != signature
+        or not receipt.artifact_id.int
+        or not receipt.publication_id.int
+    ):
         raise DomainError(ErrorCode.RECOVERY_REQUIRED, "成果回执需对账")
     return receipt
