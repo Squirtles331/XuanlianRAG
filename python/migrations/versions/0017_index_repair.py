@@ -100,7 +100,8 @@ def upgrade() -> None:
                     OR NOT (
                         (OLD.phase='SOURCE' AND NEW.phase IN ('SOURCE','TARGET')
                             AND NEW.cycle=OLD.cycle AND NEW.source_after>OLD.source_after)
-                        OR (OLD.phase='TARGET' AND NEW.phase IN ('TARGET','PENDING','DONE','BLOCKED')
+                        OR (OLD.phase='TARGET'
+                            AND NEW.phase IN ('TARGET','PENDING','DONE','BLOCKED')
                             AND NEW.cycle=OLD.cycle AND NEW.target_pages=OLD.target_pages+1)
                         OR (OLD.phase='PENDING' AND NEW.phase='SOURCE' AND NEW.cycle=1)
                     ) THEN
@@ -109,12 +110,14 @@ def upgrade() -> None:
             ELSE
                 IF TG_OP='INSERT' THEN
                     IF NEW.completed_at IS NOT NULL OR NEW.sampled OR NEW.failed OR NOT EXISTS (
-                        SELECT 1 FROM reconcile_cursor r WHERE r.id=NEW.scan_id AND r.cycle=NEW.cycle
+                        SELECT 1 FROM reconcile_cursor r
+                        WHERE r.id=NEW.scan_id AND r.cycle=NEW.cycle
                           AND ((r.phase='SOURCE' AND NEW.action='MISSING'
                                     AND r.tombstone_id IS NULL AND NEW.source_hash IS NOT NULL)
                             OR (r.phase='SOURCE' AND NEW.action='ABSENT'
                                     AND r.tombstone_id IS NOT NULL AND NEW.source_hash IS NULL)
-                            OR (r.phase='TARGET' AND NEW.action='ORPHAN' AND NEW.source_hash IS NULL))
+                            OR (r.phase='TARGET' AND NEW.action='ORPHAN'
+                                    AND NEW.source_hash IS NULL))
                         FOR SHARE
                     ) THEN
                         RAISE EXCEPTION 'sealed or invalid scan item' USING ERRCODE='23514';
@@ -131,7 +134,8 @@ def upgrade() -> None:
                                 SELECT 1 FROM reconcile_cursor WHERE id=NEW.scan_id
                                     AND phase='TARGET' AND cycle=NEW.cycle))
                         OR (NEW.completed_at IS NOT NULL AND
-                            (OLD.observed_hash,OLD.action,OLD.sampled,OLD.failed) IS NOT DISTINCT FROM
+                            (OLD.observed_hash,OLD.action,OLD.sampled,OLD.failed)
+                                IS NOT DISTINCT FROM
                             (NEW.observed_hash,NEW.action,NEW.sampled,NEW.failed)
                             AND EXISTS(SELECT 1 FROM reconcile_cursor
                                 WHERE id=NEW.scan_id AND phase='PENDING'))

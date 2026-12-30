@@ -229,14 +229,18 @@ class _Worker:
             )
             if version.space_id != b.knowledge_space_id or version.classification is None:
                 raise DomainError(ErrorCode.ACL_DENIED, "原版与知识绑定不一致")
-            origin = IndexOrigin(
-                tenant_id=principal.tenant_id,
-                project_id=run.project_id,
-                knowledge_space_id=b.knowledge_space_id,
-                document_id=b.document_id,
-                version_id=b.version_id,
-                chunk_set_id=b.chunk_set_id,
-                classification=version.classification.value,
+            # 目录分级还包括禁止处理的 D4。与建索引时一样，由索引合同
+            # 校验原版分级，不能把未经验证的字符串当作可检索的分级。
+            origin = IndexOrigin.model_validate(
+                dict(
+                    tenant_id=principal.tenant_id,
+                    project_id=run.project_id,
+                    knowledge_space_id=b.knowledge_space_id,
+                    document_id=b.document_id,
+                    version_id=b.version_id,
+                    chunk_set_id=b.chunk_set_id,
+                    classification=version.classification.value,
+                )
             )
             generation, current = fetch(conn, origin, b.generation_id)
             if generation.state != "VERIFIED":
@@ -244,8 +248,7 @@ class _Worker:
             if (
                 current.space_id != profile.space_id
                 or b.space_id != current.space_id
-                or space is not None
-                and current != space
+                or (space is not None and current != space)
             ):
                 raise DomainError(ErrorCode.EMBED_SPACE_MISMATCH, "固定检索空间已改变")
             space = current
@@ -398,7 +401,7 @@ class _Recall:
         for query, vector in zip(queries, vectors, strict=True):
             start = monotonic_ns()
             rows: list[tuple[VectorPoint, float]] = []
-            for group in batched(generations, 64):
+            for group in batched(generations, 64, strict=False):
                 worker.check()
                 try:
                     rows.extend(

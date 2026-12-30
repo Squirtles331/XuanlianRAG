@@ -1,5 +1,10 @@
 # Python 开发交接（2026-12-30）
 
+## 索引与检索 CI 修复
+
+- 基线 `9848602`。代码 `c3fcb4d`、`64ed0ca` 修复 14 处 Ruff 和 4 处 mypy 错误。[复测报告](../evidence/20261230-python-ci-64ed0ca/report.md)及[原始结果](../evidence/20261230-python-ci-64ed0ca/results.json)记录 Windows 组 2,249 项通过，零跳过。未执行远程 CI 或实库迁移。
+- 在 `python/` 复跑 `uv sync --locked`、`uv run --no-sync ruff check --config pyproject.toml src tests tools migrations ../tools`、`uv run --no-sync ruff format --check --config pyproject.toml src tests tools migrations ../tools` 和 `uv run --no-sync mypy`。WP-041 至 WP-044 仍待原定验证，先重审 STEP-073、复验 STEP-074。STEP-048 仍受容器环境阻塞，IN01、IN02、IN03 未提供。
+
 ## STEP-087 重排与父片回填已实施，尚未验收
 
 - 本地 `python` 分支从 `c2ba7dc` 到 `f6064b7`。Windows PowerShell 下从仓库根执行 `python/.venv/Scripts/ruff.exe format --config python/pyproject.toml` 限本次九个源码文件，随后在独立 Git 工作树执行 `git add` 和代码 `git commit`，均退出 0。按用户指示未运行测试、校验门禁、Docker、数据库、远端投影或外部模型，无新增通过证据。

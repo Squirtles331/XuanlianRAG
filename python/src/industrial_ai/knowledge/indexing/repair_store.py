@@ -203,7 +203,8 @@ def _summary(conn: Connection, scan: Scan, actual: int) -> Reconciliation:
             count(*) FILTER(WHERE action='ORPHAN') AS orphans,
             count(*) FILTER(WHERE action IN ('DRIFT','REMOVE')) AS drift,
             count(*) FILTER(WHERE sampled) AS probes,count(*) FILTER(WHERE failed) AS failed,
-            (SELECT greatest(0,floor(extract(epoch FROM clock_timestamp()-pass_started_at)*1000))::bigint
+            (SELECT greatest(0,
+                floor(extract(epoch FROM clock_timestamp()-pass_started_at)*1000))::bigint
                 FROM reconcile_cursor WHERE id=:scan) AS elapsed
         FROM reconcile_item WHERE scan_id=:scan AND cycle=:cycle
     """),
@@ -344,7 +345,8 @@ def resolve_event(
             text("""
         SELECT r.*,g.chunk_set_id,g.classification,g.knowledge_space_id,
                e.payload_hash,false AS due,0 AS completed_count
-        FROM outbox_event e JOIN outbox_delivery d ON d.tenant_id=e.tenant_id AND d.event_id=e.event_id
+        FROM outbox_event e
+        JOIN outbox_delivery d ON d.tenant_id=e.tenant_id AND d.event_id=e.event_id
         JOIN reconcile_cursor r ON r.id=e.aggregate_id AND r.tenant_id=e.tenant_id
         JOIN index_generation g ON g.id=r.generation_id
         WHERE e.tenant_id=:tenant AND e.event_id=:event AND d.target='knowledge'
@@ -395,7 +397,8 @@ def complete(
     keys = [item.point_id for item in items]
     changed = conn.scalars(
         text("""
-        UPDATE reconcile_item SET completed_at=clock_timestamp(),approval_id=:approval,trace_id=:trace
+        UPDATE reconcile_item
+        SET completed_at=clock_timestamp(),approval_id=:approval,trace_id=:trace
         WHERE scan_id=:scan AND cycle=0 AND point_id=ANY(:points) AND completed_at IS NULL
         RETURNING point_id
     """),
