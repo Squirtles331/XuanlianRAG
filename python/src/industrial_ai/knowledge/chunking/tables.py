@@ -4,6 +4,7 @@
 表头、显式单位行及重叠行均有来源，且计入窗口上限。
 """
 
+import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from itertools import groupby
@@ -21,6 +22,35 @@ from industrial_ai.knowledge.chunking.planning import (
 )
 
 type _Check = Callable[[], None]
+
+# “单位”也可能指企业或部门。分列书写时只认可明确的计量符号和名称，
+# 不识别的标签保留在原数据行，避免把企业名复制到每个窗口。
+_MEASURE = re.compile(
+    r"(?:[µμnumcdkMGT]?(?:m(?:\^?[23]|[²³])?|g|W(?:·?h)?|Pa|Hz|V|A|N|J|L|s|Ω)|"
+    r"h|min|rpm|°C|°F|[℃℉%％‰㎡㎏]|千瓦小时|千瓦时|[千兆毫]?瓦|[千兆]?帕|"
+    r"平方毫米|平方米|立方米|摄氏度|[毫千]?克|公斤|万吨|吨|毫?升|毫米|厘米|"
+    r"公里|千米|米|万元|亿元|元|小时|分钟|秒|件|台|套|个|人|度)"
+)
+
+
+def _is_unit_row(values: list[str]) -> bool:
+    """识别显式说明和分列单位行，不根据数值或相邻列推算量纲。
+
+    空格仍由实际切片计划保存。这里使用非空值判断行的用途。
+    """
+    if not values:
+        return False
+    label, separator, inline = values[0].replace("：", ":", 1).partition(":")
+    if label.strip() not in {"单位", "计量单位"}:
+        return False
+    if separator and inline.strip():
+        return True
+    units = values[1:]
+    if label.strip() == "计量单位":
+        return bool(units)
+    return bool(units) and all(
+        _MEASURE.fullmatch(part.strip()) for unit in units for part in re.split(r"[/／每]", unit)
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,32 +92,29 @@ def _rows(block: Block, check: _Check) -> list[_Row]:
         cost = 0
         stop = number + 1
         header = False
-        label = ""
+        values = []
         fields = []
         for index, cell in items:
             if processed % 256 == 0:
                 check()
             processed += 1
             value = cell_text(cell)
-            if not label:
-                label = value.strip()
+            if stripped := value.strip():
+                values.append(stripped)
             stop = max(stop, number + cell.row_span)
             header = header or cell.header
             cost += count(value) + 1
             parts.append(Part(order=block.order, cell=index, separator="\t" if parts else "\n"))
             fields.append((cell.column, cell.col_span, cell.row_span, value))
-        unit = label in {"单位", "计量单位"} or label.startswith(
-            ("单位：", "单位:", "计量单位：", "计量单位:")
-        )
         rows.append(
             _Row(
                 tuple(parts),
                 cost,
                 number,
                 stop,
-                header and bool(label),
-                unit and not header,
-                bool(label),
+                header and bool(values),
+                not header and _is_unit_row(values),
+                bool(values),
                 tuple(fields) if header else (),
             )
         )
@@ -194,14 +221,18 @@ def _sections(blocks: tuple[Block, ...], check: _Check) -> Iterator[_Section]:
         i = 0
         while i < len(rows):
             start = i
-            while i < len(rows) and not rows[i].visible:
-                i += 1
-            if i < len(rows) and (rows[i].header or rows[i].unit):
-                while i < len(rows) and (rows[i].header or rows[i].unit):
-                    i += 1
+            # 先读到本节最后一个表头或单位行，再一次性决定是否沿用上页单位。
+            # 表头和单位之间的空行按真实位置随表头保留，尾部空行随数据行处理。
+            cursor = i
+            while cursor < len(rows):
+                row = rows[cursor]
+                if row.header or row.unit:
+                    i = cursor + 1
+                elif row.visible:
+                    break
+                cursor += 1
+            if i > start:
                 headers = _headers(headers, rows[start:i])
-            else:
-                i = start
             body = i
             while i < len(rows) and not (rows[i].header or rows[i].unit):
                 i += 1

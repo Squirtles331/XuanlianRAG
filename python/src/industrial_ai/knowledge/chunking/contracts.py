@@ -8,7 +8,7 @@ from hashlib import sha256
 from typing import Annotated, Literal, Self
 from uuid import UUID, uuid5
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from industrial_ai.contracts.document import BBox, Digest, Format, Index, Locator
 from industrial_ai.knowledge.chunking.planning import Strategy, count
@@ -17,6 +17,8 @@ MAX_CHUNKS = 20_000
 MAX_SPANS = 200_000
 MAX_TEXT_BYTES = 16 * 1024 * 1024
 MAX_WINDOW_PARTS = 4096
+# 复制表头时定位和标题可能远大于正文，单独限制两层记录的序列化总量。
+MAX_RECORD_BYTES = 128 * 1024 * 1024
 type Level = Literal["parent", "child"]
 type Offset = Annotated[int, Field(strict=True, ge=0, le=1_000_000)]
 type WarningCode = Annotated[str, Field(pattern="^[A-Z][A-Z0-9_]{0,63}$")]
@@ -159,7 +161,8 @@ class _Chunk(ChunkView):
     def consistent(self) -> Self:
         """逐项校验正文、定位连续性和切片身份。
 
-        只允许片段间存在一处换行或制表分隔符，首尾不得藏入无定位内容。
+        表格同行用制表符分列，跨行或跨块用换行。缺失分隔符会把两个量值
+        拼成新数值。窗口内同一字段只能出现一次，重叠仅发生在不同窗口之间。
         """
         if (
             not self.text.strip()
@@ -168,14 +171,27 @@ class _Chunk(ChunkView):
         ):
             raise ValueError("切片为空或计量错误")
         end = 0
-        for i, span in enumerate(self.spans):
+        previous: Span | None = None
+        seen: set[tuple[int, int | None]] = set()
+        for span in self.spans:
+            separator = ""
+            if previous is not None:
+                same_row = (
+                    previous.order == span.order
+                    and span.row is not None
+                    and previous.row == span.row
+                )
+                separator = "\t" if same_row else "\n"
+            key = (span.order, span.cell)
             if (
-                span.start < end
+                key in seen
+                or span.start != end + len(separator)
                 or span.end > len(self.text)
-                or (i == 0 and span.start != 0)
-                or self.text[end : span.start] not in ("", "\t", "\n")
+                or self.text[end : span.start] != separator
             ):
                 raise ValueError("片段不连续")
+            seen.add(key)
+            previous = span
             end = span.end
         if end != len(self.text) or self.chunk_id != chunk_identifier(
             self.chunk_set_id,
@@ -264,12 +280,28 @@ class ChunkOrigin(_Contract):
     format: Format
     strategy: Strategy
 
+    @field_validator("strategy", mode="before")
+    @classmethod
+    def stored_strategy(cls, value: object) -> object:
+        """还原初版集合，避免把历史定位按新规则解释。
+
+        工作进程传入已构造的策略。只有读取旧的完整序列化记录时才补记初版。
+        """
+        if isinstance(value, dict) and value.keys() == Strategy.model_fields.keys() - {
+            "boundary_revision"
+        }:
+            return {**value, "boundary_revision": 1}
+        return value
+
     def identity(self) -> UUID:
         """将所有来源标识和策略参数纳入同一命名空间。
 
         内容摘要来自清洗版本，稳定性不依赖执行时间、重试次数或凭据。
         """
         basis = ChunkOrigin.model_validate({k: getattr(self, k) for k in ChunkOrigin.model_fields})
+        if self.strategy.boundary_revision == 1:
+            encoded = basis.model_dump_json(exclude={"strategy": {"boundary_revision"}})
+            return uuid5(self.clean_id, digest(encoded))
         return uuid5(self.clean_id, digest(basis.model_dump_json()))
 
 
@@ -332,51 +364,46 @@ class ChunkSet(ChunkOrigin):
 def _check_children(parent: ParentChunk, children: tuple[ChildChunk, ...]) -> None:
     """以原始块和单元格为键验证子引用，覆盖全部父块证据。
 
-    父块中同一字段允许有多个连续的文本段，子块重叠部分也必须逐字一致。
+    子块必须按父块顺序取材，可以重复表头和重叠正文。所有字段均须覆盖，
+    包括段内空白、换行、代码缩进和空单元格。单元格不能再按字符切分。
     """
-    fields: dict[tuple[int, int | None], list[Span]] = {}
-    for s in parent.spans:
-        fields.setdefault((s.order, s.cell), []).append(s)
-    coverage: dict[tuple[int, int | None], list[tuple[int, int]]] = {}
+    fields = {(s.order, s.cell): (i, s) for i, s in enumerate(parent.spans)}
+    coverage: dict[tuple[int, int | None], int] = {}
     for child in children:
+        last_index = -1
         for span in child.spans:
             key = (span.order, span.cell)
-            candidates = fields.get(key)
-            if not candidates:
+            if key not in fields:
                 raise ValueError("子块跨越父块来源")
-            first = candidates[0]
+            index, first = fields[key]
+            cursor = coverage.get(key, first.clean_start)
             if (
-                span.location() != first.location()
+                index <= last_index
+                or span.location() != first.location()
                 or span.clean_start < first.clean_start
-                or span.clean_end > candidates[-1].clean_end
+                or span.clean_start > cursor
+                or span.clean_end > first.clean_end
                 or span.raw_start < first.raw_start
-                or span.raw_end > candidates[-1].raw_end
+                or span.raw_end > first.raw_end
                 or (span.clean_start == first.clean_start and span.raw_start != first.raw_start)
+                or (span.clean_end == first.clean_end and span.raw_end != first.raw_end)
                 or (
-                    span.clean_end == candidates[-1].clean_end
-                    and span.raw_end != candidates[-1].raw_end
+                    span.cell is not None
+                    and (span.clean_start != first.clean_start or span.clean_end != first.clean_end)
                 )
             ):
                 raise ValueError("子块超出父块字段")
+            last_index = index
             offset = first.start + span.clean_start - first.clean_start
             if (
                 parent.text[offset : offset + span.end - span.start]
                 != child.text[span.start : span.end]
             ):
                 raise ValueError("子块与父块的文本不一致")
-            coverage.setdefault(key, []).append((span.clean_start, span.clean_end))
-    for key, segments in fields.items():
-        ranges = sorted(coverage.get(key, []))
-        if not ranges:
-            raise ValueError("子块缺少父块字段")
-        cursor = segments[0].clean_start
-        prefix = segments[0].start - cursor
-        for left, right in ranges:
-            if left > cursor and parent.text[prefix + cursor : prefix + left].strip():
-                raise ValueError("子块缺少父块正文")
-            cursor = max(cursor, right)
-        if parent.text[prefix + cursor : segments[-1].end].strip():
-            raise ValueError("子块丢失父块尾部")
+            coverage[key] = max(cursor, span.clean_end)
+    for key, (_, field) in fields.items():
+        if coverage.get(key) != field.clean_end:
+            raise ValueError("子块缺少父块字段或正文")
 
 
 class ChunkPage(_Contract):
@@ -390,5 +417,8 @@ class ChunkPage(_Contract):
     version_id: UUID
     clean_id: UUID
     strategy: Strategy
+    parent_count: Index
+    child_count: Index
+    matched_count: Index
     items: tuple[ChunkView, ...]
     next_cursor: UUID | None

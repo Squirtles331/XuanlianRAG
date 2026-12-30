@@ -176,6 +176,15 @@ class VersionCommand(_Contract):
     expected_revision: Revision
 
 
+class ReindexCommand(VersionCommand):
+    """将指定原版切换到一个已完成构建和核验的候选代际。
+
+    目标编号只用于定位。版本归属、投影状态和有效签核必须由主库端口复核。
+    """
+
+    target_generation_id: UUID
+
+
 class DocumentVersion(_Contract):
     """原版元数据。
 

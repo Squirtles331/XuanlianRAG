@@ -4,7 +4,7 @@
     <p class="brand-title">从一份资料，到一份<br>有据可查的方案。</p>
     <p class="brand-subtitle">核对原文、确认事实，和团队一起交付。</p>
     <img class="factory-illustration" src="@/assets/v3/factory.svg" alt="">
-    <span class="brand-caption">工业智能体平台     /     桌面版</span>
+    <span class="brand-caption">{{ '工业智能体平台     /     桌面版' }}</span>
   </section>
 </template>
 

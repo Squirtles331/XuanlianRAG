@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 924" width="1440" height="924" role="img" aria-labelledby="title description" lang="en">
+  <title id="title">XuanLink target architecture</title>
+  <desc id="description">The Java gateway verifies user identity and delegates requests from the web workspace. Python services coordinate retrieval, agent teams and report delivery. The model gateway checks data classification and permission to share data, then reserves budget before calling approved external models. PostgreSQL holds business records, Redis queues tasks, Qdrant indexes vectors and S3-compatible storage holds source files and exports.</desc>
+  <style>
+    svg {
+      --frame:#f4f7fb; --card:#fff; --edge:#cedbe7;
+      --ink:#172c43; --body:#405872; --muted:#536b83; --line:#457f87;
+      --accent:#066e68; --soft:#ddf5ef; --panel:#f0faf8; --rim:#91cbc3;
+      --blue:#315db1; --ice:#e7effe; --plum:#7750a5; --lilac:#f3eafd;
+    }
+    @media (prefers-color-scheme: dark) {
+      svg {
+        --frame:#111d2b; --card:#19283a; --edge:#33485f;
+        --ink:#f1f6fe; --body:#c1d1e5; --muted:#a5bdd5; --line:#77bdb9;
+        --accent:#72dfcf; --soft:#143f40; --panel:#0e252a; --rim:#316b6a;
+        --blue:#a2c3fe; --ice:#223d63; --plum:#d6b5ff; --lilac:#412e58;
+      }
+    }
+    text { font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; fill:var(--ink) }
+    .panel,.card { fill:var(--frame);stroke:var(--edge);stroke-width:1.6 }
+    .core { fill:var(--panel);stroke:var(--rim) }
+    .card { fill:var(--card) }
+    .heading { font-size:27px;font-weight:700 }
+    .title { font-size:23px;font-weight:650 }
+    .label { font:bold 18px Consolas,monospace;letter-spacing:1.5px;fill:var(--accent) }
+    .body { font-size:19px;fill:var(--body) }
+    .caption { font-size:18px;fill:var(--muted) }
+    .step { font-weight:600;font-size:17px;fill:var(--accent) }
+    .line,.icon { fill:none;stroke:var(--line);stroke-linecap:round;stroke-linejoin:round;stroke-width:2.6 }
+    .icon { stroke:var(--accent);stroke-width:2.1 }
+    .tint { fill:var(--soft) }
+    .blue { --accent:var(--blue);--soft:var(--ice) }
+    .plum { --accent:var(--plum);--soft:var(--lilac) }
+  </style>
+
+  <!-- The web client connects only to Java. Python rechecks delegated access. -->
+  <g id="access">
+  <rect class="panel" x="16" y="16" width="298" height="674" rx="20"/>
+  <text class="label" x="40" y="56">01 / ACCESS</text>
+  <text class="heading" x="40" y="99">Application access</text>
+  <rect class="card" x="36" y="130" width="258" height="212" rx="14"/>
+  <g class="blue" transform="translate(56 150)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><rect x="2" y="3" width="24" height="17" rx="2.5"/><path d="M14 20v5m-6 0h12M2 8h24M6 5.6h.3m3 0h.3"/></g></g>
+  <text class="title" x="56" y="229">Web workspace</text>
+  <text class="body" x="56" y="258">Vue 3 · TypeScript</text>
+  <text class="body" x="56" y="285"><tspan x="56" dy="0">Query a knowledge base</tspan> <tspan x="56" dy="27">and check sources</tspan></text>
+  <path class="line" d="M165 342v69m-8-9 8 9 8-9"/><text class="caption" x="181" y="386">Same origin</text>
+  <rect class="card" x="36" y="416" width="258" height="212" rx="14"/>
+  <g class="blue" transform="translate(56 436)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><path d="M14 2 25 6v7c0 6-5.5 10.4-11 13C8.5 23.4 3 19 3 13V6zM9 14l3.4 3.5 7.1-8"/></g></g>
+  <text class="title" x="56" y="515">Java gateway</text>
+  <text class="body" x="56" y="544">Spring Boot</text>
+  <text class="body" x="56" y="571"><tspan x="56" dy="0">Verify identity and</tspan> <tspan x="56" dy="27">delegate requests</tspan></text>
+  <text class="caption" x="165" y="653" text-anchor="middle"><tspan x="165" dy="0">Java never sends browser</tspan> <tspan x="165" dy="23">credentials to Python</tspan></text>
+  </g>
+
+  <!-- A single Python project handles document processing and task scheduling. -->
+  <g id="application">
+  <rect class="panel core" x="358" y="16" width="724" height="674" rx="20"/>
+  <text class="label" x="382" y="56">02 / PYTHON</text>
+  <text class="heading" x="382" y="99">Knowledge and multi-agent services</text>
+  <text class="caption" x="1058" y="96" text-anchor="end">FastAPI · Celery</text>
+  <rect class="card" x="378" y="130" width="220" height="212" rx="14"/>
+  <g class="blue" transform="translate(398 150)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><path d="M13 23H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5M7 8h10M7 13h4"/><circle cx="18.5" cy="17.5" r="5.5"/><path d="m22.5 21.5 4 4"/></g></g>
+  <text class="title" x="398" y="229">RAG Q&amp;A</text>
+  <text class="body" x="398" y="258"><tspan x="398" dy="0">Hybrid search</tspan> <tspan x="398" dy="27">and reranking</tspan></text>
+  <text class="body" x="398" y="312">Citation checks</text>
+  <rect class="card" x="610" y="130" width="220" height="212" rx="14"/>
+  <g class="jade" transform="translate(630 150)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><circle cx="14" cy="6" r="4"/><circle cx="6" cy="21" r="4"/><circle cx="22" cy="21" r="4"/><path d="m12 9.7-4 7.6m8-7.6 4 7.6M10 21h8"/></g></g>
+  <text class="title" x="630" y="229">Agent teams</text>
+  <text class="body" x="630" y="258"><tspan x="630" dy="0">Delegate tasks and</tspan> <tspan x="630" dy="27">combine results</tspan></text>
+  <text class="body" x="630" y="312" style="font-size:17px">Workflows, skills, tools</text>
+  <rect class="card" x="842" y="130" width="220" height="212" rx="14"/>
+  <g class="plum" transform="translate(862 150)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><path d="M15 2H6a2 2 0 0 0-2 2v20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V11zm0 0v9h9M9 14h5m-5 5h4m3 0 2 2 3-4"/></g></g>
+  <text class="title" x="862" y="229">Reports</text>
+  <text class="body" x="862" y="258">Fact checks, drafts</text>
+  <text class="body" x="862" y="285"><tspan x="862" dy="0">Independent review</tspan> <tspan x="862" dy="27">and human sign-off</tspan></text>
+  <rect class="card" x="378" y="364" width="684" height="152" rx="14"/>
+  <text class="title" x="398" y="412">Shared knowledge base</text>
+  <text class="caption" x="1042" y="410" text-anchor="end">Access checks · Versions · Sources</text>
+  <rect class="tint" x="398" y="437" width="112" height="56" rx="10"/><text class="step" x="454" y="459" text-anchor="middle"><tspan x="454" dy="0">Quarantine</tspan> <tspan x="454" dy="23">uploads</tspan></text><path class="line" d="M518 459l6 6-6 6"/>
+  <rect class="tint" x="531" y="437" width="112" height="56" rx="10"/><text class="step" x="587" y="459" text-anchor="middle"><tspan x="587" dy="0">Parse and</tspan> <tspan x="587" dy="23">clean</tspan></text><path class="line" d="M651 459l6 6-6 6"/>
+  <rect class="tint" x="664" y="437" width="112" height="56" rx="10"/><text class="step" x="720" y="459" text-anchor="middle"><tspan x="720" dy="0">Parent and</tspan> <tspan x="720" dy="23">child chunks</tspan></text><path class="line" d="M784 459l6 6-6 6"/>
+  <rect class="tint" x="797" y="437" width="112" height="56" rx="10"/><text class="step" x="853" y="459" text-anchor="middle"><tspan x="853" dy="0">Build</tspan> <tspan x="853" dy="23">indexes</tspan></text><path class="line" d="M917 459l6 6-6 6"/>
+  <rect class="tint" x="930" y="437" width="112" height="56" rx="10"/><text class="step" x="986" y="459" text-anchor="middle"><tspan x="986" dy="0">Review and</tspan> <tspan x="986" dy="23">publish</tspan></text>
+  <rect class="card" x="378" y="538" width="335" height="132" rx="14"/>
+  <g class="jade" transform="translate(396 556)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><circle cx="14" cy="14" r="11.5"/><path d="M14 7v8l5 2.5"/></g></g>
+  <text class="title" x="460" y="591">Task engine</text>
+  <text class="body" x="398" y="622"><tspan x="398" dy="0">Schedule or cancel tasks</tspan> <tspan x="398" dy="27">and resume from checkpoints</tspan></text>
+  <rect class="card" x="727" y="538" width="335" height="132" rx="14"/>
+  <g class="jade" transform="translate(745 556)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><path d="M4 23V5m0 18h21M8 18l5-6 4 3 7-9m-5 0h5v5"/></g></g>
+  <text class="title" x="809" y="591">Governance</text>
+  <text class="body" x="747" y="622"><tspan x="747" dy="0">Permissions and releases</tspan> <tspan x="747" dy="27">Evaluations and audits</tspan></text>
+  </g>
+
+  <!-- The model gateway runs in Python. Only the lower card represents external services. -->
+  <g id="models">
+  <rect class="panel" x="1126" y="16" width="298" height="674" rx="20"/>
+  <text class="label" x="1150" y="56">03 / MODELS</text>
+  <text class="heading" x="1150" y="99">Model access</text>
+  <rect class="card" x="1146" y="130" width="258" height="212" rx="14"/>
+  <g class="jade" transform="translate(1166 150)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><rect x="4" y="11" width="20" height="15" rx="3"/><path d="M8 11V8a6 6 0 1 1 12 0v3M14 17v4"/><circle cx="14" cy="17" r="1.2"/></g></g>
+  <text class="title" x="1166" y="229">Model gateway</text>
+  <text class="body" x="1166" y="258"><tspan x="1166" dy="0">Check data permissions,</tspan> <tspan x="1166" dy="27">reserve budget and</tspan></text>
+  <text class="body" x="1166" y="312">track model usage</text>
+  <path class="line" d="M1275 342v69m-8-9 8 9 8-9"/><text class="caption" x="1291" y="386">Authorized</text>
+  <rect class="card" x="1146" y="416" width="258" height="212" rx="14"/>
+  <g class="plum" transform="translate(1166 436)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><path d="m14 2 11 6-11 6L3 8zM3 8v12l11 6 11-6V8M14 14v12m-5.5-15L19 5"/></g></g>
+  <text class="title" x="1166" y="515">External APIs</text>
+  <text class="body" x="1166" y="544">Approved models only</text>
+  <text class="body" x="1166" y="571"><tspan x="1166" dy="0">Text generation,</tspan> <tspan x="1166" dy="27">embeddings, reranking</tspan></text>
+  <text class="caption" x="1275" y="653" text-anchor="middle"><tspan x="1275" dy="0">Reading and sharing data</tspan> <tspan x="1275" dy="23">require separate permissions</tspan></text>
+  </g>
+
+  <g id="storage">
+  <rect class="panel" x="16" y="740" width="1408" height="168" rx="20"/>
+  <text class="label" x="40" y="808">04 / DATA</text>
+  <text class="heading" x="40" y="851">Storage</text>
+  <rect class="card" x="188" y="764" width="294" height="120" rx="14"/>
+  <g class="blue" transform="translate(204 778)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><ellipse cx="14" cy="6" rx="10.5" ry="4"/><path d="M3.5 6v16c0 5.3 21 5.3 21 0V6M3.5 14c0 5.3 21 5.3 21 0"/></g></g>
+  <text class="title" x="268" y="812">PostgreSQL</text>
+  <text class="body" x="208" y="846"><tspan x="208" dy="0">Permissions, versions,</tspan> <tspan x="208" dy="26">facts and tasks</tspan></text>
+  <rect class="card" x="494" y="764" width="294" height="120" rx="14"/>
+  <g class="blue" transform="translate(510 778)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><path d="m2 9 12-6 12 6-12 6zM2 14.5l12 6 12-6M2 20l12 6 12-6"/></g></g>
+  <text class="title" x="574" y="812">Redis</text>
+  <text class="body" x="514" y="846"><tspan x="514" dy="0">Task queues, caching</tspan> <tspan x="514" dy="26">and notifications</tspan></text>
+  <rect class="card" x="800" y="764" width="294" height="120" rx="14"/>
+  <g class="blue" transform="translate(816 778)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><path d="M4 3v21h21m-14-7 5-6 6 3" /><circle cx="10" cy="18" r="2"/><circle cx="17" cy="9" r="2.8"/><circle cx="23" cy="15" r="2"/></g></g>
+  <text class="title" x="880" y="812">Qdrant</text>
+  <text class="body" x="820" y="846"><tspan x="820" dy="0">Vector indexes that can</tspan> <tspan x="820" dy="26">be rebuilt from source</tspan></text>
+  <rect class="card" x="1106" y="764" width="294" height="120" rx="14"/>
+  <g class="blue" transform="translate(1122 778)"><rect class="tint" x="0" y="0" width="50" height="50" rx="13"/><g class="icon" transform="translate(11 11)"><path d="M2 8V6a2 2 0 0 1 2-2h7l3.5 4H24a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 12h24"/></g></g>
+  <text class="title" x="1186" y="812">Object storage</text>
+  <text class="body" x="1126" y="846"><tspan x="1126" dy="0">S3-compatible storage for</tspan> <tspan x="1126" dy="26">source files and exports</tspan></text>
+  </g>
+
+  <path class="line" d="M316 510h39m-10-8 10 8-10 8M1084 236h39m-10-8 10 8-10 8M720 692v45m-8-10 8 10 8-10"/>
+</svg>

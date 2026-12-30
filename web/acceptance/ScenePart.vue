@@ -3,6 +3,9 @@ import { computed, inject, ref, type CSSProperties } from 'vue'
 import type { DesignNode } from './types'
 import { interaction } from './review'
 import { destination } from './journeys'
+import avatar from './assets/avatar.svg'
+import openDetail from './assets/open-detail.svg'
+import requests from './assets/requests.svg'
 
 const props = defineProps<{ node:DesignNode; originX:number; originY:number; depth:number; parent?:string }>()
 const ui = inject(interaction)!
@@ -54,6 +57,13 @@ const tag=computed(()=>action.value?'button':props.node.kind==='group'?'section'
 const buttons=computed(()=>title.value.split(/\s{5,}/))
 const multi=computed(()=>props.node.kind==='text'&&buttons.value.length>1&&!title.value.includes('/')&&buttons.value.some(label=>!!destination(ui.screen,label)))
 const ordered=computed(()=>[...props.node.children??[]].sort((a,b)=>Math.abs(a.box[1]-b.box[1])<16?a.box[0]-b.box[0]:a.box[1]-b.box[1]))
+// 原稿中的一组路径导出为一个可缩放的图标或曲线，坐标轴文字仍使用 DOM。
+const vector=computed(()=>{
+  if (props.node.name==='个人头像 / 默认图形') return avatar
+  if (props.node.name==='打开详情') return openDetail
+  if (props.node.name==='请求量曲线') return requests
+  return undefined
+})
 const classes=computed(()=>{
  const n=props.node
  const [x,y,w,h]=box.value
@@ -80,16 +90,22 @@ const classes=computed(()=>{
 const style=computed<CSSProperties>(()=>{
  const n=props.node
  const [x,y,w,h]=box.value
- const f=n.font
+ const f=n.font ?? (editable.value ? n.children?.[0]?.font : undefined)
  const fs=f?.[0]??18
+ // Noto Sans SC 在 Chromium 与 Ardot 中按不同方式取整行框基线。
+ const ascent = [36,48].includes(fs) ? 2 : [16,21,22,25,26,28,29,32,35,38,40,44].includes(fs)
+   || (fs===19 && f?.[1]===29) || (fs===23 && f?.[1]===34) || (fs===27 && f?.[1]===41) ? 1 : 0
  return {left:x+'px',top:y+'px',width:w+'px',height:h+'px',backgroundColor:n.bg,
   boxShadow:n.border?'inset 0 0 0 1px '+n.border:undefined, borderRadius:n.kind==='circle'?'50%':(n.radius??0)+'px',
   fontSize:fs+'px',lineHeight:(f?.[1]??27)+'px',fontWeight:f?.[2],color:f?.[3],textAlign:n.align??(n.kind==='text'||editable.value?'left':'center'),
   '--inset':(n.inset??(editable.value?n.children?.[0]?.box[0]:0)??0)+'px','--compact':Math.max(14,Math.min(28,Math.round(fs*0.82)))+'px',
-  '--row':Math.round(y/12)+1, '--pos':x, '--line-width':w+'px',
+  '--baseline':-ascent+'px', '--line-width':w+'px',
+  '--field-lift':n.kind==='field'?'4px':n.kind==='group' && editable.value?'2px':'0px',
+  '--plot-left':props.parent==='运行趋势' ? (x/1344)*100+'%' : undefined,
+  '--plot-top':props.parent==='运行趋势' ? (y/355)*100+'%' : undefined,
  }
 })
-const mark=computed(()=>!['rule','vector','circle'].includes(props.node.kind) && !isComposer.value
+const mark=computed(()=>!['rule','vector','circle'].includes(props.node.kind)
  ? [left.value,top.value,box.value[2],box.value[3]].join(',') : undefined)
 function trigger() {
  if(action.value)ui.move(title.value,props.node.id)
@@ -97,9 +113,11 @@ function trigger() {
 </script>
 
 <template>
-  <img v-if="node.kind==='logo'" class="piece logo" :style="style" src="@/assets/v3/logo.svg" alt="知库助手">
-  <img v-else-if="node.kind==='controls'" class="piece controls" :style="style" src="@/assets/v3/controls.svg" alt="">
-  <input v-else-if="node.kind==='check'" :class="classes" :style="style" type="checkbox" aria-label="同意选项">
+  <img v-if="vector" class="piece illustration" :style="style" :src="vector" :data-design-id="node.id" :data-design-rect="mark"
+    :alt="vector===requests?'最近六小时的请求总量与失败数，每十五分钟采样一次':''">
+  <img v-else-if="node.kind==='logo'" :data-design-id="node.id" :data-design-rect="mark" class="piece logo" :style="style" src="@/assets/v3/logo.svg" alt="知库助手">
+  <img v-else-if="node.kind==='controls'" :data-design-id="node.id" :data-design-rect="mark" class="piece controls" :style="style" src="@/assets/v3/controls.svg" alt="">
+  <input v-else-if="node.kind==='check'" :class="classes" :style="style" type="checkbox" :data-design-id="node.id" :data-design-rect="mark" aria-label="同意选项">
   <textarea v-else-if="paragraph" v-model="model" :class="classes" :style="style" :data-design-id="node.id" :data-design-rect="mark"
     :aria-label="({'4:1821':'3.1 接入现状','4:1824':'3.2 建设任务','4:1827':'3.3 预算与风险'} as Record<string,string>)[node.id]" maxlength="2000" rows="3" />
   <template v-else-if="editable && node.kind==='field' && (box[3]>=120 || node.text?.includes('\n'))">
@@ -125,10 +143,10 @@ function trigger() {
   <component :is="tag" v-else-if="!(node.id==='4:331'&&ui.values.source==='closed')"  :class="classes" :style="style" :data-design-id="node.id" :data-design-rect="mark"
     :aria-label="node.id==='4:2275'?'核对版本及分发范围':action?title:undefined" :aria-pressed="node.id==='4:2275'?!ui.selected[node.id]:
       ['4:1903','4:1912'].includes(node.id)?title==='已选择本段':/^(通过申请|退回补充)$/.test(title) && ui.values.decision?ui.values.decision===title:ui.screen==='B02.04' && /^([12]) +/.test(title)?title[0]===(ui.values.source||'1'):undefined" :disabled="action && disabled" @click="trigger">
-    <template v-if="node.kind==='vector'">›</template>
-    <template v-else-if="node.children?.length">
+    <template v-if="node.children?.length">
       <ScenePart v-for="child in ordered" :key="child.id" :node="child" :origin-x="left" :origin-y="top" :depth="depth+1" :parent="node.name" />
     </template>
+    <span v-else-if="node.kind==='text'" class="glyphs">{{ display }}</span>
     <template v-else>{{ display }}</template>
   </component>
 </template>

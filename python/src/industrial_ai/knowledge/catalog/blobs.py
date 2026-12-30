@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 from uuid import UUID, uuid4
 
 from industrial_ai.contracts.clock import SystemClock
@@ -47,6 +47,31 @@ class BlobStore(Protocol):
         """回收严格早于截止时刻且权威回查确认无引用的文件，返回实际删除数。
 
         回查方持有与写入相同的事务锁直至本次回收完成，任何不确定状态禁止删除。
+        """
+        ...
+
+
+@runtime_checkable
+class RetiringBlobs(BlobStore, Protocol):
+    """只有具备可核验处置结果的存储端口才能删除登记原件。
+
+    已有只读或只支持无引用对象回收的端口不可替代本能力。
+    """
+
+    def purge(
+        self,
+        tenant_id: UUID,
+        blob_id: UUID,
+        digest: str,
+        size: int,
+        receipt: UUID,
+        *,
+        completed: bool,
+        checkpoint: Callable[[], None],
+    ) -> None:
+        """在同一处置意图下确认字节已移除，丢失和已清理必须可区分。
+
+        若已存在主库完成回执，只允许只读核对，禁止自动删除恢复出的异常副本。
         """
         ...
 
@@ -155,6 +180,34 @@ def _publish(part: Path, target: Path, digest: str, size: int) -> None:
         os.close(folder)
 
 
+def _present(path: Path) -> os.stat_result | None:
+    """拒绝将符号链接、重解析点、硬链接或存储错误解释为对象不存在。
+
+    只有确切的条目缺失才返回空，处置意图和目录身份由上层复核。
+    """
+    try:
+        entry = path.lstat()
+    except FileNotFoundError:
+        return None
+    _check_entry(entry, directory=False)
+    if entry.st_nlink != 1:
+        raise DomainError(ErrorCode.RECOVERY_REQUIRED, "处置对象链接异常")
+    return entry
+
+
+def _sync_folder(folder: Path) -> None:
+    """在支持目录刷盘的平台持久化同卷改名。
+
+    本机存储故障须通过主库意图与原件、处置标记联合复核。
+    """
+    if sys.platform != "win32":
+        handle = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            os.fsync(handle)
+        finally:
+            os.close(handle)
+
+
 class PrivateBlobs:
     """单机服务私有文件系统适配器，隔离根及其祖先不得允许非受信进程改名或替换。
 
@@ -208,6 +261,14 @@ class PrivateBlobs:
             raise DomainError(ErrorCode.DOC_CORRUPT, "上传摘要不符")
         with _storage_errors():
             target = self._target(tenant_id, blob_id, create=True)
+            # 处置开始后该编号永不复用。即使收到迟到的原件写入，也不能在
+            # 主库拒绝登记前先把已经移除的字节重新写回隔离区。
+            try:
+                target.with_suffix(".retired").lstat()
+            except FileNotFoundError:
+                pass
+            else:
+                raise DomainError(ErrorCode.REVOKED, "原件已进入处置")
             part = target.with_suffix(f".{uuid4().hex}.part")
             created = False
             try:
@@ -232,6 +293,110 @@ class PrivateBlobs:
         with _storage_errors():
             target = self._target(tenant_id, blob_id, create=False)
             return _verified(target, digest, size, ErrorCode.RECOVERY_REQUIRED)
+
+    def purge(
+        self,
+        tenant_id: UUID,
+        blob_id: UUID,
+        digest: str,
+        size: int,
+        receipt: UUID,
+        *,
+        completed: bool,
+        checkpoint: Callable[[], None],
+    ) -> None:
+        """在主库已提交处置意图后，独占原件并移除正文。
+
+        原件和处置中间文件必须恰好存在一个。先改名再清空，中断后仍可校验
+        完整内容或确认空标记。标记绑定原件和意图，普通孤儿回收不会触碰它。
+        """
+        if (
+            type(receipt) is not UUID
+            or not receipt.int
+            or type(size) is not int
+            or not 0 < size <= MAX_BYTES
+            or type(digest) is not str
+            or not re.fullmatch("[0-9a-f]{64}", digest)
+            or type(completed) is not bool
+        ):
+            raise DomainError(ErrorCode.RECOVERY_REQUIRED, "处置元数据异常")
+        with _storage_errors():
+            source = self._target(tenant_id, blob_id, create=False)
+            folder = source.with_suffix(".retired")
+            original = _present(source)
+            if original is not None:
+                if completed:
+                    raise DomainError(ErrorCode.RECOVERY_REQUIRED, "已处置原件出现异常副本")
+                _verified(source, digest, size, ErrorCode.RECOVERY_REQUIRED)
+                checkpoint()
+            _directory(folder, create=original is not None)
+            marker = folder / f"{receipt.hex}.retired"
+            # 隔离恢复可能同时带入旧的处置目录。即便当前回执已有空标记，
+            # 也须阻断其他回执或遗留正文，不能据此误报处置完成。
+            if any(entry.name != marker.name for entry in folder.iterdir()):
+                raise DomainError(ErrorCode.RECOVERY_REQUIRED, "存在其他处置副本")
+            staged = _present(marker)
+            if (original is None) == (staged is None):
+                raise DomainError(ErrorCode.RECOVERY_REQUIRED, "处置原件缺失或存在冲突副本")
+            if staged is not None and staged.st_size == 0:
+                # 截断成功后主库提交可能失败。只认可此意图形成的空标记，
+                # 不能把任意找不到原件的情形当作删除成功。
+                with open(marker, "r+b", opener=_open_private) as stream:
+                    opened = os.fstat(stream.fileno())
+                    if (
+                        not os.path.samestat(staged, opened)
+                        or opened.st_size
+                        or opened.st_nlink != 1
+                    ):
+                        raise DomainError(ErrorCode.RECOVERY_REQUIRED, "处置标记异常")
+                    os.fsync(stream.fileno())
+                _sync_folder(folder)
+                _sync_folder(source.parent)
+                return
+            if completed:
+                raise DomainError(ErrorCode.RECOVERY_REQUIRED, "已处置原件出现异常副本")
+            if original is not None:
+                checkpoint()
+                current = _present(self._target(tenant_id, blob_id, create=False))
+                if (
+                    current is None
+                    or not os.path.samestat(original, current)
+                    or _present(marker) is not None
+                ):
+                    raise DomainError(ErrorCode.RECOVERY_REQUIRED, "处置前原件发生变化")
+                # 主库对象锁与私有目录独占约束覆盖改名和截断。中断后的中间文件
+                # 不再是可下载对象，也不能由其他处置意图继续使用。
+                source.rename(marker)
+                staged = _present(marker)
+                if staged is None or not os.path.samestat(original, staged):
+                    raise DomainError(ErrorCode.RECOVERY_REQUIRED, "处置文件身份变化")
+            if staged is None:
+                raise DomainError(ErrorCode.RECOVERY_REQUIRED, "处置文件缺失")
+            _sync_folder(folder)
+            _sync_folder(source.parent)
+            with open(marker, "r+b", opener=_open_private) as stream:
+                opened = os.fstat(stream.fileno())
+                if (
+                    not os.path.samestat(staged, opened)
+                    or opened.st_nlink != 1
+                    or opened.st_size != size
+                    or sha256(stream.read(size + 1)).hexdigest() != digest
+                ):
+                    raise DomainError(ErrorCode.RECOVERY_REQUIRED, "处置前原件校验失败")
+                checkpoint()
+                current = _present(marker)
+                if (
+                    current is None
+                    or not os.path.samestat(current, opened)
+                    or current.st_mtime_ns != opened.st_mtime_ns
+                    or _present(self._target(tenant_id, blob_id, create=False)) is not None
+                ):
+                    raise DomainError(ErrorCode.RECOVERY_REQUIRED, "处置期间原件发生变化")
+                stream.truncate(0)
+                os.fsync(stream.fileno())
+            final = _present(marker)
+            if final is None or not os.path.samestat(final, opened) or final.st_size:
+                raise DomainError(ErrorCode.RECOVERY_REQUIRED, "无法确认原件处置结果")
 
     def collect(self, before: datetime, referenced: Callable[[UUID, UUID], bool]) -> int:
         """删除过期、权威确认无引用、回查后仍未改变的隔离文件。

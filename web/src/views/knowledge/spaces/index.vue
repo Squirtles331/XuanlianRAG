@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useWorkspace } from '@/stores/modules/workspace'
 import ErrorPanel from '@/components/ErrorPanel/index.vue'
 import LoadingState from '@/components/LoadingState/index.vue'
@@ -8,6 +8,7 @@ import SpaceInspector from '../detail/SpaceInspector.vue'
 
 defineOptions({ name: 'SpacesView' })
 
+const findFeatures = inject<(domain: string) => void>('findFeatures', () => {})
 const store = useWorkspace()
 const search = ref('')
 const status = ref('')
@@ -29,7 +30,10 @@ onBeforeUnmount(() => store.context())
 <template>
   <header class="page-heading">
     <div><div class="breadcrumb">知识中心 <span>/</span> 知识库</div><h1>知识库目录</h1></div>
-    <button class="button" :disabled="store.busy.spaces || store.accessBlocked || !!store.errors.spaces" @click="store.loadSpaces()">刷新目录</button>
+    <div class="kb-actions">
+      <button class="text-button" @click="findFeatures('B04')">知识管理</button>
+      <button class="button" :disabled="store.busy.spaces || store.accessBlocked || !!store.errors.spaces" @click="store.loadSpaces()">刷新目录</button>
+    </div>
   </header>
   <div class="v3-split">
     <section class="v3-primary kb-catalog" aria-label="知识库列表" :aria-busy="!!store.busy.spaces">
