@@ -265,7 +265,14 @@ class MaterialStore:
         return self._save(doc, ref, command_id, None)
 
     def _save(
-        self, doc: MaterialIR, ref: Reference, command: UUID, prior: MaterialIR | None
+        self,
+        doc: MaterialIR,
+        ref: Reference,
+        command: UUID,
+        prior: MaterialIR | None,
+        *,
+        source_ref: Reference | None = None,
+        replay_only: bool = False,
     ) -> int:
         """以写锁和前版摘要保护当前指针，原子提交材料和发生变化的章节。
 
@@ -312,7 +319,13 @@ class MaterialStore:
                 """),
                     params,
                 ).first()
-                if source is None or source.content_hash != prior.digest():
+                if (
+                    source is None
+                    or source_ref is None
+                    or source.content_ref != source_ref.ref
+                    or source.content_hash != source_ref.digest_hex
+                    or source.content_hash != prior.digest()
+                ):
                     raise DomainError(ErrorCode.VERSION_CONFLICT, "底稿登记已变化")
                 base = Reference(ref=source.content_ref, digest_hex=source.content_hash)
                 self._authorize(conn, prior, base, Action.READ)
@@ -330,6 +343,10 @@ class MaterialStore:
                 if tuple(old) != (self.actor, doc.revision, ref.ref, ref.digest_hex):
                     raise DomainError(ErrorCode.VERSION_CONFLICT, "材料命令重复但参数不同")
                 return doc.revision
+            # 在同一把材料版本锁下区分历史重放与新请求。旧式确认摘要
+            # 缺少对象编号，不允许以新命令号登记另一个对象。
+            if replay_only:
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "请重新预览并确认材料对象")
             current = conn.execute(
                 text("""
                 SELECT content_hash FROM material_revision

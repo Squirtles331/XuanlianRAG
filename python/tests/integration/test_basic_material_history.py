@@ -46,11 +46,15 @@ def test_reopen_original_and_compare_authorized_revisions(scoped_delivery, fx):
         ).one()
     base = Reference(ref=stored.content_ref, digest_hex=stored.content_hash)
     assert base.digest_hex == doc.digest()
+    other_base = base.model_copy(update={"ref": uuid4()})
+    other_candidate = candidate.model_copy(update={"ref": uuid4()})
+    fx.grant(other_base.ref)
+    fx.grant(other_candidate.ref)
     editor = MaterialEditor(
         fx.engine,
         fx.access,
         svc.store.check,
-        lambda a, r: view.result if r == candidate else original(a, r),
+        lambda a, r: view.result if r in (candidate, other_candidate) else original(a, r),
     )
     svc.store = editor
     app = FastAPI()
@@ -67,7 +71,10 @@ def test_reopen_original_and_compare_authorized_revisions(scoped_delivery, fx):
         endpoint = path + "/chapters/summary/preview"
         headers = {"Idempotency-Key": "preview"}
         shown = client.post(endpoint, json=proposal, headers=headers)
-        assert shown.status_code == 200 and shown.json()["preview_hash"] == view.digest()
+        assert (
+            shown.status_code == 200
+            and shown.json()["preview_hash"] == view.bind(base, candidate).digest()
+        )
         assert "已核对的合成值" in shown.json()["diff"]
         assert client.post(endpoint, json=proposal, headers=headers).json() == shown.json()
         assert (
@@ -77,6 +84,31 @@ def test_reopen_original_and_compare_authorized_revisions(scoped_delivery, fx):
             == 409
         )
         assert client.get(path).json()["revision"] == 1
+        for field, ref in (("base", other_base), ("candidate", other_candidate)):
+            changed = {**proposal, field: ref.model_dump(mode="json")}
+            refused = client.patch(
+                path + "/chapters/summary",
+                json={**changed, "confirmed_preview": shown.json()["preview_hash"]},
+                headers={"Idempotency-Key": "switch-" + field},
+            )
+            assert refused.status_code == 409
+        assert (
+            client.post(
+                endpoint,
+                json={**proposal, "base": other_base.model_dump(mode="json")},
+                headers=headers,
+            ).status_code
+            == 409
+        )
+        renewed = client.post(
+            endpoint,
+            json={**proposal, "candidate": other_candidate.model_dump(mode="json")},
+            headers=headers,
+        )
+        assert (
+            renewed.status_code == 200
+            and renewed.json()["preview_hash"] != shown.json()["preview_hash"]
+        )
         wrong = client.patch(
             path + "/chapters/summary",
             json={**proposal, "confirmed_preview": "0" * 64},
@@ -89,6 +121,12 @@ def test_reopen_original_and_compare_authorized_revisions(scoped_delivery, fx):
             headers={"Idempotency-Key": "edit"},
         )
         assert result.status_code == 200 and result.json()["revision"] == 2
+        replay = client.patch(
+            path + "/chapters/summary",
+            json={**proposal, "confirmed_preview": view.digest()},
+            headers={"Idempotency-Key": "edit"},
+        )
+        assert replay.status_code == 200 and replay.json() == result.json()
         assert client.post(endpoint, json=proposal, headers=headers).status_code == 409
         page = client.get(history + "?limit=1")
         assert page.status_code == 200 and page.json()[0]["changed_chapters"] == ["summary"]

@@ -85,9 +85,16 @@ def test_published_material_rechecks_snapshot(facts, withdraw):
     view = preview(doc, patch, fx.actor)
     target = save(view.result)
     with pytest.raises(DomainError) as exc:
-        store.apply(base, target, patch, view.digest(), uuid4(), material_id=uuid4())
+        store.apply(
+            base, target, patch, view.bind(base, target).digest(), uuid4(), material_id=uuid4()
+        )
     assert exc.value.code == ErrorCode.VERSION_CONFLICT
-    assert store.apply(base, target, patch, view.digest(), uuid4(), material_id=material_id) == 2
+    assert (
+        store.apply(
+            base, target, patch, view.bind(base, target).digest(), uuid4(), material_id=material_id
+        )
+        == 2
+    )
     current = store.current(material_id)
     assert current.chapters[0].paragraphs[0].locked
     rule = ReviewRule(revision=template)

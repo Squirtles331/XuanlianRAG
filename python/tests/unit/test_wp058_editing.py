@@ -10,8 +10,30 @@ from tests.unit.test_wp057_writing import example
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.engines.writing.editing import CandidatePatch, preview
+from industrial_ai.engines.writing.material import Reference
 
 pytestmark = pytest.mark.unit
+
+
+def test_confirmed_preview_binds_both_references() -> None:
+    """同内容的新对象不得沿用原底稿或候选确认。
+
+    绑定不改变原文差异，也不接受指向同一对象的覆盖式修改。
+    """
+    actor = uuid4()
+    source = example(actor)
+    view = preview(source, modify(source, actor, locked=True), actor)
+    base = Reference(ref=uuid4(), digest_hex=view.base)
+    target = Reference(ref=uuid4(), digest_hex=view.result.digest())
+    bound = view.bind(base, target)
+    assert bound.diff == view.diff and bound.digest() == view.bind(base, target).digest()
+    assert bound.digest() != view.digest()
+    assert bound.digest() != view.bind(base.model_copy(update={"ref": uuid4()}), target).digest()
+    assert bound.digest() != view.bind(base, target.model_copy(update={"ref": uuid4()})).digest()
+    with pytest.raises(DomainError):
+        view.bind(base, target.model_copy(update={"ref": base.ref}))
+    with pytest.raises(DomainError):
+        view.bind(base, target.model_copy(update={"digest_hex": "0" * 64}))
 
 
 def test_preview_cannot_repair_an_unverified_base() -> None:
