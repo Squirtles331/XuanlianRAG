@@ -57,8 +57,10 @@ function download() {
 async function disconnect(row: Online) {
   if (!row.current) await admin.write('/online/'+row.publicId,'DELETE',undefined,'会话已下线')
 }
+const clientLabels: Record<string,string> = { web: 'Web 浏览器', mobile: '移动端', terminal: '终端' }
 const onlineCols = [
   { title:'用户别名',dataIndex:'actor',width:185 },
+  { title:'客户端',slotName:'client',width:120 },
   ...['登录时间','最近活跃','过期时间'].map((title,i)=>({ title,slotName:['loginAt','lastActiveAt','expiresAt'][i],width:195 })),
   { title:'操作',slotName:'action',width:120 },
 ]
@@ -80,6 +82,7 @@ const logCols = [
     <GiForm v-model="filters" search :columns="queryColumns" :grid-item-props="{ span: { xs: 12, sm: 6, xl: 3 } }" @reset="reset" />
     <PanelTable v-if="page==='online'" :columns="onlineCols" :rows="online" row-key="publicId">
       <template #toolbar><span class="muted">同一用户的不同会话使用相同别名</span></template>
+      <template #client="{record}">{{ clientLabels[record.client] || '未知' }}</template>
       <template v-for="field in ['loginAt','lastActiveAt','expiresAt']" :key="field" #[field]="{record}">{{ localTime(record[field]) }}</template>
       <template #action="{record}">
         <a-tag v-if="record.current" color="arcoblue">当前会话</a-tag>
@@ -95,7 +98,7 @@ const logCols = [
       <template #decision="{record}"><a-tag :color="record.decision==='OK'?'green':'red'">{{ record.decision==='OK'?'成功':'失败' }}</a-tag></template>
       <template #detail="{record}"><a-link @click="detail=record">详情</a-link></template>
     </PanelTable>
-    <a-drawer :visible="!!detail" :width="450" title="日志详情" :footer="false" @cancel="detail=undefined">
+    <a-drawer :visible="!!detail" width="min(450px, 100vw)" title="日志详情" :footer="false" @cancel="detail=undefined">
       <a-descriptions v-if="detail" :column="1" bordered>
         <a-descriptions-item v-for="(value,key) in logDetails(detail)" :key="key" :label="key">{{ value }}</a-descriptions-item>
       </a-descriptions>

@@ -3,10 +3,13 @@ import { computed, ref, watch } from 'vue'
 import { IconEmail, IconPhone } from '@arco-design/web-vue/es/icon'
 import { GiForm, type ColumnItem } from '@/components/GiForm'
 import { useAdmin } from '@/stores/admin'
+import ImageEditor from './ImageEditor.vue'
+import PasswordDialog from '../access/PasswordDialog.vue'
 import { profileError, type Profile } from './model'
 
 defineOptions({ name: 'ContentProfile' })
 const admin = useAdmin()
+const passwordOpen = ref(false)
 const colors = [
   ['blue', '蓝色', '#165DFF'], ['green', '绿色', '#00897b'], ['purple', '紫色', '#722ed1'],
   ['orange', '橙色', '#d96014'], ['red', '红色', '#d13442'], ['gray', '灰色', '#687588'],
@@ -44,7 +47,8 @@ function save() {
 <template>
   <div class="profile">
     <section class="panel identity">
-      <a-avatar :size="78" :style="{ backgroundColor: avatarColor }">{{ Array.from(name)[0] }}</a-avatar>
+      <a-avatar :size="78" :style="{ backgroundColor: avatarColor }"><img v-if="admin.view.images?.avatar" :src="'data:image/png;base64,' + admin.view.images.avatar" alt="我的头像" /><template v-else>{{ Array.from(name)[0] }}</template></a-avatar>
+      <ImageEditor kind="avatar" />
       <h2>{{ name }}</h2>
       <div class="muted">{{ admin.view.displayName }}</div>
       <a-divider />
@@ -74,6 +78,17 @@ function save() {
           <a-button @click="reset">重置</a-button>
         </a-space>
       </GiForm>
+      <a-divider />
+      <h2 class="panel-title">账号安全</h2>
+      <p>登录账号 · {{ admin.view.account.username || '尚未设置' }}</p>
+      <p v-if="admin.view.tenant">租户编码 · {{ admin.view.tenant.id }}</p>
+      <p class="muted">{{ admin.view.account.configured ? '密码有效期至 ' + new Date(admin.view.account.expiresAt).toLocaleString('zh-CN') : '尚未设置账号密码' }}</p>
+      <a-space wrap>
+        <a-button :disabled="admin.busy || admin.stale" @click="passwordOpen = true">{{ admin.view.account.configured ? '修改账号密码' : '设置账号密码' }}</a-button>
+        <a-button :disabled="admin.busy || admin.stale" @click="admin.rotateSession">刷新会话</a-button>
+      </a-space>
+      <p class="muted">刷新会话会更换本机令牌。首次登录的总时长上限保持不变。</p>
+      <PasswordDialog v-if="passwordOpen" @close="passwordOpen = false" />
     </section>
   </div>
 </template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useAdmin } from '@/stores/admin'
+import ObjectStore from './ObjectStore.vue'
 import { validStorage, type StorageSettings } from './model'
 
 defineOptions({ name: 'ContentStorage' })
@@ -16,10 +17,12 @@ function reset() {
   confirming.value = false
   draft.value = { ...props.storage }
 }
-watch(() => props.storage, reset)
 async function save() {
   if (!valid.value || admin.stale || admin.busy) return false
-  return admin.write('/storage', 'PUT', { ...draft.value }, '存储配置已保存')
+  // 对象存储与本机配额独立保存，写入对象存储后保留本机配置未提交的改动。
+  const saved = await admin.write('/storage', 'PUT', { ...draft.value }, '存储配置已保存')
+  if (saved) reset()
+  return saved
 }
 function submit() {
   if (reducing.value) confirming.value = true
@@ -28,6 +31,7 @@ function submit() {
 </script>
 
 <template>
+  <div class="storage-grid">
   <section class="panel stack">
     <div class="toolbar">
       <h2 class="panel-title">本机存储</h2>
@@ -62,8 +66,11 @@ function submit() {
       此操作将影响所有用户的后续上传，已保存的文件会保留。确认生效吗？
     </a-modal>
   </section>
+  <ObjectStore />
+  </div>
 </template>
 <style scoped>
+.storage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 14px; }
 .settings { max-width: 460px; }
 .footer { margin-top: 10px; }
 </style>

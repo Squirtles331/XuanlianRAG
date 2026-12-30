@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -99,36 +100,79 @@ class SystemHttpTest {
 
     @Test
     void servesLoginAndItsLocalResourcesWithoutCredentials() throws Exception {
-        var login = send(request("/system/"), 200);
+        // 单独运行 Maven 时允许省略前端构建。完整验收必须包含已打包的真实 Vue 入口和依赖。
+        if (!Boolean.parseBoolean(System.getenv("KB_REQUIRE_ADMIN_UI"))
+                && getClass().getResource("/admin-ui/index.html") == null) {
+            send(request("/admin/"), 404);
+            return;
+        }
+        var login = send(request("/admin/"), 200);
         assertThat(login.headers().firstValue("Content-Type").orElseThrow()).startsWith("text/html");
-        assertThat(login.body()).contains("console.css", "console.js").containsPattern("(?i)type=[\"']password[\"']");
-        var styles = send(request("/system/console.css"), 200);
-        assertThat(styles.headers().firstValue("Content-Type").orElseThrow()).startsWith("text/css");
-        assertThat(styles.body()).isNotBlank();
-        var script = send(request("/system/console.js"), 200);
-        assertThat(script.headers().firstValue("Content-Type").orElseThrow()).contains("javascript");
-        assertThat(script.body()).contains(API);
-        for (String module : List.of("notices", "files", "monitor", "workbench", "applications", "tasks", "generator",
-                "channels", "tenancy", "analytics", "clients", "access", "sms-logs", "object-store")) {
+        assertThat(login.headers().firstValue("Content-Security-Policy").orElseThrow())
+                .contains("default-src 'none'", "script-src 'self'", "worker-src 'self'", "style-src 'self'",
+                        "connect-src 'self'", "media-src blob:", "frame-ancestors 'none'", "base-uri 'none'")
+                .doesNotContain("unsafe-eval", "unsafe-inline");
+        assertThat(login.headers().firstValue("Cache-Control")).contains("no-store");
+        assertThat(login.headers().firstValue("X-Content-Type-Options")).contains("nosniff");
+        assertThat(login.headers().firstValue("Referrer-Policy")).contains("no-referrer");
+        assertThat(login.body()).contains("id=\"admin\"", "type=\"module\"", "rel=\"stylesheet\"")
+                .doesNotContain("/system/", "/src/main.ts");
+        var links = Pattern.compile("(?:src|href)=\"([^\"]+)\"").matcher(login.body());
+        boolean hasStyles = false;
+        boolean hasLogin = false;
+        while (links.find()) {
+            String path = links.group(1);
+            assertThat(path).matches("/admin/assets/[A-Za-z0-9_-]+\\.(js|css)");
+            var asset = send(request(path), 200);
+            boolean style = path.endsWith(".css");
+            hasStyles |= style;
+            assertThat(asset.headers().firstValue("Content-Type").orElseThrow())
+                    .startsWith(style ? "text/css" : "text/javascript");
+            assertThat(asset.body()).isNotBlank();
+            if (path.endsWith(".js") && path.startsWith("/admin/assets/index-")) {
+                assertThat(asset.body()).contains(API);
+                var chunk = Pattern.compile("Login-[A-Za-z0-9_-]+\\.js").matcher(asset.body());
+                assertThat(chunk.find()).isTrue();
+                var form = send(request("/admin/assets/" + chunk.group()), 200);
+                assertThat(form.body()).contains("tenant-id", "username", "password", "captcha", "/swagger-ui/index.html");
+                hasLogin = true;
+            }
+        }
+        assertThat(hasStyles).isTrue();
+        assertThat(hasLogin).isTrue();
+    }
+
+    @Test
+    void oldConsoleAndItsResourcesAreNotServed() throws Exception {
+        for (String path : List.of("/system", "/system/", "/system/console.html", "/system/pdf.mjs",
+                "/system/pdf.worker.mjs", "/system/pdf.sandbox.mjs")) {
+            send(request(path), 404);
+        }
+        for (String module : List.of("console", "notices", "files", "monitor", "workbench", "applications",
+                "tasks", "generator", "channels", "tenancy", "analytics", "clients", "access", "sms-logs", "object-store")) {
             for (String suffix : List.of(".js", ".css")) {
-                String asset = "/system/" + module + suffix;
-                assertThat(login.body()).contains(asset);
-                assertThat(send(request(asset), 200).body()).isNotBlank();
+                send(request("/system/" + module + suffix), 404);
             }
         }
     }
 
     @Test
     void servesOnlyTheTwoLocalPdfModules() throws Exception {
-        for (String path : List.of("/system/pdf.mjs", "/system/pdf.worker.mjs")) {
+        for (String path : List.of("/admin/pdf.mjs", "/admin/pdf.worker.mjs")) {
             var src = send(request(path), 200);
             assertThat(src.headers().firstValue("Content-Type").orElseThrow()).contains("javascript");
-            assertThat(src.headers().firstValue("Content-Security-Policy").orElseThrow()).contains("connect-src 'none'");
+            assertThat(src.headers().firstValue("Content-Security-Policy").orElseThrow())
+                    .contains("default-src 'none'", "connect-src 'none'", "frame-ancestors 'none'");
+            assertThat(src.headers().firstValue("Cache-Control")).contains("no-store");
+            assertThat(src.headers().firstValue("X-Content-Type-Options")).contains("nosniff");
             assertThat(src.body()).contains("6.5.438");
             send(request(path + "?version=0"), 403);
+            send(request(path).header("Origin", "http://example.invalid"), 403);
+            send(request(path).header("Sec-Fetch-Site", "cross-site"), 403);
         }
-        send(request("/system/pdf.sandbox.mjs"), 404);
+        send(request("/admin/pdf.sandbox.mjs"), 404);
         send(request("/webjars/pdfjs-dist/6.5.438/build/pdf.min.mjs"), 404);
+        send(request("/webjars/pdfjs-dist/6.5.438/build/pdf.worker.min.mjs"), 404);
     }
 
     @Test
@@ -588,6 +632,15 @@ class SystemHttpTest {
         assertThat(captcha.path("png").asText()).startsWith("iVBOR");
         assertThat(captcha.has("answer")).isFalse();
         api(loginRequest(EDITOR_TOKEN), 422);
+        // 未通过验证码时，平台、租户、未登记账号都不能进入密码核验。
+        api(passwordLogin("", "admin", token()), 422);
+        var formWithCode = JSON.createObjectNode().put("tenantId", "north").put("username", "operator")
+                .put("password", token()).put("captchaId", captcha.get("id").textValue()).put("captcha", "00000");
+        for (int i = 0; i < 2; i++) {
+            var rejected = send(loginRequest(null).POST(HttpRequest.BodyPublishers.ofString(formWithCode.toString())), 422);
+            assertThat(JSON.readTree(rejected.body()).path("code").asText()).isEqualTo("CAPTCHA_REQUIRED");
+            assertThat(rejected.headers().allValues(SESSION)).isEmpty();
+        }
         write(ADMIN_TOKEN, "DELETE", "/accountPolicy", version++, null, 200);
         var user = login(EDITOR_TOKEN);
         assertThat(user.at("/account/policy").isNull()).isTrue();
@@ -644,6 +697,105 @@ class SystemHttpTest {
         write(EDITOR_TOKEN, "POST", "/smsLogs", version, "{}", 403);
         write(EDITOR_TOKEN, "PUT", "/brandImages/logo", version, "{}", 403);
         assertThat(view.path("smsLogs").isNull()).isTrue();
+    }
+
+    private HttpRequest.Builder passwordLogin(String tenantId, String username, String password) {
+        var form = JSON.createObjectNode().put("tenantId", tenantId).put("username", username).put("password", password);
+        return loginRequest(null).POST(HttpRequest.BodyPublishers.ofString(form.toString()));
+    }
+
+    private void enroll(String bearer, String username, String password) throws Exception {
+        int revision = login(bearer).path("revision").asInt();
+        var form = JSON.createObjectNode().put("username", username).put("current", "").put("replacement", password);
+        assertThat(write(bearer, "PUT", "/password", revision, form.toString(), 200).path("signedOut").asBoolean()).isTrue();
+    }
+
+    @Test
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
+    void sameNameInTwoSpacesRequiresMatchingPasswordAndCannotSwitchSpace() throws Exception {
+        registerNorthTenant();
+        String platformPassword = token() + "A9", tenantPassword = token() + "B8";
+        enroll(ADMIN_TOKEN, "admin", platformPassword);
+        enroll(SYSTEM_TOKEN, "admin", tenantPassword);
+        var platform = send(passwordLogin("", "admin", platformPassword), 200);
+        String platformId = platform.headers().firstValue(SESSION).orElseThrow();
+        assertThat(payload(platform, 200).path("tenant").isNull()).isTrue();
+        var tenant = send(passwordLogin("north", "admin", tenantPassword), 200);
+        String tenantId = tenant.headers().firstValue(SESSION).orElseThrow();
+        var view = payload(tenant, 200);
+        assertThat(view.at("/tenant/id").asText()).isEqualTo("north");
+        assertThat(view.at("/account/username").asText()).isEqualTo("admin");
+        assertThat(view.path("tenancy").isNull()).isTrue();
+        api(passwordLogin("north", "admin", platformPassword), 401);
+        api(passwordLogin("", "admin", tenantPassword), 401);
+        api(passwordLogin("unknown", "admin", tenantPassword), 401);
+        api(passwordLogin("north", "admin", tenantPassword).header("Authorization", "Bearer " + SYSTEM_TOKEN), 400);
+        api(request(API).header(SESSION, tenantId).header("X-Tenant-Id", "other"), 400);
+        api(request(API).header(SESSION, tenantId).header("Authorization", "Bearer " + SYSTEM_TOKEN), 401);
+        var latest = api(request(API).header(SESSION, platformId), 200);
+        var plan = (ObjectNode) latest.at("/tenancy/plans/0");
+        plan.put("enabled", false);
+        api(request(API + "/plans/small").header(SESSION, platformId)
+                .header("If-Match", "\"" + latest.path("revision").asInt() + "\"")
+                .header("Content-Type", "application/json").PUT(HttpRequest.BodyPublishers.ofString(plan.toString())), 200);
+        api(request(API).header(SESSION, tenantId), 401);
+        api(passwordLogin("north", "admin", tenantPassword), 401);
+        api(request(API).header(SESSION, platformId), 200);
+    }
+
+    @Test
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
+    void passwordSessionRotatesWithNoRegistrySecretAndCannotBeMixed() throws Exception {
+        String password = token() + "Z9";
+        api(passwordLogin("", "admin", password), 401);
+        enroll(ADMIN_TOKEN, "operator", password);
+        var response = send(passwordLogin("", "operator", password), 200);
+        String session = response.headers().firstValue(SESSION).orElseThrow();
+        String refresh = response.headers().firstValue("X-System-Refresh").orElseThrow();
+        checkNotEchoed(response, password);
+        api(request(API).header(SESSION, session), 200);
+        api(request(API).header(SESSION, refresh), 401);
+        var renew = request(API + "/refresh").header("Content-Type", "application/json")
+                .header("X-System-Refresh", refresh).POST(HttpRequest.BodyPublishers.ofString("{}"));
+        var rotated = send(renew, 200);
+        String active = rotated.headers().firstValue(SESSION).orElseThrow();
+        api(renew, 401);
+        api(request(API).header(SESSION, session), 401);
+        api(request(API + "/logout").header(SESSION, active).DELETE(), 200);
+        api(request(API).header(SESSION, active), 401);
+        var dev = send(loginRequest(ADMIN_TOKEN).POST(HttpRequest.BodyPublishers.ofString(
+                JSON.createObjectNode().put("password", password).toString())), 200);
+        api(request(API).header(SESSION, dev.headers().firstValue(SESSION).orElseThrow()), 401);
+    }
+
+    @Test
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
+    void namedMemberMustReplaceTemporaryPasswordBeforeAccessingProtectedData() throws Exception {
+        int revision = login(ADMIN_TOKEN).path("revision").asInt();
+        write(ADMIN_TOKEN, "POST", "/roles", revision++, ROLE, 200);
+        write(ADMIN_TOKEN, "POST", "/users", revision++, editor(true), 200);
+        String temp = token() + "A1", replacement = token() + "Z9";
+        ObjectNode body = JSON.createObjectNode().put("username", "admin").put("replacement", temp);
+        write(ADMIN_TOKEN, "PUT", "/resets/" + EDITOR, revision, body.toString(), 422);
+        body.put("username", "editor_01");
+        write(ADMIN_TOKEN, "PUT", "/resets/" + EDITOR, revision++, body.toString(), 200);
+        ObjectNode conflict = JSON.createObjectNode().put("username", "editor_01")
+                .put("current", "").put("replacement", token() + "X3");
+        write(ADMIN_TOKEN, "PUT", "/password", revision, conflict.toString(), 409);
+        api(passwordLogin("", "editor_01", temp), 422);
+        body.put("tenantId", "").put("password", temp).put("replacement", replacement);
+        var login = send(loginRequest(null).POST(HttpRequest.BodyPublishers.ofString(body.toString())), 200);
+        var member = payload(login, 200);
+        assertThat(member.path("usernames").isEmpty()).isTrue();
+        assertThat(member.path("admin").asBoolean()).isFalse();
+        var active = login.headers().firstValue(SESSION).orElseThrow();
+        api(passwordLogin("", "editor_01", temp), 401);
+        api(request(API).header(SESSION, active), 200);
+        var updated = api(authenticated("", ADMIN_TOKEN), 200);
+        assertThat(updated.path("usernames").path(EDITOR.toString()).asText()).isEqualTo("editor_01");
+        write(ADMIN_TOKEN, "PUT", "/users/" + EDITOR, updated.path("revision").asInt(), editor(false), 200);
+        api(request(API).header(SESSION, active), 401);
+        api(passwordLogin("", "editor_01", replacement), 401);
     }
 
     private String origin() {

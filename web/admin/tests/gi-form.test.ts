@@ -10,6 +10,7 @@ const admin = vi.hoisted(() => ({
   view: {
     admin: true, displayName: '试用成员', department: '工程部', grantedRoles: [],
     profile: { nickname: '试制员', avatar: 'blue', email: 'demo@example.org', phone: '1234567' },
+    account: { username: 'admin', configured: false, expiresAt: '' }, images: { avatar: '' },
     monitor: { logs: [], sessions: [] },
   },
   busy: false, stale: false,
@@ -48,5 +49,8 @@ describe('GiForm 业务页面', () => {
     expect(html).toContain('蓝色')
     expect(html).toContain('联系方式仅保存在本机')
     expect(html).toContain('保存资料')
+    expect(html).toContain('上传头像')
+    expect(html).toContain('设置账号密码')
+    expect(html).toContain('刷新会话')
   })
 })

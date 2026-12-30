@@ -81,25 +81,45 @@ export function draft(entry?: Entry) {
 }
 
 // 只提交各类型在 Java 合同中声明的字段，剔除树表、筛选和展示用数据。
-export function payload(section: Section, row: ReturnType<typeof draft>, menus: Branch[]) {
+export function payload(section: Section, row: ReturnType<typeof draft>, menus: Branch[], originalRole?: Role) {
   const base = { id: row.id, name: row.name.trim(), enabled: row.enabled }
   switch (section) {
     case 'users': return { ...base, departmentId: row.departmentId, roleIds: row.roleIds }
     case 'roles': {
+      // 套餐变更可暂时隐藏菜单。只保留角色原有的隐藏授权，不接受草稿新增的未知标识。
+      const hidden = originalRole?.menuIds.filter(id => !menus.some(menu => menu.id === id)) ?? []
       const selected = menus.filter(item => item.target && row.menuIds.includes(item.id))
       return {
-        ...base, menuIds: selected.map(item => item.id),
-        writeMenuIds: selected.filter(item => assignable(item) && row.writeMenuIds.includes(item.id)).map(item => item.id),
+        ...base,
+        menuIds: [...selected.map(item => item.id), ...hidden],
+        writeMenuIds: [
+          ...selected.filter(item => assignable(item) && row.writeMenuIds.includes(item.id)).map(item => item.id),
+          ...hidden.filter(id => originalRole?.writeMenuIds.includes(id)),
+        ],
       }
     }
     case 'departments': return { ...base, parentId: row.parentId, sort: row.sort }
     case 'menus': return { ...base, parentId: row.parentId, sort: row.sort, target: row.target }
-    case 'dictionaries': return { ...base, items: row.items }
+    case 'dictionaries': return { ...base, items: row.items.map(item => ({ ...item, label: item.label.trim() })) }
   }
 }
 
 export function checkSort(sort: number) {
   return Number.isInteger(sort) && sort >= 0 && sort <= 9999
+}
+
+export const maxOptions = 100
+export function newOption(count: number): Option {
+  return { label: '', value: '', sort: (count + 1) * 10, enabled: true, color: 'blue' }
+}
+
+export function checkInitialOptions(items: Option[]) {
+  if (items.length > maxOptions) return '单个字典最多 ' + maxOptions + ' 项。'
+  for (const [index, item] of items.entries()) {
+    const problem = checkOption(item, items.slice(0, index))
+    if (problem) return '第 ' + (index + 1) + ' 项，' + problem
+  }
+  return ''
 }
 
 export function checkOption(option: Option, items: Option[], previous?: string) {

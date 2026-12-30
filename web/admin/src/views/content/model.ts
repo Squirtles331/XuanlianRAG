@@ -22,7 +22,8 @@ export interface FileView {
 export interface Attachment {
   name: string
   content: string
-  preview: 'none' | 'text' | 'png'
+  preview: 'none' | 'text' | 'png' | 'jpeg' | 'pdf' | 'office' | 'wav' | 'mp4'
+  officeText?: string
 }
 
 export interface StorageSettings {

@@ -5,13 +5,17 @@ import GiCellStatus from '@/components/GiCell/GiCellStatus.vue'
 import GiPageLayout from '@/components/GiPageLayout/index.vue'
 import { useAdmin } from '@/stores/admin'
 import Editor from './Editor.vue'
-import { checkOption, colors, keyHint, type Dictionary, type Option } from './model'
+import OptionFields from './OptionFields.vue'
+import { checkOption, maxOptions, newOption, type Dictionary, type Option } from './model'
 
 const props = defineProps<{ dictionaries: Dictionary[] }>()
 const admin = useAdmin()
 const selectedId = ref('')
 const selected = computed(() => props.dictionaries.find(row => row.id === selectedId.value) ?? props.dictionaries[0])
 const writable = computed(() => admin.canEdit('dictionaries'))
+const create = computed(() => writable.value && admin.view.actions.includes('dictionaries.create'))
+const edit = computed(() => writable.value && admin.view.actions.includes('dictionaries.edit'))
+const removeDictionary = computed(() => writable.value && admin.view.actions.includes('dictionaries.delete'))
 const disabled = computed(() => admin.stale || admin.busy)
 const editor = ref<{ record?: Dictionary }>()
 const keyword = ref('')
@@ -38,7 +42,7 @@ const columns = computed<TableColumnData[]>(() => [
   { title: '选项编码', dataIndex: 'value', width: 180 },
   { title: '排序', dataIndex: 'sort', width: 76 },
   { title: '状态', dataIndex: 'enabled', slotName: 'state', width: 96 },
-  ...(writable.value ? [{ title: '操作', dataIndex: 'actions', slotName: 'actions', width: 120, fixed: 'right' as const }] : []),
+  ...(edit.value ? [{ title: '操作', dataIndex: 'actions', slotName: 'actions', width: 120, fixed: 'right' as const }] : []),
 ])
 watch(() => selected.value?.id, () => { itemKeyword.value = '' })
 function saved(id: string) {
@@ -48,15 +52,15 @@ function saved(id: string) {
 }
 function editItem(value?: string) {
   const dict = selected.value
-  if (!dict || !writable.value || disabled.value) return
+  if (!dict || !edit.value || disabled.value) return
   const current = dict.items.find(row => row.value === value)
   error.value = ''
   previous.value = current?.value
   revision.value = admin.view.revision
-  editing.value = current ? { ...current }
-    : { label: '', value: '', sort: (dict.items.length + 1) * 10, enabled: true, color: 'blue' }
+  editing.value = current ? { ...current } : newOption(dict.items.length)
 }
 function updateOptions(items: Option[]) {
+  if (!edit.value || disabled.value) return false
   const dict = selected.value
   return admin.write('/dictionaries/' + dict.id, 'PUT', { ...dict, items }, '字典项已更新')
 }
@@ -80,6 +84,7 @@ async function confirmRemoval() {
   const { id, items } = selected.value
   const value = removal.value.item
   if (value !== undefined) return updateOptions(items.filter(item => item.value !== value))
+  if (!removeDictionary.value) return false
   return admin.write('/dictionaries/' + id, 'DELETE', undefined, '已删除字典')
 }
 </script>
@@ -90,10 +95,10 @@ async function confirmRemoval() {
       <aside class="panel stack">
         <div class="toolbar">
           <strong class="panel-title">字典列表</strong><span class="spacer" />
-          <a-button v-if="writable" type="primary" size="small" :disabled="disabled" @click="editor = {}">
+          <a-button v-if="create" type="primary" size="small" :disabled="disabled" @click="editor = {}">
             <template #icon><icon-plus /></template>新增字典
           </a-button>
-          <a-tag v-else>只读</a-tag>
+          <a-tag v-else-if="!writable">只读</a-tag>
         </div>
         <a-input v-model="keyword" placeholder="搜索字典名称或标识" allow-clear>
           <template #prefix><icon-search /></template>
@@ -116,8 +121,8 @@ async function confirmRemoval() {
         <span class="spacer" />
         <a-link :disabled="!selected.enabled || disabled" @click="previewOptions">查看生效选项</a-link>
         <template v-if="writable">
-          <a-link :disabled="disabled" @click="editor = { record: selected }">编辑字典</a-link>
-          <a-link status="danger" :disabled="disabled" @click="remove(selected.name)">删除字典</a-link>
+          <a-link v-if="edit" :disabled="disabled" @click="editor = { record: selected }">编辑字典</a-link>
+          <a-link v-if="removeDictionary" status="danger" :disabled="disabled" @click="remove(selected.name)">删除字典</a-link>
         </template>
       </div>
       <PanelTable :columns="columns" row-key="value" :rows="options">
@@ -125,7 +130,7 @@ async function confirmRemoval() {
           <a-input v-model="itemKeyword" class="search" placeholder="搜索选项名称或编码" allow-clear>
             <template #prefix><icon-search /></template>
           </a-input>
-          <a-button v-if="writable" type="primary" :disabled="disabled || selected.items.length >= 100" @click="editItem()">
+          <a-button v-if="edit" type="primary" :disabled="disabled || selected.items.length >= maxOptions" @click="editItem()">
             <template #icon><icon-plus /></template>新增字典项
           </a-button>
         </template>
@@ -140,7 +145,7 @@ async function confirmRemoval() {
       </PanelTable>
     </section>
     <section v-else class="panel stack">
-      <a-empty :description="writable ? '先新增字典，再添加选项' : '暂无可见的字典项'" />
+      <a-empty :description="create ? '新增字典时可一并添加选项' : '暂无可见的字典项'" />
     </section>
     <a-modal v-if="effective" visible title="生效选项" :footer="false" @cancel="effective=undefined">
       <div class="stack">
@@ -156,15 +161,7 @@ async function confirmRemoval() {
     <a-modal v-if="editing" visible :title="previous ? '编辑字典项' : '新增字典项'" ok-text="保存" :mask-closable="false"
       :ok-button-props="{ disabled: stale }" :on-before-ok="saveOption" @cancel="editing = undefined" @ok="editing = undefined">
       <a-form :model="editing" layout="vertical">
-        <a-form-item label="选项名称" required><a-input v-model="editing.label" :max-length="48" /></a-form-item>
-        <a-form-item label="选项编码" :extra="keyHint" required><a-input v-model="editing.value" :max-length="32" /></a-form-item>
-        <a-form-item label="标签颜色">
-          <a-radio-group v-model="editing.color">
-            <a-radio v-for="(name, value) in colors" :key="value" :value="value"><a-tag :color="value">{{ name }}</a-tag></a-radio>
-          </a-radio-group>
-        </a-form-item>
-        <a-form-item label="排序" required><a-input-number v-model="editing.sort" :precision="0" :min="0" :max="9999" /></a-form-item>
-        <a-form-item label="启用选项"><a-switch v-model="editing.enabled" /></a-form-item>
+        <OptionFields v-model="editing" />
       </a-form>
       <a-alert v-if="stale" type="warning">数据已变化，请关闭并刷新后重试。</a-alert>
       <a-alert v-else-if="error" type="error">{{ error }}</a-alert>
