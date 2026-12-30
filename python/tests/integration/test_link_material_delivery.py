@@ -35,7 +35,8 @@ from industrial_ai.industry.assets.contracts import (
 )
 from industrial_ai.industry.assets.planning import Blueprint, Planning, WritingRequest
 from industrial_ai.industry.assets.service import AssetCatalog, AssetPorts
-from industrial_ai.interfaces.delivery import delivery_router, planned_delivery_router
+from industrial_ai.interfaces.delivery import delivery_router
+from industrial_ai.interfaces.planned_delivery import planned_delivery_router
 from industrial_ai.platform.releases.governed import GovernedReleases
 from tests.integration.test_compat_registry import config
 from tests.integration.test_wp055_facts import facts as facts
