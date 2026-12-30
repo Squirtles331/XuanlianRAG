@@ -81,6 +81,7 @@ class Blackboard:
             < entry.expiry
             <= auth.deadline
             or self.verify(conn, auth, rev, entry, actor, write) is not True
+            or conn.execute(text("SELECT clock_timestamp()")).scalar_one() >= entry.expiry
         ):
             raise DomainError(ErrorCode.DELEGATION_DENIED, "共享项不可访问")
 
@@ -91,6 +92,8 @@ class Blackboard:
 
         不同命令竞争同版本时保留候选，并以正常返回使调用方可以提交候选。
         """
+        # 拷贝更新可能绕过字段校验。私有记忆和缺失证据的结果不得进入共享端口。
+        entry = BlackboardEntry.model_validate(entry)
         params = lock_head(self.plans, conn, auth, rev)
         self._require(conn, auth, rev, entry, entry.writer, True)
         if entry.writer not in issued(conn, params) or not entry.readers <= {
@@ -126,16 +129,18 @@ class Blackboard:
                 {**params, "v": current},
             ).scalar_one()
             previous = BlackboardEntry.model_validate(old)
-            if previous.writer != entry.writer:
-                self._require(conn, auth, rev, previous, entry.writer, False)
+            # 同一作者也可能已经失去旧版的证据或内容访问权。对其复查原写入权限，
+            # 不额外授予读取权限。其他写者仍须是旧版指定的读者。
+            self._require(conn, auth, rev, previous, entry.writer, previous.writer == entry.writer)
             if previous.kind != entry.kind:
                 raise DomainError(ErrorCode.VERSION_CONFLICT, "共享项类型不一致")
+        self._require(conn, auth, rev, entry, entry.writer, True)
         conn.execute(
             text("""
           INSERT INTO blackboard_entry(tenant_id,project_id,plan_id,revision,writer,command,
             entry_key,version,conflict,body,trace_id)
-          VALUES (:tenant,:project,:plan,:rev,:writer,:command,:key,:version,
-                  :conflict,CAST(:body AS jsonb),:trace)
+          VALUES (:tenant,:project,:plan,:rev,:writer,:command,:key,
+                  :version,:conflict,CAST(:body AS jsonb),:trace)
         """),
             {
                 **params,
