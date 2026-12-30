@@ -158,3 +158,8 @@
 - 首页以企业级知识库、智能体和可视化工作流介绍平台。第二部分「UI 展示」仅放置五张可打开原图的截图，第三部分「功能概览」按领域概述设计要点，另表列出组件与格式。第四部分「架构设计」先展示总览图，检索与协作细节可展开查看。第五部分「主要功能展示」用虚构资料配合[问答引用](../docs/diagrams/feature-knowledge-qa.svg)、[多智能体协作](../docs/diagrams/feature-agent-team.svg)、[可视化工作流](../docs/diagrams/feature-workflow.svg)三张示意图说明设计。第六部分「技术栈」独立列出组件、技术选型和主要用途。检索示例 `HR-001 年假` 已用 `lexical_terms` 核对。本次调整仅涉及文档，业务规格和验收范围不变。
 - 本机问答与 RAG 设计分开说明。中文与编号混合检索示例经 [lexical_terms](../python/src/industrial_ai/kb_slice/corpus.py) 核对。在 `python/` 运行 `.\.venv\Scripts\python.exe -X utf8 -m pytest -q tests/unit/kb_slice/test_kb_state.py::test_lexical_sources_limits_and_no_match tests/contract/kb_slice/test_kb_http.py::test_eight_operations_extract_history_and_topk`，2 项通过。产线、指标和引用之间的关联按事实核对设计描述。
 - 本地核对相对路径、图片原图和 320、390、1024 像素宽度的 Markdown 渲染。根目录复查命令为 `.\.venv\Scripts\python.exe -X utf8 tools/validate_starter.py --self-test` 和 `.\.venv\Scripts\python.exe -X utf8 tools/check_evidence.py`。本次文档变更不影响业务用例，未更改台账。同步 `9848602` 后，STEP-048 仍受容器环境阻塞。独立工作按台账和 STEP-087 的交接记录从 STEP-073 重审、STEP-074 复验接续，IN01、IN02、IN03 的限制不变。
+
+## Python 开源选型与后续迭代
+
+- [AGENTS.md 第 2.1 节](../AGENTS.md)要求每个模块开发前先查 GitHub。先让基础版可用，再根据实际问题查阅[开源选型与迭代方向](../docs/research/python-open-source-reuse.md)。未安装候选包，未改业务代码、依赖锁或验收状态。本次仅同步清单中 AGENTS.md 的摘要，不影响既有业务用例。
+- 继续按台账重审 STEP-073、复验 STEP-074，STEP-048 及 IN01–IN03 的阻塞情况不变。文档与清单可在仓库根目录用 `.\python\.venv\Scripts\python.exe -X utf8 tools/validate_starter.py --self-test` 和 `.\python\.venv\Scripts\python.exe -X utf8 tools/check_evidence.py` 复查。
