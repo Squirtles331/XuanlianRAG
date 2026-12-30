@@ -3,12 +3,13 @@
 不调用外部模型或存储，不包含真实客户材料。
 """
 
+from unittest.mock import sentinel
 from uuid import uuid4
 
 import pytest
 from pydantic import ValidationError
 
-from industrial_ai.contracts.errors import DomainError
+from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.engines.writing.jobs import generation_jobs
 from industrial_ai.engines.writing.material import (
     Fact,
@@ -18,8 +19,42 @@ from industrial_ai.engines.writing.material import (
     Section,
     outline_draft,
 )
+from industrial_ai.engines.writing.snapshots import SnapshotBinding
 
 pytestmark = pytest.mark.unit
+
+
+@pytest.mark.parametrize("when", ["before", "during", "permitted"])
+def test_review_checks_sources_before_and_after_read(when: str) -> None:
+    """来源失效时不向审核依赖端转交正文。
+
+    回读期间撤权也不能返回语义结果。
+    """
+    doc = example(uuid4())
+    allowed = when != "before"
+    reads = []
+    values = {f.key: (f.value, tuple((e.ref, e.digest_hex) for e in f.evidence)) for f in doc.facts}
+    binding = SnapshotBinding(lambda *args: values, lambda *args: allowed)
+
+    def assessment(conn, access, material):
+        """记录受信依赖读端实际收到的材料。
+
+        仅在指定时点模拟来源失效。
+        """
+        nonlocal allowed
+        reads.append(material.material_id)
+        if when == "during":
+            allowed = False
+        return sentinel.assessment
+
+    review = binding.review(assessment)
+    if when == "permitted":
+        assert review(sentinel.conn, sentinel.access, doc) is sentinel.assessment
+    else:
+        with pytest.raises(DomainError) as exc:
+            review(sentinel.conn, sentinel.access, doc)
+        assert exc.value.code == ErrorCode.EVIDENCE_REVOKED
+    assert reads == ([] if when == "before" else [doc.material_id])
 
 
 def example(actor):
