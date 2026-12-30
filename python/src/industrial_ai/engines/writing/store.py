@@ -5,17 +5,36 @@
 """
 
 from collections.abc import Callable
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import Connection, Engine, text
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
-from industrial_ai.engines.writing.material import MaterialIR, Reference
+from industrial_ai.engines.writing.material import (
+    MaterialIR,
+    Reference,
+    RevisionComparison,
+    Value,
+    compare_revisions,
+)
 from industrial_ai.platform.security.contracts import Action
 from industrial_ai.platform.security.pg_access import PgAccess
 
 type CheckSources = Callable[[Connection, PgAccess, MaterialIR, Action], bool]
 type ReadDraft = Callable[[PgAccess, Reference], MaterialIR]
+
+
+class RevisionSummary(Value):
+    """历史版本的受限登记摘要。
+
+    仅列出当次写入的章节，不公开存储地址、命令号或审核凭证。
+    """
+
+    revision: int
+    base_revision: int
+    created_at: datetime
+    changed_chapters: tuple[str, ...]
 
 
 class MaterialStore:
@@ -108,6 +127,127 @@ class MaterialStore:
                 version=ref.digest_hex,
             )
         return doc
+
+    def _history(
+        self,
+        material_id: UUID,
+        versions: tuple[int, ...],
+        *,
+        before: int | None = None,
+        limit: int = 10,
+    ) -> tuple[tuple[RevisionSummary, MaterialIR], ...]:
+        """限量读取精确版本或历史页，读取前后均核对当前身份和来源。
+
+        不持有主库事务等待对象读取。对比时必须在一次最终授权中复核两份正文，
+        防止读取后一份期间，先前底稿已经撤权。
+        """
+        if (
+            type(limit) is not int
+            or not 1 <= limit <= 20
+            or len(versions) > 2
+            or any(
+                type(v) is not int or not 1 <= v <= 2**63 - 1
+                for v in ((*versions, before) if before is not None else versions)
+            )
+        ):
+            raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "修订范围不合法")
+        query = text("""
+            SELECT r.revision,r.base_revision,r.created_at,r.content_ref,r.content_hash,
+                   ARRAY(SELECT c.chapter_key FROM chapter_revision c
+                         WHERE c.material_id=m.id AND c.material_version=r.revision
+                         ORDER BY c.chapter_key) AS changed
+            FROM material m JOIN material_revision r ON m.id=r.material_id
+            WHERE m.id=:m AND m.tenant_id=:t AND m.project_id=:p AND r.revision<=m.revision
+              AND (CAST(:before AS bigint) IS NULL OR r.revision<:before)
+              AND (:all_versions OR r.revision=ANY(CAST(:versions AS bigint[])))
+            ORDER BY r.revision DESC LIMIT :n FOR SHARE OF m,r
+        """)
+        params = {
+            **self._params,
+            "m": material_id,
+            "before": before,
+            "versions": list(versions),
+            "all_versions": not versions,
+            "n": limit,
+        }
+        head_query = text("""
+                SELECT revision FROM material WHERE id=:m AND tenant_id=:t AND project_id=:p
+                FOR SHARE
+            """)
+        with self.engine.begin() as conn:
+            self.access.authorize(conn, self.project, Action.READ, "1")
+            head = conn.scalar(head_query, params)
+            if head is None:
+                raise DomainError(ErrorCode.ACL_DENIED, "材料不可见")
+            self.access.authorize(conn, material_id, Action.READ, str(head))
+            rows = conn.execute(query, params).all()
+            if versions and len(rows) != len(versions):
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "指定修订不存在")
+            refs = []
+            for row in rows:
+                ref = Reference(ref=row.content_ref, digest_hex=row.content_hash)
+                self.access.authorize(conn, material_id, Action.READ, str(row.revision))
+                self.access.authorize(conn, ref.ref, Action.READ, ref.digest_hex)
+                refs.append(ref)
+        documents = tuple(self._load(ref) for ref in refs)
+        result = []
+        with self.engine.begin() as conn:
+            self.access.authorize(conn, self.project, Action.READ, "1")
+            self.access.authorize(conn, material_id, Action.READ, str(head))
+            if conn.scalar(head_query, params) != head or conn.execute(query, params).all() != rows:
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "材料历史已变化")
+            for row, doc, ref in zip(rows, documents, refs, strict=True):
+                if doc.material_id != material_id or doc.revision != row.revision:
+                    raise DomainError(ErrorCode.VERSION_CONFLICT, "历史正文与修订不匹配")
+                self._authorize(conn, doc, ref, Action.READ)
+                result.append(
+                    (
+                        RevisionSummary(
+                            revision=row.revision,
+                            base_revision=row.base_revision,
+                            created_at=row.created_at,
+                            changed_chapters=tuple(row.changed),
+                        ),
+                        doc,
+                    )
+                )
+            for doc, ref in zip(documents, refs, strict=True):
+                self._permissions(conn, doc, ref, Action.READ)
+            self.access.audit(
+                conn,
+                "material.history",
+                material_id,
+                allowed=True,
+                reason="ALLOW",
+                version=str(head),
+            )
+        return tuple(result)
+
+    def history(
+        self, material_id: UUID, *, before: int | None = None, limit: int = 10
+    ) -> tuple[RevisionSummary, ...]:
+        """按修订号倒序返回已授权的版本摘要。
+
+        将本页最后一个修订号作为下一页的排他上界。
+        """
+        return tuple(item for item, _ in self._history(material_id, (), before=before, limit=limit))
+
+    def revision(self, material_id: UUID, revision: int) -> MaterialIR:
+        """读取某一确切版本，不移动当前指针。
+
+        旧正文的来源或对象权限失效时禁止读取。
+        """
+        return self._history(material_id, (revision,))[0][1]
+
+    def compare(self, material_id: UUID, base: int, target: int) -> RevisionComparison:
+        """在同一批授权中比较历史材料。
+
+        修订号为严格递增的正整数，不能跨材料借用旧章。
+        """
+        if base >= target:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "修订顺序不合法")
+        newer, older = self._history(material_id, (base, target))
+        return compare_revisions(older[1], newer[1])
 
     def create(self, ref: Reference, command_id: UUID) -> int:
         """登记初版提纲和全部初始章节，重放时核对原文摘要。

@@ -222,6 +222,54 @@ class MaterialIR(Value):
         return self
 
 
+class ChapterChange(Value):
+    """一章在两个固定修订中的完整内容。
+
+    保留段落锁、事实键与生成来源，避免只比较纯文本时漏掉权限相关变化。
+    """
+
+    before: ChapterRevision = Field(repr=False)
+    after: ChapterRevision = Field(repr=False)
+
+
+class RevisionComparison(Value):
+    """材料修订间发生变化的章节。
+
+    使用原始提纲顺序，未改动的章不会重复传回。
+    """
+
+    material_id: UUID
+    base_revision: int
+    target_revision: int
+    changes: tuple[ChapterChange, ...]
+
+
+def compare_revisions(base: MaterialIR, target: MaterialIR) -> RevisionComparison:
+    """对同一材料、模板与快照进行逐章比较。
+
+    读取与来源权限由存储端复核。换模板、事实口径或跨材料不能按章节对齐。
+    """
+    base = MaterialIR.model_validate(base)
+    target = MaterialIR.model_validate(target)
+    if (
+        base.material_id != target.material_id
+        or base.revision >= target.revision
+        or base.outline != target.outline
+        or base.facts != target.facts
+    ):
+        raise DomainError(ErrorCode.VERSION_CONFLICT, "材料版本或事实口径不适合比较")
+    return RevisionComparison(
+        material_id=base.material_id,
+        base_revision=base.revision,
+        target_revision=target.revision,
+        changes=tuple(
+            ChapterChange(before=left, after=right)
+            for left, right in zip(base.chapters, target.chapters, strict=True)
+            if left != right
+        ),
+    )
+
+
 def outline_draft(
     material_id: UUID, editor: UUID, outline: Outline, resolve: Callable[[str], Fact | None]
 ) -> MaterialIR:

@@ -13,7 +13,7 @@ from pydantic import Field, model_validator
 from sqlalchemy import Connection, text
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
-from industrial_ai.engines.fact.contracts import Data, Digest, Positive, digest
+from industrial_ai.engines.fact.contracts import Data, Digest, FactCandidate, Positive, digest
 from industrial_ai.engines.fact.metrics import (
     FactSnapshot,
     Formula,
@@ -66,6 +66,24 @@ class Frozen(Data):
 
     snapshot_id: UUID
     digest: Digest
+
+
+class SnapshotItem(Selection):
+    """用于追溯某次快照内已确认的事实和证据。
+
+    隐去内部决定号和审核人员身份。
+    """
+
+    data: FactCandidate
+
+
+class SnapshotView(Frozen):
+    """当前仍获授权的固定事实集合。
+
+    快照编号与摘要可与材料提纲中的同一引用核对。
+    """
+
+    facts: tuple[SnapshotItem, ...]
 
 
 type VerifyDecision = Callable[[Connection, "PgAccess", UUID, str], bool]
@@ -230,6 +248,22 @@ class SnapshotService:
         ):
             raise DomainError(ErrorCode.REVIEW_BLOCKED, "快照需要重新审核")
         return FactSnapshot(snapshot_id=snapshot_id, digest=digest_now, facts=items)
+
+    def inspect(self, snapshot_id: UUID) -> SnapshotView:
+        """返回已重新核验的事实与证据，不传递审批凭据。
+
+        原文失权或已有撤销记录时整份快照不可见。
+        """
+        with self.facts.transaction("fact.snapshot.read", snapshot_id, Action.READ) as conn:
+            snapshot = self.read(conn, snapshot_id)
+            return SnapshotView(
+                snapshot_id=snapshot.snapshot_id,
+                digest=snapshot.digest,
+                facts=tuple(
+                    SnapshotItem(fact_id=item.fact_id, revision=item.revision, data=item.data)
+                    for item in snapshot.facts
+                ),
+            )
 
     def metric(self, snapshot_id: UUID, formula_id: UUID, revision: int) -> Metric:
         """从经批准的公式版本计算，不采纳模型输出的计算结果。
