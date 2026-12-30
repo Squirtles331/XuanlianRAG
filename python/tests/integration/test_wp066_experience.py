@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import text
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.industry.assets.experience import (
@@ -27,7 +28,19 @@ from tests.unit.test_wp066_experience import proposal, score
 pytestmark = pytest.mark.integration
 
 
-@pytest.mark.parametrize("change", ["source", "evaluation", "revoked", "expired", "rollback"])
+@pytest.mark.parametrize(
+    "change",
+    [
+        "source",
+        "evaluation",
+        "revoked",
+        "expired",
+        "rollback",
+        "receipt_state",
+        "receipt_digest",
+        "receipt_candidate",
+    ],
+)
 def test_experience_atomicity(fx: _RegistryFixture, change: str) -> None:
     """验证重放、独立审批、错绑回滚、重新提交和撤销反馈来源。
 
@@ -71,6 +84,31 @@ def test_experience_atomicity(fx: _RegistryFixture, change: str) -> None:
     evaluation = Evaluate(expected_revision=1, evaluation_id=outcome.evaluation_id)
     evaluated = svc.apply(identifier, evaluation, "score")
     assert evaluated == svc.get(identifier)
+    if change.startswith("receipt_"):
+        # 评价完成后，合法重放提案应获得原始第一版，不是当前第二版。
+        assert svc.apply(None, source.request, "propose") == created
+        mismatch = {
+            "receipt_state": {"state": "accepted", "asset_revision_id": uuid4()},
+            "receipt_digest": {"subject_digest": "f" * 64},
+            "receipt_candidate": {"candidate_id": uuid4()},
+        }[change]
+        altered = created.model_copy(update=mismatch)
+        with fx.engine.begin() as conn:
+            altered_id = conn.scalar(
+                text("""
+                UPDATE experience_command SET receipt=CAST(:receipt AS jsonb)
+                WHERE tenant_id=:tenant AND candidate_id=:candidate
+                  AND operation='experience.propose'
+                RETURNING candidate_id
+            """),
+                dict(receipt=altered.model_dump_json(), tenant=fx.tenant, candidate=identifier),
+            )
+            assert altered_id == identifier
+        with pytest.raises(DomainError) as exc:
+            svc.apply(None, source.request, "propose")
+        assert exc.value.code == ErrorCode.VERSION_CONFLICT
+        assert svc.get(identifier) == evaluated
+        return
     with pytest.raises(DomainError):
         svc.apply(identifier, evaluation, "stale")
     proof = proof.model_copy(update={"subject_digest": evaluated.subject_digest})
