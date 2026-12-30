@@ -1,0 +1,466 @@
+{
+  "baseline": "97d412aa08c5c2f6cfbb3853b9756dad852ce4ca",
+  "testedGitTrees": {
+    "services/java": "e71d6c3b1e9b01edf1839edf39036be61446ae0c",
+    "web": "fe29588d7253bea68674109b1858df3de683aa65"
+  },
+  "environment": {
+    "os": "Windows 11",
+    "maven": "3.9.11",
+    "jdk": "17.0.8",
+    "nodeForWebVerification": "22.23.4",
+    "nodeForLoopbackProxy": "24.9.0"
+  },
+  "artifacts": {
+    "jarSHA256": "05814f4c4731846b43759b2ebae922c25bdf877cc282e0e36b59cb174fee2bbd",
+    "openapiSHA256": "3cbc4f3bdcc7cb09dcdd1fb6babfd32bdc6ce73e32003982cfdc8151d8dfd31a",
+    "webLockSHA256": "1cc9af935401f04fc865f9aca33f0d34e93c91416ca7cf36f0bb0487543f2147",
+    "webEntrySHA256": "1188bac8333222b99f2d33f1cca6d1336b982c3c712ef5a1a5b5f2da9f16c23a",
+    "cssSHA256": "efa173fcd3ad8e5daea9e8e3c9f494fd4e455ab096d0ddc420ab1786f44e4801",
+    "baselineCssSHA256": "efa173fcd3ad8e5daea9e8e3c9f494fd4e455ab096d0ddc420ab1786f44e4801"
+  },
+  "java": {
+    "goals": "mvn -B -ntp -C clean verify",
+    "source": "https://repo.maven.apache.org/maven2",
+    "exit": 0,
+    "tests": [
+      "[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.315 s -- in com.industrialai.kb.common.util.ProtocolJsonTest",
+      "[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.430 s -- in com.industrialai.kb.knowledge.client.PythonResponseDecoderTest",
+      "[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.886 s -- in com.industrialai.kb.common.security.PrivateRegistryTest",
+      "[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.387 s -- in com.industrialai.kb.KbDefaultsTest",
+      "[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 21.70 s -- in com.industrialai.kb.KbHttpTest"
+    ],
+    "summary": [
+      "[INFO] BUILD SUCCESS",
+      "[INFO] Total time:  56.438 s"
+    ],
+    "dependencyTree": {
+      "goals": "mvn -B -ntp -C dependency:tree",
+      "exit": 0,
+      "output": [
+        "[INFO] |  +- top.continew.starter:continew-starter-core:jar:2.17.0:compile",
+        "[INFO] |  \\- com.fasterxml.jackson.core:jackson-databind:jar:2.21.9:compile",
+        "[INFO] |  |     +- org.apache.tomcat.embed:tomcat-embed-core:jar:10.1.63:compile",
+        "[INFO] |  +- org.apache.httpcomponents.client5:httpclient5:jar:5.6.5:compile",
+        "[INFO] |  |  +- org.apache.httpcomponents.core5:httpcore5:jar:5.4.4:compile",
+        "[INFO] |  \\- top.continew.starter:continew-starter-validation:jar:2.17.0:compile",
+        "[INFO] +- top.continew.starter:continew-starter-core:jar:2.17.0:compile",
+        "[INFO] |  |  |  +- ch.qos.logback:logback-classic:jar:1.5.38:compile",
+        "[INFO] |  |  |  |  \\- org.apache.logging.log4j:log4j-api:jar:2.25.6:compile",
+        "[INFO] BUILD SUCCESS"
+      ]
+    }
+  },
+  "web": [
+    {
+      "command": "npm ci --no-audit --no-fund",
+      "node": "24.9.0",
+      "exit": 0
+    },
+    {
+      "command": "npm run lint",
+      "exit": 0,
+      "output": [
+        "> kb-local-web@0.1.0 lint",
+        "> eslint . --max-warnings 0"
+      ]
+    },
+    {
+      "command": "npm run test",
+      "exit": 0,
+      "output": [
+        "> kb-local-web@0.1.0 test",
+        "> vitest run",
+        " Test Files  13 passed (13)",
+        "      Tests  270 passed (270)",
+        "   Duration  2.62s (transform 4.37s, setup 0ms, import 12.51s, tests 2.81s, environment 6ms)"
+      ]
+    },
+    {
+      "command": "npm run build",
+      "exit": 0,
+      "output": [
+        "> kb-local-web@0.1.0 build",
+        "> vue-tsc --noEmit && vite build",
+        "✓ 90 modules transformed.",
+        "✓ built in 1.31s"
+      ]
+    }
+  ],
+  "jarProbe": {
+    "exit": 0,
+    "checks": [
+      "resources identical, entry point OK",
+      "health 200, business 404, env 404",
+      "IPv4 loopback enforced",
+      "--spring.profiles.active=dev,prod startup denied",
+      "--management.server.port=9010 startup denied"
+    ]
+  },
+  "localIntegration": {
+    "exit": 0,
+    "scope": "Synthetic grants only. Vite -> packaged BFF -> FastAPI on loopback.",
+    "output": [
+      "local fixture -> vite -> java -> python ready",
+      "GET 200",
+      "GET 200",
+      "POST 201",
+      "POST 201",
+      "GET 200",
+      "GET 200",
+      "PUT 200",
+      "GET 200",
+      "PUT 409",
+      "POST 201",
+      "POST 201",
+      "POST 409",
+      "GET 200",
+      "GET 404",
+      "GET 404",
+      "GET 503",
+      "8 operations + replay, revision, user isolation, revocation PASS",
+      "private fixture cleanup PASS"
+    ],
+    "serverEvents": [
+      "kb_slice operation=listSpaces status=200 elapsed_ms=10.70 traceId=8aa01720-56f6-438e-a0ee-cb0005d3ad5d",
+      "kb_slice operation=getSpace status=200 elapsed_ms=6.35 traceId=32314e8c-919d-411d-ba72-fc71786afbb6",
+      "kb_slice operation=createSession status=201 elapsed_ms=5.78 traceId=114523b4-a0dc-4a83-a692-44b07b6c276e",
+      "kb_slice operation=createSession status=201 elapsed_ms=6.11 traceId=07919df2-292c-4737-bd02-0dab46aa0745",
+      "kb_slice operation=listSessions status=200 elapsed_ms=5.68 traceId=ed3d9408-1529-49b3-b0d6-abe3d637796c",
+      "kb_slice operation=getSettings status=200 elapsed_ms=7.04 traceId=56530e3f-f6e1-4d70-bbcf-5d6936f6bd1d",
+      "kb_slice operation=saveSettings status=200 elapsed_ms=6.50 traceId=07918306-3db3-4046-9a0c-2937ca781111",
+      "kb_slice operation=getSettings status=200 elapsed_ms=5.57 traceId=35bde4f1-5a44-4212-b718-709fb40221ff",
+      "kb_slice operation=saveSettings status=409 elapsed_ms=6.98 traceId=2b811cc9-fa80-4f50-a869-c6e320cf0124",
+      "kb_slice operation=askQuestion status=201 elapsed_ms=11.37 traceId=c5e1c4ba-c521-438a-a564-114aba2ce6d1",
+      "kb_slice operation=askQuestion status=201 elapsed_ms=6.13 traceId=08e7b2b7-d4c5-40cd-9e48-dbdaf0c65771",
+      "kb_slice operation=askQuestion status=409 elapsed_ms=6.75 traceId=4a2e995e-c14f-41d8-a64c-789241de517c",
+      "kb_slice operation=listMessages status=200 elapsed_ms=6.47 traceId=a7bdc016-e257-45f3-bcd0-d0800a141057",
+      "kb_slice operation=listMessages status=404 elapsed_ms=5.20 traceId=0184e605-8a17-46b8-bba0-884964516fe2",
+      "kb_slice operation=getSpace status=404 elapsed_ms=5.78 traceId=652b8015-087d-4f1c-85fb-367941af472b",
+      "kb_slice operation=boundary status=401 elapsed_ms=2.70 traceId=f663751a-c117-44e6-9393-32c896ff06a9"
+    ]
+  },
+  "browser": {
+    "passed": true,
+    "baseline": "97d412a",
+    "scope": "Isolated loopback synthetic GET fixtures, production builds. No external services or real user credentials.",
+    "engine": "Chrome/159.0.8154.113",
+    "node": "v22.23.4",
+    "method": "Compare lossless full-page PNG bytes and DOM element tags, attributes, text, focus and bounding rectangles. Chrome emulation at device scale 1.",
+    "pairs": 18,
+    "pngMatches": 18,
+    "domMatches": 18,
+    "changedPixels": 0,
+    "requestsPerBuild": 16,
+    "apiCallsMatch": true,
+    "screenshots": [
+      {
+        "id": "desktop-login",
+        "viewport": [
+          1440,
+          900
+        ],
+        "fullPage": [
+          1440,
+          900
+        ],
+        "pngEqual": true,
+        "domEqual": true,
+        "baselinePngSha256": "943816b8d0d7566429799beb60a90a23cf81d6a78ea33ea459f8a71d8cc47cc5",
+        "currentPngSha256": "943816b8d0d7566429799beb60a90a23cf81d6a78ea33ea459f8a71d8cc47cc5"
+      },
+      {
+        "id": "desktop-spaces",
+        "viewport": [
+          1440,
+          900
+        ],
+        "fullPage": [
+          1440,
+          900
+        ],
+        "pngEqual": true,
+        "domEqual": true,
+        "baselinePngSha256": "2bb937b74f623e94df6fd8692dabd5fd9550a04122c034637b59a84b6d6c3f39",
+        "currentPngSha256": "2bb937b74f623e94df6fd8692dabd5fd9550a04122c034637b59a84b6d6c3f39"
+      },
+      {
+        "id": "desktop-detail",
+        "viewport": [
+          1440,
+          900
+        ],
+        "fullPage": [
+          1440,
+          900
+        ],
+        "pngEqual": true,
+        "domEqual": true,
+        "baselinePngSha256": "02c665624b8651b07fb545ed53c03c70e006a35e1e16c597c49b8d6126d56fda",
+        "currentPngSha256": "02c665624b8651b07fb545ed53c03c70e006a35e1e16c597c49b8d6126d56fda"
+      },
+      {
+        "id": "desktop-history",
+        "viewport": [
+          1440,
+          900
+        ],
+        "fullPage": [
+          1440,
+          900
+        ],
+        "pngEqual": true,
+        "domEqual": true,
+        "baselinePngSha256": "4532b3dda25aaef6cc5cea9ae71f75246e4031ab47c19936d8587b3dd9627b38",
+        "currentPngSha256": "4532b3dda25aaef6cc5cea9ae71f75246e4031ab47c19936d8587b3dd9627b38"
+      },
+      {
+        "id": "desktop-chat",
+        "viewport": [
+          1440,
+          900
+        ],
+        "fullPage": [
+          1440,
+          1042
+        ],
+        "pngEqual": true,
+        "domEqual": true,
+        "baselinePngSha256": "1eec87c359fa289c9bdeced74c1f6918040243edc2a27ab0ec1764ed0e0debe4",
+        "currentPngSha256": "1eec87c359fa289c9bdeced74c1f6918040243edc2a27ab0ec1764ed0e0debe4"
+      },
+      {
+        "id": "desktop-source",
+        "viewport": [
+          1440,
+          900
+        ],
+        "fullPage": [
+          1440,
+          1042
+        ],
+        "pngEqual": true,
+        "domEqual": true,
+        "baselinePngSha256": "62e9a9a79060a15d33f7efc2b3de28ee0eca5fa8af9d7030e7e7eeeb83d51a8f",
+        "currentPngSha256": "62e9a9a79060a15d33f7efc2b3de28ee0eca5fa8af9d7030e7e7eeeb83d51a8f"
+      },
+      {
+        "id": "desktop-settings",
+        "viewport": [
+          1440,
+          900
+        ],
+        "fullPage": [
+          1440,
+          1019
+        ],
+        "pngEqual": true,
+        "domEqual": true,
+        "baselinePngSha256": "6ec237a1aca4a0711e9fb4b26b3a5be94f857fb600741cd254949d138481f2d3",
+        "currentPngSha256": "6ec237a1aca4a0711e9fb4b26b3a5be94f857fb600741cd254949d138481f2d3"
+      },
+      {
+        "id": "desktop-collapsed",
+        "viewport": [
+          1440,
+          900
+        ],
+        "fullPage": [
+          1440,
+          1019
+        ],
+        "pngEqual": true,
+        "domEqual": true,
+        "baselinePngSha256": "1f00bfa23461fa826d913891c9091eb55acc3560c6139f62c9cfa314121bbd91",
+        "currentPngSha256": "1f00bfa23461fa826d913891c9091eb55acc3560c6139f62c9cfa314121bbd91"
+      },
+      {
+        "id": "desktop-dark",
+        "viewport": [
+          1440,
+          900
+        ],
+        "fullPage": [
+          1440,
+          1019
+        ],
+        "pngEqual": true,
+        "domEqual": true,
+        "baselinePngSha256": "1d95f5cb3fbd17e87a04189b90b990c5492138e23e2b3d3a6db34ad0746f3446",
+        "currentPngSha256": "1d95f5cb3fbd17e87a04189b90b990c5492138e23e2b3d3a6db34ad0746f3446"
+      },
+      {
+        "id": "mobile-login",
+        "viewport": [
+          390,
+          844
+        ],
+        "fullPage": [
+          390,
+          844
+        ],
+        "pngEqual": true,
+        "domEqual": true,
+        "baselinePngSha256": "e21931338f4c7143016498d9bc60f6fa44592f9c96d5a458939f95550060b264",
+        "currentPngSha256": "e21931338f4c7143016498d9bc60f6fa44592f9c96d5a458939f95550060b264"
+      },
+      {
+        "id": "mobile-spaces",
+        "viewport": [
+          390,
+          844
+        ],
+        "fullPage": [
+          390,
+          987
+        ],
+        "pngEqual": true,
+        "domEqual": true,
+        "baselinePngSha256": "df25788d0ab8eb17b6a2039621dc73db380215f6b8baaacd6b75430742f47f3d",
+        "currentPngSha256": "df25788d0ab8eb17b6a2039621dc73db380215f6b8baaacd6b75430742f47f3d"
+      },
+      {
+        "id": "mobile-detail",
+        "viewport": [
+          390,
+          844
+        ],
+        "fullPage": [
+          390,
+          1277
+        ],
+        "pngEqual": true,
+        "domEqual": true,
+        "baselinePngSha256": "5265ccf1a2b453fa62733bcfcb972478afbbdbad7341a28e8f2c490a9d19e1c5",
+        "currentPngSha256": "5265ccf1a2b453fa62733bcfcb972478afbbdbad7341a28e8f2c490a9d19e1c5"
+      },
+      {
+        "id": "mobile-history",
+        "viewport": [
+          390,
+          844
+        ],
+        "fullPage": [
+          390,
+          844
+        ],
+        "pngEqual": true,
+        "domEqual": true,
+        "baselinePngSha256": "575bd3c22d96ebb9f7f9d46c560e83e695070afb412aae6e258ccf2ccd87804f",
+        "currentPngSha256": "575bd3c22d96ebb9f7f9d46c560e83e695070afb412aae6e258ccf2ccd87804f"
+      },
+      {
+        "id": "mobile-chat",
+        "viewport": [
+          390,
+          844
+        ],
+        "fullPage": [
+          390,
+          1206
+        ],
+        "pngEqual": true,
+        "domEqual": true,
+        "baselinePngSha256": "be7c7e3d0ec1f52e7a39666dba5fe6e327390f0b5db99497975cafcf80c22bd6",
+        "currentPngSha256": "be7c7e3d0ec1f52e7a39666dba5fe6e327390f0b5db99497975cafcf80c22bd6"
+      },
+      {
+        "id": "mobile-source",
+        "viewport": [
+          390,
+          844
+        ],
+        "fullPage": [
+          390,
+          1206
+        ],
+        "pngEqual": true,
+        "domEqual": true,
+        "baselinePngSha256": "95f2f807d0472fe7205b26d70c0cf1ef5c9d4c8e894864f8f18444ad14551a0c",
+        "currentPngSha256": "95f2f807d0472fe7205b26d70c0cf1ef5c9d4c8e894864f8f18444ad14551a0c"
+      },
+      {
+        "id": "mobile-settings",
+        "viewport": [
+          390,
+          844
+        ],
+        "fullPage": [
+          390,
+          1135
+        ],
+        "pngEqual": true,
+        "domEqual": true,
+        "baselinePngSha256": "a58e89caaf6a869fad73d1b96963d6820d42111698132938ba1f6726f686ca12",
+        "currentPngSha256": "a58e89caaf6a869fad73d1b96963d6820d42111698132938ba1f6726f686ca12"
+      },
+      {
+        "id": "mobile-drawer",
+        "viewport": [
+          390,
+          844
+        ],
+        "fullPage": [
+          390,
+          1135
+        ],
+        "pngEqual": true,
+        "domEqual": true,
+        "baselinePngSha256": "1bd48f0994df8ebba5dc0392986c46fd3e0ebcf4c8e823dcdfbb82334cf24e09",
+        "currentPngSha256": "1bd48f0994df8ebba5dc0392986c46fd3e0ebcf4c8e823dcdfbb82334cf24e09"
+      },
+      {
+        "id": "mobile-dark",
+        "viewport": [
+          390,
+          844
+        ],
+        "fullPage": [
+          390,
+          1135
+        ],
+        "pngEqual": true,
+        "domEqual": true,
+        "baselinePngSha256": "f92a88e67695fedc1d8e91a964ba617694aaa892a08c133906d5bd8c75502f72",
+        "currentPngSha256": "f92a88e67695fedc1d8e91a964ba617694aaa892a08c133906d5bd8c75502f72"
+      }
+    ],
+    "rasterFlags": [
+      "--disable-partial-raster",
+      "--num-raster-threads=1",
+      "--run-all-compositor-stages-before-draw"
+    ],
+    "priorRuns": {
+      "first": {
+        "id": "mobile-chat",
+        "viewport": [
+          390,
+          844
+        ],
+        "fullPage": [
+          390,
+          1206
+        ],
+        "pngEqual": false,
+        "domEqual": true,
+        "baselinePngSha256": "be7c7e3d0ec1f52e7a39666dba5fe6e327390f0b5db99497975cafcf80c22bd6",
+        "currentPngSha256": "cd92a760d6b1ad8996c83331519ddd1e69ef33386c6d001a6d6fae11a07a129c"
+      },
+      "second": {
+        "id": "mobile-chat",
+        "viewport": [
+          390,
+          844
+        ],
+        "fullPage": [
+          390,
+          1206
+        ],
+        "pngEqual": false,
+        "domEqual": true,
+        "baselinePngSha256": "cd92a760d6b1ad8996c83331519ddd1e69ef33386c6d001a6d6fae11a07a129c",
+        "currentPngSha256": "be7c7e3d0ec1f52e7a39666dba5fe6e327390f0b5db99497975cafcf80c22bd6"
+      }
+    }
+  }
+}

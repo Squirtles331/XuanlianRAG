@@ -1,0 +1,7 @@
+.source-panel{padding:20px;
+overflow-wrap:anywhere;
+max-height:calc(100vh - 240px);
+overflow:auto}
+.source-panel h3{margin-top:24px}
+.source-panel .section-heading{align-items:flex-start}
+.source-panel .section-heading h2{font-size:14px}

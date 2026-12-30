@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.industrialai</groupId>
+        <artifactId>kb-parent</artifactId>
+        <version>1.0.0</version>
+    </parent>
+    <artifactId>kb-knowledge</artifactId>
+    <name>知识库业务适配</name>
+    <dependencies>
+        <dependency>
+            <groupId>com.industrialai</groupId>
+            <artifactId>kb-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.httpcomponents.client5</groupId>
+            <artifactId>httpclient5</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>top.continew.starter</groupId>
+            <artifactId>continew-starter-validation</artifactId>
+            <exclusions>
+                <!-- 入站参数只需要 Jakarta 标准约束，不执行表达式。 -->
+                <exclusion>
+                    <groupId>cn.sticki</groupId>
+                    <artifactId>spel-validator-jakarta</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+    </dependencies>
+</project>

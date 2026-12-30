@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { codePoints, pageOf, parseTopK, validMessage, validSettings, validSpace } from '../src/api/contracts'
+import { codePoints, pageOf, parseTopK, validMessage, validSettings, validSpace } from '@/utils/validation'
 import { kb, message, other, sessionId, settings, space } from './fixtures'
 
 describe('冻结契约渲染边界', () => {

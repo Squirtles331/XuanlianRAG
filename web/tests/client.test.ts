@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createClient } from '../src/api/client'
+import { createClient } from '@/apis/knowledge'
 import { deferred, failure, kb, message, page, response, sessionId, space, trace } from './fixtures'
 
 afterEach(() => vi.useRealTimers())

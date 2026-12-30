@@ -3,8 +3,8 @@ import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { renderToString } from '@vue/server-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import WorkspaceView from '../src/views/WorkspaceView.vue'
-import { useWorkspace } from '../src/stores/workspace'
+import WorkspaceView from '@/views/knowledge/chat/index.vue'
+import { useWorkspace } from '@/stores/modules/workspace'
 import { failure, kb, message, other, page, response, sessionId, space, trace } from './fixtures'
 
 let pinia: ReturnType<typeof createPinia>

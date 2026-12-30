@@ -1,8 +1,8 @@
 import { createPinia, disposePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from '../src/api/client'
-import { useWorkspace } from '../src/stores/workspace'
-import { createWriteFingerprint } from '../src/stores/writeFingerprint'
+import { ApiError } from '@/utils/http'
+import { useWorkspace } from '@/stores/modules/workspace'
+import { createWriteFingerprint } from '@/stores/modules/workspace/writeFingerprint'
 import { flushPage, invoke, mountPage } from './mountHarness'
 import { deferred, failure, kb, message, other, page, response, sessionId, space, trace } from './fixtures'
 
@@ -219,7 +219,7 @@ describe('R3 真实组件挂载：提示、等待与控件一致', () => {
   ] as const)('%i %s 结束恢复后控件与说明一致', async (status, code, disabled, text) => {
     const state = await setup(); const { store, transport, pinia } = state
     transport.mockResolvedValueOnce(response(space)).mockResolvedValueOnce(response(page([])))
-    const mounted = await mountPage('WorkspaceView', `/spaces/${kb}/chat?sessionId=${sessionId}`, pinia)
+    const mounted = await mountPage('chat', `/spaces/${kb}/chat?sessionId=${sessionId}`, pinia)
     try {
       await refuse(state, failure(code, status)); await flushPage()
       await invoke(mounted.nodes().find(item => item.tag === 'button' && item.text === '结束本次恢复'))
@@ -235,7 +235,7 @@ describe('R3 真实组件挂载：提示、等待与控件一致', () => {
   it('有效429挂载等待自动更新，原问题阻止而不同新问题可提交', async () => {
     const state = await setup(); const { store, transport, pinia } = state
     transport.mockResolvedValueOnce(response(space)).mockResolvedValueOnce(response(page([])))
-    const mounted = await mountPage('WorkspaceView', `/spaces/${kb}/chat?sessionId=${sessionId}`, pinia)
+    const mounted = await mountPage('chat', `/spaces/${kb}/chat?sessionId=${sessionId}`, pinia)
     try {
       await refuse(state); await flushPage(); await invoke(mounted.nodes().find(item => item.tag === 'button' && item.text === '结束本次恢复'))
       expect(mounted.nodes().find(item => item.tag === 'textarea')?.props.disabled).toBe(true)

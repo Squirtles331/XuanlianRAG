@@ -1,7 +1,7 @@
 import { createPinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useWorkspace } from '../src/stores/workspace'
-import { flushPage, invoke, mountPage } from './mountHarness'
+import { useWorkspace } from '@/stores/modules/workspace'
+import { flushPage, invoke, mountPage, type KnowledgePage } from './mountHarness'
 import { deferred, failure, kb, message, page, response, session, sessionId, settings, space, trace } from './fixtures'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -15,10 +15,10 @@ async function setup() {
 
 describe('R1-B03 生命周期真实衔接', () => {
   it.each([
-    ['history', 'HistoryView', page([session]), '/sessions'],
-    ['settings', 'SettingsView', settings, '/retrieval-settings'],
-    [`chat?sessionId=${sessionId}`, 'WorkspaceView', page([message]), `/sessions/${sessionId}/messages`],
-  ] as [string, string, unknown, string][])('%s 详情重试按钮卸载后仍恰好一次关联GET', async (path, component, data, suffix) => {
+    ['history', 'history', page([session]), '/sessions'],
+    ['settings', 'settings', settings, '/retrieval-settings'],
+    [`chat?sessionId=${sessionId}`, 'chat', page([message]), `/sessions/${sessionId}/messages`],
+  ] as [string, KnowledgePage, unknown, string][])('%s 详情重试按钮卸载后仍恰好一次关联GET', async (path, component, data, suffix) => {
     const { store, transport, pinia } = await setup()
     transport.mockResolvedValueOnce(failure('UPSTREAM_UNAVAILABLE', 503)).mockResolvedValueOnce(response(space)).mockResolvedValueOnce(response(data))
     const mounted = await mountPage(component, `/spaces/${kb}/${path}`, pinia)
@@ -37,7 +37,7 @@ describe('R1-B03 生命周期真实衔接', () => {
   it('详情慢响应期间离页，不能补发旧会话读取或假空态', async () => {
     const { transport, pinia } = await setup(); const waiting = deferred<Response>()
     transport.mockReturnValueOnce(waiting.promise)
-    const mounted = await mountPage('HistoryView', `/spaces/${kb}/history`, pinia)
+    const mounted = await mountPage('history', `/spaces/${kb}/history`, pinia)
     expect(mounted.text()).not.toContain('暂无历史')
     mounted.unmount(); waiting.resolve(response(space)); await flushPage()
     expect(transport).toHaveBeenCalledTimes(2)
@@ -51,7 +51,7 @@ describe('R1-B05 PUT结果与确认GET失败分流', () => {
     transport.mockResolvedValueOnce(response(space)).mockResolvedValueOnce(response(settings)).mockResolvedValueOnce(response(saved))
     if (mode === 'timeout') transport.mockResolvedValueOnce(failure('UPSTREAM_TIMEOUT', 504))
     else transport.mockRejectedValueOnce(new TypeError('isolated-network-failure'))
-    const mounted = await mountPage('SettingsView', `/spaces/${kb}/settings`, pinia)
+    const mounted = await mountPage('settings', `/spaces/${kb}/settings`, pinia)
     try {
       store.draftTopK = '2'; await flushPage()
       await invoke(mounted.nodes().find(item => item.tag === 'form'), 'onSubmit')
@@ -70,7 +70,7 @@ describe('R1-B05 PUT结果与确认GET失败分流', () => {
     const { store, transport, pinia } = await setup()
     transport.mockResolvedValueOnce(response(space)).mockResolvedValueOnce(response(settings))
       .mockResolvedValueOnce(failure(code, status)).mockResolvedValueOnce(response({ ...settings, topK: 7, revision: 2 }))
-    const mounted = await mountPage('SettingsView', `/spaces/${kb}/settings`, pinia)
+    const mounted = await mountPage('settings', `/spaces/${kb}/settings`, pinia)
     try {
       store.draftTopK = '2'; await flushPage(); await invoke(mounted.nodes().find(item => item.tag === 'form'), 'onSubmit')
       expect(transport.mock.calls.slice(1).map(call => call[1]?.method)).toEqual(['GET', 'GET', 'PUT', 'GET'])
@@ -82,7 +82,7 @@ describe('R1-B05 PUT结果与确认GET失败分流', () => {
     const { store, transport, pinia } = await setup(); const saved = { ...settings, topK: 2, revision: 2 }
     transport.mockResolvedValueOnce(response(space)).mockResolvedValueOnce(response(settings))
       .mockResolvedValueOnce(response(saved)).mockResolvedValueOnce(response(saved))
-    const mounted = await mountPage('SettingsView', `/spaces/${kb}/settings`, pinia)
+    const mounted = await mountPage('settings', `/spaces/${kb}/settings`, pinia)
     try {
       store.draftTopK = '2'; await flushPage(); await invoke(mounted.nodes().find(item => item.tag === 'form'), 'onSubmit')
       expect(mounted.router.currentRoute.value.path).toBe(`/spaces/${kb}`)
@@ -95,7 +95,7 @@ describe('R1-H02 未知创建结果可核查', () => {
   it('会话核查失败显示错误与trace，重试成功可见记录；不开放重发', async () => {
     const { store, transport, pinia } = await setup()
     transport.mockResolvedValueOnce(response(space))
-    const mounted = await mountPage('WorkspaceView', `/spaces/${kb}/chat`, pinia)
+    const mounted = await mountPage('chat', `/spaces/${kb}/chat`, pinia)
     try {
       transport.mockResolvedValueOnce(failure('UPSTREAM_TIMEOUT', 504)).mockResolvedValueOnce(failure('UPSTREAM_TIMEOUT', 504))
       await store.createSession(); await store.checkPendingHistory(); await flushPage()

@@ -4,16 +4,16 @@ import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { renderToString } from '@vue/server-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createWorkspaceRouter } from '../src/router'
-import { useWorkspace } from '../src/stores/workspace'
-import { ApiError } from '../src/api/client'
-import LoginView from '../src/views/LoginView.vue'
-import SpacesView from '../src/views/SpacesView.vue'
-import SpaceDetailView from '../src/views/SpaceDetailView.vue'
-import WorkspaceView from '../src/views/WorkspaceView.vue'
-import HistoryView from '../src/views/HistoryView.vue'
-import SettingsView from '../src/views/SettingsView.vue'
-import App from '../src/App.vue'
+import { createWorkspaceRouter } from '@/router'
+import { useWorkspace } from '@/stores/modules/workspace'
+import { ApiError } from '@/utils/http'
+import LoginView from '@/views/login/index.vue'
+import SpacesView from '@/views/knowledge/spaces/index.vue'
+import SpaceDetailView from '@/views/knowledge/detail/index.vue'
+import WorkspaceView from '@/views/knowledge/chat/index.vue'
+import HistoryView from '@/views/knowledge/history/index.vue'
+import SettingsView from '@/views/knowledge/settings/index.vue'
+import App from '@/App.vue'
 import { kb, message, page, response, session, sessionId, settings, space } from './fixtures'
 
 let pinia: ReturnType<typeof createPinia>
@@ -159,6 +159,20 @@ describe('KB-0211 按 A05 顺序逐页渲染（真实 Vue SSR，非浏览器）'
     expect(html).toContain('跟随系统'); expect(html).toContain('浅色'); expect(html).toContain('深色')
     expect(html).toContain('跳至主要内容'); expect(html).toContain('已认证')
     expect(html).not.toContain('six-pages-fixture-only')
+  })
+  it.each([
+    ['/spaces', ['/spaces']],
+    [`/spaces/${kb}/history`, protectedPaths.slice(0, 5)],
+  ] as const)('布局在 %s 的桌面与移动导航均只包含当前作用域链接', async (path, expected) => {
+    const { transport } = await login()
+    const router = createWorkspaceRouter(createMemoryHistory(), pinia)
+    await router.push(path)
+    await router.isReady()
+    const html = await renderToString(createSSRApp(App).use(pinia).use(router))
+    const menus = Array.from(html.matchAll(/<nav\b[^>]*>(.*?)<\/nav>/gs), ([, body]) =>
+      Array.from(body.matchAll(/<a\b[^>]*href="([^"]+)"/g), ([, href]) => href))
+    expect(menus).toEqual([expected, expected])
+    expect(transport).toHaveBeenCalledTimes(1)
   })
   it('P1/6 设置：404清内容后仍显示拒绝提示与返回入口', async () => {
     const { store } = await login(); store.context(kb)

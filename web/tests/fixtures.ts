@@ -1,4 +1,4 @@
-import type { Message, Session, Settings, Space } from '../src/api/contracts'
+import type { Message, Session, Settings, Space } from '@/types/knowledge'
 export const kb = '00000000-0000-4000-8000-000000000001'
 export const sessionId = '00000000-0000-4000-8000-000000000002'
 export const trace = '00000000-0000-4000-8000-000000000003'

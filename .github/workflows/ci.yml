@@ -95,7 +95,8 @@ jobs:
     name: Java CI
     permissions:
       contents: read
-    runs-on: ubuntu-latest
+    # The registry tests use real NTFS ACLs, junctions and Windows PowerShell.
+    runs-on: windows-latest
     timeout-minutes: 20
     defaults:
       run:
