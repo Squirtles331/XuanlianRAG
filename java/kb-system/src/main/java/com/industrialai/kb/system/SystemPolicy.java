@@ -90,6 +90,8 @@ final class SystemPolicy {
         ApplicationCenter.validate(state.applications(), state);
         TaskCenter.validate(state.tasks());
         CodeGenerator.validate(state.generator());
+        ChannelCenter.validate(state.channels());
+        ClientPolicy.validate(state.clients());
     }
 
     private void checkPreferences() {
@@ -203,7 +205,7 @@ final class SystemPolicy {
         }
     }
 
-    private static void text(String value, int min, int max) {
+    static void text(String value, int min, int max) {
         if (!ProtocolJson.textWithin(value, min, max) || !value.equals(ProtocolJson.trimQuestion(value))
                 || value.codePoints().anyMatch(point -> Character.isISOControl(point)
                         || Character.getType(point) == Character.FORMAT)) {
@@ -211,7 +213,7 @@ final class SystemPolicy {
         }
     }
 
-    private static void key(String key) {
+    static void key(String key) {
         if (!KEY.matcher(key).matches()) {
             throw invalid("标识须以小写字母开头，仅含小写字母、数字、短横线或下划线，最长 32 位");
         }
@@ -254,12 +256,28 @@ final class SystemPolicy {
         return state.owner().equals(subject) || user != null && user.enabled() && active(user.departmentId(), departments);
     }
 
-    View view(String subject) {
+    /** 租户只能看到本租户的套餐信息。配置项、成员角色和套餐权限在每次请求取交集。 */
+    record TenantScope(String id, String name, String planName, String expiresAt, int maxUsers, int members,
+            List<String> features) {
+        boolean allows(String section) {
+            return switch (section) {
+                case "users", "roles", "departments", "menus", "imports", "grants" -> features.contains("organization");
+                case "branding" -> features.contains("settings");
+                case "storage" -> features.contains("files");
+                case "inbox" -> features.contains("notices");
+                case "profile", "security", "online", "logs", "clients" -> true;
+                case "tenants", "plans" -> false;
+                default -> features.contains(section);
+            };
+        }
+    }
+
+    View view(String subject, TenantScope scope, Instant now) {
         boolean admin = state.owner().equals(subject);
         Set<String> visible = new HashSet<>();
         Set<String> readable = new HashSet<>();
         Set<String> writable = new HashSet<>();
-        String displayName = "本机管理员";
+        String displayName = scope == null ? "本机管理员" : "租户管理员";
         if (admin) {
             readable.addAll(SECTIONS);
             writable.addAll(SECTIONS);
@@ -280,6 +298,9 @@ final class SystemPolicy {
                         continue;
                     }
                     Menu menu = menus.get(id);
+                    if (scope != null && !scope.allows(menu.target())) {
+                        continue;
+                    }
                     readable.add(menu.target());
                     if (role.writeMenuIds().contains(id)) {
                         writable.add(menu.target());
@@ -290,30 +311,49 @@ final class SystemPolicy {
                 }
             }
         }
+        if (scope != null) {
+            readable.removeIf(section -> !scope.allows(section));
+            writable.removeIf(section -> !scope.allows(section));
+            visible.removeIf(id -> {
+                String target = menus.get(id).target();
+                return !target.isEmpty() && !scope.allows(target);
+            });
+        }
         User account = users.get(subject);
         var profile = state.profiles().getOrDefault(subject, SystemState.EMPTY_PROFILE);
         String department = admin || account.departmentId().isEmpty()
                 ? "" : departments.get(account.departmentId()).name();
-        List<String> granted = admin ? List.of("本机管理员") : account.roleIds().stream()
+        List<String> granted = admin ? List.of(displayName) : account.roleIds().stream()
                 .map(roles::get).filter(Role::enabled).map(Role::name).toList();
+        boolean files = scope == null || scope.allows("files");
+        boolean sms = admin && (scope == null || scope.allows("sms"));
+        boolean mail = admin && (scope == null || scope.allows("mail"));
         return new View(state.revision(), admin, displayName, SECTIONS.stream().filter(writable::contains).toList(),
                 state.settings(), readable.contains("users") ? state.users() : List.of(),
                 readable.contains("roles") ? state.roles() : List.of(),
                 readable.contains("departments") ? state.departments().stream().sorted(ORDER).toList() : List.of(),
                 state.menus().stream().filter(menu -> visible.contains(menu.id())).sorted(ORDER).toList(),
                 readable.contains("dictionaries") ? state.dictionaries() : List.of(),
-                profile, department, granted, state.branding(), admin ? state.storage() : null,
-                admin ? state.security() : null, NoticeCenter.view(state.notices(), subject, admin, Instant.now()),
-                FileCenter.view(state.files(), subject, state.storage()),
-                admin ? ApplicationCenter.view(state.applications()) : null,
-                admin ? state.tasks() : null, admin ? state.generator() : null);
+                profile, department, granted, state.branding(), admin && files ? state.storage() : null,
+                !admin ? null : scope == null ? state.security() : state.security().tenantSettings(),
+                scope == null || scope.allows("notices")
+                        ? NoticeCenter.view(state.notices(), subject, admin, now) : null,
+                files ? FileCenter.view(state.files(), subject, state.storage()) : null,
+                admin && (scope == null || scope.allows("applications"))
+                        ? ApplicationCenter.view(state.applications()) : null,
+                admin && (scope == null || scope.allows("tasks")) ? state.tasks() : null,
+                admin && (scope == null || scope.allows("generator")) ? state.generator() : null,
+                scope, admin && scope == null ? TenantCenter.view(state.tenancy()) : null,
+                sms || mail ? ChannelCenter.view(state.channels(), sms, mail) : null,
+                admin ? state.clients() : null);
     }
 
     record View(int revision, boolean admin, String displayName, List<String> writable, Settings settings,
             List<User> users, List<Role> roles, List<Department> departments, List<Menu> menus,
             List<Dictionary> dictionaries, SystemState.Profile profile, String department, List<String> grantedRoles,
-            SystemState.Branding branding, SystemState.Storage storage, SessionMonitor.Policy security,
+            SystemState.Branding branding, SystemState.Storage storage, SessionMonitor.Settings security,
             NoticeCenter.View notices, FileCenter.View files, ApplicationCenter.View applications,
-            TaskCenter.State tasks, CodeGenerator.State generator) {
+            TaskCenter.State tasks, CodeGenerator.State generator, TenantScope tenant, TenantCenter.View tenancy,
+            ChannelCenter.View channels, List<ClientPolicy> clients) {
     }
 }

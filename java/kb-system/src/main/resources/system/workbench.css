@@ -70,3 +70,11 @@ button.wb-row { width: 100%; justify-content: flex-start; min-height: 46px; bord
   .wb-shortcuts button { font-size: 12px }
   #heading { flex-wrap: wrap }
 }
+#workspace-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0 }
+.wb-tenant { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 16px; overflow-wrap: anywhere }
+.wb-tenant h2 { margin: 0 }
+.wb-metrics:has(> :only-child) { grid-template-columns: 1fr }
+@media (min-width: 821px) {
+  .wb-metrics:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .wb-metrics:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+}

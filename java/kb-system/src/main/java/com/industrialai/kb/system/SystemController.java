@@ -61,7 +61,9 @@ final class SystemController {
 
     @GetMapping({"/system/", "/system/console.css", "/system/console.js",
             "/system/applications.js", "/system/applications.css", "/system/tasks.js", "/system/tasks.css",
-            "/system/generator.js", "/system/generator.css",
+            "/system/generator.js", "/system/generator.css", "/system/tenancy.js", "/system/tenancy.css",
+            "/system/channels.js", "/system/channels.css", "/system/clients.js", "/system/clients.css",
+            "/system/analytics.js", "/system/analytics.css",
             "/system/notices.js", "/system/notices.css", "/system/files.js", "/system/files.css",
             "/system/monitor.js", "/system/monitor.css", "/system/workbench.js", "/system/workbench.css"})
     ResponseEntity<ClassPathResource> asset(HttpServletRequest request) {
@@ -70,7 +72,7 @@ final class SystemController {
         }
         String path = request.getRequestURI();
         if (!path.equals("/system/") && !path.matches(
-                "/system/(console|notices|files|monitor|workbench|applications|tasks|generator)\\.(js|css)")) {
+                "/system/(console|notices|files|monitor|workbench|applications|tasks|generator|tenancy|channels|clients|analytics)\\.(js|css)")) {
             return ResponseEntity.notFound().build();
         }
         String type = path.endsWith(".css") ? "text/css" : path.endsWith(".js") ? "text/javascript" : "text/html";
@@ -144,6 +146,7 @@ final class SystemController {
                 "preview", "archive", "open")
                 .contains(section) ? section : "unknown";
         UUID subject = null;
+        SessionMonitor monitor = service.monitor();
         int status;
         Envelope result;
         String issued = null;
@@ -156,8 +159,12 @@ final class SystemController {
                 if (!sessions.isEmpty() || request.getHeader("Authorization") != null) {
                     throw badRequest();
                 }
-                Object data = service.open(singleAppHeader(request, APP_KEY), singleAppHeader(request, APP_SECRET), id);
-                result = new Envelope("OK", "", data, trace);
+                String key = singleAppHeader(request, APP_KEY);
+                synchronized (service) {
+                    Object data = service.open(key, singleAppHeader(request, APP_SECRET), id);
+                    monitor = service.applicationMonitor(key);
+                    result = new Envelope("OK", "", data, trace);
+                }
             } else {
                 if (request.getHeader(APP_KEY) != null || request.getHeader(APP_SECRET) != null
                         || login && (!input.isEmpty() || !sessions.isEmpty())) {
@@ -166,30 +173,38 @@ final class SystemController {
                 if (login) {
                     service.monitor().beforeLogin();
                 }
-                subject = access.authenticate(headers(request, "Authorization")).subject();
+                var identity = access.systemIdentity(headers(request, "Authorization"));
+                subject = identity.subject();
                 // 读取网络数据和登记均在锁外。会话、权限校验与变更在同一临界区，
                 // 保证管理员撤权成功后，排队的旧会话不能再读写。
                 synchronized (service) {
+                    monitor = service.monitor(subject);
                     if (!service.accessible(subject)) {
-                        service.monitor().revoke(subject.toString());
+                        monitor.revoke(subject.toString());
                         throw SystemFailure.denied();
                     }
                     String secret;
                     Object data;
                     if (login) {
                         View current = service.read(subject);
-                        issued = service.monitor().login(subject.toString(), current.displayName());
+                        // 核验登记期间其他请求可能触发全局锁定。发放租户会话时也要重新检查。
+                        SessionMonitor platform = service.monitor();
+                        platform.beforeLogin();
+                        issued = monitor.login(subject.toString(), current.displayName(), identity.client());
+                        if (monitor != platform) {
+                            platform.loginSucceeded();
+                        }
                         secret = issued;
                         data = current;
                     } else {
                         secret = sessions.size() == 1 ? sessions.get(0) : null;
-                        service.monitor().require(subject.toString(), secret);
+                        monitor.require(subject.toString(), secret, identity.client());
                         data = dispatch(request, subject, secret, section, id, input);
                     }
                     if (data instanceof SystemService.Change change) {
-                        data = snapshotAfterRequest(change.view(), secret, false, change.issued());
+                        data = snapshotAfterRequest(monitor, change.view(), secret, false, change.issued());
                     } else if (data instanceof View view) {
-                        data = snapshotAfterRequest(view, secret, true, null);
+                        data = snapshotAfterRequest(monitor, view, secret, true, null);
                     }
                     result = new Envelope("OK", "", data, trace);
                 }
@@ -201,7 +216,9 @@ final class SystemController {
         } catch (AccessFailure failure) {
             boolean unavailable = failure.reason() == AccessFailure.Reason.UNAVAILABLE;
             if (login && !unavailable) {
-                service.monitor().loginFailed();
+                synchronized (service) {
+                    service.monitor().loginFailed();
+                }
             }
             status = unavailable ? 503 : 401;
             result = new Envelope(unavailable ? "UNAVAILABLE" : "UNAUTHENTICATED",
@@ -210,7 +227,7 @@ final class SystemController {
             status = 503;
             result = new Envelope("UNAVAILABLE", "系统管理暂不可用，请检查本机存储", null, trace);
         }
-        service.monitor().track(subject == null ? null : subject.toString(), method, resource, result.code(),
+        monitor.track(subject == null ? null : subject.toString(), method, resource, result.code(),
                 trace.toString(), (System.nanoTime() - started) / 1_000_000);
         LOG.info("system method={} resource={} decision={} traceId={}", method, resource, result.code(), trace);
         var response = ResponseEntity.status(status).cacheControl(CacheControl.noStore())
@@ -232,9 +249,10 @@ final class SystemController {
         return values.get(0);
     }
 
-    private Object snapshotAfterRequest(View view, String secret, boolean runtimeOnly, ApplicationCenter.Issued issued) {
+    private Object snapshotAfterRequest(SessionMonitor monitor, View view, String secret, boolean runtimeOnly,
+            ApplicationCenter.Issued issued) {
         try {
-            return new Snapshot(view, view.admin() ? service.monitor().view(secret) : null, issued);
+            return new Snapshot(view, view.admin() ? monitor.view(secret) : null, issued);
         } catch (SystemFailure failure) {
             // 缩短有效期或降低会话数可能立即结束刚才提交策略的管理员会话。
             // 已落盘的变更应回执成功，失效会话只获得版本号，不能再读取任何快照数据。
@@ -257,7 +275,7 @@ final class SystemController {
             };
         }
         if (method.equals("DELETE") && section.equals("logout") && id == null) {
-            service.monitor().logout(actor.toString(), secret);
+            service.monitor(actor).logout(actor.toString(), secret);
             return Map.of("signedOut", true);
         }
         if (method.equals("DELETE") && section.equals("online") && id != null) {
@@ -265,8 +283,24 @@ final class SystemController {
             if (!current.admin()) {
                 throw SystemFailure.denied();
             }
-            service.monitor().kick(id, secret);
+            service.monitor(actor).kick(id, secret);
             return current;
+        }
+        if (section.equals("tenants") && method.equals("POST") && id == null) {
+            View current = service.read(actor);
+            if (current.tenancy() == null) {
+                throw SystemFailure.denied();
+            }
+            var tenant = SystemService.parse(input, TenantCenter.Tenant.class);
+            UUID administrator;
+            try {
+                administrator = UUID.fromString(tenant.adminId());
+            } catch (IllegalArgumentException invalid) {
+                throw SystemFailure.invalid("管理员标识须为规范小写 UUID");
+            }
+            if (!access.systemRegistered(administrator)) {
+                throw SystemFailure.invalid("请从本机私有登记中选择租户管理员");
+            }
         }
         return service.commit(actor, revision(request), method, section, id, input);
     }

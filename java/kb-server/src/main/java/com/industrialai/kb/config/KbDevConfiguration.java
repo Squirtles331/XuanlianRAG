@@ -32,7 +32,8 @@ class KbDevConfiguration {
     @Bean(destroyMethod = "close")
     DevAccess devAccess(KbLocalSettings settings) {
         try {
-            return new DevAccess(settings.runtimeDirectory, settings.registryFile, Clock.systemUTC());
+            return new DevAccess(settings.runtimeDirectory, settings.registryFile, Clock.systemUTC(),
+                    settings.systemEnabled);
         } catch (RuntimeException invalid) {
             throw new IllegalStateException("本地 Java 凭据登记的位置、权限或格式无效");
         }

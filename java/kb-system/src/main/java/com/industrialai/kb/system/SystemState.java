@@ -11,9 +11,10 @@ record SystemState(int schema, String owner, int revision, Settings settings, Li
         List<Role> roles, List<Department> departments, List<Menu> menus, List<Dictionary> dictionaries,
         Map<String, Profile> profiles, Branding branding, Storage storage, SessionMonitor.Policy security,
         NoticeCenter.State notices, FileCenter.State files, ApplicationCenter.State applications,
-        TaskCenter.State tasks, CodeGenerator.State generator) {
+        TaskCenter.State tasks, CodeGenerator.State generator,
+        TenantCenter.State tenancy, ChannelCenter.State channels, List<ClientPolicy> clients) {
 
-    static final int SCHEMA = 3;
+    static final int SCHEMA = 4;
     static final List<String> SECTIONS =
             List.of("users", "roles", "departments", "menus", "dictionaries", "settings");
     static final Settings DEFAULTS = new Settings("工业知识库", "", 10);
@@ -28,6 +29,7 @@ record SystemState(int schema, String owner, int revision, Settings settings, Li
         menus = List.copyOf(menus);
         dictionaries = List.copyOf(dictionaries);
         profiles = Map.copyOf(profiles);
+        clients = List.copyOf(clients);
     }
 
     static SystemState initial(String owner) {
@@ -40,13 +42,26 @@ record SystemState(int schema, String owner, int revision, Settings settings, Li
                 new Menu("settings", "系统配置", "", 60, true, "settings")), List.of(), Map.of(),
                 DEFAULT_BRANDING, DEFAULT_STORAGE, SessionMonitor.Policy.defaults(),
                 NoticeCenter.initial(), FileCenter.initial(), ApplicationCenter.State.empty(),
-                TaskCenter.State.empty(), CodeGenerator.State.empty());
+                TaskCenter.State.empty(), CodeGenerator.State.empty(), TenantCenter.State.empty(),
+                ChannelCenter.State.empty(), ClientPolicy.DEFAULTS);
     }
 
     /** 后台只更新任务运行记录与下次执行时间，用户配置版本保持不变。 */
     SystemState withTaskProgress(TaskCenter.State progress) {
-        return new SystemState(schema, owner, revision, settings, users, roles, departments, menus, dictionaries,
-                profiles, branding, storage, security, notices, files, applications, progress, generator);
+        return copy(revision, progress, tenancy);
+    }
+
+    SystemState withRevision(int version) {
+        return copy(version, tasks, tenancy);
+    }
+
+    SystemState withTenancy(TenantCenter.State updated) {
+        return copy(revision, tasks, updated);
+    }
+
+    private SystemState copy(int version, TaskCenter.State progress, TenantCenter.State updated) {
+        return new SystemState(schema, owner, version, settings, users, roles, departments, menus, dictionaries,
+                profiles, branding, storage, security, notices, files, applications, progress, generator, updated, channels, clients);
     }
 
     interface Entry {

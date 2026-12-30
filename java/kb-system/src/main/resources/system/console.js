@@ -12,6 +12,12 @@
   };
   const pages = {
     ...sections,
+    analytics: ['分析页', '', '按时间范围查看当前空间的访问趋势、操作结果和资源使用。'],
+    clients: ['客户端配置', '', '管理不同类型客户端的登录开关和会话有效期。'],
+    tenants: ['租户管理', '', '管理独立空间、管理员、套餐和有效期。'],
+    plans: ['租户套餐', '', '配置功能范围和包含管理员的成员上限。'],
+    sms: ['短信配置', '', '管理短信服务商、签名、模板和默认配置。'],
+    mail: ['邮件配置', '', '管理 SMTP 发件账户、安全连接和默认配置。'],
     home: ['工作台', '', '查看最新消息、常用入口和本机运行情况。'],
     inbox: ['消息中心', '', '查看发给你的站内通知和公告。'],
     files: ['文件管理', '', '管理本机个人文件和回收站。'],
@@ -121,6 +127,10 @@
     KbApplications.reset();
     KbTasks.reset();
     KbGenerator.reset();
+    KbTenancy.reset();
+    KbChannels.reset();
+    $('workspace-name').textContent = '系统管理';
+    $('workspace-name').removeAttribute('title');
     KbWorkbench.brand(null);
     $('avatar').className = '';
     active = activeMenu = '';
@@ -252,7 +262,7 @@
       if (owner === pending) {
         pending = null;
         setBusy(false);
-        if (showPopup) KbNotices.onLogin(context());
+        if (showPopup && view.notices) KbNotices.onLogin(context());
       }
     }
   }
@@ -292,15 +302,33 @@
 
   function context() {
     return {
-      active, view, panel: $('panel'), heading: $('heading'), el, button, field, select, labeled, check,
+      active, view, available, panel: $('panel'), heading: $('heading'), el, button, field, select, labeled, check,
       dialogStart, openDialog, clearDialog, request, refresh, notify, stale, empty, icon, navigate,
       load: path => request(path, 'GET', undefined, '', null, true),
     };
   }
 
+  function available(key) {
+    if (!view) return false;
+    if (['plans', 'tenants'].includes(key)) return !!view.tenancy;
+    if (['sms', 'mail'].includes(key)) return !!view.channels?.[key];
+    if (key === 'inbox') return !!view.notices;
+    if (key === 'files') return !!view.files;
+    if (Object.hasOwn(sections, key)) {
+      return view.admin ? view.writable.includes(key) : view.menus.some(menu => menu.target === key);
+    }
+    if (['profile', 'home'].includes(key)) return true;
+    if (!view.admin) return false;
+    if (['online', 'logs', 'security', 'clients', 'analytics'].includes(key)) return true;
+    return !!view[key === 'taskLogs' ? 'tasks' : key];
+  }
+
   function render() {
     const { settings, displayName, admin } = view;
-    document.title = '系统管理 · ' + settings.title;
+    const area = view.tenant ? view.tenant.name + ' · ' + view.tenant.planName : '系统管理';
+    $('workspace-name').textContent = area;
+    $('workspace-name').title = area;
+    document.title = area + ' · ' + settings.title;
     $('brand-title').textContent = settings.title;
     $('brand-title').title = settings.title;
     $('display-name').textContent = view.profile.nickname || displayName;
@@ -314,7 +342,7 @@
     nav.replaceChildren();
 
     function addPage(container, key, label, id = '@' + key) {
-      if (!Object.hasOwn(pages, key)) return;
+      if (!Object.hasOwn(pages, key) || !available(key)) return;
       const link = button(label, () => navigate(key, id), '', key);
       if (key === 'inbox' && view.notices.unread) {
         const badge = el('span', 'nav-count', view.notices.unread);
@@ -324,16 +352,19 @@
       links.push({ key, id, link, label });
       container.append(link);
     }
-    for (const key of ['home', 'inbox', 'files', 'profile']) addPage(nav, key, pages[key][0]);
+    for (const key of ['home', 'analytics', 'inbox', 'files', 'profile']) addPage(nav, key, pages[key][0]);
     if (admin) {
-      nav.append(el('div', 'nav-title', '组织与权限'));
-      for (const key of ['users', 'roles', 'departments', 'menus']) addPage(nav, key, pages[key][0]);
-      nav.append(el('div', 'nav-title', '内容与配置'));
-      for (const key of ['notices', 'dictionaries', 'settings', 'storage']) addPage(nav, key, pages[key][0]);
-      nav.append(el('div', 'nav-title', '开发与调度'));
-      for (const key of ['applications', 'tasks', 'taskLogs', 'generator']) addPage(nav, key, pages[key][0]);
-      nav.append(el('div', 'nav-title', '安全与监控'));
-      for (const key of ['security', 'online', 'logs']) addPage(nav, key, pages[key][0]);
+      function group(name, keys) {
+        const enabled = keys.filter(available);
+        if (!enabled.length) return;
+        nav.append(el('div', 'nav-title', name));
+        for (const key of enabled) addPage(nav, key, pages[key][0]);
+      }
+      group('租户中心', ['tenants', 'plans']);
+      group('组织与权限', ['users', 'roles', 'departments', 'menus']);
+      group('内容与配置', ['notices', 'dictionaries', 'settings', 'storage', 'sms', 'mail']);
+      group('开发与调度', ['applications', 'tasks', 'taskLogs', 'generator']);
+      group('安全与监控', ['security', 'clients', 'online', 'logs']);
     } else {
       const tree = byParent(view.menus);
       if (view.menus.length) nav.append(el('div', 'nav-title', '已授权菜单'));
@@ -368,6 +399,10 @@
     title.append(el('h1', '', current.label), el('p', '', pages[active][2]));
     heading.append(title);
     if (stale) reportError('数据已变更，请重新读取后再操作。', true);
+    if (active === 'analytics') return KbAnalytics.render(context());
+    if (active === 'clients') return KbClients.render(context());
+    if (['tenants', 'plans'].includes(active)) return KbTenancy.render(context());
+    if (['sms', 'mail'].includes(active)) return KbChannels.render(context());
     if (active === 'files') return KbFiles.render(context());
     if (active === 'applications') return KbApplications.render(context());
     if (['tasks', 'taskLogs'].includes(active)) return KbTasks.render(context());
