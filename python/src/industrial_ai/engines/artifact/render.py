@@ -89,6 +89,8 @@ def render(doc: MaterialIR, fmt: Format, *, draft: bool) -> bytes:
     本函数无写入权限。文件生成和正式交付需由具备门禁的服务完成。
     """
     doc = MaterialIR.model_validate(doc)
+    if type(draft) is not bool:
+        raise DomainError(ErrorCode.FLOW_INVALID, "成果状态不明确")
     if fmt not in MIME or len(doc.model_dump_json().encode()) > _LIMIT:
         raise DomainError(ErrorCode.FLOW_INVALID, "版式不支持或文档过大")
     lines = [(True, ("草稿 · 禁止正式使用" if draft else "正式成果") + f" · 版本 {doc.revision}")]

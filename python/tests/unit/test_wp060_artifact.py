@@ -21,6 +21,17 @@ from industrial_ai.engines.writing.material import MaterialIR
 pytestmark = pytest.mark.unit
 
 
+@pytest.mark.parametrize("draft", [None, 0, "false"])
+def test_render_requires_explicit_status(draft):
+    """不得将空值或零误当成正式成果标记。
+
+    渲染端只接受明确布尔值，不依赖语言真值转换。
+    """
+    with pytest.raises(DomainError) as exc:
+        render(approved_input(uuid4()), "md", draft=draft)
+    assert exc.value.code == ErrorCode.FLOW_INVALID
+
+
 @pytest.mark.parametrize("fmt", ["docx", "md"])
 def test_render_stable_and_safe(fmt):
     """同一输入反复生成的内容稳定。
