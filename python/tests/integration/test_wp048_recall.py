@@ -9,13 +9,13 @@ from hashlib import sha256
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import text
+
 from industrial_ai.capabilities.memory.contracts import Decision
 from industrial_ai.capabilities.memory.ranking import Embedding, RecallProfile
 from industrial_ai.capabilities.memory.retrieval import MemoryRetrieval
 from industrial_ai.capabilities.memory.service import scope_hash
 from industrial_ai.contracts.errors import DomainError, ErrorCode
-from sqlalchemy import text
-
 from tests.integration.test_wp047_memory import memory as memory
 
 pytestmark = pytest.mark.integration

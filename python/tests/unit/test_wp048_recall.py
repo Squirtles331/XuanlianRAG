@@ -7,11 +7,12 @@ from hashlib import sha256
 from uuid import UUID, uuid4
 
 import pytest
+from pydantic import ValidationError
+
 from industrial_ai.capabilities.memory.contracts import MemoryScope
 from industrial_ai.capabilities.memory.ranking import Embedding, Match, RecallProfile, rank
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.knowledge.context.contracts import ContextSlot
-from pydantic import ValidationError
 
 
 def _profile(**options) -> RecallProfile:

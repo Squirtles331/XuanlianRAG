@@ -9,6 +9,8 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import create_engine, text
+
 from industrial_ai.capabilities.memory.contracts import (
     Correction,
     Decision,
@@ -18,8 +20,6 @@ from industrial_ai.capabilities.memory.contracts import (
 )
 from industrial_ai.capabilities.memory.service import MemoryService
 from industrial_ai.contracts.errors import DomainError, ErrorCode
-from sqlalchemy import create_engine, text
-
 from tests.integration.test_wp019_registry import _RegistryFixture
 
 pytestmark = pytest.mark.integration
