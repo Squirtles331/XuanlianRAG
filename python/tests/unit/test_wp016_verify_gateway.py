@@ -448,6 +448,39 @@ def test_ambiguous_structured_reply_is_rejected(content: str) -> None:
     assert content not in str(exc.value)
 
 
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '{"choices":[{"message":{"content":"private"},"finish_reason":"length",'
+        '"finish_reason":"stop"}]}',
+        '{"choices":[{"message":{"content":"private"}}],"usage":{"prompt_tokens":4,'
+        '"prompt_tokens":1,"completion_tokens":1}}',
+        '{"choices":[{"message":{"content":["private"]}}]}',
+        '{"choices":[{"message":{"content":"private"},"finish_reason":{}}]}',
+        '{"choices":[' + "9" * 5000 + "]}",
+    ],
+)
+def test_reject_ambiguous_http_envelope_without_releasing_usage(raw):
+    """TC-016-NEG：拒绝协议外层歧义字段及错误类型。
+
+    已收到响应时不能把未知费用按未调用释放，不能重试或携带原文。
+    """
+    profile = make_profile()
+    gateway, budget, _, _, _, calls = build_stack(
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        lambda req: httpx.Response(200, content=raw.encode()),
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
+    )
+    with pytest.raises(DomainError) as exc:
+        gateway.invoke(_chat_request(profile.profile_id))
+    assert exc.value.code == ErrorCode.MODEL_SCHEMA_INVALID
+    assert not exc.value.retryable and len(calls) == 1
+    assert "private" not in str(exc.value)
+    assert reservation_states(budget) == ["pending"]
+
+
 def test_structured_schema_fail_no_value_leak() -> None:
     """TC-016-NEG：结构化输出违反 schema → MODEL_SCHEMA_INVALID，明细不含实例值。
 
