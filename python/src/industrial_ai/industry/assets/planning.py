@@ -75,8 +75,8 @@ class Roadmap(Data):
             graph.prepare()
         except CycleError:
             raise DomainError(ErrorCode.FLOW_INVALID, "规划存在循环依赖") from None
-        waiting = set()
-        ordered = []
+        waiting: set[str] = set()
+        ordered: list[str] = []
         while graph.is_active():
             waiting.update(graph.get_ready())
             key = min(waiting, key=lambda k: (by_key[k].phase, by_key[k].priority, k))
