@@ -1,0 +1,139 @@
+"""章节差异预览和带版本条件的候选应用。
+
+用户确认绑定基础材料、单章摘要和修改后对象摘要。预览期间不持锁，
+最终指针更新与新增章节记录仍由同一 PG 事务保护。
+"""
+
+from difflib import unified_diff
+from uuid import UUID
+
+from pydantic import Field
+
+from industrial_ai.contracts.errors import DomainError, ErrorCode
+from industrial_ai.engines.writing.material import ChapterRevision, MaterialIR, Reference, Value
+from industrial_ai.engines.writing.store import MaterialStore
+from industrial_ai.platform.security.contracts import Action
+
+
+class CandidatePatch(Value):
+    """针对单一章节的修改，禁止跨版本自动套用。
+
+    自动重生成由运行记录绑定模型和指令，人工解锁需独立提交。
+    """
+
+    base_revision: int = Field(gt=0, strict=True)
+    base_chapter_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
+    replacement: ChapterRevision
+    unlock: bool = Field(default=False, strict=True)
+
+
+class Preview(Value):
+    """供调用者确认的敏感预览，不能写入运行日志。
+
+    包含底稿摘要和候选摘要，防止修改预览后替换内容。
+    """
+
+    base: str
+    result: MaterialIR = Field(repr=False)
+    patch_hash: str
+    diff: str = Field(repr=False)
+
+
+def preview(prior: MaterialIR, patch: CandidatePatch, actor: UUID) -> Preview:
+    """按旧章和材料版本判断变更，锁段不能被模型覆盖或移位。
+
+    单独的人工解锁命令只允许去掉已有的锁，不能同时改正文。
+    所有新段落仍需经过原材料的事实、单位和必需字段检查。
+    """
+    patch = CandidatePatch.model_validate(patch)
+    new = patch.replacement
+    old = next((c for c in prior.chapters if c.key == new.key), None)
+    if (
+        old is None
+        or prior.revision != patch.base_revision
+        or old.digest() != patch.base_chapter_hash
+        or new.revision != old.revision + 1
+    ):
+        raise DomainError(ErrorCode.VERSION_CONFLICT, "章节版本已经变化")
+    if actor != new.editor:
+        raise DomainError(ErrorCode.ACL_DENIED, "修改人不匹配")
+    if patch.unlock:
+        if (
+            new.run_id
+            or len(old.paragraphs) != len(new.paragraphs)
+            or not any(p.locked for p in old.paragraphs)
+        ):
+            raise DomainError(ErrorCode.ACL_DENIED, "不能自动解锁")
+        if any(
+            # 只移除本次选中的人工锁，不强制解开其他段落，也不允许附带上锁。
+            a != b and (not a.locked or a.model_copy(update={"locked": False}) != b)
+            for a, b in zip(old.paragraphs, new.paragraphs, strict=True)
+        ):
+            raise DomainError(ErrorCode.ACL_DENIED, "解锁不能同时修改正文")
+    else:
+        for i, part in enumerate(old.paragraphs):
+            if part.locked and (i >= len(new.paragraphs) or new.paragraphs[i] != part):
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "章节含锁定段落")
+        if new.run_id and any(
+            p.locked and (i >= len(old.paragraphs) or p != old.paragraphs[i])
+            for i, p in enumerate(new.paragraphs)
+        ):
+            raise DomainError(ErrorCode.ACL_DENIED, "模型不能添加人工锁")
+    if new.paragraphs == old.paragraphs:
+        raise DomainError(ErrorCode.VERSION_CONFLICT, "候选未改变章节")
+    updated = prior.model_copy(
+        update={
+            "revision": prior.revision + 1,
+            "chapters": tuple(new if c.key == new.key else c for c in prior.chapters),
+        }
+    )
+    doc = MaterialIR.model_validate(updated)
+    # 显示种类、锁和事实键，避免正文相同但隐藏了证据替换或锁变更。
+    changes = unified_diff(
+        [p.model_dump_json() for p in old.paragraphs],
+        [p.model_dump_json() for p in new.paragraphs],
+        fromfile="base",
+        tofile="candidate",
+        lineterm="",
+    )
+    return Preview(
+        base=prior.digest(), result=doc, patch_hash=patch.digest(), diff="\n".join(changes)
+    )
+
+
+class MaterialEditor(MaterialStore):
+    """基于已授权对象库的人工保存和后台再生成候选应用。
+
+    调用端必须先保存不可变候选，外部模型没有直接写材料的权限。
+    """
+
+    def apply(
+        self,
+        base: Reference,
+        candidate: Reference,
+        patch: CandidatePatch,
+        confirmed_preview: str,
+        command_id: UUID,
+        *,
+        material_id: UUID | None = None,
+    ) -> int:
+        """核对人工确认的精确预览和候选摘要再尝试提交。
+
+        同键重放可取回已登记的版本。并发获胜的其他编辑使旧基础版本失效。
+        """
+        with self.engine.begin() as conn:
+            self.access.authorize(conn, self.project, Action.WRITE, "1")
+            for obj in (base, candidate):
+                self.access.authorize(conn, obj.ref, Action.READ, obj.digest_hex)
+        prior = self._load(base)
+        if material_id is not None and prior.material_id != material_id:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "底稿与路径不一致")
+        with self.engine.begin() as conn:
+            self._authorize(conn, prior, base, Action.READ)
+        view = preview(prior, patch, self.actor)
+        if view.digest() != confirmed_preview or candidate.digest_hex != view.result.digest():
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "预览与确认内容不符")
+        saved = self._load(candidate)
+        if saved != view.result:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "候选对象已变化")
+        return self._save(saved, candidate, command_id, prior)
