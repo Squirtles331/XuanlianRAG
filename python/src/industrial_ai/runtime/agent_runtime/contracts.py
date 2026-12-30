@@ -154,6 +154,44 @@ class RunContext(_RuntimeData):
         return self
 
 
+class CitationDetail(_RuntimeData):
+    """一处已核对的答案引用，展示编号等于该条在结果中的一基序号。
+
+    断言序号与字符偏移从零开始。坐标来自受权原件，模型不能自报版本、
+    切片、原文摘要、页码和单元格。相同文档可有多处不同的引用。
+    """
+
+    claim_index: int = Field(strict=True, ge=0, lt=32)
+    evidence_id: UUID
+    document_id: UUID
+    version_id: UUID
+    generation_id: UUID
+    chunk_set_id: UUID
+    chunk_id: UUID
+    content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    start: int = Field(strict=True, ge=0, lt=8192)
+    end: int = Field(strict=True, ge=1, le=8192)
+    locations: tuple[dict[str, Any], ...] = Field(min_length=1, max_length=4096, repr=False)
+
+    @model_validator(mode="after")
+    def located(self) -> Self:
+        """只允许片内的有序非空范围，避免原文定位超出实际引文。
+
+        表格分隔符可能没有原文坐标，不在此补造连续位置。
+        """
+        previous = self.start
+        for location in self.locations:
+            left, right = location.get("start"), location.get("end")
+            if (
+                type(left) is not int
+                or type(right) is not int
+                or not previous <= left < right <= self.end
+            ):
+                raise ValueError("引用定位范围无效")
+            previous = right
+        return self
+
+
 class AgentResult(_RuntimeData):
     """返回智能体结果及可追溯的证据、产物和用量回执引用。
 
@@ -164,6 +202,9 @@ class AgentResult(_RuntimeData):
     answer: _Answer | None = Field(default=None, repr=False)
     structured_output: dict[str, Any] | None = Field(default=None, repr=False)
     citations: _Refs = ()
+    citation_details: tuple[CitationDetail, ...] = Field(
+        default=(), max_length=128, repr=False, exclude_if=lambda entries: not entries
+    )
     fact_candidates: _Refs = ()
     artifact_refs: _Refs = ()
     warnings: tuple[_Warning, ...] = Field(default=(), max_length=128, repr=False)
@@ -180,6 +221,49 @@ class AgentResult(_RuntimeData):
         结果仍须由运行服务依据本次修订的输出结构及当前资源授权完成复核。
         """
         return None if value is None else snapshot(value)
+
+    @model_validator(mode="after")
+    def cited(self) -> Self:
+        """定位列表只能解释本次返回的引用，编号按实际使用顺序去重。
+
+        旧的不含定位的结果不新增序列化字段，保留已登记的历史内容摘要。
+        """
+        if self.citation_details:
+            if tuple(dict.fromkeys(d.evidence_id for d in self.citation_details)) != self.citations:
+                raise ValueError("引用编号与定位不一致")
+            snapshot(
+                {
+                    "claims": self.structured_output,
+                    "locations": [d.model_dump(mode="json") for d in self.citation_details],
+                }
+            )
+        return self
+
+
+class QuestionTurn(_RuntimeData):
+    """当前授权主体可读取的一轮已完成问答。
+
+    只返回原问、核验后答案和可追溯引文，不返回系统指令、运行凭据或内部账本。
+    """
+
+    run_id: UUID
+    created_at: AwareDatetime
+    question: str = Field(repr=False, min_length=1, max_length=2048)
+    answer: _Answer = Field(repr=False)
+    outcome: Literal["ANSWER", "CONFLICT", "NO_ANSWER"]
+    citations: tuple[CitationDetail, ...] = Field(max_length=128, repr=False)
+    quotes: tuple[str, ...] = Field(max_length=128, repr=False)
+    warnings: tuple[_Warning, ...] = Field(max_length=128, repr=False)
+
+
+class QuestionHistory(_RuntimeData):
+    """按完成的会话轮次提供受限分页视图。
+
+    游标仅用于定位，不能替代新请求对会话及所有引用的重新授权。
+    """
+
+    items: tuple[QuestionTurn, ...] = Field(max_length=50, repr=False)
+    next_cursor: UUID | None
 
 
 class AgentSession(_RuntimeData):

@@ -5,20 +5,110 @@
 """
 
 import hashlib
+import json
+import re
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Protocol
 from uuid import UUID, uuid4
 
-from sqlalchemy import Connection, Engine, text
+from sqlalchemy import Connection, Engine, RowMapping, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.platform.security.contracts import Action
 from industrial_ai.runtime.agent_runtime.contracts import AgentRunDetail, AgentSession, RunContext
-from industrial_ai.runtime.task_engine.contracts import CreateTask
+from industrial_ai.runtime.task_engine.contracts import Checkpoint, CreateTask
 
 if TYPE_CHECKING:
     from industrial_ai.platform.security.pg_access import PgAccess
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class SessionTurn:
+    """一次已完整提交的问答输入和结果引用。
+
+    仅供当前请求的受信读取端口使用。返回正文前仍须回查对象字节和证据权限。
+    """
+
+    run_id: UUID
+    input_ref: UUID
+    input_digest: str
+    result_ref: UUID
+    result_digest: str
+    created_at: datetime
+
+
+_QA_OPEN = "qa.session.open"
+_RECEIPT = """
+    SELECT agent_id,request_hash,response FROM agent_command
+    WHERE tenant_id=:tenant AND actor_id=:actor AND project_id=:project
+      AND operation=:operation
+"""
+# 游标和历史页共用全部隔离条件。主库运行终态与登记结果同时有效时才允许回读，
+# 不能从未提交的候选对象、部分成功的回答或其他会话取得历史引用。
+_TURNS = """
+    SELECT d.tenant_id,d.run_id,d.input_ref,d.input_digest,d.result_ref,d.result_digest,r.created_at
+    FROM agent_run_detail d
+    JOIN task_run r ON r.tenant_id=d.tenant_id AND r.id=d.run_id AND r.release_id=d.release_id
+    JOIN task t ON t.tenant_id=r.tenant_id AND t.id=r.task_id AND t.owner=d.principal_id
+      AND t.agent_id=d.agent_id AND t.project_id=d.project_id AND t.purpose=d.purpose
+    WHERE d.tenant_id=:tenant AND d.project_id=:project AND d.principal_id=:actor
+      AND d.session_id=:session AND d.session_version=:version AND d.agent_id=:agent
+      AND d.release_id=:release AND d.purpose=:purpose
+      AND r.status='succeeded' AND r.terminal_at IS NOT NULL AND r.error_code IS NULL
+      AND d.result_ref IS NOT NULL AND d.result_digest IS NOT NULL
+"""
+
+
+def _history_rows(conn: Connection, params: dict[str, Any], *, anchor: bool) -> list[RowMapping]:
+    """使用同一组条件读取指定游标或其后的有限一页。
+
+    先按运行时间和编号限量，再读取相应的最终检查点。缺失检查点仍保留该行，
+    交给调用方报告恢复错误，不能静默跳过损坏的问答。
+    """
+    if anchor:
+        selection = " AND r.id=:before"
+    else:
+        selection = " AND (r.created_at,r.id)<(:created,:before)" if "before" in params else ""
+        selection += " ORDER BY r.created_at DESC,r.id DESC LIMIT :limit"
+    query = (
+        "WITH page AS MATERIALIZED ("
+        + _TURNS
+        + selection
+        + """
+        )
+        SELECT p.*,cp.body,cp.digest
+        FROM page p LEFT JOIN LATERAL (
+            SELECT body,digest FROM task_checkpoint
+            WHERE tenant_id=p.tenant_id AND run_id=p.run_id ORDER BY version DESC LIMIT 1
+        ) cp ON true
+        ORDER BY p.created_at DESC,p.run_id DESC
+    """
+    )
+    return list(conn.execute(text(query), params).mappings())
+
+
+def _fingerprint(agent: UUID, purpose: str, release: UUID, expires_at: datetime) -> str:
+    """把固定发布、用途与绝对到期时刻纳入创建指纹。
+
+    不同时间偏移表示的同一时刻可以重放；同一命令不能延长会话寿命。
+    """
+    if (
+        not isinstance(agent, UUID)
+        or not isinstance(release, UUID)
+        or not isinstance(purpose, str)
+        or not 1 <= len(purpose) <= 64
+        or purpose != purpose.strip()
+        or not purpose.isprintable()
+        or not isinstance(expires_at, datetime)
+        or expires_at.utcoffset() is None
+    ):
+        raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "问答会话范围或有效期无效")
+    fields = (str(agent), purpose, str(release), expires_at.astimezone(UTC).isoformat())
+    return hashlib.sha256(json.dumps(fields, separators=(",", ":")).encode()).hexdigest()
 
 
 class JournalRegistry(Protocol):
@@ -122,6 +212,251 @@ class AgentJournal:
         if row is None:
             raise DomainError(ErrorCode.ACL_DENIED, "会话不可见或已失效")
         return AgentSession.model_validate(dict(row))
+
+    @contextmanager
+    def _qa_transaction(
+        self, operation: str, resource: UUID, action: Action
+    ) -> Iterator[Connection]:
+        """把授权、会话和命令回执置于同一短事务。
+
+        不在主库事务中读取对象正文或等待模型。拒绝审计在回滚后单独提交，
+        对外只保留受控错误码，不回显键、SQL 参数或不可见的资源信息。
+        """
+        try:
+            if not isinstance(resource, UUID):
+                resource = self._params["project"]
+                raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "问答对象编号无效")
+            with self._engine.begin() as conn:
+                conn.execute(text("SET LOCAL lock_timeout='3s'"))
+                conn.execute(text("SET LOCAL statement_timeout='10s'"))
+                self._access.authorize(conn, self._params["project"], action, "1")
+                yield conn
+                self._access.assert_live(conn)
+            return
+        except DomainError as exc:
+            code = exc.code
+        except (SQLAlchemyError, OSError):
+            code = ErrorCode.DEPENDENCY_UNAVAILABLE
+        except (TypeError, KeyError, ValueError, AttributeError, OverflowError):
+            code = ErrorCode.RECOVERY_REQUIRED
+        self._access.reject(self._engine, operation, resource, code)
+        raise DomainError(code, "问答会话操作未完成") from None
+
+    def _qa_audit(self, conn: Connection, operation: str, session: AgentSession) -> None:
+        """交付前用主库时钟复核会话仍有效。
+
+        逐项授权可能等待其他事务，不能只依赖最初读到的有效期。
+        """
+        if session.expires_at <= conn.execute(text("SELECT clock_timestamp()")).scalar_one():
+            raise DomainError(ErrorCode.ACL_DENIED, "会话不可见或已失效")
+        self._access.audit(
+            conn,
+            operation,
+            session.session_id,
+            allowed=True,
+            reason="ALLOW",
+            version=str(session.version),
+        )
+
+    def open_qa_session(
+        self, agent: UUID, purpose: str, release: UUID, expires_at: datetime, key: str
+    ) -> AgentSession:
+        """幂等创建固定智能体发布及用途的问答会话。
+
+        回执沿用智能体命令表的独立操作名。同一租户、项目和主体的同键请求
+        必须完全相同，重放前仍需复核固定发布、主体授权和真实会话有效期。
+        """
+        with self._qa_transaction(_QA_OPEN, agent, Action.EXECUTE) as conn:
+            if not isinstance(key, str) or not re.fullmatch(r"[!-~]{1,128}", key):
+                raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "问答会话幂等键无效")
+            request = _fingerprint(agent, purpose, release, expires_at)
+            token = hashlib.sha256(key.encode()).hexdigest()
+            params = {**self._params, "operation": _QA_OPEN, "key": token}
+            # 事务锁只负责同键串行。即使锁散列碰撞也只会额外等待，判断重放时
+            # 仍按完整主键读取原回执，且从不保存原始幂等键。
+            scope = f"{params['tenant']}/{params['project']}/{params['actor']}/{_QA_OPEN}/{token}"
+            conn.execute(
+                text("SELECT pg_advisory_xact_lock(hashtextextended(:scope,0))"), {"scope": scope}
+            )
+            self._registry.resolve_for_task(conn, self._access, agent, purpose, release)
+            previous = conn.execute(
+                text(_RECEIPT + " AND key_hash=:key FOR SHARE"), params
+            ).one_or_none()
+            if previous is not None:
+                if previous.agent_id != agent or previous.request_hash != request:
+                    raise DomainError(ErrorCode.VERSION_CONFLICT, "幂等键已绑定其他会话参数")
+                saved = previous.response
+                session = self._session(conn, UUID(saved["session_id"]), agent)
+                if (
+                    saved["purpose"] != purpose
+                    or saved["release_id"] != str(release)
+                    or session.expires_at != expires_at.astimezone(UTC)
+                ):
+                    raise DomainError(ErrorCode.RECOVERY_REQUIRED, "问答回执与会话不一致")
+            else:
+                if expires_at <= conn.execute(text("SELECT clock_timestamp()")).scalar_one():
+                    raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "会话有效期无效")
+                session_id = uuid4()
+                conn.execute(
+                    text("""
+                        INSERT INTO agent_session(session_id,tenant_id,principal_id,
+                            project_id,agent_id,trace_id,expires_at)
+                        VALUES (:session,:tenant,:actor,:project,:agent,:trace,:expires)
+                    """),
+                    {**self._params, "session": session_id, "agent": agent, "expires": expires_at},
+                )
+                saved = dict(session_id=str(session_id), release_id=str(release), purpose=purpose)
+                conn.execute(
+                    text("""
+                        INSERT INTO agent_command(tenant_id,project_id,actor_id,operation,
+                            key_hash,request_hash,agent_id,response)
+                        VALUES (:tenant,:project,:actor,:operation,:key,:request,:agent,
+                            CAST(:response AS jsonb))
+                    """),
+                    {**params, "agent": agent, "request": request, "response": json.dumps(saved)},
+                )
+                session = self._session(conn, session_id, agent)
+            self._qa_audit(conn, _QA_OPEN, session)
+            return session
+
+    def _qa_binding(
+        self,
+        conn: Connection,
+        session: AgentSession,
+        purpose: str | None,
+        release: UUID | None,
+        *,
+        optional: bool = False,
+    ) -> tuple[str, UUID] | None:
+        """回查创建时固定的发布和用途，拒绝跨用途使用同一会话。
+
+        通用运行登记允许原有非问答会话。问答入口必须存在唯一匹配回执，
+        不允许调用者通过填写发布或用途把既有会话转换成问答会话。
+        """
+        rows = conn.execute(
+            text(
+                _RECEIPT
+                + """
+                AND agent_id=:agent AND response->>'session_id'=:session LIMIT 2 FOR SHARE
+            """
+            ),
+            {
+                **self._params,
+                "operation": _QA_OPEN,
+                "agent": session.agent_id,
+                "session": str(session.session_id),
+            },
+        ).all()
+        if optional and not rows:
+            return None
+        if len(rows) != 1:
+            raise DomainError(ErrorCode.ACL_DENIED, "问答会话不可见或已失效")
+        stored = rows[0].response
+        fixed: tuple[str, UUID] = stored["purpose"], UUID(stored["release_id"])
+        if (purpose is not None or release is not None) and (purpose, release) != fixed:
+            raise DomainError(ErrorCode.ACL_DENIED, "问答会话不可见或已失效")
+        expected = _fingerprint(session.agent_id, fixed[0], fixed[1], session.expires_at)
+        if expected != rows[0].request_hash:
+            raise DomainError(ErrorCode.RECOVERY_REQUIRED, "问答会话登记不完整")
+        return fixed
+
+    def require_session(
+        self,
+        session_id: UUID,
+        agent: UUID,
+        *,
+        purpose: str | None = None,
+        release: UUID | None = None,
+    ) -> AgentSession:
+        """以当前可信身份读取问答会话版本，复核其固定发布仍可用。
+
+        消息提交端可同时指定本次任务的用途和发布，两者须与创建回执一致。
+        """
+        operation = "qa.session.read"
+        with self._qa_transaction(operation, session_id, Action.READ) as conn:
+            session = self._session(conn, session_id, agent)
+            fixed = self._qa_binding(conn, session, purpose, release)
+            if fixed is None:
+                raise DomainError(ErrorCode.ACL_DENIED, "缺少问答会话登记")
+            self._registry.resolve_for_task(conn, self._access, agent, *fixed)
+            self._qa_audit(conn, operation, session)
+            return session
+
+    def _turn(self, conn: Connection, row: RowMapping, release: UUID, digest: str) -> SessionTurn:
+        """核对最后一次提交检查点和输入、输出对象的实时读取授权。
+
+        已完成的历史不复用当次运行截止时间或预算，凭据及对象版本必须当前有效。
+        """
+        cp = Checkpoint.model_validate(row["body"])
+        if (
+            cp.digest() != row["digest"]
+            or cp.release_id != release
+            or cp.ir_digest != digest
+            or cp.input_ref != row["input_ref"]
+            or cp.input_digest != row["input_digest"]
+            or cp.output_ref is None
+            or cp.output_digest is None
+            or cp.output_ref != row["result_ref"]
+            or cp.output_digest != row["result_digest"]
+        ):
+            raise DomainError(ErrorCode.RECOVERY_REQUIRED, "问答记录与提交检查点不符")
+        self._access.authorize(conn, cp.input_ref, Action.READ, cp.input_digest)
+        self._access.authorize(conn, cp.output_ref, Action.READ, cp.output_digest)
+        return SessionTurn(
+            row["run_id"],
+            cp.input_ref,
+            cp.input_digest,
+            cp.output_ref,
+            cp.output_digest,
+            row["created_at"],
+        )
+
+    def qa_history(
+        self,
+        session_id: UUID,
+        agent: UUID,
+        purpose: str,
+        release: UUID,
+        *,
+        before: UUID | None = None,
+        limit: int = 20,
+    ) -> tuple[tuple[SessionTurn, ...], UUID | None]:
+        """分页读取当前会话版本下已完整成功提交的问答引用，最近的运行在前。
+
+        游标只能来自同一授权范围内的已完成运行。主库时间相同时按运行编号
+        稳定排序，返回最后一项作为下一页的排他游标，不传出探测行的身份。
+        """
+        operation = "qa.session.history"
+        with self._qa_transaction(operation, session_id, Action.READ) as conn:
+            if (
+                type(limit) is not int
+                or not 1 <= limit <= 100
+                or (before is not None and not isinstance(before, UUID))
+            ):
+                raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "问答分页参数无效")
+            session = self._session(conn, session_id, agent)
+            self._qa_binding(conn, session, purpose, release)
+            spec = self._registry.resolve_for_task(conn, self._access, agent, purpose, release)
+            params: dict[str, Any] = {
+                **self._params,
+                "session": session_id,
+                "agent": agent,
+                "version": session.version,
+                "purpose": purpose,
+                "release": release,
+                "limit": limit + 1,
+            }
+            if before is not None:
+                params["before"] = before
+                cursor = _history_rows(conn, params, anchor=True)
+                if len(cursor) != 1:
+                    raise DomainError(ErrorCode.ACL_DENIED, "问答游标不可用")
+                anchor = self._turn(conn, cursor[0], release, spec["digest"])
+                params["created"] = anchor.created_at
+            rows = _history_rows(conn, params, anchor=False)
+            turns = tuple(self._turn(conn, row, release, spec["digest"]) for row in rows[:limit])
+            self._qa_audit(conn, operation, session)
+            return turns, turns[-1].run_id if len(rows) > limit else None
 
     def _find(
         self, conn: Connection, run: UUID
@@ -357,6 +692,9 @@ class Registration:
         session = self._session
         if session and journal._session(conn, session.session_id, task.agent_id) != session:
             raise DomainError(ErrorCode.VERSION_CONFLICT, "会话已改变")
+        if session:
+            # 运行登记不能绕过问答入口，借用另一个发布或用途的会话。
+            journal._qa_binding(conn, session, task.purpose, task.release_id, optional=True)
         conn.execute(
             text(
                 "INSERT INTO agent_run_detail(tenant_id,project_id,principal_id,run_id,"

@@ -13,10 +13,12 @@ from typing import Any
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from pydantic import BaseModel
-from sqlalchemy import Engine
+from sqlalchemy import Connection, Engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
+from industrial_ai.bootstrap.qa_history import HistoryReader
 from industrial_ai.contracts.errors import DomainError, ErrorCode
+from industrial_ai.contracts.qa import answer_schema
 from industrial_ai.platform.security.contracts import Action
 from industrial_ai.platform.security.pg_access import PgAccess
 from industrial_ai.runtime.agent_registry.contracts import RevisionSpec
@@ -25,12 +27,14 @@ from industrial_ai.runtime.agent_runtime.contracts import (
     AgentInput,
     AgentResult,
     AgentSession,
+    QuestionHistory,
     RunContext,
 )
 from industrial_ai.runtime.agent_runtime.journal import AgentJournal
 from industrial_ai.runtime.agent_runtime.schema import validate_payload
 from industrial_ai.runtime.agent_runtime.service import (
     AgentRuntime,
+    NoEvidence,
     PreparedContext,
     RuntimePorts,
     Strategy,
@@ -71,6 +75,7 @@ class ExecutionBindings:
     strategies: Mapping[str, Strategy]
     intent: Callable[[RunContext, str], Effect] | None = None
     admit: EffectAdmission | None = None
+    history: HistoryReader | None = None
 
 
 class AgentRuns:
@@ -141,19 +146,137 @@ class AgentRuns:
 
         先校验固定发布及契约，预算由受信上游分配，领域详情与投递原子登记。
         """
+        return self._submit(data, key, None)
+
+    def _qa_spec(self, agent: UUID, purpose: str, release: UUID) -> RevisionSpec:
+        """确认本次发布确实启用知识问答并声明引用结构。
+
+        不允许把任意注册策略的通用文本当成有证据的回答。
+        """
+        spec = self._fixed(agent, purpose, release)
+        if (
+            spec.context_profile_ref is None
+            or spec.retrieval_profile_ref is None
+            or not spec.knowledge_bindings
+            or spec.output_schema != answer_schema()
+        ):
+            raise DomainError(ErrorCode.NODE_DISABLED, "当前发布未配置引用问答")
+        return spec
+
+    def open_qa_session(
+        self, agent: UUID, purpose: str, release: UUID, expires_at: datetime, key: str
+    ) -> AgentSession:
+        """创建绑定智能体、发布和用途的受权会话。
+
+        服务端会话归属来自受信主体，不从问题正文读取。
+        """
+        self._qa_spec(agent, purpose, release)
+        return self._journal.open_qa_session(agent, purpose, release, expires_at, key)
+
+    def submit_question(self, session_id: UUID, data: CreateTask, key: str) -> dict[str, Any]:
+        """在本次会话授权范围内登记新的独立问答运行。
+
+        同一幂等键会同时核验输入、会话版本和已分配的预算。
+        """
+        return self._submit(data, key, session_id)
+
+    def _submit(self, data: CreateTask, key: str, session_id: UUID | None) -> dict[str, Any]:
+        """复用 M09 原有任务、意图和回执，避免另建会话运行状态。
+
+        路径选择的会话必须先通过授权。受信部署若已限定会话，不允许切换。
+        """
         data = CreateTask.model_validate(data)
-        spec = self._fixed(data.agent_id, data.purpose, data.release_id)
+        requested = None
+        if session_id is not None:
+            requested = self._journal.require_session(
+                session_id, data.agent_id, purpose=data.purpose, release=data.release_id
+            )
+            spec = self._qa_spec(data.agent_id, data.purpose, data.release_id)
+        else:
+            spec = self._fixed(data.agent_id, data.purpose, data.release_id)
         inp = self._read(data.input_ref, data.input_digest)
         validate_payload(inp.payload, spec.input_schema)
+        if requested is not None:
+            question = inp.payload.get("question")
+            if not isinstance(question, str) or not question.strip() or len(question) > 2048:
+                raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "问答必须提供有效问题")
+            if data.deadline > requested.expires_at:
+                raise DomainError(ErrorCode.DEADLINE_EXCEEDED, "提问截止时间超出会话期限")
         if inp.expected_schema != spec.output_schema:
             raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "输出契约不匹配")
         budget, session = self._ports.scope(self._access, data)
+        if requested is not None:
+            if session is not None and session != requested:
+                raise DomainError(ErrorCode.ACL_DENIED, "任务范围与会话不一致")
+            session = requested
         if not isinstance(budget, UUID):
             raise DomainError(ErrorCode.BUDGET_PENDING, "缺少授权预算")
         registration = self._journal.registration(budget, session)
         return self._tasks.create(
             data, key, registration=registration, registration_digest=registration.digest
         )
+
+    def messages(
+        self,
+        session_id: UUID,
+        agent: UUID,
+        purpose: str,
+        release: UUID,
+        *,
+        before: UUID | None = None,
+        limit: int = 20,
+    ) -> QuestionHistory:
+        """分页返回仍然可见的已完成问答，整页核准后再交付。
+
+        对象读取与主库事务分开。原件、任一输入输出对象失效，或等待期间
+        会话换版时，不能返回部分历史和失效的页游标。
+        """
+        reader = self._ports.history
+        if reader is None:
+            raise DomainError(ErrorCode.NODE_DISABLED, "未绑定会话结果读取端口")
+        if type(limit) is not int or not 1 <= limit <= 50:
+            raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "每页问答数量无效")
+        session = self._journal.require_session(session_id, agent, purpose=purpose, release=release)
+        spec = self._qa_spec(agent, purpose, release)
+        turns, cursor = self._journal.qa_history(
+            session_id, agent, purpose, release, before=before, limit=limit
+        )
+        operation = "qa.messages.read"
+        try:
+            current = []
+            for turn in turns:
+                inp = self._read(turn.input_ref, turn.input_digest)
+                validate_payload(inp.payload, spec.input_schema)
+                result = AgentResult.model_validate(
+                    reader.read_result(self._access, turn.result_ref)
+                )
+                if content_digest(result) != turn.result_digest:
+                    raise DomainError(ErrorCode.RECOVERY_REQUIRED, "问答对象摘要异常")
+                current.append((turn, inp, result))
+            with self._db.begin() as conn:
+                conn.execute(text("SET LOCAL lock_timeout='3s'"))
+                conn.execute(text("SET LOCAL statement_timeout='10s'"))
+                items = tuple(
+                    reader.project(conn, self._access, session, turn, inp, result)
+                    for turn, inp, result in current
+                )
+                self._access.assert_live(conn)
+                self._access.audit(conn, operation, session_id, allowed=True, reason="ALLOW")
+            if session != self._journal.require_session(
+                session_id, agent, purpose=purpose, release=release
+            ):
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "问答会话已变化")
+            return QuestionHistory(items=items, next_cursor=cursor)
+        except DomainError as exc:
+            code = exc.code
+        except (ValueError, TypeError, KeyError, OverflowError):
+            code = ErrorCode.RECOVERY_REQUIRED
+        except (SQLAlchemyError, OSError):
+            code = ErrorCode.DEPENDENCY_UNAVAILABLE
+        except Exception:
+            code = ErrorCode.DEPENDENCY_UNAVAILABLE
+        self._access.reject(self._db, operation, session_id, code)
+        raise DomainError(code, "无法交付会话历史") from None
 
     def execute(self, lease: Lease) -> dict[str, Any]:
         """消费已领取的工作，完成后以单一栅栏提交结果、计费引用和运行详情。
@@ -192,6 +315,7 @@ class AgentRuns:
         inp = self._read(cp.input_ref, cp.input_digest)
         bindings = self._ports.ports(ctx)
         effect_key = None
+        guard_commit: Callable[[Connection], None] | None = None
 
         def _cancelled(scope: RunContext) -> bool:
             """业务取消与主库停止信号取并集，不采信队列标记。
@@ -234,17 +358,25 @@ class AgentRuns:
                 raise DomainError(ErrorCode.ACL_DENIED, "会话已失效")
             return session
 
-        def _assemble(scope: RunContext, spec: RevisionSpec, data: AgentInput) -> PreparedContext:
+        def _assemble(
+            scope: RunContext, spec: RevisionSpec, data: AgentInput
+        ) -> PreparedContext | NoEvidence:
             """将上下文任务对象绑定到本次租约的输入检查点。
 
             两份相同正文可能有不同的资源授权，不能只凭正文一致借用外发批准。
             """
+            nonlocal guard_commit
             prepared = bindings.assemble(scope, spec, data)
-            if prepared.binding is not None and prepared.binding.task_ref != (
+            binding = prepared if isinstance(prepared, NoEvidence) else prepared.binding
+            if binding is not None and binding.task_ref != (
                 cp.input_ref,
                 cp.input_digest,
             ):
                 raise DomainError(ErrorCode.VERSION_CONFLICT, "上下文任务与运行检查点不一致")
+            if not isinstance(prepared, NoEvidence) and spec.output_schema == answer_schema():
+                if prepared.binding is None or prepared.binding.guard_commit is None:
+                    raise DomainError(ErrorCode.NODE_DISABLED, "问答未绑定提交前授权核验")
+                guard_commit = prepared.binding.guard_commit
             return prepared
 
         ports = replace(
@@ -260,14 +392,24 @@ class AgentRuns:
             return self.worker.fail(lease, result.error)
         digest = content_digest(result)
         output = self._ports.save(ctx, result)
-        if output.digest != digest:
+        if output.digest != digest or content_digest(result) != digest:
             raise DomainError(ErrorCode.VERSION_CONFLICT, "结果摘要不匹配")
+
+        def record(conn: Connection, run: UUID, ref: UUID, checksum: str) -> None:
+            """写入最终运行结果前，在 M09 的提交事务中锁住当前证据版本。
+
+            候选对象写入期间若资料被撤销，必须和本次终态一并回滚，不能重发模型。
+            """
+            if guard_commit is not None:
+                guard_commit(conn)
+            self._journal.complete(conn, run, ref, checksum)
+
         receipt = result.usage_receipt_refs[0] if result.usage_receipt_refs else None
         return self.worker.complete(
             lease,
             output,
             effect_key=effect_key,
-            record=self._journal.complete,
+            record=record,
             partial=result.partial,
             budget_receipt_id=receipt,
         )

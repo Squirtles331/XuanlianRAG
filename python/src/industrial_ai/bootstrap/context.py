@@ -8,19 +8,23 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
-from typing import cast
+from typing import Any, cast
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Connection, Engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
+from industrial_ai.bootstrap.citation_sources import SourceQuote, verify_sources
 from industrial_ai.bootstrap.context_budget import require_capacity
 from industrial_ai.bootstrap.context_evidence import evidence_slots
 from industrial_ai.bootstrap.execution import content_digest
 from industrial_ai.bootstrap.retrieval import RetrievedEvidence
 from industrial_ai.contracts.chat import encode
 from industrial_ai.contracts.errors import DomainError, ErrorCode, ErrorDetail
+from industrial_ai.contracts.qa import answer_schema
+from industrial_ai.knowledge.catalog.service import Catalog
+from industrial_ai.knowledge.context.answers import QA_INSTRUCTIONS, EvidenceSet, check_answer
 from industrial_ai.knowledge.context.contracts import (
     ContextBatch,
     ContextInput,
@@ -30,6 +34,7 @@ from industrial_ai.knowledge.context.contracts import (
     Level,
     ModelWindow,
 )
+from industrial_ai.knowledge.rag.contracts import Citation as RetrievalCitation
 from industrial_ai.knowledge.context.planner import plan_context
 from industrial_ai.platform.model_gateway.contracts import ModelKind, ModelProfile
 from industrial_ai.platform.releases.contracts import ReleaseManifest
@@ -41,9 +46,14 @@ from industrial_ai.platform.security.egress import EgressPolicy
 from industrial_ai.platform.security.pg_access import PgAccess
 from industrial_ai.runtime.agent_registry.contracts import ResourceRef, RevisionSpec
 from industrial_ai.runtime.agent_registry.service import AgentRegistry
-from industrial_ai.runtime.agent_runtime.contracts import AgentInput, RunContext
+from industrial_ai.runtime.agent_runtime.contracts import (
+    AgentInput,
+    AgentResult,
+    CitationDetail,
+    RunContext,
+)
 from industrial_ai.runtime.agent_runtime.schema import check_text, checked_schema, validate_payload
-from industrial_ai.runtime.agent_runtime.service import ContextBinding, PreparedContext
+from industrial_ai.runtime.agent_runtime.service import ContextBinding, NoEvidence, PreparedContext
 
 type ObjectVersion = tuple[UUID, str]
 
@@ -132,6 +142,16 @@ def _sources(
         or retrieved.result.plan.original != question.text
     ):
         raise DomainError(ErrorCode.VERSION_CONFLICT, "检索与当前任务的问题版本不一致")
+    if spec.output_schema == answer_schema() and retrieved.result.outcome == "NO_EVIDENCE":
+        # 只有本次受权查询产生的空结果可本地拒答。召回故障及超出正文额度
+        # 由原有分支分别诊断，不能把失败伪装成一轮成功的无答案。
+        if "EVIDENCE_BUDGET_EXCEEDED" in retrieved.result.warnings:
+            raise DomainError(ErrorCode.PLAN_LIMIT, "检索证据超出正文额度")
+        if retrieved.result.ranking is not None and retrieved.result.ranking.passages:
+            raise DomainError(ErrorCode.CITATION_INVALID, "空证据状态与登记片段不符")
+        if sources.required or sources.conflicts:
+            raise DomainError(ErrorCode.CITATION_INVALID, "空检索结果缺少任务指定的证据")
+        return sources.slots
     passages = evidence_slots(
         run,
         retrieved.scope,
@@ -162,6 +182,7 @@ class ContextAssembler:
     read_grants: ReadGrants
     checkpoint: Callable[[RunContext], None]
     retrieved: RetrievedEvidence | None = None
+    catalog: Catalog | None = None
 
     def _check(self, run: RunContext) -> None:
         """先复核身份与工作权，再进入访问正文的短事务。
@@ -266,8 +287,15 @@ class ContextAssembler:
         instructions = prompt.config["instructions"]
         if not isinstance(instructions, str):
             raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "发布缺少有效指令")
+        profile = ContextProfile.model_validate(context.config)
+        if spec.output_schema == answer_schema():
+            if not profile.require_evidence or self.retrieved is None:
+                raise DomainError(ErrorCode.NODE_DISABLED, "问答必须绑定本轮授权检索并要求证据")
+            if inp.payload.get("question") != self.retrieved.question.text:
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "检索问题与当前提问不符")
+            instructions += "\n\n" + QA_INSTRUCTIONS
         data = ContextInput(
-            profile=ContextProfile.model_validate(context.config),
+            profile=profile,
             window=window,
             instructions=check_text(instructions),
             task_json=encode(inp.payload),
@@ -340,7 +368,7 @@ class ContextAssembler:
         inp: AgentInput,
         *,
         expected: str | None = None,
-    ) -> tuple[ContextPlan, str, ObjectVersion]:
+    ) -> tuple[ContextPlan, str, ObjectVersion, tuple[ContextSlot, ...]]:
         """在短事务中取得当前计划并对全部来源和版本做不可逆摘要。
 
         发送前重新读取并比对原计划。网关预占后的复核不再检查已划拨的父余额，
@@ -381,7 +409,7 @@ class ContextAssembler:
                     self.model,
                     calls=len(plan.batches),
                 )
-            return plan, stamp, fixed[0]
+            return plan, stamp, fixed[0], data.slots
         except DomainError as exc:
             code, retryable = exc.code, exc.retryable
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
@@ -402,12 +430,105 @@ class ContextAssembler:
         """
         return self._resolve(run, spec, inp)[0]
 
-    def assemble(self, run: RunContext, spec: RevisionSpec, inp: AgentInput) -> PreparedContext:
+    def _answer(
+        self, run: RunContext, evidence: EvidenceSet, payload: dict[str, Any]
+    ) -> AgentResult:
+        """核对已入选的引文和原文字符范围，按断言顺序分配展示编号。
+
+        只保留真实使用过的证据号。模型拒答不附加任何参考资料。来源权限、
+        目录或代际变化时拒绝整批结果，不能删去失效条目后继续交付答案。
+        """
+        if self.catalog is None:
+            raise DomainError(ErrorCode.NODE_DISABLED, "缺少原文核验端口")
+        checked = check_answer(evidence, payload)
+        quotes = tuple(SourceQuote(q.citation, q.text, q.start, q.end) for q in checked.quotes)
+        locations = (
+            verify_sources(self.engine, self.access, self.catalog, run, quotes) if quotes else ()
+        )
+        self._check(run)
+        details = tuple(
+            CitationDetail(
+                claim_index=q.claim_index,
+                evidence_id=q.citation.evidence_id,
+                document_id=q.citation.document_id,
+                version_id=q.citation.version_id,
+                generation_id=q.citation.generation_id,
+                chunk_set_id=q.citation.chunk_set_id,
+                chunk_id=q.citation.chunk_id,
+                content_hash=q.citation.content_hash,
+                start=q.start,
+                end=q.end,
+                locations=spans,
+            )
+            for q, spans in zip(checked.quotes, locations, strict=True)
+        )
+        return AgentResult(
+            answer=checked.answer,
+            structured_output=checked.payload,
+            citations=tuple(dict.fromkeys(d.evidence_id for d in details)),
+            citation_details=details,
+            warnings=checked.warnings,
+        )
+
+    def _guard_commit(self, conn: Connection, run: RunContext, batch: ContextBatch) -> None:
+        """在 M09 已持有的连接中复核实际入模原版、代际、审批及父子片读权。
+
+        此阶段只锁主库记录。原件字节和字符位置已在授权回查时核对，
+        禁止在提交锁内请求外部存储、计费或模型服务。
+        """
+        if self.catalog is None or conn.engine is not self.engine:
+            raise DomainError(ErrorCode.ACL_DENIED, "问答提交与原文目录不一致")
+        if datetime.now(UTC) >= run.deadline:
+            raise DomainError(ErrorCode.DEADLINE_EXCEEDED, "问答提交已到期")
+        versions = set()
+        resources = set()
+        for ref in sorted(batch.citations, key=lambda entry: entry.document_id):
+            original = RetrievalCitation.model_validate_json(ref.source_json)
+            binding = original.binding
+            if binding.version_id not in versions:
+                doc, approval = self.catalog.retrieval_version(
+                    conn,
+                    self.access,
+                    run.agent_id,
+                    ref.document_id,
+                    ref.version_id,
+                    ref.generation_id,
+                    verify_bytes=False,
+                )
+                if (
+                    doc.revision != binding.document_revision
+                    or approval != binding.approval_id
+                    or doc.space_id != binding.knowledge_space_id
+                    or doc.source_ref != original.source_ref
+                ):
+                    raise DomainError(ErrorCode.EVIDENCE_REVOKED, "问答提交前资料授权已变化")
+                versions.add(binding.version_id)
+            resources.add((ref.chunk_id, str(ref.chunk_set_id)))
+            resources.update(
+                (hit.candidate.source.chunk_id, str(ref.chunk_set_id)) for hit in original.matches
+            )
+        for resource, version in sorted(resources):
+            self.access.authorize(conn, resource, Action.READ, version)
+        self.access.audit(
+            conn,
+            "knowledge.citation.access",
+            run.run_id,
+            allowed=True,
+            reason="ALLOW",
+            version=batch.usage.request_digest,
+        )
+
+    def assemble(
+        self, run: RunContext, spec: RevisionSpec, inp: AgentInput
+    ) -> PreparedContext | NoEvidence:
         """只有完整单批可以直接交给 M06。其他情况交回运行权威决策。
 
         拆分不能默认只发第一批，也不能在一次动作下追加多次收费调用。
         """
-        plan, stamp, task_ref = self._resolve(run, spec, inp)
+        plan, stamp, task_ref, slots = self._resolve(run, spec, inp)
+        qa = spec.output_schema == answer_schema()
+        if qa and plan.status == "CLARIFY" and "EVIDENCE_REQUIRED" in plan.warnings:
+            return NoEvidence(run.run_id, run.release_id, task_ref, lambda: self._check(run))
         if plan.status != "READY" or spec.context_profile_ref is None:
             code = (
                 ErrorCode.NO_EVIDENCE
@@ -423,6 +544,11 @@ class ContextAssembler:
                 ],
             )
         batch = plan.batches[0]
+        if batch.citations and not qa:
+            raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "证据回答需要已发布的引用输出结构")
+        if qa and self.catalog is None:
+            raise DomainError(ErrorCode.NODE_DISABLED, "未配置引用原文目录")
+        evidence = EvidenceSet.from_batch(batch, slots) if qa else None
 
         def recheck() -> None:
             """复核已装配请求的来源活性及外发条件，不创造新的动作。
@@ -430,6 +556,23 @@ class ContextAssembler:
             除了保留的正文，也检查任务、分类、版本、工具定义和证据坐标。
             """
             self._resolve(run, spec, inp, expected=stamp)
+
+        def verify(payload: dict[str, Any]) -> AgentResult:
+            """将结构化输出限定在当前消息摘要对应的证据范围内。
+
+            给失败附加受信关联号，不能传播原始引文或数据源异常。
+            """
+            if evidence is None or evidence.request_digest != batch.usage.request_digest:
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "回答与入模证据不一致")
+            try:
+                return self._answer(run, evidence, payload)
+            except DomainError as exc:
+                code, retryable = exc.code, exc.retryable
+            except (ValueError, TypeError, OverflowError):
+                code, retryable = ErrorCode.CITATION_INVALID, False
+            self.access.reject(self.engine, "knowledge.citation", run.run_id, code)
+            detail = ErrorDetail(type="correlation_id", message=str(run.trace_id))
+            raise DomainError(code, "引用未通过核验", [detail], retryable=retryable) from None
 
         return PreparedContext(
             release_id=run.release_id,
@@ -448,5 +591,7 @@ class ContextAssembler:
                 request_digest=batch.usage.request_digest,
                 recheck=recheck,
                 warnings=batch.usage.warnings,
+                verify_answer=verify if qa else None,
+                guard_commit=(lambda conn: self._guard_commit(conn, run, batch)) if qa else None,
             ),
         )

@@ -15,6 +15,7 @@ from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.interfaces.agent_runs import Submitter, agent_run_router
 from industrial_ai.interfaces.agents import agent_router
 from industrial_ai.interfaces.human_actions import human_router
+from industrial_ai.interfaces.qa import qa_router
 from industrial_ai.interfaces.run_events import event_router
 from industrial_ai.interfaces.tasks import task_router
 from industrial_ai.platform.releases.governed import GovernedReleases
@@ -99,6 +100,7 @@ def install_agents(
 
     app.include_router(agent_router(lambda token, trace: _registry(_authenticate(token, trace))))
     app.include_router(agent_run_router(_runs))
+    app.include_router(qa_router(_runs))
     app.include_router(task_router(_tasks))
     app.include_router(event_router(_tasks))
     app.include_router(human_router(_tasks))

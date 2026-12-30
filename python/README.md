@@ -114,7 +114,27 @@ STEP-089 的工作进程入口为 [ContextAssembler](src/industrial_ai/bootstrap
 
 [规划器](src/industrial_ai/knowledge/context/planner.py) 取模型输入硬上限和「窗口减输出预留及安全余量」的较小值。按最终请求的 UTF-8 字节数保守估算输入，包含指令、任务、工具结构、消息包装、模型名、转义和引用，另给本地输出结构留量。按必需、相关、可选顺序选择完整槽位，省略时给出警告。冲突证据保留各版本，原文坐标与摘要只存于受信批次的引用表。持久记录只取 `batch.usage` 中的计数、摘要、类别及警告，不能记录整个计划或来源。
 
-`plan()` 返回 `READY`、`SPLIT` 或 `CLARIFY`。分批时重复固定输入、必需事实和全部冲突项，单条必需证据放不下时返回澄清。只有完整单批可由 `assemble()` 直接交付。多批需由 M09 分别调度和批准，不能只发首批。[费用预检](src/industrial_ai/bootstrap/context_budget.py) 按有效价格和画像上限读取父预留，不扣款、不锁定余额。实际预占和结算由 M03、M02 完成。入选编号仅代表可引用的输入，模型输出的引用及语义支持仍待 STEP-091 核验。
+`plan()` 返回 `READY`、`SPLIT` 或 `CLARIFY`。分批时重复固定输入、必需事实和全部冲突项，单条必需证据放不下时返回澄清。只有完整单批可由 `assemble()` 直接交付。多批需由 M09 分别调度和批准，不能只发首批。[费用预检](src/industrial_ai/bootstrap/context_budget.py) 按有效价格和画像上限读取父预留，不扣款、不锁定余额。实际预占和结算由 M03、M02 完成。
+
+## 引用核验与会话问答
+
+问答发布须绑定知识空间、检索画像和要求证据的上下文画像。将 [answer_schema()](src/industrial_ai/contracts/qa.py) 同时用作发布的 `output_schema` 和受控输入的 `expected_schema`。输入的 `payload.question` 须为 1 至 2048 个字符的非空问题，与本轮检索原问逐字一致。给 `ContextAssembler` 提供同一运行的 `retrieved` 和原文目录 `catalog`。引用格式指令纳入预算。检索和重排如需计费，由 M09 单独调度，禁止借一次问答动作追加调用。
+
+[核验器](src/industrial_ai/knowledge/context/answers.py)只接受本批实际发送的证据。模型返回 `outcome` 和 `claims`，每条断言包含 `text` 和非空的 `citations`。引文须携带原样的 `evidence_id` 和连续的 `quote`。引文重复时必须同时给出 `start` 和 `end`，按该片段的 Unicode 字符从零计数，左闭右开。
+
+- `ANSWER` 按断言核对引文、数字和常用单位。[原文回查](src/industrial_ai/bootstrap/citation_sources.py)复核原件、处理版本、切片摘要和字符映射。服务端生成展示编号，`AgentResult.citations` 只列实际使用的证据，`citation_details` 按编号保留版本、片段和原文位置。字面吻合不能证明语义支持，结果带 `SEMANTIC_SUPPORT_UNVERIFIED`，不作单位换算或事实确认。
+- `CONFLICT` 至少引用两个不同的证据号，已标记的冲突来源须全部列出。证据不足时可返回 `{"outcome":"NO_ANSWER","claims":[]}`。检索确认没有证据时直接拒答，跳过回答模型。
+- 引用核验失败或输出截断时丢弃候选正文，保留已有费用回执并标记部分结果。撤权、版本变化、预算不足及依赖故障单独报错。提交前在 M09 事务内复核已使用资料的访问权。
+
+[会话接口](src/industrial_ai/interfaces/qa.py)沿用运行接口的鉴权。两个 POST 都要求 `Idempotency-Key`，时间字段须包含时区。
+
+| 请求 | 入参与结果 |
+| --- | --- |
+| `POST /api/v1/sessions` | 提交 `agent_id`、`release_id`、`purpose`、`expires_at`，返回会话编号和版本。 |
+| `POST /api/v1/sessions/{session_id}/messages` | 提交相同的智能体、发布和用途，另附已登记问题的 `input_ref`、`input_digest` 和不晚于会话到期时间的 `deadline`，返回 202 和 M09 运行回执。 |
+| `GET /api/v1/sessions/{session_id}/messages` | 以 `agent_id`、`release_id`、`purpose` 查询。默认最近 20 轮，`limit` 取 1 至 50，下一页将 `next_cursor` 作为 `cursor`。 |
+
+历史查询需将 [HistoryReader](src/industrial_ai/bootstrap/qa_history.py) 绑定至 `ExecutionBindings.history`，提供当前目录、策略、受控输出读取和派生来源授权。只读取已成功提交的完整问答。任一轮的输入输出摘要、权限、原版或索引代际失效时整页拒绝交付。历史不会自动进入后续模型请求，需要时由受信来源按权限选取会话槽位。
 
 ## 开发验证
 
