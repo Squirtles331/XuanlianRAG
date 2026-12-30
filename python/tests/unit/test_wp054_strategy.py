@@ -8,8 +8,8 @@ from uuid import uuid4
 import pytest
 from tests.unit.test_wp052_assets import revision
 
-from industrial_ai.contracts.errors import DomainError
-from industrial_ai.industry.assets.strategy import check_layers, node_registrations
+from industrial_ai.contracts.errors import DomainError, ErrorCode
+from industrial_ai.industry.assets.strategy import StrategyService, check_layers, node_registrations
 
 
 def test_isolation() -> None:
@@ -53,3 +53,15 @@ def test_registration() -> None:
     approved.clear()
     with pytest.raises(DomainError):
         invoke({})
+
+
+@pytest.mark.parametrize("version", [True, 1.0, 0, 2**63])
+def test_strategy_read_requires_exact_positive_version(version):
+    """非法修订号不得进入数据库，布尔值与浮点数不能冒充第一版。
+
+    受信服务前的内部类型错误同样要失败关闭。
+    """
+    service = StrategyService(None, None, None)
+    with pytest.raises(DomainError) as exc:
+        service.resolve(None, uuid4(), version)
+    assert exc.value.code == ErrorCode.MODEL_SCHEMA_INVALID

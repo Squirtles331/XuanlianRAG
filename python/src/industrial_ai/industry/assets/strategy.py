@@ -165,13 +165,19 @@ class StrategyService:
         不根据旧审批推断实时授权，回执重放同样执行。
         """
         c = self.catalog
-        c.access.authorize(conn, s.agent_id, action, str(max(1, s.expected_revision)))
+        # 订阅写入时按旧版本做并发控制。读取时授权对象是新生成的绑定，
+        # 不可将上一版的许可沿用到升级后的修订。
+        version = str(
+            s.expected_revision + 1 if action == Action.READ else max(1, s.expected_revision)
+        )
+        c.access.authorize(conn, s.agent_id, action, version)
         if self.review(conn, c.access, s, action) is not True:
             raise DomainError(ErrorCode.ACL_DENIED, "智能体与固定发布不匹配")
         bundle = c.bundle(conn, s.bundle_id)
         shared = tuple(c.resolve(conn, x) for x in bundle.spec.revisions)
         private = tuple(c.resolve(conn, x) for x in s.private)
         check_layers(s.agent_id, shared, private)
+        c.access.authorize(conn, s.agent_id, action, version)
         return bundle
 
     def _binding(
@@ -262,6 +268,8 @@ class StrategyService:
 
         执行前重新检查实时权限、发布依赖和当前消费者的回归凭证。
         """
+        if type(revision) is not int or not 1 <= revision < 2**63:
+            raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "策略修订号无效")
         binding = self._binding(conn, agent, revision)
         if (
             not binding
@@ -270,12 +278,13 @@ class StrategyService:
         ):
             raise DomainError(ErrorCode.ACL_DENIED, "策略不可见")
         data = binding.selection
+        if data.proposal.expected_revision != revision - 1:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "订阅修订与请求版本不符")
         bundle = self._authorized(conn, data.proposal, Action.READ)
         revisions = {row.agent_id: row.revision for row in binding.matrix}
         if (
             len(revisions) != len(binding.matrix)
             or revisions.get(agent) != revision - 1
-            or data.proposal.expected_revision != revision - 1
             or binding.bundle_key != bundle.spec.bundle_key
             or data.fingerprint != _fingerprint(data.proposal, bundle, binding.matrix)
         ):
