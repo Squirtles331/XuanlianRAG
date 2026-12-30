@@ -240,7 +240,8 @@ class MemoryService:
         conn.execute(
             text("""
             INSERT INTO memory_command
-                (tenant_id,owner_id,project_id,key_hash,request_hash,command_id,operation,result,trace_id)
+                (tenant_id,owner_id,project_id,key_hash,request_hash,
+                    command_id,operation,result,trace_id)
             VALUES (:tenant,:owner,:project,:key,:request,:id,:op,CAST(:result AS jsonb),:trace)
         """),
             {**params, "id": receipt.command_id, "result": receipt.model_dump_json()},
@@ -427,7 +428,8 @@ class MemoryService:
             current += 1
         updated = conn.execute(
             text("""
-            UPDATE memory_candidate SET decision=:action,decision_id=:cmd,decided_at=clock_timestamp()
+            UPDATE memory_candidate
+                SET decision=:action,decision_id=:cmd,decided_at=clock_timestamp()
             WHERE candidate_id=:candidate AND decision IS NULL AND valid_to>clock_timestamp()
             RETURNING candidate_id
         """),
