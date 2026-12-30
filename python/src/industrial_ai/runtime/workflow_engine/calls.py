@@ -18,6 +18,13 @@ from industrial_ai.runtime.workflow_definition.compiler import CompiledIR
 from industrial_ai.runtime.workflow_definition.contracts import Contract, Key, Node, Version, digest
 from industrial_ai.runtime.workflow_engine.contracts import NodeInputSnapshot
 
+LINK_REFS = {
+    "agent": "agent_release_ref",
+    "subworkflow": "workflow_release_ref",
+    "llm": "model_ref",
+    "human_confirm": "policy_ref",
+}
+
 
 class Frame(Contract):
     """本次调用的运行工作权，由 M09 已授权的检查点派生。
@@ -107,13 +114,7 @@ def prepare(
     if datetime.now(UTC) >= min(frame.lease.expires_at, frame.deadline):
         raise DomainError(ErrorCode.STALE_FENCE, "工作权已失效")
     node = next((n for n in ir.graph.nodes if n.node_id == prepared.node_id), None)
-    refs = {
-        "agent": "agent_release_ref",
-        "subworkflow": "workflow_release_ref",
-        "llm": "model_ref",
-        "human_confirm": "policy_ref",
-    }
-    if node is None or node.type_key not in refs:
+    if node is None or node.type_key not in LINK_REFS:
         raise DomainError(ErrorCode.NODE_DISABLED, "当前节点没有外部调用合同")
     approval = ir.permission_digests.get(node.node_id)
     if (
@@ -122,7 +123,7 @@ def prepare(
         or digest(prepared.values) != payload.digest
     ):
         raise DomainError(ErrorCode.VERSION_CONFLICT, "调用输入或发布授权已变化")
-    target = UUID(str(node.config[refs[node.type_key]]))
+    target = UUID(str(node.config[LINK_REFS[node.type_key]]))
     identity = authorize(frame.model_copy(deep=True), node.model_copy(deep=True), payload)
     if not isinstance(identity, UUID) or not identity.int:
         raise DomainError(ErrorCode.ACL_DENIED, "调用目标未获授权")
