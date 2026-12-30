@@ -25,7 +25,8 @@ def upgrade() -> None:
             owner_id uuid NOT NULL,
             agent_id uuid NOT NULL,
             purpose varchar(64) NOT NULL,
-            kind varchar(16) NOT NULL CHECK (kind IN ('session','preference','project','long_term')),
+            kind varchar(16) NOT NULL
+                CHECK (kind IN ('session','preference','project','long_term')),
             session_id uuid,
             trace_id uuid NOT NULL,
             CHECK ((kind='session') = (session_id IS NOT NULL))
@@ -80,7 +81,8 @@ def upgrade() -> None:
             revision_hash varchar(64) NOT NULL,
             trace_id uuid NOT NULL,
             PRIMARY KEY (memory_id,revision),
-            FOREIGN KEY (memory_id,candidate_id) REFERENCES memory_candidate(memory_id,candidate_id),
+            FOREIGN KEY (memory_id,candidate_id)
+                REFERENCES memory_candidate(memory_id,candidate_id),
             CHECK ((state='active') = (binding IS NOT NULL)),
             CHECK ((state='active') = (valid_to IS NOT NULL)),
             CHECK (valid_to IS NULL OR valid_to > valid_from)
@@ -94,9 +96,12 @@ def upgrade() -> None:
             competing_id uuid,
             competing_revision bigint,
             trace_id uuid NOT NULL,
-            FOREIGN KEY (memory_id,candidate_id) REFERENCES memory_candidate(memory_id,candidate_id),
-            FOREIGN KEY (memory_id,competing_id) REFERENCES memory_candidate(memory_id,candidate_id),
-            FOREIGN KEY (memory_id,competing_revision) REFERENCES memory_revision(memory_id,revision),
+            FOREIGN KEY (memory_id,candidate_id)
+                REFERENCES memory_candidate(memory_id,candidate_id),
+            FOREIGN KEY (memory_id,competing_id)
+                REFERENCES memory_candidate(memory_id,candidate_id),
+            FOREIGN KEY (memory_id,competing_revision)
+                REFERENCES memory_revision(memory_id,revision),
             CHECK (competing_id IS NOT NULL OR competing_revision IS NOT NULL),
             CHECK (competing_id <> candidate_id)
         )
