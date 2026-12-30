@@ -133,7 +133,8 @@ class SkillStore:
         row = (
             conn.execute(
                 text(
-                    "SELECT skill_id,id AS revision_id,version,digest,manifest_id,disabled,definition AS spec "
+                    "SELECT skill_id,id AS revision_id,version,digest,"
+                    "manifest_id,disabled,definition AS spec "
                     "FROM skill_revision WHERE tenant_id=:tenant AND project_id=:project "
                     "AND skill_id=:skill AND " + column + "=:ref FOR SHARE"
                 ),
@@ -187,7 +188,8 @@ class SkillStore:
                 conn.execute(
                     text(
                         "SELECT request_hash,response FROM skill_command WHERE tenant_id=:tenant "
-                        "AND project_id=:project AND actor_id=:actor AND operation=:op AND key_hash=:key"
+                        "AND project_id=:project AND actor_id=:actor AND "
+                        "operation=:op AND key_hash=:key"
                     ),
                     params,
                 )
@@ -207,7 +209,8 @@ class SkillStore:
                 text(
                     "INSERT INTO skill_command(tenant_id,project_id,actor_id,operation,key_hash,"
                     "request_hash,skill_id,response,trace_id) VALUES "
-                    "(:tenant,:project,:actor,:op,:key,:request,:skill,CAST(:response AS jsonb),:trace)"
+                    "(:tenant,:project,:actor,:op,:key,:request,:skill,"
+                    "CAST(:response AS jsonb),:trace)"
                 ),
                 {**params, "skill": UUID(response["skill_id"]), "response": json.dumps(response)},
             )
@@ -245,7 +248,8 @@ class SkillStore:
             text(
                 "UPDATE skill_definition SET row_version=row_version+1,"
                 "latest_revision=latest_revision+:delta,trace_id=:trace "
-                "WHERE tenant_id=:tenant AND project_id=:project AND id=:skill AND row_version=:expected"
+                "WHERE tenant_id=:tenant AND project_id=:project AND "
+                "id=:skill AND row_version=:expected"
             ),
             {**self.scope, "skill": skill.skill_id, "delta": int(append), "expected": expected},
         )
@@ -276,7 +280,8 @@ class SkillStore:
                     text(
                         "INSERT INTO skill_revision(id,tenant_id,project_id,skill_id,version,"
                         "definition,digest,created_by,trace_id) VALUES "
-                        "(:id,:tenant,:project,:skill,:version,CAST(:body AS jsonb),:digest,:actor,:trace)"
+                        "(:id,:tenant,:project,:skill,:version,"
+                        "CAST(:body AS jsonb),:digest,:actor,:trace)"
                     ),
                     {
                         **self.scope,
@@ -313,10 +318,12 @@ class SkillStore:
                 rows = (
                     conn.execute(
                         text(
-                            "SELECT id AS skill_id,skill_key,name,visibility,row_version,latest_revision "
+                            "SELECT id AS skill_id,skill_key,name,visibility,"
+                            "row_version,latest_revision "
                             "FROM skill_definition WHERE tenant_id=:tenant AND project_id=:project "
                             "AND (visibility='project' OR owner_id=:actor) "
-                            "AND (CAST(:cursor AS uuid) IS NULL OR id>:cursor) ORDER BY id LIMIT 100 FOR SHARE"
+                            "AND (CAST(:cursor AS uuid) IS NULL OR "
+                            "id>:cursor) ORDER BY id LIMIT 100 FOR SHARE"
                         ),
                         {**self.scope, "cursor": cursor},
                     )
