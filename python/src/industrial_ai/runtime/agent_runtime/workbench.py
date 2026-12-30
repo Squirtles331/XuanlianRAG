@@ -263,4 +263,51 @@ class Workbench:
             ).scalar_one_or_none()
             if result is None:
                 raise DomainError(ErrorCode.VERSION_CONFLICT, "反馈请求冲突")
+            # 唯一键竞争可能等待其他事务。刷新提交时的答复和纠错对象权限。
+            if self.target(conn, self.access, data) is not True:
+                raise DomainError(ErrorCode.ACL_DENIED, "反馈目标不可用")
             return FeedbackId(feedback_id=result)
+
+    def correction(self, conn: Connection, feedback_id: UUID) -> dict[str, UUID | int | str]:
+        """为经验处理端提供已授权纠错来源，只返回引用及绑定版本。
+
+        必须沿用经验命令事务，避免锁定的反馈与后续审批采用不同快照。
+        公开评分和一般建议不能作为纠错案例。
+        """
+        if not conn.in_transaction():
+            raise DomainError(ErrorCode.ACL_DENIED, "缺少反馈读取事务")
+        self.access.authorize(conn, self.project, Action.READ, "1")
+        tenant = self.access.principal.tenant_id
+        row = (
+            conn.execute(
+                text("""
+            SELECT principal_id,run_id,answer_id,body FROM qa_feedback
+            WHERE tenant_id=:tenant AND project_id=:project AND id=:feedback FOR SHARE
+        """),
+                dict(tenant=tenant, project=self.project, feedback=feedback_id),
+            )
+            .mappings()
+            .first()
+        )
+        if row is None:
+            raise DomainError(ErrorCode.ACL_DENIED, "纠错反馈不可见")
+        data = Feedback.model_validate(row["body"])
+        if (
+            row["run_id"] != data.run_id
+            or row["answer_id"] != data.result_id
+            or data.category not in ("wrong", "missing", "unsupported")
+            or data.correction_ref is None
+            or self.target(conn, self.access, data) is not True
+        ):
+            raise DomainError(ErrorCode.ACL_DENIED, "纠错反馈不可见")
+        self.access.authorize(conn, self.project, Action.READ, "1")
+        return dict(
+            tenant_id=tenant,
+            project_id=self.project,
+            author_id=row["principal_id"],
+            run_id=data.run_id,
+            result_id=data.result_id,
+            expected_revision=data.expected_revision,
+            correction_ref=data.correction_ref,
+            category=data.category,
+        )
