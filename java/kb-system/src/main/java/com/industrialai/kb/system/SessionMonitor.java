@@ -16,6 +16,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import com.industrialai.kb.common.security.DevAccess.WebBinding;
+
 /**
  * 只保存本次管理台进程的会话与最近操作。上游登记和管理权限仍须由入口逐请求复核。
  * 会话密钥仅在创建时交给调用方，后续通过摘要匹配。公开编号只用于选择待下线的会话。
@@ -159,7 +161,14 @@ final class SessionMonitor {
     }
 
     synchronized Tokens issue(String subject, String displayName, String client) {
+        return issue(subject, displayName, client, null);
+    }
+
+    synchronized Tokens issue(String subject, String displayName, String client, WebBinding binding) {
         beforeLogin();
+        if (binding != null && (!"web".equals(client) || !binding.subject().toString().equals(subject))) {
+            throw invalidSession();
+        }
         if (!ClientPolicy.find(clients, client).enabled()) {
             throw SystemFailure.denied();
         }
@@ -181,11 +190,26 @@ final class SessionMonitor {
             }
             aliases.put(subject, "用户 " + ++nextAlias);
         }
-        Session session = new Session(subject, now, client);
+        Session session = new Session(subject, now, client, binding);
         Tokens tokens = session.rotate();
         sessions.add(session);
         loginSucceeded();
         return tokens;
+    }
+
+    /** 只有明确使用账号和密码建立的会话，才允许单独使用会话头。 */
+    synchronized WebBinding binding(String secret, boolean refresh) {
+        if (secret == null || secret.length() != 43) {
+            return null;
+        }
+        expire(clock.instant());
+        byte[] supplied = digest(secret);
+        for (Session session : sessions) {
+            if (session.binding != null && MessageDigest.isEqual(refresh ? session.refreshProof : session.proof, supplied)) {
+                return session.binding;
+            }
+        }
+        return null;
     }
 
     /** 两个令牌一起失效和轮换，同一刷新令牌并发使用时只有首次成功；不重置登录总时长。 */
@@ -323,6 +347,7 @@ final class SessionMonitor {
         private final String publicId = UUID.randomUUID().toString();
         private final String subject;
         private final String client;
+        private final WebBinding binding;
         private byte[] proof;
         private byte[] refreshProof;
         private final Instant started;
@@ -341,7 +366,8 @@ final class SessionMonitor {
             return tokens;
         }
 
-        Session(String subject, Instant started, String client) {
+        Session(String subject, Instant started, String client, WebBinding binding) {
+            this.binding = binding;
             this.client = client;
             this.subject = subject;
             this.started = started;

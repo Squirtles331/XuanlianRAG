@@ -73,6 +73,48 @@ public final class DevAccess implements AutoCloseable {
         }
     }
 
+    /**
+     * 账号登录只允许使用本机登记中当前有效的 Web 身份。绑定值仅驻留服务端会话，
+     * 不向浏览器下发原登记令牌或知识库委派。更换登记、撤权或过期后须重新登录。
+     */
+    public WebBinding webBinding(UUID subject) {
+        if (systemEnabled) {
+            var entries = readRegistry();
+            var now = clock.instant();
+            for (Entry entry : entries) {
+                if (entry.subject.equals(subject) && entry.client.equals("web") && entry.browser.validAt(now)
+                        && (entry.delegation == null || entry.delegation.validAt(now))) {
+                    return new WebBinding(subject, entry.browser.token);
+                }
+            }
+        }
+        throw new AccessFailure(AccessFailure.Reason.UNAUTHENTICATED);
+    }
+
+    public static final class WebBinding {
+        private final UUID subject;
+        private final byte[] proof;
+
+        private WebBinding(UUID subject, String token) {
+            this.subject = subject;
+            try {
+                this.proof = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.US_ASCII));
+            } catch (java.security.NoSuchAlgorithmException unavailable) {
+                throw new AccessFailure(AccessFailure.Reason.UNAVAILABLE);
+            }
+        }
+
+        public UUID subject() {
+            return subject;
+        }
+
+        public void verify(DevAccess access) {
+            if (!MessageDigest.isEqual(proof, access.webBinding(subject).proof)) {
+                throw new AccessFailure(AccessFailure.Reason.UNAUTHENTICATED);
+            }
+        }
+    }
+
     public boolean systemRegistered(UUID subject) {
         return readRegistry().stream().anyMatch(entry -> entry.subject.equals(subject));
     }

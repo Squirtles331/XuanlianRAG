@@ -121,7 +121,8 @@ class KbExposedSurfaceTest {
                 "/actuator/mappings", "/actuator/health/liveness", "/actuator/health/readiness",
                 "/v3/api-docs", "/swagger-ui/index.html", "/doc.html", "/api/v1/kb/debug",
                 "/system/", "/system/console.js", "/system/console.css", "/api/v1/system",
-                "/system/pdf.mjs", "/system/pdf.worker.mjs", "/webjars/pdfjs-dist/6.5.438/build/pdf.min.mjs")) {
+                "/admin/", "/admin/pdf.mjs", "/admin/pdf.worker.mjs", "/swagger-ui/index.html",
+                "/swagger-ui.html", "/v3/api-docs/knowledge.yaml", "/webjars/pdfjs-dist/6.5.438/build/pdf.min.mjs")) {
             mvc.perform(get(path)).andExpect(status().isNotFound()).andExpect(content().string(""));
         }
         mvc.perform(patch(BUSINESS_ROOT)).andExpect(status().isMethodNotAllowed()).andExpect(content().string(""));

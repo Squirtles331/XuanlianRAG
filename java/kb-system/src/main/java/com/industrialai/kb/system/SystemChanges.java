@@ -207,17 +207,17 @@ final class SystemChanges {
             return tree;
         }
         int schema = tree.get("schema").intValue();
-        if (schema == 4) {
+        if (schema == 4 || schema == 5) {
             ObjectNode updated = previous.deepCopy();
             // 快照只能有一层租户，按原版本逐个升级子空间，不允许旧结构携带新版授权或凭据。
             for (JsonNode node : updated.path("tenancy").path("spaces")) {
                 if (!(node instanceof ObjectNode child) || !child.path("schema").isInt()
-                        || child.path("schema").intValue() != 4 || !child.path("tenancy").path("spaces").isEmpty()) {
+                        || child.path("schema").intValue() != schema || !child.path("tenancy").path("spaces").isEmpty()) {
                     throw SystemFailure.invalid("租户快照版本或嵌套层级无效");
                 }
-                upgradeFour(child);
+                upgradeAccountFormat(child, schema);
             }
-            upgradeFour(updated);
+            upgradeAccountFormat(updated, schema);
             return updated;
         }
         if (schema == 2 || schema == 3) {
@@ -261,6 +261,19 @@ final class SystemChanges {
         updated.put("schema", SystemState.SCHEMA);
         addColors(updated);
         return updated;
+    }
+
+    private static void upgradeAccountFormat(ObjectNode updated, int schema) {
+        if (schema == 4) {
+            upgradeFour(updated);
+            return;
+        }
+        if (!(updated.get("accounts") instanceof ObjectNode accounts) || accounts.has("usernames")) {
+            throw SystemFailure.invalid("第 5 版快照缺少账号配置或含有未支持的登录名");
+        }
+        // 旧密码只能配合登记凭据使用，升级不能暗中授予新的登录方式。
+        accounts.putObject("usernames");
+        updated.put("schema", SystemState.SCHEMA);
     }
 
     private static void upgradeFour(ObjectNode updated) {

@@ -16,7 +16,7 @@ record SystemState(int schema, String owner, int revision, Settings settings, Li
         Map<String, RoleAccess.Rule> roleAccess, ImageCenter.State images, SmsLogCenter.State smsLogs,
         AccountGuard.State accounts, List<ObjectStoreProfile> objectStores) {
 
-    static final int SCHEMA = 5;
+    static final int SCHEMA = 6;
     static final List<String> SECTIONS =
             List.of("users", "roles", "departments", "menus", "dictionaries", "settings");
     static final Settings DEFAULTS = new Settings("工业知识库", "", 10);
