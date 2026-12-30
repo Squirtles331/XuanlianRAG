@@ -16,7 +16,7 @@ function fixture() {
   }
   const jobs = ['quality', 'windows-tests', 'supply-chain', 'integration', 'coverage', 'Web CI', 'Java CI']
     .map(name => ({ name, conclusion: 'success' }))
-  const files = [{ filename: 'web/src/App.vue' }]
+  const files = [{ filename: 'web/frontend/src/App.vue' }]
   const reviews = []
   const writes = []
   async function api(path, body) {

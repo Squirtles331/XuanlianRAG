@@ -2,7 +2,7 @@ import tseslint from 'typescript-eslint'
 import vue from 'eslint-plugin-vue'
 
 export default tseslint.config(
-  { ignores: ['admin/**', 'dist/**', 'target/**', 'node_modules/**'] },
+  { ignores: ['dist/**', 'target/**', 'node_modules/**'] },
   ...tseslint.configs.recommended,
   ...vue.configs['flat/essential'],
   {

@@ -121,7 +121,8 @@ These three fictional scenarios illustrate the platform design.
     <tr><th width="72">Layer</th><th>Stack</th><th>Purpose</th></tr>
   </thead>
   <tbody>
-    <tr><td><strong>Web app</strong></td><td>Vue 3, Type<wbr>Script, Vite, Pinia</td><td>Q&amp;A, agent setup, and workflow editing</td></tr>
+    <tr><td><strong><a href="web/frontend/README.md">Frontend</a></strong></td><td>Vue 3, Type<wbr>Script, Vite, Pinia</td><td>Q&amp;A, agent setup, and workflow editing</td></tr>
+    <tr><td><strong><a href="web/admin/README.md">Admin</a></strong></td><td>Vue 3, Type<wbr>Script, Arco Design Vue</td><td>Access control, tenant plans, system settings, and analytics</td></tr>
     <tr><td><strong>API layer</strong></td><td>Java 17, Spring Boot, Conti<wbr>New Starter</td><td>Identity checks, access control, and request routing</td></tr>
     <tr><td><strong>Core APIs</strong></td><td>Python 3.14, FastAPI, Pydantic</td><td>Search content, run agents, and manage tasks</td></tr>
     <tr><td><strong>Data access</strong></td><td>SQL<wbr>Alchemy, Psycopg, Alembic</td><td>Run queries and manage schema changes</td></tr>

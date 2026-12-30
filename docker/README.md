@@ -2,7 +2,7 @@
 
 [返回平台首页](../README.md) · [工程与运维规范](../specs/11_ENGINEERING_OPERATIONS.md) · [本机三端边界](../docs/adr/ADR-KB-0208-workspace.md)
 
-当前暂缓容器化。本目录仅记录规划，尚未提供 Dockerfile、Compose 配置或启动脚本。开发时分别按 [Python](../python/README.md)、[Java](../java/README.md) 和 [Web](../web/README.md) 的说明在本机运行。
+当前暂缓容器化。本目录仅记录规划，尚未提供 Dockerfile、Compose 配置或启动脚本。开发时按 [Python](../python/README.md)、[Java](../java/README.md)、[前台](../web/frontend/README.md) 和 [后台](../web/admin/README.md) 的说明在本机运行。
 
 ## 规划中的目录和文件
 
@@ -13,7 +13,7 @@
 | `compose.test.yaml` | 隔离的测试服务和临时数据卷 |
 | `compose.prod.yaml` | 生产环境配置规划，实际部署需独立授权 |
 | `.env.example` | 记录变量名、用途和无敏感信息的示例 |
-| `python/`、`java/`、`web/` | 三端镜像构建。Python API、Worker 和调度进程使用独立入口 |
+| `python/`、`java/`、`web/` | 三端镜像构建。前台从仓库的 `web/frontend/` 构建，后台从 `web/admin/` 构建后随 Java 服务打包。Python API、Worker 和调度进程使用独立入口 |
 | `nginx/` | 静态资源、同源反向代理与访问边界 |
 | `postgres/`、`redis/` | PostgreSQL、Redis 的运行配置和健康检查 |
 | `qdrant/`、`storage/` | 向量检索与 S3 兼容对象存储 |

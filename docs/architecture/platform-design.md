@@ -124,7 +124,9 @@ M01 从经过验证的凭据取得身份。资源查询和关联都要限定租�
 | 外部模型 | HTTPX、M03 模型网关 | 统一接入获批的生成、嵌入和重排 API，禁止本地推理 |
 | 工程质量 | OpenTelemetry、pytest、Hypothesis、Ruff、mypy | 观测、测试、静态检查 |
 
-Python 依赖见 [pyproject.toml](../../python/pyproject.toml) 和 [uv.lock](../../python/uv.lock)。Java 模块与版本见 [pom.xml](../../java/pom.xml)，前端依赖见 [package.json](../../web/package.json) 和 [package-lock.json](../../web/package-lock.json)。
+Python 依赖见 [pyproject.toml](../../python/pyproject.toml) 和 [uv.lock](../../python/uv.lock)。Java 模块与版本见 [pom.xml](../../java/pom.xml)。
+
+前台和后台独立安装依赖、构建与测试。前台的[依赖清单](../../web/frontend/package.json)和[锁文件](../../web/frontend/package-lock.json)位于 `web/frontend/`。后台的[依赖清单](../../web/admin/package.json)和[锁文件](../../web/admin/package-lock.json)位于 `web/admin/`，由 Java 服务在 `/admin/` 提供构建产物。
 
 ## Agent 机制
 

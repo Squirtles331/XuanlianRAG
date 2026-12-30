@@ -121,7 +121,8 @@
     <tr><th width="68">组件</th><th>技术选型</th><th>主要用途</th></tr>
   </thead>
   <tbody>
-    <tr><td><strong>前端</strong></td><td>Vue 3、TypeScript、Vite、Pinia</td><td>知识库问答、智能体配置和工作流编排</td></tr>
+    <tr><td><strong><a href="web/frontend/README.md">前台</a></strong></td><td>Vue 3、TypeScript、Vite、Pinia</td><td>知识库问答、智能体配置和工作流编排</td></tr>
+    <tr><td><strong><a href="web/admin/README.md">后台</a></strong></td><td>Vue 3、TypeScript、Arco Design Vue</td><td>组织权限、租户套餐、系统配置和数据分析</td></tr>
     <tr><td><strong>接入层</strong></td><td>Java 17、Spring Boot、ContiNew Starter</td><td>身份校验、权限检查和请求转发</td></tr>
     <tr><td><strong>业务服务</strong></td><td>Python 3.14、FastAPI、Pydantic</td><td>提供检索、智能体协作和任务管理接口</td></tr>
     <tr><td><strong>数据访问</strong></td><td>SQLAlchemy、Psycopg、Alembic</td><td>访问数据库、管理事务和迁移表结构</td></tr>
