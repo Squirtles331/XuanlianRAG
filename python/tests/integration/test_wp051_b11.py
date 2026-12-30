@@ -14,15 +14,14 @@ import httpx
 import pytest
 import uvicorn
 from industrial_ai.capabilities.skills.service import SkillPorts
-from sqlalchemy import text
 
 from industrial_ai.bootstrap.app import create_app
 from industrial_ai.bootstrap.settings import Settings
-from industrial_ai.capabilities.tools.contracts import EffectReceipt, fingerprint
+from industrial_ai.bootstrap.tool_receipts import tool_receipt_reader
+from industrial_ai.capabilities.tools.contracts import fingerprint
 from industrial_ai.capabilities.tools.invocation import (
     Adapter,
     InvocationPorts,
-    RuntimeReceipt,
     ToolInvocations,
 )
 from industrial_ai.capabilities.tools.service import ToolRegistry
@@ -35,6 +34,7 @@ from industrial_ai.runtime.task_engine.leases import Effect, Output
 from industrial_ai.runtime.task_engine.service import TaskService
 from industrial_ai.runtime.task_engine.worker import WorkerRuntime
 from tests.integration.test_wp019_registry import _revision
+from tests.integration.test_wp021_worker import _expire
 from tests.integration.test_wp047_memory import memory as memory
 from tests.integration.test_wp049_skills import _data
 from tests.integration.test_wp051_invocation import local_api as local_api
@@ -223,7 +223,7 @@ def _tool(client, who, entry):
     return path, published
 
 
-def _run(client, who, entry, store, local_api, published):
+def _run(client, who, entry, store, local_api, published, *, failure=None):
     """运行只读动作并核验实际任务查询所见的步骤与回执。
 
     M05 固定两类依赖版本，M09 按任务意图控制一次性执行。库存调用只能
@@ -279,33 +279,33 @@ def _run(client, who, entry, store, local_api, published):
     key = runtime.begin_effect(lease, effect)
     request = request.model_copy(update={"effect_key": key})
 
-    def read(conn, invocation, review):
-        """锁定当前租户和步骤唯一的 M09 回执。
-
-        工具发起映射只负责绑定动作，不参与判定是否已经提交。
-        """
-        assert invocation == request
-        row = (
-            conn.execute(
-                text(
-                    "SELECT * FROM execution_receipt WHERE tenant_id=:tenant "
-                    "AND step_id=:step AND effect_key=:key FOR SHARE"
-                ),
-                {"tenant": who.tenant, "step": lease.step_id, "key": key},
-            )
-            .mappings()
-            .one()
-        )
-        return RuntimeReceipt(
-            receipt=EffectReceipt(receipt_id=row["id"], run_id=run_id, effect_key=key),
-            tenant_id=who.tenant,
-            project_id=who.project,
-            root_run_id=run_id,
-            slot=row["effect_slot"],
-            args_digest=row["canonical_args_hash"],
-            status=row["effect_status"],
-            response_ref=row["response_ref"],
-        )
+    read = tool_receipt_reader(
+        runtime,
+        lease,
+        who.access,
+        effect,
+        authorize_budget=lambda conn, c, review: (
+            c.budget_ref == request.budget_ref and failure != "budget"
+        ),
+    )
+    # 同一项目另一条已登记任务也不能借用当前意图。只改变一个维度，排除无效身份的影响。
+    if failure is None:
+        other = UUID(tasks.create(task, "inventory-second")["run_id"])
+        for changed in (
+            {"run_id": other, "root_run_id": other},
+            {"root_run_id": other},
+            {"agent_id": uuid4()},
+            {"principal_id": uuid4()},
+            {"project_id": uuid4()},
+            {"tenant_id": uuid4()},
+            {"release_id": uuid4()},
+            {"purpose": "other"},
+            {"arguments": {"part_id": "other"}},
+            {"effect_key": "0" * 64},
+            {"budget_ref": uuid4()},
+        ):
+            with who.engine.begin() as conn, pytest.raises(DomainError):
+                read(conn, request.model_copy(update=changed), False)
 
     registry = ToolRegistry(
         who.engine,
@@ -323,6 +323,23 @@ def _run(client, who, entry, store, local_api, published):
         InvocationPorts(registry.admit, read, lambda conn, req, res: req == request),
         [Adapter("MES", entry, submit, lookup, 5000)],
     )
+    if failure is not None:
+        if failure == "expired":
+            _expire(who, lease)
+        elif failure == "revoked":
+            who.remove(effect.intent_ref)
+        with pytest.raises(DomainError) as denied:
+            invocations.invoke(request)
+        assert (
+            denied.value.code
+            == {
+                "expired": ErrorCode.STALE_FENCE,
+                "revoked": ErrorCode.ACL_DENIED,
+                "budget": ErrorCode.BUDGET_PENDING,
+            }[failure]
+        )
+        assert not requests
+        return None
     result = invocations.invoke(request)
     assert result.payload == request.arguments
     output = Output(ref=uuid4(), digest=fingerprint(result.payload))
@@ -340,6 +357,11 @@ def _run(client, who, entry, store, local_api, published):
     assert final["attempts"] == final["receipts"] == 1
     assert final["output_ref"] == str(output.ref)
     assert key not in steps.text and "part_id" not in steps.text
+    who.remove(effect.intent_ref)
+    with pytest.raises(DomainError) as revoked:
+        invocations.reconcile(request)
+    assert revoked.value.code == ErrorCode.ACL_DENIED
+    assert requests == [("GET", "/inventory", key)]
     return history, registry, request
 
 
@@ -366,3 +388,16 @@ def test_b11_memory_skill_tool_operations(api, fx, memory, local_api):
     for target in ["memory-candidates", "memories"]:
         assert client.get(target, params=scope).status_code == 403
     _send(client, "tools", {"tool_key": "inventory"}, status=403)
+
+
+@pytest.mark.parametrize("failure", ["expired", "revoked", "budget"])
+def test_b11_dispatch_rechecks_authority(api, fx, local_api, failure):
+    """登记意图之后失去派发条件时必须拒绝实际网络请求。
+
+    三种情形分别撤去数据库租约、意图执行权和额度准入。
+    """
+    client, entry, store = api
+    fx.dependencies()
+    _skill(client, fx)
+    _, published = _tool(client, fx, entry)
+    _run(client, fx, entry, store, local_api, published, failure=failure)
