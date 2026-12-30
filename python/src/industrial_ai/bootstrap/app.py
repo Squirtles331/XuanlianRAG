@@ -15,7 +15,9 @@ from sqlalchemy import text
 
 from industrial_ai.bootstrap.agents import AgentAccess, RunFactory, install_agents
 from industrial_ai.bootstrap.knowledge import CatalogFactory, install_knowledge
+from industrial_ai.bootstrap.memory import install_memory
 from industrial_ai.bootstrap.settings import Settings, load_settings
+from industrial_ai.capabilities.memory.service import MemoryPolicy
 from industrial_ai.infrastructure.persistence.base import create_engine_from_settings
 
 
@@ -26,6 +28,7 @@ def create_app(
     registered_strategies: frozenset[str] = frozenset(),
     agent_runs: RunFactory | None = None,
     catalog_factory: CatalogFactory | None = None,
+    memory_policy: MemoryPolicy | None = None,
 ) -> FastAPI:
     """构建 FastAPI 应用实例。
 
@@ -35,6 +38,7 @@ def create_app(
         registered_strategies: 服务端审核通过的策略键集合，不接受动态代码。
         agent_runs: 服务端注入的独立运行工厂，未配置时提交请求将被拒绝。
         catalog_factory: 负责装配受控原件与安全策略的目录工厂，缺失时拒绝访问。
+        memory_policy: 复核作用域、来源与保留期限的受信策略，未提供时关闭记忆接口。
     返回:
         FastAPI: 已注册探针、受保护智能体、任务与资料目录路由的应用。
     """
@@ -78,6 +82,10 @@ def create_app(
     app.state.settings = settings
     install_agents(app, engine, agent_access, registered_strategies, agent_runs)
     install_knowledge(app, engine, agent_access, catalog_factory)
+    if memory_policy is not None:
+        if agent_access is None:
+            raise ValueError("记忆服务需要认证端口")
+        install_memory(app, engine, agent_access, memory_policy)
     from industrial_ai.kb_slice.api import install
 
     install(app, settings)
