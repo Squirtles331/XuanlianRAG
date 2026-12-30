@@ -246,4 +246,9 @@ class Diagnosis:
             signer = self.signed(conn, self.catalog.access, decision, scope, expected)
             if not isinstance(signer, UUID) or not signer.int:
                 raise DomainError(ErrorCode.APPROVAL_REQUIRED, "须有独立人工确认")
-            return item, signer
+            # 签核端可能跨越一次资料撤回或重新确认。复读同一范围的完整证据，
+            # 仅比较分数会遗漏结论相同但依据不同的情形。
+            current = self._project(conn, scope)
+            if current.fingerprint() != expected:
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "签核期间诊断依据已变化")
+            return current, signer

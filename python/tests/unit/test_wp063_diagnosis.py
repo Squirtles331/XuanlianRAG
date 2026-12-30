@@ -3,12 +3,15 @@
 无真实方法、审批或企业资料。
 """
 
+from contextlib import nullcontext
 from datetime import date
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 
-from industrial_ai.contracts.errors import DomainError
+from industrial_ai.contracts.errors import DomainError, ErrorCode
+from industrial_ai.industry.assets import diagnosis
 from industrial_ai.industry.assets.cards import Method
 from industrial_ai.industry.assets.diagnosis import Observations, Scope, _score
 
@@ -99,3 +102,54 @@ def test_duplicate() -> None:
     observed.answers["q1"] = obs.model_copy(update={"evidence": obs.evidence[:1] * 2})
     with pytest.raises(DomainError):
         _score(scope, method, observed)
+
+
+@pytest.mark.parametrize("change", ["withdraw", "conflict", "replace_evidence", "same"])
+def test_confirmed_reads_current_evidence_after_signature(change, monkeypatch) -> None:
+    """签核返回前证据失效或冲突，不能再把原候选交给规划。
+
+    问卷结果数值不变但换用另一份证据也要阻断。
+    """
+    scope, method, inputs = example()
+    monkeypatch.setattr(diagnosis, "load_card", lambda *_: method)
+    catalog = SimpleNamespace(
+        transaction=lambda *_: nullcontext(), access=SimpleNamespace(authorize=lambda *_: None)
+    )
+    snapshot = [inputs]
+    signer = uuid4()
+
+    def read(*_):
+        """模拟当前已批准的观测。
+
+        权限撤销后拒绝读取。
+        """
+        if not snapshot:
+            raise DomainError(ErrorCode.ACL_DENIED, "无权读取")
+        return snapshot[0]
+
+    def sign(*_):
+        """在签核返回时更新相同问卷的实际证据。
+
+        只有未变更的原候选允许通过。
+        """
+        if change == "withdraw":
+            snapshot.clear()
+        elif change != "same":
+            revised = inputs.model_copy(deep=True)
+            updates = (
+                {"conflict": True} if change == "conflict" else {"evidence": (uuid4(), uuid4())}
+            )
+            revised.answers["q1"] = revised.answers["q1"].model_copy(update=updates)
+            snapshot[0] = revised
+        return signer
+
+    service = diagnosis.Diagnosis(catalog, None, read, sign)
+    candidate = service.candidate(scope)
+    if change == "same":
+        assert service.confirmed(scope, candidate.fingerprint(), uuid4()) == (candidate, signer)
+    else:
+        with pytest.raises(DomainError) as exc:
+            service.confirmed(scope, candidate.fingerprint(), uuid4())
+        assert exc.value.code == (
+            ErrorCode.ACL_DENIED if change == "withdraw" else ErrorCode.VERSION_CONFLICT
+        )
