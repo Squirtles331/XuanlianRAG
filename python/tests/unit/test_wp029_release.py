@@ -3,9 +3,9 @@
 局部运行计划不执行外发，也不构成真实验证记录。
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Literal
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from tests.unit.test_wp025_workflows import example
@@ -95,6 +95,7 @@ def test_manifest_pins_exact_artifact() -> None:
     published = manifest.model_copy(
         update={
             "approved_at": datetime.now(UTC),
+            "approval_expires_at": datetime.now(UTC) + timedelta(minutes=5),
             "approved_by": uuid4(),
             "state": ReleaseState.PUBLISHED,
             "content_digest": manifest.compute_digest(),
@@ -102,8 +103,46 @@ def test_manifest_pins_exact_artifact() -> None:
         }
     )
     check_manifest(artifact, published, tenant)
+    now = datetime.now(UTC)
+    for invalid in (
+        {"approved_at": now + timedelta(hours=1)},
+        {"approved_at": now.replace(tzinfo=None)},
+        {"approved_by": UUID(int=0)},
+        {"approval_expires_at": None},
+        {"approval_expires_at": now - timedelta(seconds=1)},
+        {"approval_expires_at": now.replace(tzinfo=None)},
+    ):
+        with pytest.raises(DomainError):
+            check_manifest(artifact, published.model_copy(update=invalid), tenant)
     for change in ({"ir_digest": "0" * 64}, {"revision_id": uuid4()}, {"version": 2}):
         with pytest.raises(DomainError):
             check_manifest(artifact.model_copy(update=change), published, tenant)
     with pytest.raises(DomainError):
         check_manifest(artifact, published, uuid4())
+
+
+@pytest.mark.parametrize(
+    "invalid", ["budget_id", "egress_id", "fixture_id", "semantic", "protocol"]
+)
+def test_debug_rejects_missing_authority_and_modified_ir(invalid: str) -> None:
+    """调试批准绑定具体对象、修订语义和节点协议。
+
+    即使授权端为错误的编译件生成了同一指纹，调试也不能继续。
+    """
+    catalog = NodeCatalog()
+    ir = Compiler(catalog).compile(uuid4(), WorkflowRevision.model_validate(example()))
+    fixture = UUID(int=0) if invalid == "fixture_id" else uuid4()
+    req = DebugRequest(mode="real_debug", revision_id=uuid4(), fixture_id=fixture)
+    if invalid == "semantic":
+        ir = ir.model_copy(update={"semantic_digest": "0" * 64})
+    elif invalid == "protocol":
+        ir.node_digests["end"] = "0" * 64
+    grant = DebugGrant(
+        fixture_id=fixture,
+        namespace="debug",
+        request_digest=digest([ir.fingerprint(), req.model_dump(mode="json")]),
+        budget_id=UUID(int=0) if invalid == "budget_id" else uuid4(),
+        egress_id=UUID(int=0) if invalid == "egress_id" else uuid4(),
+    )
+    with pytest.raises(DomainError):
+        debug_plan(ir, catalog, req, grant)

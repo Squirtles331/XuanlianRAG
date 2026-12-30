@@ -4,6 +4,7 @@
 """
 
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -152,6 +153,11 @@ def debug_plan(
     validate 不读取 fixture。其余模式必须显式指定已批准的输入引用。
     """
     request = DebugRequest.model_validate(request)
+    # 即使许可摘要与请求匹配，调试也不能继承已损坏的编译结果或部署协议。
+    if ir.semantic_digest != ir.graph.semantic_digest() or ir.node_digests != catalog.definitions(
+        ir.graph
+    ):
+        raise DomainError(ErrorCode.VERSION_CONFLICT, "调试编译件与节点协议不一致")
     selected = [n for n in ir.graph.nodes if request.node_id in {None, n.node_id}]
     if not selected:
         raise DomainError(ErrorCode.FLOW_INVALID, "指定调试节点不存在")
@@ -167,6 +173,7 @@ def debug_plan(
         )
     if (
         not grant
+        or not grant.fixture_id.int
         or grant.fixture_id != request.fixture_id
         or grant.request_digest != digest([fingerprint, request.model_dump(mode="json")])
     ):
@@ -180,7 +187,13 @@ def debug_plan(
     if request.mode == "mock":
         if grant.namespace != "test" or grant.egress_id or grant.budget_id:
             raise DomainError(ErrorCode.ACL_DENIED, "仅测试环境允许离线调试")
-    elif grant.namespace != "debug" or not grant.egress_id or not grant.budget_id:
+    elif (
+        grant.namespace != "debug"
+        or grant.egress_id is None
+        or not grant.egress_id.int
+        or grant.budget_id is None
+        or not grant.budget_id.int
+    ):
         raise DomainError(ErrorCode.ACL_DENIED, "缺少调试环境预算或外发授权")
     return DebugPlan(
         workflow_id=ir.workflow_id,
@@ -196,11 +209,19 @@ def check_manifest(artifact: Artifact, manifest: ReleaseManifest, tenant: UUID) 
 
     依赖有效期与实时撤权由同事务的 M04 读取端负责。
     """
+    now = datetime.now(UTC)
+    start, end = manifest.approved_at, manifest.approval_expires_at
+    # M04 受控审批入口要求明确到期时间。拒绝无时区或缺少任一时间的旧记录。
     if (
         manifest.tenant_id != tenant
         or manifest.state != ReleaseState.PUBLISHED
-        or not manifest.approved_by
-        or not manifest.approved_at
+        or not isinstance(manifest.approved_by, UUID)
+        or not manifest.approved_by.int
+        or not isinstance(start, datetime)
+        or not isinstance(end, datetime)
+        or start.utcoffset() is None
+        or end.utcoffset() is None
+        or not start <= now < end
         or manifest.compute_digest() != manifest.content_digest
         or manifest.approved_digest != manifest.content_digest
         or manifest.model_dump(mode="json", include=set(artifact.manifest())) != artifact.manifest()
@@ -339,7 +360,7 @@ class WorkflowPublisher:
             self.registry._access.authorize(conn, workflow_id, action, str(info.row_version))
             _, ir = self._compile(conn, workflow_id, request.revision_id)
             grant = (
-                self._debug(conn, ir, request)
+                self._debug(conn, ir.model_copy(deep=True), request.model_copy(deep=True))
                 if request.mode != "validate" and self._debug
                 else None
             )
