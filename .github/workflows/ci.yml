@@ -39,11 +39,12 @@ jobs:
         run: uv run python tools/check_secrets.py
       - name: 离线测试（unit+contract）
         run: |
-          $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
-          Write-Host "User owns new files: $($identity.User -eq $identity.Owner)"
+          ./.github/ci/windows-owner.ps1
           uv run pytest tests/unit tests/contract -q --basetemp="${{ runner.temp }}\unit-tests"
       - name: 知识库回环集成测试
-        run: uv run pytest tests/integration/kb_slice -q -m integration --basetemp="${{ runner.temp }}\loopback-tests"
+        run: |
+          ./.github/ci/windows-owner.ps1
+          uv run pytest tests/integration/kb_slice -q -m integration --basetemp="${{ runner.temp }}\loopback-tests"
 
   integration:
     runs-on: ubuntu-latest
@@ -129,19 +130,27 @@ jobs:
           java-version: "17"
       - name: Check Windows registry helper startup
         run: |
-          $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
-          Write-Host "User owns new files: $($identity.User -eq $identity.Owner)"
+          ../../.github/ci/windows-owner.ps1
           $source = Get-Content -Raw kb-server/src/main/resources/private-registry.ps1
           $helper = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($source))
-          $env:KB_PRIVATE_DIRECTORY = "$env:RUNNER_TEMP\probe"
-          $env:KB_PRIVATE_REGISTRY = "$env:RUNNER_TEMP\outside"
+          $probe = [Diagnostics.ProcessStartInfo]::new("$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe", "-NoLogo -NoProfile -NonInteractive -EncodedCommand $helper")
+          $probe.UseShellExecute = $false
+          $probe.WorkingDirectory = (Resolve-Path kb-server).Path
+          $probe.Environment.Clear()
+          foreach ($name in 'SystemRoot', 'WINDIR', 'TEMP', 'TMP') {
+            $probe.Environment[$name] = [Environment]::GetEnvironmentVariable($name)
+          }
+          $probe.Environment['KB_PRIVATE_DIRECTORY'] = "$env:RUNNER_TEMP\probe"
+          $probe.Environment['KB_PRIVATE_REGISTRY'] = "$env:RUNNER_TEMP\outside"
           1..2 | ForEach-Object {
             $elapsed = Measure-Command {
-              powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand $helper
-              if ($LASTEXITCODE -ne 64) { throw "Unexpected registry probe result: $LASTEXITCODE" }
+              $process = [Diagnostics.Process]::Start($probe)
+              $process.WaitForExit()
+              if ($process.ExitCode -ne 64) { throw "Unexpected registry probe result: $($process.ExitCode)" }
             }
             Write-Host "Registry probe took $($elapsed.TotalMilliseconds) ms"
           }
-          exit 0
       - name: Verify including tests
-        run: mvn -B "-Djava.io.tmpdir=$env:RUNNER_TEMP" verify
+        run: |
+          ../../.github/ci/windows-owner.ps1
+          mvn -B "-Djava.io.tmpdir=$env:RUNNER_TEMP" verify
