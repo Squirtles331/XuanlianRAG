@@ -8,6 +8,8 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from tests.unit.test_wp019_models import _revision
 
@@ -74,6 +76,7 @@ def test_routing_and_limits() -> None:
         "/api/v1/workbench",
         "/api/v1/sessions/{session_id}/summaries",
         "/api/v1/feedback",
+        "/api/v1/feedback/{feedback_id}",
     }
     with pytest.raises(ValidationError):
         Feedback.model_validate(
@@ -88,6 +91,36 @@ def test_routing_and_limits() -> None:
         )
     with pytest.raises(ValidationError):
         Shortcut(kind="pending", ref=uuid4(), revision=1)
+
+
+def test_personal_feedback_query_contract() -> None:
+    """反馈读取路由必须带认证头且不接受客户端指定主体。
+
+    在进入凭据工厂和业务事务前拒绝重复游标、非法页长和越权筛选字段。
+    """
+    app = FastAPI()
+    app.include_router(workbench_router(lambda *_: pytest.fail("无效查询不应读取反馈")))
+    with TestClient(app) as client:
+        url = "/api/v1/feedback"
+        assert client.get(url).status_code == 401
+        assert client.get(f"{url}/{uuid4()}").status_code == 401
+        client.headers["Authorization"] = "Bearer fixture"
+        for query in ("limit=51", "limit=0", "cursor=bad", "run_id=bad", "result_id=bad"):
+            assert client.get(f"{url}?{query}").status_code == 422
+        for query in ("tenant_id=bad", "project_id=bad", "principal_id=bad", "cursor=a&cursor=b"):
+            assert client.get(f"{url}?{query}").status_code == 400
+
+
+@pytest.mark.parametrize("window", [True, 1.0, 0, 51])
+def test_feedback_window_checked_before_access(window) -> None:
+    """在工作台服务内部也校验分页范围。
+
+    直接由其他模块调用时不能绕过 HTTP 入口的分页限制。
+    """
+    work = Workbench(None, None, (), None, None, None, None, None)
+    with pytest.raises(DomainError) as exc:
+        work.list_feedback(limit=window)
+    assert exc.value.code == ErrorCode.MODEL_SCHEMA_INVALID
 
 
 @pytest.mark.parametrize(
