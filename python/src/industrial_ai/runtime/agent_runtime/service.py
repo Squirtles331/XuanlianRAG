@@ -85,6 +85,7 @@ class NoEvidence:
     release_id: UUID
     task_ref: tuple[UUID, str]
     recheck: Callable[[], None]
+    guard_commit: Callable[["Connection"], None]
 
 
 def _refusal(code: str, receipts: tuple[UUID, ...] = ()) -> AgentResult:

@@ -484,7 +484,7 @@ class ContextAssembler:
         self,
         conn: Connection,
         run: RunContext,
-        batch: ContextBatch,
+        batch: ContextBatch | None,
         spec: RevisionSpec,
         inp: AgentInput,
         expected: str,
@@ -507,7 +507,7 @@ class ContextAssembler:
             raise DomainError(ErrorCode.VERSION_CONFLICT, "提交时上下文来源已失效") from None
         if stamp != expected:
             raise DomainError(ErrorCode.VERSION_CONFLICT, "提交时上下文来源已变化")
-        if not batch.citations:
+        if batch is None or not batch.citations:
             self.access.assert_live(conn)
             return
         if self.catalog is None:
@@ -560,7 +560,15 @@ class ContextAssembler:
         plan, stamp, task_ref, slots = self._resolve(run, spec, inp)
         qa = spec.output_schema == answer_schema()
         if qa and plan.status == "CLARIFY" and "EVIDENCE_REQUIRED" in plan.warnings:
-            return NoEvidence(run.run_id, run.release_id, task_ref, lambda: self._check(run))
+            # 空命中没有外发批次，但拒答仍然会产生可见的会话结果。等待落库期间
+            # 如果任务、会话或来源授权改变，必须像有引用的回答一样停止提交。
+            return NoEvidence(
+                run.run_id,
+                run.release_id,
+                task_ref,
+                lambda: self._check(run),
+                lambda conn: self._guard_commit(conn, run, None, spec, inp, stamp),
+            )
         if plan.status != "READY" or spec.context_profile_ref is None:
             code = (
                 ErrorCode.NO_EVIDENCE

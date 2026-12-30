@@ -373,10 +373,11 @@ class AgentRuns:
                 cp.input_digest,
             ):
                 raise DomainError(ErrorCode.VERSION_CONFLICT, "上下文任务与运行检查点不一致")
-            if not isinstance(prepared, NoEvidence):
-                guard_commit = prepared.binding.guard_commit if prepared.binding else None
-                if spec.output_schema == answer_schema() and guard_commit is None:
-                    raise DomainError(ErrorCode.NODE_DISABLED, "问答未绑定提交前授权核验")
+            # 本地拒答和调用模型的回答共用同一提交边界，不能在候选保存后
+            # 仅凭组装时的权限写入已撤回的会话。
+            guard_commit = binding.guard_commit if binding is not None else None
+            if spec.output_schema == answer_schema() and guard_commit is None:
+                raise DomainError(ErrorCode.NODE_DISABLED, "问答未绑定提交前授权核验")
             return prepared
 
         ports = replace(

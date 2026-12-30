@@ -14,6 +14,7 @@ from sqlalchemy import create_engine
 
 from industrial_ai.bootstrap.context import ContextAssembler
 from industrial_ai.contracts.errors import DomainError, ErrorCode
+from industrial_ai.contracts.qa import answer_schema
 from industrial_ai.knowledge.context.answers import EvidenceSet, check_answer
 from industrial_ai.knowledge.context.contracts import (
     Citation,
@@ -24,6 +25,7 @@ from industrial_ai.knowledge.context.contracts import (
 )
 from industrial_ai.knowledge.context.planner import plan_context
 from industrial_ai.platform.security.pg_access import PgAccess
+from industrial_ai.runtime.agent_runtime.service import NoEvidence
 
 pytestmark = pytest.mark.unit
 
@@ -97,6 +99,51 @@ def _claim(slot, quote, answer, **offset):
             {"evidence_id": str(slot.citations[0].evidence_id), "quote": quote, **offset}
         ],
     }
+
+
+@pytest.mark.parametrize("change", ["same", "revoke", "swap"])
+def test_no_evidence_cannot_outlive_its_sources(monkeypatch, change):
+    """在本地拒答产生后、结果登记前撤回源权限或替换同文任务。
+
+    空命中不发起模型请求，仍必须携带本次 M09 提交事务的来源复核。
+    """
+    engine = create_engine("sqlite://")
+    access = Mock(spec=PgAccess)
+    ctx = ContextAssembler(engine, access, Mock(), Mock(), Mock(), Mock(), Mock(), Mock(), Mock())
+    run = SimpleNamespace(
+        project_id=uuid4(),
+        run_id=uuid4(),
+        release_id=uuid4(),
+        deadline=datetime.now(UTC) + timedelta(minutes=1),
+    )
+    data = _input(_source("合成的会话文字", "session"))
+    fixed = ((uuid4(), "1"),)
+    reader = Mock(return_value=(data, fixed))
+    monkeypatch.setattr(ContextAssembler, "_input", reader)
+    spec = SimpleNamespace(output_schema=answer_schema())
+    inp = Mock()
+    with engine.begin() as conn:
+        stamp = ctx._snapshot(conn, run, spec, inp)[2]
+    plan = SimpleNamespace(status="CLARIFY", warnings=("EVIDENCE_REQUIRED",))
+    monkeypatch.setattr(ContextAssembler, "_resolve", lambda *args: (plan, stamp, fixed[0], ()))
+    refusal = ctx.assemble(run, spec, inp)
+    assert isinstance(refusal, NoEvidence)
+    assert refusal.task_ref == fixed[0]
+    with engine.begin() as conn:
+        if change == "same":
+            refusal.guard_commit(conn)
+            access.assert_live.assert_called_once_with(conn)
+        else:
+            if change == "revoke":
+                reader.side_effect = DomainError(ErrorCode.ACL_DENIED, "撤销读取")
+            else:
+                reader.return_value = (data, ((uuid4(), "1"),))
+            with pytest.raises(DomainError) as denied:
+                refusal.guard_commit(conn)
+            assert denied.value.code == (
+                ErrorCode.ACL_DENIED if change == "revoke" else ErrorCode.VERSION_CONFLICT
+            )
+        assert reader.call_count == 2
 
 
 @pytest.mark.parametrize("change", ["remove", "replace", "revoke", "swap", "no_tx", "same"])
