@@ -109,6 +109,7 @@ def test_openapi_has_one_route_per_operation():
         "analyses/runs",
         "diagnoses/runs",
         "plans/runs",
+        "materials/runs",
     ):
         assert "/api/v1/" + suffix in paths
 

@@ -210,7 +210,9 @@ class Workbench:
         return self.submit_question(session, data, key)
 
     def require_scene(
-        self, scene: Literal["summary", "analysis", "diagnosis", "planning"], data: CreateTask
+        self,
+        scene: Literal["summary", "analysis", "diagnosis", "planning", "writing"],
+        data: CreateTask,
     ) -> None:
         """要求固定用途和发布唯一指向所请求的业务场景。
 

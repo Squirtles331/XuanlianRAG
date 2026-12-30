@@ -1,4 +1,4 @@
-"""资料分析、诊断和规划的受信异步入口。
+"""资料分析、诊断、规划和材料编写的受信异步入口。
 
 发布、输入、配额和幂等由 M06/M09 核对，客户端不提供方法、评分或审核结果。
 """
@@ -60,6 +60,19 @@ def industrial_run_router(factory: Callable[[str, UUID], tuple[Workbench, Submit
         """
         work, runtime = factory(auth.credentials, request.state.http_trace)
         work.require_scene("planning", data)
+        return RunReceipt.model_validate(runtime.submit(data, key))
+
+    @router.post("/materials/runs", status_code=202)
+    def write_material(
+        request: Request, auth: Credential, data: CreateTask, key: IdempotencyKey
+    ) -> RunReceipt:
+        """受理绑定到材料编写发布的候选生成任务。
+
+        模板、事实和材料版本只由受支持的输入引用解析。此入口不写入正文，
+        不接受审批结论，也不能把候选补丁升级为正式成果。
+        """
+        work, runtime = factory(auth.credentials, request.state.http_trace)
+        work.require_scene("writing", data)
         return RunReceipt.model_validate(runtime.submit(data, key))
 
     return router

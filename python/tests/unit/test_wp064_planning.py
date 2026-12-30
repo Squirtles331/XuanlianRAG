@@ -178,6 +178,7 @@ def test_scenes() -> None:
         "/api/v1/analyses/runs",
         "/api/v1/diagnoses/runs",
         "/api/v1/plans/runs",
+        "/api/v1/materials/runs",
     }
     item = Entry(
         scene="planning",

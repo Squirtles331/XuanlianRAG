@@ -90,12 +90,32 @@ def test_workbench_to_task_has_one_identity_and_fixed_release(setup_task):
 
     读取旧发布的实际绑定，在创建任务后撤销入口执行权限。
     """
+    _check_task_entry(setup_task, "analysis", "analyses")
+
+
+@pytest.mark.parametrize(
+    ("scene", "resource"),
+    [("writing", "materials"), ("diagnosis", "diagnoses"), ("planning", "plans")],
+)
+def test_industrial_fixed_entry_replay_and_revocation(setup_task, scene, resource):
+    """各工业入口均须按本次授权受理，相同幂等键不能跨场景重放。
+
+    复用受控任务夹具，只提交并查询任务，不执行外部生成或业务签核。
+    """
+    _check_task_entry(setup_task, scene, resource)
+
+
+def _check_task_entry(setup_task, scene, resource):
+    """从工作台场景经过当前请求绑定的注册、运行和任务服务。
+
+    确认路径选择不能把同一发布解释为另一场景。
+    """
     fx, _, task = setup_task
     runner = _Fixture(fx)
     source = fx.service.resolve(task.agent_id, task.purpose, task.release_id)
     entry = Entry(
-        scene="analysis",
-        label="分析",
+        scene=scene,
+        label="合成业务",
         agent_id=task.agent_id,
         release_id=task.release_id,
         purpose=task.purpose,
@@ -116,7 +136,7 @@ def test_workbench_to_task_has_one_identity_and_fixed_release(setup_task):
     def workbench(engine, access):
         """组合真实目录服务的固定发布解析器。
 
-        只启用分析入口，不允许走问答降级路径。
+        只启用本例入口，不允许走问答降级路径。
         """
         definitions = WorkflowRegistry(engine, access, NodeCatalog())
         agents = AgentRegistry(
@@ -148,10 +168,10 @@ def test_workbench_to_task_has_one_identity_and_fixed_release(setup_task):
         agent_runs=submitter,
         industrial=IndustrialPorts(workbench=workbench),
     )
-    headers = {"Authorization": "Bearer " + fx.jti, "Idempotency-Key": "analysis"}
+    headers = {"Authorization": "Bearer " + fx.jti, "Idempotency-Key": scene}
     with TestClient(app, headers=headers) as client:
         body = runner.request(task) | {"agent_id": str(task.agent_id)}
-        url = "/api/v1/analyses/runs"
+        url = f"/api/v1/{resource}/runs"
         first = client.post(url, json=body)
         assert first.status_code == 202, first.text
         assert len(authenticated) == 1
@@ -159,7 +179,11 @@ def test_workbench_to_task_has_one_identity_and_fixed_release(setup_task):
         assert len(authenticated) == 2 and authenticated[0] is not authenticated[1]
         receipt = first.json()
         assert client.get(receipt["status_url"]).status_code == 200
-        assert client.post("/api/v1/diagnoses/runs", json=body).status_code == 403
+        for other in {"analyses", "diagnoses", "plans", "materials"} - {resource}:
+            assert client.post(f"/api/v1/{other}/runs", json=body).status_code == 403
+        if scene == "writing":
+            for field in ("approve", "body", "publish"):
+                assert client.post(url, json=body | {field: True}).status_code == 422
         fx.remove(task.agent_id)
         assert client.post(url, json=body).status_code == 403
         assert not runner.requests
