@@ -26,6 +26,7 @@ from industrial_ai.knowledge.catalog.contracts import (
     AddVersion,
     CreateSpace,
     GenerationRef,
+    ReindexCommand,
     ScanReceipt,
     ScopeKind,
     ShareSpace,
@@ -666,6 +667,177 @@ def test_policy_revision_changes_while_checking_generation(env):
         who.engine, who.access, env.blobs, retention=timedelta(days=1), verify_generation=changed
     )
     _fails(ErrorCode.ACL_DENIED, restricted.read, pub.document_id, pub.version_id)
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("resource", ["document", "project"])
+@pytest.mark.parametrize("verify_bytes", [False, True])
+def test_retrieval_blocks_new_policy_during_generation_check(env, resource, verify_bytes):
+    """候选与最终命中都要在外层事务中拒绝刚撤权的来源。
+
+    第二个连接新增高版本策略，不修改被旧请求锁定的行。
+    """
+    who = env.identity
+    published = env.publish()
+    target = published.document_id if resource == "document" else who.project
+    checked = []
+
+    def changed(conn, original, level):
+        """在最初授权后撤权，索引本身保持可见。
+
+        若检索只信任首次授权，返回的将是合法代际引用。
+        """
+        checked.append(original.version_id)
+        with who.engine.begin() as external:
+            external.execute(
+                text("""
+                    INSERT INTO resource_acl(id,tenant_id,project_id,resource_id,
+                        subject_id,actions,policy_revision)
+                    VALUES(:id,:t,:p,:r,:actor,'[]',2)
+                """),
+                dict(id=uuid4(), t=who.tenant, p=who.project, r=target, actor=who.actor),
+            )
+        return env.verify(conn, original, level)
+
+    restricted = Catalog(
+        who.engine, who.access, env.blobs, retention=timedelta(days=1), verify_generation=changed
+    )
+    with who.engine.begin() as conn:
+        _fails(
+            ErrorCode.ACL_DENIED,
+            restricted.retrieval_version,
+            conn,
+            who.access,
+            uuid4(),
+            published.document_id,
+            published.version_id,
+            published.generation_id,
+            verify_bytes=verify_bytes,
+        )
+    assert checked == [published.version_id]
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("explicit", [False, True])
+def test_publication_rechecks_approval_before_commit(env, explicit):
+    """首次发布和指定代际发布均不能依赖过期的单次审批。
+
+    临近提交时撤销审批，目录、幂等回执及投递事件必须一起回滚。
+    """
+    who = env.identity
+    version = env.upload()
+    doc, vid = version.document_id, version.version_id
+    ready = env.catalog.process(doc, _command(version), "scan")
+    receipt = env.generation[vid]
+    checks = []
+
+    def verify(conn, original, level):
+        """首次端口调用通过，第二次拒绝。
+
+        使用显式代际时第一次调用由激活端口发起。
+        """
+        checked = env.verify(conn, original, level)
+        checks.append(original.version_id)
+        return checked if len(checks) == 1 else checked.model_copy(update={"approved": False})
+
+    def activate(conn, original, level, generation, previous):
+        """绑定精确候选和首发空指针。
+
+        不向外部向量系统写入数据。
+        """
+        assert previous is None and generation == receipt.generation_id
+        return verify(conn, original, level)
+
+    service = Catalog(
+        who.engine,
+        who.access,
+        env.blobs,
+        retention=timedelta(days=1),
+        verify_generation=verify,
+        activate_generation=activate if explicit else None,
+    )
+    if explicit:
+        command = ReindexCommand(
+            **_command(ready).model_dump(), target_generation_id=receipt.generation_id
+        )
+        _fails(ErrorCode.INDEX_NOT_READY, service.publish, doc, _command(ready), "legacy")
+        _fails(ErrorCode.APPROVAL_REQUIRED, service.reindex, doc, command, "switch")
+    else:
+        _fails(ErrorCode.APPROVAL_REQUIRED, service.publish, doc, _command(ready), "legacy")
+    assert checks == [vid, vid]
+    assert env.catalog.describe(doc, vid) == ready
+    with who.engine.begin() as conn:
+        assert not conn.scalar(
+            text("""
+            SELECT 1 FROM knowledge_command WHERE resource_id=:doc AND revision>:rev
+        """),
+            dict(doc=doc, rev=ready.revision),
+        )
+        assert not conn.scalar(
+            text("""
+            SELECT 1 FROM outbox_event WHERE aggregate_id=:doc AND aggregate_version>:rev
+        """),
+            dict(doc=doc, rev=ready.revision),
+        )
+
+
+@pytest.mark.security
+def test_reindex_does_not_cross_agent_or_accept_unbound_switch(env):
+    """按智能体和代际隔离，并通过真实迁移约束拒绝孤立切换。
+
+    首发使用外部索引证明，后续切换没有主库绑定不能覆盖旧的合法版本。
+    """
+    who = env.identity
+    space = env.create("agent")
+    version = env.upload(space)
+    doc, vid = version.document_id, version.version_id
+    ready = env.catalog.process(doc, _command(version), "scan")
+    active = env.generation[vid]
+    calls = []
+
+    def activate(conn, original, level, generation, previous):
+        """模拟候选激活回执，与主库真正执行的约束分开。
+
+        回执不能单独产生第二个活动绑定。
+        """
+        calls.append((generation, previous))
+        return env.verify(conn, original, level).model_copy(update={"generation_id": generation})
+
+    service = Catalog(
+        who.engine,
+        who.access,
+        env.blobs,
+        retention=timedelta(days=1),
+        verify_generation=env.verify,
+        activate_generation=activate,
+        agent_version=who.service.active_version,
+    )
+    binding = ReindexCommand(
+        **_command(ready).model_dump(), target_generation_id=active.generation_id
+    )
+    pub = service.reindex(doc, binding, "first")
+    assert service.reindex(doc, binding, "first") == pub
+    assert calls == [(active.generation_id, None)]
+    target = uuid4()
+    change = ReindexCommand(**_command(pub).model_dump(), target_generation_id=target)
+    _fails(ErrorCode.VERSION_CONFLICT, service.reindex, doc, change, "unbound")
+    assert calls[-1] == (target, active.generation_id)
+    with who.engine.begin() as conn:
+        for actor, generation in ((uuid4(), active.generation_id), (space.agent_id, target)):
+            _fails(
+                ErrorCode.ACL_DENIED,
+                service.retrieval_version,
+                conn,
+                who.access,
+                actor,
+                doc,
+                vid,
+                generation,
+                verify_bytes=True,
+            )
+        assert service.retrieval_version(
+            conn, who.access, space.agent_id, doc, vid, active.generation_id, verify_bytes=True
+        ) == (pub, active.approval_id)
 
 
 @pytest.mark.security

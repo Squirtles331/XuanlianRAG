@@ -279,16 +279,27 @@ class Catalog(Spaces):
             or not conn.in_transaction()
             or not isinstance(agent_id, UUID)
             or not agent_id.int
+            or type(verify_bytes) is not bool
         ):
             raise denied()
         self._access.authorize(conn, self._project, Action.READ, "1")
         row = self._get(conn, document_id, version_id, Action.READ, retrieval_agent=agent_id)
         if row["state"] != State.PUBLISHED or row["generation_id"] != generation_id:
             raise denied()
-        binding = self._generation(conn, row)
         if verify_bytes:
             self._bytes(row)
-        return _view(row), binding.approval_id
+        binding = self._generation(conn, row)
+        # 读取对象和复核投影可能耗时，行锁不能阻止新策略版本插入。
+        # 本入口复用调用方事务，不能依赖独立目录事务退出时的项目授权检查。
+        current = self._get(conn, document_id, version_id, Action.READ, retrieval_agent=agent_id)
+        self._access.authorize(conn, self._project, Action.READ, "1")
+        if (
+            current["state"] != State.PUBLISHED
+            or current["generation_id"] != binding.generation_id
+            or current["approval_id"] != binding.approval_id
+        ):
+            raise denied()
+        return _view(current), binding.approval_id
 
     def upload(self, data: Upload, key: str) -> DocumentVersion:
         """创建新文档并隔离首版。
@@ -715,9 +726,9 @@ class Catalog(Spaces):
                 )
                 for version_id in retiring:
                     self._access.authorize(conn, doc, Action.ADMIN, str(version_id))
-            if generation_id is not None:
-                # 写入事件之后再次从受信端口读取活动绑定和签核，避免把候选
-                # 端口的单次回执当作可见性证明。提交前同时复查实时权限与到期时间。
+            if target == State.PUBLISHED:
+                # 显式激活和外部索引首发都须在事件写入后活检。单次回执
+                # 不足以证明提交时的活动绑定和签核仍有效，失败则原子回滚。
                 self._generation(conn, current)
                 return self._recheck(conn, doc, data.version_id, action)
             return _view(current)
