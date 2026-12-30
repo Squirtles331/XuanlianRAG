@@ -5,7 +5,7 @@
 
 from types import SimpleNamespace
 from unittest.mock import Mock
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from pydantic import ValidationError
@@ -61,6 +61,34 @@ def test_keep_all_conflicting_evidence():
     assert aggregate(rev, results[:2]).missing == (plan.items[-1].item_id,)
     with pytest.raises(DomainError):
         aggregate(rev, (results[0], results[0]))
+
+
+@pytest.mark.parametrize(
+    "field", ["child_run", "result_ref", "fact_id", "evidence", "duplicate", "empty"]
+)
+def test_reject_untraceable_outcomes(field):
+    """汇总前拒绝缺失的结果或事实证据绑定。
+
+    同一证据重复填入不能增加独立来源数量。
+    """
+    now, auth, plan, compiler = fixture()
+    rev = compile_plan(plan, auth, now, compiler)
+    result = outcomes(plan)[0]
+    nil = UUID(int=0)
+    if field in ("child_run", "result_ref"):
+        result = result.model_copy(update={field: nil})
+    else:
+        fact = result.findings[0]
+        changes = {
+            "fact_id": {"fact_id": nil},
+            "evidence": {"evidence": (nil,)},
+            "duplicate": {"evidence": fact.evidence * 2},
+            "empty": {"evidence": ()},
+        }
+        result = result.model_copy(update={"findings": (fact.model_copy(update=changes[field]),)})
+    with pytest.raises(DomainError) as error:
+        aggregate(rev, (result,))
+    assert error.value.code == ErrorCode.VERSION_CONFLICT
 
 
 def test_reject_private_prompt():

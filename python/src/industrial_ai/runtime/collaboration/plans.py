@@ -9,7 +9,7 @@ from graphlib import CycleError, TopologicalSorter
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import AwareDatetime, Field, model_validator
+from pydantic import AwareDatetime, Field, ValidationError, model_validator
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.runtime.workflow_definition.compiler import CompiledIR
@@ -208,6 +208,16 @@ def stages(
 
     只加屏障，不改变数据依赖。递归和未声明引用先于编译拒绝。
     """
+    return _stages(plan, limits, now, frozenset())
+
+
+def _stages(
+    plan: CollaborationPlan, limits: Authority, now: datetime, settled: frozenset[UUID]
+) -> tuple[tuple[UUID, ...], ...]:
+    """按当前授权校验完整图，保护已结算的历史期限。
+
+    只有重规划器核准的完整前缀可以保留已经过去的原执行截止时间。
+    """
     # 分层也可被单独调用，复制更新产生的实例必须重新校验父级硬限制。
     limits = Authority.model_validate(limits)
     plan = CollaborationPlan.model_validate(plan)
@@ -225,7 +235,11 @@ def stages(
         c = limits.candidate(item.release_id)
         if item.budget > c.budget:
             raise DomainError(ErrorCode.PLAN_LIMIT, "子预算超出授权")
-        if not now < item.deadline <= min(limits.deadline, c.deadline):
+        if (
+            now >= limits.deadline
+            or item.deadline > min(limits.deadline, c.deadline)
+            or (item.item_id not in settled and now >= item.deadline)
+        ):
             raise DomainError(ErrorCode.DEADLINE_EXCEEDED, "委派期限无效")
         if not limits.allows_path(c):
             raise DomainError(ErrorCode.DELEGATION_DENIED, "调用深度或递归不合法")
@@ -265,9 +279,23 @@ def compile_plan(
     每个子任务使用独立的受控输入引用，输出由 M10 从 M09 已提交结果聚合。
     编译器仍需核对 N03 的发布、预算和调用闭包。
     """
+    return _compile_plan(plan, auth, now, compile_ir, frozenset())
+
+
+def _compile_plan(
+    plan: CollaborationPlan,
+    auth: Authority,
+    now: datetime,
+    compile_ir: Callable[[UUID, WorkflowRevision], CompiledIR],
+    settled: frozenset[UUID],
+) -> PlanRevision:
+    """编译初始图或经过安全检查点验证的修订。
+
+    任何历史项都要保留原有输入、授权、图依赖和预算占用。
+    """
     plan = CollaborationPlan.model_validate(plan)
     auth = Authority.model_validate(auth)
-    waves = stages(plan, auth, now)
+    waves = _stages(plan, auth, now, settled)
     lookup = {i.item_id: i for i in plan.items}
     nodes = [Node(type_key="start", type_version="1", node_id="start")]
     edges: list[Edge] = []
@@ -331,8 +359,20 @@ def compile_plan(
         },
         output_schema={"type": "object", "properties": {}, "additionalProperties": False},
     )
-    ir = compile_ir(plan.plan_id, graph)
-    if ir.workflow_id != plan.plan_id or ir.semantic_digest != graph.semantic_digest():
+    # 编译端可接触节点配置中的可变容器，必须在交出对象前固定计划语义。
+    # 返回时另算真实图摘要，并核对每个调用节点均绑定了编译授权。
+    expected = graph.semantic_digest()
+    try:
+        ir = CompiledIR.model_validate(compile_ir(plan.plan_id, graph))
+    except ValidationError:
+        raise DomainError(ErrorCode.VERSION_CONFLICT, "协同编译件结构无效") from None
+    if (
+        ir.workflow_id != plan.plan_id
+        or ir.semantic_digest != expected
+        or ir.graph.semantic_digest() != expected
+        or ir.permission_digests.keys() != inputs.keys()
+        or not all(ir.permission_digests.values())
+    ):
         raise DomainError(ErrorCode.VERSION_CONFLICT, "协同编译结果与计划不符")
     return PlanRevision(
         plan=plan, authority_hash=auth.fingerprint(), ir_hash=ir.fingerprint(), waves=waves

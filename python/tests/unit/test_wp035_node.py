@@ -12,7 +12,7 @@ from tests.unit.test_wp031_plans import fixture
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.runtime.collaboration.aggregate import Outcome
-from industrial_ai.runtime.collaboration.delegation import Assignment, Delegator
+from industrial_ai.runtime.collaboration.delegation import Assignment, Delegator, grant
 from industrial_ai.runtime.collaboration.node import CollaborationNode, NodePin, decide, verify_node
 from industrial_ai.runtime.collaboration.plans import compile_plan
 from industrial_ai.runtime.collaboration.store import Plans
@@ -42,6 +42,53 @@ def binding(auth):
     return node, pin
 
 
+def assigned(auth, rev, now):
+    """构造符合 M09 授权范围和稳定意图摘要的独立委派。
+
+    输入对象、子运行与子账相互独立，允许单字段反例定位不一致。
+    """
+    return {
+        i.item_id: Assignment(
+            item=i,
+            child_run=uuid4(),
+            authorized_scope=grant(auth, i, auth.scope, now),
+            budget_ref=uuid4(),
+            effect=digest(
+                {
+                    "authority": rev.authority_hash,
+                    "plan": str(rev.plan.plan_id),
+                    "item": str(i.item_id),
+                }
+            ),
+        )
+        for i in rev.plan.items
+    }
+
+
+@pytest.mark.parametrize("fault", ["child", "parent", "budget", "root_budget", "effect", "scope"])
+def test_waiting_assignments_cannot_alias_each_other(fault):
+    """等待期间也要校验子运行、子账和授权。
+
+    禁止并发委派共享同一回执或冒用父级工作权。
+    """
+    now, auth, plan, compiler = fixture()
+    rev = compile_plan(plan, auth, now, compiler)
+    a, b = rev.waves[0]
+    records = assigned(auth, rev, now)
+    changes = {
+        "child": {"child_run": records[a].child_run},
+        "parent": {"child_run": auth.parent_run},
+        "budget": {"budget_ref": records[a].budget_ref},
+        "root_budget": {"budget_ref": auth.budget_ref},
+        "effect": {"effect": records[a].effect},
+        "scope": {"authorized_scope": auth.scope},
+    }
+    bindings = {a: records[a], b: records[b].model_copy(update=changes[fault])}
+    with pytest.raises(DomainError) as error:
+        decide(auth, rev, now, bindings, {a: "waiting", b: "waiting"})
+    assert error.value.code == ErrorCode.VERSION_CONFLICT
+
+
 def test_parallel_and_output():
     """未完成分支阻止后续调度，终态映射统一输出。
 
@@ -51,16 +98,7 @@ def test_parallel_and_output():
     rev = compile_plan(plan, auth, now, compiler)
     first = decide(auth, rev, now, {}, {})
     assert first.ready == rev.waves[0]
-    assignments = {
-        i.item_id: Assignment(
-            item=i,
-            child_run=uuid4(),
-            authorized_scope=auth.scope,
-            budget_ref=uuid4(),
-            effect="e" * 64,
-        )
-        for i in plan.items
-    }
+    assignments = assigned(auth, rev, now)
     results = {
         k: Outcome(
             item_id=k, child_run=a.child_run, schema_hash=a.item.schema_hash, result_ref=uuid4()
@@ -106,16 +144,7 @@ def test_cancellation_dominates_parallel_failure(first, last):
     now, auth, plan, compiler = fixture()
     rev = compile_plan(plan, auth, now, compiler)
     a, b = rev.waves[0]
-    assignments = {
-        i.item_id: Assignment(
-            item=i,
-            child_run=uuid4(),
-            authorized_scope=auth.scope,
-            budget_ref=uuid4(),
-            effect="c" * 64,
-        )
-        for i in plan.items[:2]
-    }
+    assignments = {k: v for k, v in assigned(auth, rev, now).items() if k in (a, b)}
     decision = decide(auth, rev, now, assignments, {a: first, b: last})
     assert decision.action == "cancel" and not decision.ready
     with pytest.raises(DomainError):

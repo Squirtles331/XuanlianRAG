@@ -7,7 +7,7 @@ from collections import defaultdict
 from typing import Literal
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, ValidationError
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.runtime.collaboration.plans import Hash, PlanRevision
@@ -59,7 +59,14 @@ def aggregate(rev: PlanRevision, results: tuple[Outcome, ...]) -> Summary:
     关键任务中的未确认状态、撤销及冲突都必须保留并上提。
     """
     expected = {i.item_id: i for i in rev.plan.items}
-    if len(results) > len(expected) or len({r.child_run for r in results}) != len(results):
+    if len(results) > len(expected):
+        raise DomainError(ErrorCode.VERSION_CONFLICT, "子运行结果超出计划")
+    # 先验证持久化投影，再参与去重和计票，禁止缺失证据的复制对象进入汇总。
+    try:
+        results = tuple(Outcome.model_validate(result) for result in results)
+    except ValidationError:
+        raise DomainError(ErrorCode.VERSION_CONFLICT, "子运行结果合同损坏") from None
+    if len({r.child_run for r in results}) != len(results):
         raise DomainError(ErrorCode.VERSION_CONFLICT, "子运行结果重复")
     outcomes: dict[UUID, Outcome] = {}
     critical: set[str] = set()
@@ -67,10 +74,22 @@ def aggregate(rev: PlanRevision, results: tuple[Outcome, ...]) -> Summary:
     human = False
     for r in results:
         item = expected.get(r.item_id)
-        if item is None or item.item_id in outcomes or item.schema_hash != r.schema_hash:
+        if (
+            item is None
+            or item.item_id in outcomes
+            or item.schema_hash != r.schema_hash
+            or not r.child_run.int
+            or not r.result_ref.int
+        ):
             raise DomainError(ErrorCode.VERSION_CONFLICT, "子任务或结果合同错误")
         outcomes[item.item_id] = r
         for f in r.findings:
+            if (
+                not f.fact_id.int
+                or not all(ref.int for ref in f.evidence)
+                or len(set(f.evidence)) != len(f.evidence)
+            ):
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "事实或证据引用不完整")
             values[f.semantic_key].add(f.value_hash)
             if item.critical:
                 critical.add(f.semantic_key)

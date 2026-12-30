@@ -125,6 +125,35 @@ def test_compilation_is_bounded_and_ordered():
     assert len(stages(plan, auth.model_copy(update={"max_parallel": 1}), now)) == 3
 
 
+@pytest.mark.parametrize("corruption", ["input", "output", "approval"])
+def test_compiler_must_return_exact_authorized_subgraph(corruption):
+    """核对交给编译端之前的计划，防止原地修改或沿用旧摘要。
+
+    即使改动后的目标本身在白名单内，也不能替换计划指定的受托人。
+    """
+    now, auth, plan, compiler = fixture()
+
+    def compile_changed(identifier, graph):
+        """只改动委派目标或清除审批，保留其他真实编译结果。
+
+        始终使用 M07 编译器，不执行图中的业务节点。
+        """
+        name = "i" + plan.items[0].item_id.hex
+        if corruption == "input":
+            target = next(n for n in graph.nodes if n.node_id == name)
+            target.config["agent_release_ref"] = str(auth.candidates[1].release_id)
+        ir = compiler(identifier, graph)
+        if corruption == "output":
+            target = next(n for n in ir.graph.nodes if n.node_id == name)
+            target.config["agent_release_ref"] = str(auth.candidates[1].release_id)
+        if corruption == "approval":
+            ir.permission_digests.pop(name)
+        return ir
+
+    with pytest.raises(DomainError):
+        compile_plan(plan, auth, now, compile_changed)
+
+
 def test_recursion_unknown_agent_cycle_and_instruction_are_blocked():
     """使用同一组真实编译输入分别触发授权与拓扑拒绝。
 
