@@ -16,6 +16,7 @@ from sqlalchemy import Engine, text
 
 from industrial_ai.bootstrap.agents import AgentAccess, RunFactory, install_agents
 from industrial_ai.bootstrap.assets import AssetFactory, install_assets
+from industrial_ai.bootstrap.industrial import IndustrialPorts
 from industrial_ai.bootstrap.knowledge import CatalogFactory, install_knowledge
 from industrial_ai.bootstrap.memory import install_memory
 from industrial_ai.bootstrap.settings import Settings, load_settings
@@ -39,6 +40,7 @@ def create_app(
     tool_catalog: ToolCatalog | None = None,
     skill_ports: Callable[[Engine, PgAccess], SkillPorts] | None = None,
     asset_ports: AssetFactory | None = None,
+    industrial: IndustrialPorts | None = None,
 ) -> FastAPI:
     """构建 FastAPI 应用实例。
 
@@ -52,6 +54,7 @@ def create_app(
         tool_catalog: 绑定预先审核的执行器和连接器。目录路由不执行外部写入。
         skill_ports: 每个请求在真实身份下解析受审业务方法和固定发布。
         asset_ports: 提供资产适用范围、覆盖规则和专业审核，未配置时不对外开放。
+        industrial: 按已审工厂显式装配工作流、事实、材料、工作台和经验路由。
     返回:
         FastAPI: 已注册探针、受保护智能体、任务与资料目录路由的应用。
     """
@@ -93,7 +96,7 @@ def create_app(
         return {"status": "ready"}
 
     app.state.settings = settings
-    install_agents(app, engine, agent_access, registered_strategies, agent_runs)
+    install_agents(app, engine, agent_access, registered_strategies, agent_runs, industrial)
     install_knowledge(app, engine, agent_access, catalog_factory)
     if memory_policy is not None:
         if agent_access is None:
