@@ -45,6 +45,12 @@ def preview(prior: MaterialIR, patch: CandidatePatch, actor: UUID) -> Preview:
     单独的人工解锁命令只允许去掉已有的锁，不能同时改正文。
     所有新段落仍需经过原材料的事实、单位和必需字段检查。
     """
+    # 不能让候选在替换旧章时顺便掩盖底稿损坏。先验证原版，再分别
+    # 比对章节条件与候选结构，确保展示的差异来自真实基线。
+    try:
+        prior = MaterialIR.model_validate(prior)
+    except ValueError:
+        raise DomainError(ErrorCode.RECOVERY_REQUIRED, "材料底稿不完整") from None
     patch = CandidatePatch.model_validate(patch)
     new = patch.replacement
     old = next((c for c in prior.chapters if c.key == new.key), None)

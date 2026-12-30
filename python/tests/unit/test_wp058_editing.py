@@ -8,10 +8,28 @@ from uuid import uuid4
 import pytest
 from tests.unit.test_wp057_writing import example
 
-from industrial_ai.contracts.errors import DomainError
+from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.engines.writing.editing import CandidatePatch, preview
 
 pytestmark = pytest.mark.unit
+
+
+def test_preview_cannot_repair_an_unverified_base() -> None:
+    """候选即使恢复了缺掉的段落也不能替无效底稿背书。
+
+    修改后的摘要与不完整底稿一致时仍应阻断预览。
+    """
+    actor = uuid4()
+    source = example(actor)
+    first, second = source.chapters
+    broken = first.model_copy(update={"paragraphs": first.paragraphs[:1]})
+    base = source.model_copy(update={"chapters": (broken, second)})
+    patch = modify(source, actor, locked=True).model_copy(
+        update={"base_chapter_hash": broken.digest()}
+    )
+    with pytest.raises(DomainError) as exc:
+        preview(base, patch, actor)
+    assert exc.value.code == ErrorCode.RECOVERY_REQUIRED
 
 
 def modify(doc, actor, **changes):
