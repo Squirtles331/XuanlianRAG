@@ -42,3 +42,7 @@
 |DEF-038|中|STEP-078/M13-FUNC|键或值尾部空格导致矛盾误报和漏报|在排版清洗前判断冲突|a4be4e7 rules.py|先规范排版再比较字段，保留正负号和原有精度|[conflict-1 → conflict-2](../evidence/20261230-s06-a4be4e7/results.json)|已关闭|
 |DEF-039|低|STEP-078/TC-039-NEG|共享主体集成反例在发布合成版本前出现 NameError|漏导入受版本约束的命令夹具|a4be4e7 test_wp039_cleaning.py|导入原命令夹具并执行真实授权与共享撤销断言|[combined-2 → conflict-2 与 final-pg](../evidence/20261230-s06-a4be4e7/results.json)|已关闭|
 |DEF-040|中|目录迁移 / Java 跨端兼容测试|从 java/ 执行 Maven clean verify，来源定位与排序共 6 项找不到 sample_corpus.json|测试仍引用旧仓库根的 src/，Java 聚合工程也上移一级|341aebe SourceLocatorCompatibilityTest、SourceRankingOrderTest|Java 测试从相邻 python/ 工程读取原虚构语料，保留全部断言|[两次完整构建各 227 项通过](../evidence/20261230-monorepo-341aebe/results.json)|已关闭|
+|DEF-041|高|STEP-079/TC-040-POS、TC-040-NEG、M14-FUNC|代码审阅发现段内换行后的新条款可能与前条重叠，含空格的比较值、公差、带不间断连字符的型号可能被切断|仅在块首判断条款，量值与型号边界识别不足|a58b7a7 chunking/text.py、planning.py|在原字段内登记条款切点，保留量值原子，按新边界版本区分集合|未执行，待 STEP-080|已修改待复测|
+|DEF-042|高|STEP-079/TC-040-POS、TC-040-NEG、M14-FUNC|代码审阅发现续表的表头与新单位之间有空行时可能先继承旧单位，分列的“单位、一厂”也可能被当作计量说明|只合并相邻表头，对分列标签未核对单位内容|a58b7a7 chunking/tables.py|合并表头与单位间的空行并保留其格号，区分明确说明和分列量纲|未执行，待 STEP-080|已修改待复测|
+|DEF-043|高|STEP-079/TC-040-NEG、M14-EDGE|代码审阅发现重算标识后，空白遗漏、相邻数字分隔符删除或标题路径不符可能通过局部校验|字段区间检查忽略空白，允许空分隔，未核对原表整行和标题|a58b7a7 chunking/contracts.py、engine.py|严格核验父子覆盖、字段次序、分隔符、完整行、标题路径和表格重复位置|未执行，待 STEP-080|已修改待复测|
+|DEF-044|中|STEP-079/TC-040-NEG、M14-EDGE|代码审阅发现宽表反复带出表头和标题时，正文未超限但定位数据可能占用过多内存|总预算遗漏序列化元数据，预览只限制条数|a58b7a7 chunking/engine.py、service.py|累计完整记录字节数，分批读取，预览按字节提前换页|未执行，待 STEP-080|已修改待复测|

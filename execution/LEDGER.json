@@ -863,10 +863,16 @@
       ]
     },
     "STEP-079": {
-      "state": "NOT_STARTED",
+      "state": "IMPLEMENTED",
       "evidence": [],
-      "commit": null,
-      "notes": ""
+      "commit": "a58b7a787a1bb23b1e43b0d06fba0db6515d625e",
+      "notes": "重构后基线 45ad61c，实施见 python/src/industrial_ai/knowledge/chunking/、python/src/industrial_ai/interfaces/knowledge.py 和 python/README.md。沿用数据库 0014，策略合同 m14.1 新增 boundary_revision=2。按用户要求本轮仅开发，未运行测试、迁移或 Docker。工程审查与复测待办，不沿用旧版通过记录。环境与操作见 HANDOFF.md。",
+      "defect_refs": [
+        "DEF-041",
+        "DEF-042",
+        "DEF-043",
+        "DEF-044"
+      ]
     },
     "STEP-080": {
       "state": "NOT_STARTED",
@@ -2700,21 +2706,30 @@
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-041",
+        "DEF-042"
+      ]
     },
     "TC-040-NEG": {
       "state": "NOT_RUN",
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-041",
+        "DEF-042",
+        "DEF-043",
+        "DEF-044"
+      ]
     },
     "TC-040-HUMAN-1": {
-      "state": "NOT_RUN",
+      "state": "BLOCKED",
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "IN03 未提供。缺少合规样本、处理授权及独立人工对照，未执行真实人工轨。"
     },
     "TC-041-POS": {
       "state": "NOT_RUN",
@@ -3985,14 +4000,20 @@
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-041",
+        "DEF-042"
+      ]
     },
     "M14-EDGE": {
       "state": "NOT_RUN",
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-043",
+        "DEF-044"
+      ]
     },
     "M15-FUNC": {
       "state": "NOT_RUN",

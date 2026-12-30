@@ -1,5 +1,13 @@
 # Python 开发交接（2026-12-30）
 
+## STEP-079 父子切片已实施，待工程审查和验证
+
+- 基线 `45ad61c`，本地 `python` 分支代码 `a58b7a7`。共享目录有并行开发，使用独立 Git 工作树从最新目录基线快进 Python 分支，仅提交 Python 源码、[使用说明](../python/README.md#父子切片与原文定位)和执行记录。Windows PowerShell 下执行 `git merge --ff-only 45ad61c`、`python/.venv/Scripts/ruff.exe format --config python/pyproject.toml`（限七个改动的 Python 文件）及代码提交，退出码均为 0。按本轮指示未运行测试、门禁、迁移或 Docker，无新增通过证据。
+- [分段规则](../python/src/industrial_ai/knowledge/chunking/)保持策略合同 `m14.1` 和表结构 `0014`。新增 `boundary_revision=2` 区分算法，处理段内条款、带空格的量值和跨页单位。初版集合可用原编号和同一组策略参数回查。新规则的切片须由受权工作进程另行生成，查询不会重建旧记录。
+- [文档接口](../python/src/industrial_ai/interfaces/knowledge.py)的 `GET /api/v1/documents/{document_id}/chunks` 支持指定集合和单片，返回所属集合的父片数、子片数和筛选总数。完整记录累计上限 128 MiB，分页目标 4 MiB，单片完整返回。每次都复核原版访问权和完整集合，分页不能代替集合校验。
+- [DEF-041 至 DEF-044](DEFECTS.md) 来自代码审阅，均待复测。WP-040 的四个工程 Case 仍为 `NOT_RUN`，既往目录迁移的结果仅覆盖旧版。WP-037、WP-038、WP-039 的原有业务实现未改，后续须回归共享文档接口及清洗到切片的授权链。缺 IN03，TC-040-HUMAN-1 阻塞。未启动 STEP-080，G-S06-E 未通过，STEP-081 尚缺前置。
+- 恢复验证时先完成 STEP-079 工程审查，满足前置后再进入 STEP-080。从 `python/` 运行 `uv run --locked pytest tests/contract/test_wp040_text.py tests/contract/test_wp040_tables.py tests/contract/test_wp040_sets.py tests/contract/test_wp037_http.py`。专用回环库和 Redis 的隔离条件见 [Python 开发验证](../python/README.md#开发验证)。届时再单独执行 `uv run --locked pytest -o "addopts=-ra --strict-markers" tests/integration/test_wp040_chunking.py`。须补查旧集合固定回读、单片越权、段内条款、单位切换、定位预算及提前换页。Docker 继续暂缓，STEP-048、TC-024-E2E-1、G-S03-E 保持阻塞。
+
 ## 单仓三端目录迁移（2026-12-30）
 
 - 基线 `a4b656c`，代码 `341aebe`。现在从 [python/](../python/README.md)、[java/](../java/README.md)、[web/](../web/README.md) 独立启动和测试。根级 `tools/` 保留冻结校验、历史证据和测试基线工具。旧交接命令记录其执行时的目录。Docker 仅有[规划](../docker/README.md)。
