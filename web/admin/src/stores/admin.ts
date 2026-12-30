@@ -1,27 +1,25 @@
 import { ref, shallowRef, computed } from 'vue'
 import { defineStore } from 'pinia'
 import { Message } from '@arco-design/web-vue'
-import { ServiceError, systemRequest, type Change, type LoginInput, type Snapshot } from '@/api/system'
+import { ServiceError, systemRequest, type Change, type Snapshot } from '@/api/system'
 
 export const useAdmin = defineStore('admin', () => {
   const snapshot = shallowRef<Snapshot | null>(null)
   const busy = ref(false)
   const stale = ref(false)
   const error = ref('')
-  const passwordExpired = ref(false)
   const generation = ref(0)
   const loggedIn = computed(() => snapshot.value !== null)
   // 受保护的视图只在认证成功时挂载。会话和一次性密钥不能进入可枚举的 Pinia 状态。
   const view = computed(() => snapshot.value as Snapshot)
-  let token = '', session = '', refreshToken = ''
+  let token = '', session = ''
   let owner: AbortController | undefined
   let issued: unknown
 
   function clear(reason = '') {
     owner?.abort()
     owner = undefined
-    token = session = refreshToken = ''
-    passwordExpired.value = false
+    token = session = ''
     issued = undefined
     snapshot.value = null
     busy.value = stale.value = false
@@ -30,10 +28,9 @@ export const useAdmin = defineStore('admin', () => {
   }
 
   async function send(path: string, method: Change | 'GET', body?: unknown, content = false) {
+    if (owner || !token) return null
     const login = path === '/login'
-    const rotating = path === '/refresh'
-    if (owner || (!login && !session)) return null
-    const writing = !login && !rotating && method !== 'GET' && !path.startsWith('/online/')
+    const writing = !login && method !== 'GET' && !path.startsWith('/online/')
     if (method !== 'GET' && stale.value) return null
     const revision = writing ? snapshot.value?.revision : undefined
     const controller = new AbortController()
@@ -43,7 +40,7 @@ export const useAdmin = defineStore('admin', () => {
     error.value = ''
     const timer = setTimeout(() => controller.abort(), 15000)
     try {
-      const result = await systemRequest(path, method, body, { token, session, refresh: refreshToken }, controller.signal, revision)
+      const result = await systemRequest(path, method, body, { token, session }, controller.signal, revision)
       if (owner !== controller) return null
       if (content) return result.data
       const data = result.data
@@ -52,14 +49,10 @@ export const useAdmin = defineStore('admin', () => {
         return null
       }
       if (!data?.settings || !Array.isArray(data.writable) || !Number.isSafeInteger(data.revision)
-        || (writing && data.revision !== Number(revision) + 1) || ((login || rotating) && !result.session) || (rotating && !result.refresh)) {
+        || (writing && data.revision !== Number(revision) + 1) || (login && !result.session)) {
         throw new Error('无效的管理快照')
       }
-      if (login || rotating) {
-        session = result.session!
-        refreshToken = result.refresh || ''
-        passwordExpired.value = false
-      }
+      if (login) session = result.session!
       const { issued: secret, ...next } = data
       issued = secret
       snapshot.value = next
@@ -70,9 +63,8 @@ export const useAdmin = defineStore('admin', () => {
       if (owner !== controller) return null
       const failure = cause instanceof ServiceError ? cause : null
       const message = failure?.message || '请求未完成，请检查服务并重新读取数据。'
-      if (login || rotating || failure?.status === 401 || failure?.status === 403) {
+      if (login || failure?.status === 401 || failure?.status === 403) {
         clear(message)
-        passwordExpired.value = login && failure?.code === 'PASSWORD_EXPIRED'
         return null
       }
       if (writing && (!failure || failure.uncertain || [412, 428].includes(failure.status))) stale.value = true
@@ -88,35 +80,10 @@ export const useAdmin = defineStore('admin', () => {
     }
   }
 
-  async function login(input: string | LoginInput) {
-    if (loggedIn.value || busy.value) return false
-    const attempt: LoginInput = typeof input === 'string' ? { token: input } : input
-    // 列出允许的字段，避免在账号登录时沿用凭据，或将本机凭据写入 JSON。
-    const body: Record<string, string> = {}
-    token = ''
-    if ('token' in attempt) {
-      if (!attempt.token.trim()) return false
-      token = attempt.token.trim()
-    } else {
-      if (!attempt.username.trim() || !attempt.password) return false
-      body.username = attempt.username.trim()
-      body.tenantId = attempt.tenantId.trim()
-    }
-    if (attempt.password) body.password = attempt.password
-    if (attempt.replacement) body.replacement = attempt.replacement
-    if (attempt.captchaId && attempt.captcha) {
-      body.captchaId = attempt.captchaId
-      body.captcha = attempt.captcha
-    }
-    return !!(await send('/login', 'POST', body))
-  }
-  async function rotateSession() {
-    if (!refreshToken || busy.value || stale.value) return false
-    return !!(await send('/refresh', 'POST', {}))
-  }
-  async function transfer<T>(path: string, method: Change, body?: unknown): Promise<T | null> {
-    if (!/^\/uploads(?:\/[\w-]+)?$/.test(path)) throw new Error('无效的上传路径')
-    return send(path, method, body, true)
+  async function login(input: string) {
+    if (loggedIn.value || busy.value || !input.trim()) return false
+    token = input.trim()
+    return !!(await send('/login', 'POST', {}))
   }
   async function logout() {
     const previous = { token, session }
@@ -141,6 +108,5 @@ export const useAdmin = defineStore('admin', () => {
   }
   const canEdit = (key: string) => !!snapshot.value?.writable.includes(key)
   const refresh = async () => !!(await send('', 'GET'))
-  return { view, busy, stale, error, passwordExpired, loggedIn, generation, login, logout, rotateSession,
-    write, read, transfer, refresh, takeIssued, canEdit }
+  return { view, busy, stale, error, loggedIn, generation, login, logout, write, read, refresh, takeIssued, canEdit }
 })

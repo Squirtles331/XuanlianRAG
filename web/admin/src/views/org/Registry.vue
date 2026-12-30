@@ -8,8 +8,6 @@ import GiCellTags from '@/components/GiCell/GiCellTags.vue'
 import { GiForm, type ColumnItem } from '@/components/GiForm'
 import GiPageLayout from '@/components/GiPageLayout/index.vue'
 import { useAdmin } from '@/stores/admin'
-import PasswordDialog from '@/components/PasswordDialog.vue'
-import { scopeLabels } from '../access'
 import Editor from './Editor.vue'
 import Batch from './Batch.vue'
 import { filterTree, flatten, labels, targets, tree, type Entry, type Directory } from './model'
@@ -28,7 +26,6 @@ const disabled = computed(() => admin.busy || admin.stale)
 const editor = ref<{ record?: Entry; parent?: string; readonly?: boolean }>()
 const batch = ref<{ action: 'import' | 'export' | 'grant'; roleId?: string }>()
 const deleting = ref<Entry>()
-const resetting = ref<Entry>()
 const filters = ref({ keyword: '', status: '' })
 const placeholder = '搜索' + title + '名称或标识'
 const queryColumns: ColumnItem<typeof filters.value>[] = [
@@ -61,7 +58,6 @@ const allRows = computed(() => {
     const scope = dept ? new Set(flatten([dept]).map(row => row.id)) : undefined
     return members.filter(member => !scope || scope.has(member.departmentId)).map(member => ({
       ...member,
-      username: admin.view.admin ? admin.view.usernames[member.id] ?? '' : '',
       department: lookup(props.source.departments, member.departmentId) || '未分配',
       tags: member.roleIds.map(id => lookup(permissions, id)),
     }))
@@ -70,7 +66,6 @@ const allRows = computed(() => {
     return permissions.map(role => ({
       ...role, tags: role.menuIds.map(id => lookup(menus, id)),
       editTags: role.writeMenuIds.map(id => lookup(menus, id)),
-      scope: admin.view.admin ? scopeLabels[admin.view.roleAccess[role.id]?.scope || 'ALL'] : '',
       members: props.source.users.filter(user => user.roleIds.includes(role.id)).length,
     }))
   }
@@ -89,20 +84,18 @@ const filtered = computed(() => {
 })
 const columns = computed<TableColumnData[]>(() => {
   const details: TableColumnData[] = users
-    ? [{ title: '所属部门', dataIndex: 'department', width: 160 },
-      ...(admin.view.admin ? [{ title: '登录账号', dataIndex: 'username', width: 160 }] : []),
-      { title: '角色', dataIndex: 'tags', slotName: 'tags', width: 220 }]
+    ? [{ title: '所属部门', dataIndex: 'department', width: 160 }, { title: '角色', dataIndex: 'tags', slotName: 'tags', width: 220 }]
     : roles
       ? [{ title: '可查看页面', dataIndex: 'tags', slotName: 'tags', width: 260 },
         { title: '可编辑页面', dataIndex: 'editTags', slotName: 'editTags', width: 180 },
-        ...(admin.view.admin ? [{ title: '数据范围', dataIndex: 'scope', width: 135 }, { title: '成员数', dataIndex: 'members', width: 92 }] : [])]
+        ...(admin.view.admin ? [{ title: '成员数', dataIndex: 'members', width: 92 }] : [])]
       : [{ title: section === 'menus' ? '关联页面' : '上级部门', dataIndex: section === 'menus' ? 'targetName' : 'parent', width: 160 },
         { title: '排序', dataIndex: 'sort', width: 88 }]
   return [
     { title: users ? '用户姓名' : title + '名称', dataIndex: 'name', slotName: 'name', width: hierarchy ? 315 : 230 },
     ...details,
     { title: '状态', dataIndex: 'enabled', slotName: 'state', width: 100 },
-    ...(writable.value ? [{ title: '操作', dataIndex: 'actions', slotName: 'actions', width: 192, fixed: 'right' as const }] : []),
+    ...(writable.value ? [{ title: '操作', dataIndex: 'actions', slotName: 'actions', width: users ? 130 : 192, fixed: 'right' as const }] : []),
   ]
 })
 function reset() {
@@ -196,7 +189,6 @@ async function confirmRemoval() {
         <template #actions="{ record }">
           <a-space>
             <a-link :disabled="disabled" @click="edit(record.id)">编辑</a-link>
-            <a-link v-if="users && admin.view.admin" :disabled="disabled" @click="resetting = record">重置密码</a-link>
             <a-link v-if="roles" :disabled="disabled || !source.users.length" @click="batch = { action: 'grant', roleId: record.id }">分配</a-link>
             <a-link v-if="hierarchy && record.directory" :disabled="disabled || record.depth >= 11" @click="edit(undefined, false, record.id)">新增下级</a-link>
             <a-link status="danger" :disabled="disabled" @click="remove(record.id)">删除</a-link>
@@ -204,13 +196,12 @@ async function confirmRemoval() {
         </template>
       </PanelTable>
     </section>
-    <PasswordDialog v-if="resetting" :member="resetting" @close="resetting = undefined" />
     <Editor v-if="editor" :section="section" v-bind="editor" @close="editor = undefined" @saved="editor = undefined" />
     <Batch v-if="batch && section !== 'menus'" :section="section" v-bind="batch" @close="batch = undefined" />
     <a-modal v-if="deleting" visible :title="'删除' + title" ok-text="确认删除" :ok-button-props="{ status: 'danger' }"
       :on-before-ok="confirmRemoval" @ok="deleting = undefined" @cancel="deleting = undefined">
       确定删除“{{ deleting.name }}”吗？删除后无法恢复。
-      <p v-if="users">登录账号、个人资料、全部私有文件（含回收站）以及消息记录都将一并清除。临时限制访问请改用停用。</p>
+      <p v-if="users">个人资料、全部私有文件（含回收站）以及消息记录都将一并清除。临时限制访问请改用停用。</p>
     </a-modal>
   </GiPageLayout>
 </template>

@@ -1,6 +1,5 @@
 // 仅接受独立的本机验收实例。凭据从受限登记读取，不进入配置、日志、截图或请求追踪。
 import assert from 'node:assert/strict'
-import { randomBytes } from 'node:crypto'
 import { readFile, readdir, lstat, mkdir, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
@@ -15,7 +14,7 @@ const { chromium, expect } = await import('@playwright/test')
 const [id, port, mode='full'] = process.argv.slice(2)
 assert.match(id || '', /^[1-9]\d{0,6}$/)
 assert.match(port || '', /^\d{4,5}$/)
-assert.ok(['full','visual','content','dev','org','tenant','auth','channels','files','images','dashboard','storage'].includes(mode))
+assert.ok(['full','visual','content','dev','org','tenant'].includes(mode))
 const origin = 'http://127.0.0.1:' + Number(port)
 const dir = fileURLToPath(new URL('../../../java/.run/check-vue-' + id + '/',import.meta.url))
 assert.ok((await lstat(dir)).isDirectory())
@@ -26,9 +25,9 @@ assert.ok((await lstat(path)).isFile())
 const { users, systemUsers } = JSON.parse(await readFile(path,'utf8'))
 const output = join(dir,'admin-check-'+Date.now())
 await mkdir(output)
-const pages = ['home','inbox','files','profile','users','roles','departments','menus','dictionaries','settings','notices','storage','online','logs','security','applications','tasks','taskLogs','generator','plans','tenants','analytics','clients','accountPolicy','sms','mail','smsLogs']
+const pages = ['home','inbox','files','profile','users','roles','departments','menus','dictionaries','settings','notices','storage','online','logs','security','applications','tasks','taskLogs','generator']
 // 字典页选择字典后才有右侧表格，单独在组织用例中验证。
-const queryPages = ['users','roles','departments','menus','notices','online','logs','applications','tasks','taskLogs','generator','sms','mail','smsLogs']
+const queryPages = ['users','roles','departments','menus','notices','online','logs','applications','tasks','taskLogs','generator']
 const report = { mode, checked:[], stages:[], violations:[], errors:[], passed:false }
 const browser = await chromium.launch({executablePath:chromium.executablePath(),headless:true,args:['--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']})
 const stage = name => { report.stages.push(name); console.log(name) }
@@ -48,12 +47,11 @@ async function open() {
     return route.abort()
   })
   await page.goto(origin+'/admin/')
-  await expect(page.locator('#username')).toBeVisible()
+  await expect(page.locator('.login input')).toBeVisible()
   return page
 }
 async function login(page,member) {
-  await page.getByRole('button',{name:'凭据登录',exact:true}).click()
-  await page.locator('#access').fill(member.browser.token)
+  await page.locator('.login input').fill(member.browser.token)
   await page.locator('.login button[type=submit]').click()
   await expect(page.locator('main[data-page=home]')).toBeVisible()
 }
@@ -67,58 +65,9 @@ async function visit(page,key,target=key) {
 async function logout(page) {
   await page.getByRole('button',{name:'账号菜单'}).click()
   await page.getByText('退出登录',{exact:true}).click()
-  await expect(page.locator('#username')).toHaveValue('admin')
-  await expect(page.locator('#password')).toHaveValue('')
+  await expect(page.locator('.login input')).toHaveValue('')
   await expect(page.locator('main[data-page]')).toHaveCount(0)
 }
-// 只在一次性验收实例内给合成管理员设置随机密码，禁用调试回显，输出仅保留数值状态。
-async function activateAccount(page,tenantId='') {
-  stage(tenantId?'租户账号密码登录':'平台账号密码登录')
-  const secret = randomBytes(24).toString('base64url') + 'xA7'
-  await visit(page,'profile')
-  await page.getByText('设置账号密码',{exact:true}).click()
-  await expect(page.locator('#account-username')).toHaveValue('admin')
-  await page.locator('#account-new').fill(secret)
-  await page.locator('#account-confirm').fill(secret)
-  await page.getByText('保存密码',{exact:true}).click()
-  await expect(page.locator('#username')).toBeVisible()
-  if (tenantId) {
-    await page.getByRole('button',{name:'租户账号'}).click()
-    await page.locator('#tenant-id').fill(tenantId)
-  }
-  await page.locator('#username').fill('admin')
-  await page.locator('#password').fill(secret)
-  const [login] = await Promise.all([
-    page.waitForResponse(r=>r.url().endsWith('/api/v1/system/login')),
-    page.locator('.login button[type=submit]').click(),
-  ])
-  assert.equal(login.status(),200)
-  assert.equal(!!login.request().headers().authorization,false)
-  const payload=login.request().postDataJSON()
-  assert.equal(payload.tenantId,tenantId)
-  assert.equal(payload.username,'admin')
-  await expect(page.locator('main[data-page=home]')).toBeVisible()
-  const [read] = await Promise.all([
-    page.waitForRequest(r=>r.url().endsWith('/api/v1/system') && r.method()==='GET'),
-    visit(page,'profile'),
-  ])
-  assert.equal(!!read.headers().authorization,false)
-  assert.equal(!!read.headers()['x-system-session'],true)
-  if (tenantId) await expect(page.locator('main')).toContainText('租户编码 · '+tenantId)
-  else await expect(page.locator('main')).not.toContainText('租户编码 · ')
-  const [refresh] = await Promise.all([
-    page.waitForResponse(r=>r.url().endsWith('/api/v1/system/refresh')),
-    page.getByText('刷新会话',{exact:true}).click(),
-  ])
-  assert.equal(refresh.status(),200)
-  assert.equal(!!refresh.request().headers()['x-system-refresh'],true)
-  assert.equal(!!refresh.request().headers().authorization,false)
-  assert.equal(!!refresh.request().headers()['x-system-session'],false)
-  await visit(page,'home')
-  assert.ok(await page.evaluate(input=>![localStorage,sessionStorage].some(storage=>
-    Object.keys(storage).some(key=>storage.getItem(key)?.includes(input))),secret))
-}
-
 async function render(page,key,width) {
   current=key
   if (queryPages.includes(key)) await expect(page.locator('main .gi-table')).toBeVisible()
@@ -140,14 +89,6 @@ async function run() {
   const page = await open()
   const go=key=>visit(page,key)
   const context={page,go,expect,subject:users[1].subject}
-  await expect(page.locator('#username')).toHaveValue('admin')
-  await expect(page.locator('a[href="/swagger-ui/index.html"]')).toBeVisible()
-  await page.getByRole('button',{name:'租户账号'}).click()
-  await page.locator('#tenant-id').fill('sample')
-  await page.locator('#password').fill('temporary')
-  await page.getByRole('button',{name:'平台账号'}).click()
-  await expect(page.locator('#tenant-id')).toHaveCount(0)
-  await expect(page.locator('#password')).toHaveValue('')
   await page.screenshot({path:join(output,'login.png'),animations:'disabled'})
   await login(page,users[0])
   if (['full','visual'].includes(mode)) {
@@ -249,60 +190,12 @@ async function run() {
     await page.getByText('强制下线',{exact:true}).first().click()
     await page.locator('.arco-popconfirm button.arco-btn-primary').click()
     await member.getByRole('button',{name:'刷新当前页面'}).click()
-    await expect(member.locator('#username')).toBeVisible()
+    await expect(member.locator('.login input')).toBeVisible()
     await member.close()
   }
   if (['full','content'].includes(mode)) {
     stage('个人中心、存储、文件、消息与公告')
     await testContent(context)
-  }
-  if (['full','storage'].includes(mode)) {
-    stage('对象存储预览、脱敏下载和清除')
-    await go('storage')
-    const form=page.locator('.object-form')
-    const input=(placeholder,text)=>form.getByPlaceholder(placeholder,{exact:true}).fill(text)
-    await input('https://s3.example.com','https://s3.example.com')
-    await input('cn-test-1','cn-test-1')
-    await input('kb-assets','kb-assets')
-    await input('assets/files','../bad')
-    await input('KB_S3_ACCESS_ID','KB_S3_ACCESS_ID')
-    await input('KB_S3_ACCESS_SECRET','KB_S3_ACCESS_SECRET')
-    const save=form.getByRole('button',{name:'保存对象存储配置'})
-    await expect(save).toBeDisabled()
-    await input('assets/files','test/docs')
-    await expect(form.locator('.object-path')).toHaveText('https://kb-assets.s3.example.com/test/docs/example.txt')
-    await form.getByText('使用路径式地址',{exact:true}).click()
-    await expect(form.locator('.object-path')).toHaveText('https://s3.example.com/kb-assets/test/docs/example.txt')
-    const response=method=>page.waitForResponse(r=>r.url().endsWith('/api/v1/system/objectStore') && r.request().method()===method)
-    const [saved]=await Promise.all([response('PUT'),save.click()])
-    assert.equal(saved.status(),200)
-    const [file]=await Promise.all([page.waitForEvent('download'),form.getByText('下载配置',{exact:true}).click()])
-    const sample=JSON.parse(await readFile(await file.path(),'utf8'))
-    assert.deepEqual(sample,{endpoint:'https://s3.example.com',bucket:'kb-assets',region:'cn-test-1',prefix:'test/docs',pathStyle:true})
-    await form.getByText('清除配置',{exact:true}).click()
-    const [removed]=await Promise.all([response('DELETE'),page.locator('.arco-popconfirm:visible button.arco-btn-primary').click()])
-    assert.equal(removed.status(),200)
-    await expect(form.getByPlaceholder('kb-assets')).toHaveValue('')
-  }
-  if (['full','files'].includes(mode)) {
-    stage('文件分片、续传和多格式预览')
-    const { testFiles } = await import('./files.mjs')
-    await testFiles(context)
-  }
-  if (['full','images'].includes(mode)) {
-    stage('头像和站点图片')
-    const { testImages } = await import('./images.mjs')
-    await testImages(context)
-  }
-  if (['full','dashboard'].includes(mode)) {
-    stage('分析页与客户端配置')
-    const { testDashboard } = await import('./dashboard.mjs')
-    await testDashboard(context)
-  }
-  if (['full','channels'].includes(mode)) {
-    stage('短信邮件配置导入、预览及脱敏日志')
-    const { testChannels } = await import('./channels.mjs')
-    await testChannels(context)
   }
   if (['full','dev'].includes(mode)) {
     stage('应用、定时执行、批次与代码生成')
@@ -342,47 +235,7 @@ async function run() {
   }
   if (['full','tenant'].includes(mode)) {
     stage('受限套餐的工作台、菜单、路由和会话策略')
-    await testTenant({...context,login,open,logout,visit,activateAccount,tenantUser:systemUsers[0]})
-  }
-  if (['full','auth'].includes(mode)) {
-    stage('平台图形验证码与失败后刷新')
-    await go('accountPolicy')
-    const toggle = async () => {
-      await page.locator('main .captcha .arco-switch').click()
-      const [result] = await Promise.all([
-        page.waitForResponse(r=>r.url().endsWith('/api/v1/system/accountPolicy') && r.request().method()==='PUT'),
-        page.getByText('保存登录配置',{exact:true}).click(),
-      ])
-      assert.equal(result.status(),200)
-      await expect(page.getByRole('button',{name:'刷新当前页面'})).toBeEnabled()
-    }
-    await toggle()
-    try {
-      const check = await open()
-      try {
-        const image=check.locator('.verification img')
-        await expect(image).toBeVisible()
-        await image.evaluate(element=>element.decode())
-        const before = await image.getAttribute('src')
-        await check.getByRole('button',{name:'更换验证码'}).click()
-        await expect(image).toBeVisible()
-        await expect(image).not.toHaveAttribute('src',before)
-        await check.getByRole('button',{name:'凭据登录'}).click()
-        await check.locator('#access').fill(users[0].browser.token)
-        // 生成器始终使用首位非零的五位数字，保证此反例不会碰巧通过。
-        await check.locator('#captcha').fill('00000')
-        const [failure,reloaded] = await Promise.all([
-          check.waitForResponse(r=>r.url().endsWith('/api/v1/system/login')),
-          check.waitForResponse(r=>r.url().endsWith('/api/v1/system/captcha')),
-          check.locator('.login button[type=submit]').click(),
-        ])
-        assert.ok(failure.status()>=400 && failure.status()<500)
-        assert.equal(reloaded.status(),200)
-        await expect(check.locator('#captcha')).toHaveValue('')
-        await expect(check.locator('#access')).toHaveValue('')
-      } finally { await check.close() }
-    } finally { await toggle() }
-    await activateAccount(page)
+    await testTenant({...context,login,open,logout,visit,platformUser:users[0],tenantUser:systemUsers[0]})
   }
   stage('退出与清空')
   await logout(page)

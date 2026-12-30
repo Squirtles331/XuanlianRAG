@@ -27,8 +27,8 @@ beforeEach(()=>{
 afterEach(()=>{vi.unstubAllGlobals()})
 
 describe('同源管理台',()=>{
-  it('27 个页面均有独立名称，成员只见公共页和生效的授权菜单',()=>{
-    expect(new Set(pages.map(p=>p[0])).size).toBe(27)
+  it('19 个页面均有独立名称，成员只见公共页和生效的授权菜单',()=>{
+    expect(new Set(pages.map(p=>p[0])).size).toBe(19)
     const view={...base,admin:false,notices:{},files:{},menus:[
       {id:'a',parentId:'',target:'',enabled:false},
       {id:'b',parentId:'a',target:'users',enabled:true},
@@ -37,14 +37,6 @@ describe('同源管理台',()=>{
       {id:'y',parentId:'',target:'generator',enabled:true},
     ]} as unknown as Snapshot
     expect(visiblePages(view).map(p=>p[0])).toEqual(['home','inbox','files','profile','dictionaries'])
-  })
-  it('套餐和真实快照控制租户、配置和分析页',()=>{
-    const view = {...base, monitor:{}, clients:[], tenancy:{}, account:{policy:{}}, channels:{sms:[]}, smsLogs:{rows:[]}} as unknown as Snapshot
-    const names = (s:Snapshot)=>visiblePages(s).map(row=>row[0])
-    expect(names(view)).toEqual(expect.arrayContaining(['analytics','tenants','plans','sms','smsLogs','clients','accountPolicy']))
-    expect(names(view)).not.toContain('mail')
-    expect(names({...view,tenant:{id:'north',name:'分厂',planName:'基础'}})).not.toContain('tenants')
-    expect(names({...view,admin:false})).toEqual(['home','profile'])
   })
   it('关闭的租户模块不给管理员提供菜单或对应路由',()=>{
     const view={...base,tenant:{name:'合成空间'},writable:['dictionaries'],files:null,notices:null} as unknown as Snapshot

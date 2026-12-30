@@ -1,11 +1,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useAdmin } from '@/stores/admin'
-import OptionFields from './OptionFields.vue'
-import { availableGroups, draftAccess, grantedAccess, scopeLabels } from '../access'
 import {
-  assignable, checkIdentity, checkInitialOptions, checkSort, draft, flatten, keyHint, labels, maxOptions, newOption,
-  payload, targets, tree, userHint,
+  assignable, checkIdentity, checkSort, draft, flatten, keyHint, labels, payload, targets, tree, userHint,
   type Directory, type Entry, type Section,
 } from './model'
 
@@ -16,10 +13,6 @@ const admin = useAdmin()
 const source = computed(() => admin.view as typeof admin.view & Directory)
 const revision = admin.view.revision
 const entry = reactive(draft(props.record))
-const access = reactive(draftAccess(props.section === 'roles' && props.record && Object.hasOwn(admin.view.roleAccess, props.record.id)
-  ? admin.view.roleAccess[props.record.id] : undefined))
-const operationGroups = computed(() => availableGroups(source.value.menus, entry))
-const departmentChoices = computed(() => flatten(tree(source.value.departments)))
 if (!props.record && props.parent) {
   if (props.section === 'users') entry.departmentId = props.parent
   else entry.parentId = props.parent
@@ -53,21 +46,14 @@ function toggleRead(id: string, checked: boolean) {
 }
 async function save() {
   if (props.readonly || admin.busy || stale.value || !admin.canEdit(props.section)) return
-  if (props.section === 'dictionaries' && !admin.view.actions.includes(props.record ? 'dictionaries.edit' : 'dictionaries.create')) return
   error.value = checkIdentity(props.section, entry)
   if (!error.value && !props.record && source.value[props.section].some(item => item.id === entry.id)) {
     error.value = title + '标识已存在，请更换。'
   }
   if ((isMenu || props.section === 'departments') && !checkSort(entry.sort)) error.value = '排序须为 0 到 9999 的整数。'
-  if (!error.value && props.section === 'dictionaries' && !props.record) error.value = checkInitialOptions(entry.items)
-  if (!error.value && props.section === 'roles' && access.scope === 'CUSTOM' && !access.departments.length) {
-    error.value = '请至少选择一个授权部门。'
-  }
   if (error.value) return
   const path = '/' + props.section + (props.record ? '/' + encodeURIComponent(entry.id) : '')
-  const body = payload(props.section, entry, source.value.menus)
-  const value = props.section === 'roles' ? { ...body, access: grantedAccess(access, operationGroups.value) } : body
-  const ok = await admin.write(path, props.record ? 'PUT' : 'POST', value, title + '已保存')
+  const ok = await admin.write(path, props.record ? 'PUT' : 'POST', payload(props.section, entry, source.value.menus), title + '已保存')
   if (ok) emit('saved', entry.id)
 }
 </script>
@@ -83,13 +69,10 @@ async function save() {
         <a-input v-model="entry.name" :max-length="48" show-word-limit placeholder="请输入名称" />
       </a-form-item>
       <template v-if="section === 'users'">
-        <a-form-item v-if="record && admin.view.admin" label="登录账号" extra="保存用户后，在用户列表点击「重置密码」可设置账号及临时密码。">
-          {{ admin.view.usernames[record.id] || '尚未设置' }}
-        </a-form-item>
         <a-form-item label="所属部门">
           <a-select v-model="entry.departmentId" allow-search>
             <a-option value="">未分配</a-option>
-            <a-option v-for="item in parents" :key="item.id" :value="item.id">{{ item.path }} · {{ item.id }}</a-option>
+            <a-option v-for="item in parents" :key="item.id" :value="item.id">{{ item.path }}</a-option>
           </a-select>
         </a-form-item>
         <a-form-item label="分配角色">
@@ -121,21 +104,6 @@ async function save() {
           <a-radio :value="false">停用</a-radio>
         </a-radio-group>
       </a-form-item>
-      <template v-if="section === 'dictionaries' && !record">
-        <a-divider orientation="left">初始字典项（可选）</a-divider>
-        <p class="muted">字典和选项一起保存，最多 {{ maxOptions }} 项。保存后需要编辑字典权限才能调整选项。</p>
-        <article v-for="(_, index) in entry.items" :key="index" class="initial-item">
-          <div class="toolbar">
-            <strong>第 {{ index + 1 }} 项</strong><span class="spacer" />
-            <a-link status="danger" :disabled="readonly || stale || admin.busy" @click="entry.items.splice(index, 1)">移除选项</a-link>
-          </div>
-          <OptionFields v-model="entry.items[index]" />
-        </article>
-        <a-button :disabled="readonly || stale || admin.busy || entry.items.length >= maxOptions"
-          @click="entry.items.push(newOption(entry.items.length))">
-          <template #icon><icon-plus /></template>添加选项
-        </a-button>
-      </template>
       <template v-if="section === 'roles'">
         <a-divider orientation="left">菜单权限</a-divider>
         <div v-if="source.menus.some(menu => menu.target)" class="permissions">
@@ -156,29 +124,6 @@ async function save() {
         </div>
         <a-empty v-else description="请先在菜单管理中添加页面" />
         <p class="muted">勾选页面授予查看权限。字典和系统配置可单独授权编辑。</p>
-        <template v-if="admin.view.admin">
-          <a-divider orientation="left">数据权限</a-divider>
-          <a-form-item label="数据范围" extra="仅限制该角色可查看的用户和部门。自定义部门不自动包含下级。">
-            <a-select v-model="access.scope">
-              <a-option v-for="(label, key) in scopeLabels" :key="key" :value="key">{{ label }}</a-option>
-            </a-select>
-          </a-form-item>
-          <a-form-item v-if="access.scope === 'CUSTOM'" label="授权部门" required>
-            <a-select v-model="access.departments" multiple allow-search allow-clear
-              :placeholder="departmentChoices.length ? '选择一个或多个部门' : '请先在部门管理中创建部门'">
-              <a-option v-for="item in departmentChoices" :key="item.id" :value="item.id">{{ item.path }} · {{ item.id }}</a-option>
-            </a-select>
-          </a-form-item>
-          <template v-if="operationGroups.length">
-            <a-divider orientation="left">按钮权限</a-divider>
-            <a-form-item v-for="group in operationGroups" :key="group.target" :label="group.label">
-              <a-space wrap>
-                <a-checkbox v-for="[id, label] in group.items" :key="id" :model-value="access.actions.includes(id)"
-                  :disabled="readonly || stale || admin.busy" @change="toggle(access.actions, id, $event === true)">{{ label }}</a-checkbox>
-              </a-space>
-            </a-form-item>
-          </template>
-        </template>
         <template v-if="record && admin.view.admin">
           <a-divider orientation="left">角色成员（{{ members.length }}）</a-divider>
           <a-space wrap>
@@ -199,8 +144,6 @@ async function save() {
 </template>
 
 <style scoped>
-.initial-item { margin-bottom: 14px; padding: 12px 12px 0; border: 1px solid var(--color-border-2); border-radius: 5px; }
-.initial-item .toolbar { margin-bottom: 12px; }
 .permissions { border: 1px solid var(--color-border-2); border-radius: 4px; }
 .permission { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px; overflow-wrap: anywhere; }
 .permission + .permission { border-top: 1px solid var(--color-border-1); }

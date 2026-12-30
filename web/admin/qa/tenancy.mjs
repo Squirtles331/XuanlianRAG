@@ -1,40 +1,60 @@
 import assert from 'node:assert/strict'
 
-// 通过平台页面开通租户，核对表单实际提交的套餐权限和续期时间。
-async function createTenant(page, tenantUser, visit, expect) {
-  const modal = page.locator('.arco-modal:visible')
-  async function save(route, method) {
-    const [response] = await Promise.all([
-      page.waitForResponse(r => r.url().endsWith('/api/v1/system/' + route) && r.request().method() === method),
-      modal.locator('button.arco-btn-primary').click(),
-    ])
-    assert.equal(response.status(), 200)
-    await expect(modal).toHaveCount(0)
-    return response.request().postDataJSON()
+// 在同一个虚构 Java 实例中用原管理台开通租户。独立上下文不共享登录态或持久化设置。
+async function createTenant(page, platformUser, tenantUser) {
+  const { origin } = new URL(page.url())
+  assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/)
+  const api = origin + '/api/v1/system'
+  const context = await page.context().browser().newContext({ serviceWorkers: 'block', locale: 'zh-CN' })
+  context.setDefaultTimeout(10000)
+  let blocked = false
+  try {
+    await context.route('**/*', route => {
+      const url = new URL(route.request().url())
+      if (url.origin === origin && (url.pathname.startsWith('/system/') || /^\/api\/v1\/system(?:\/|$)/.test(url.pathname))) {
+        return route.continue()
+      }
+      blocked = true
+      return route.abort()
+    })
+    const legacy = await context.newPage()
+    const button = name => legacy.getByRole('button', { name, exact: true })
+    const field = name => legacy.getByLabel(name, { exact: true })
+    async function submit(control, method, path) {
+      const [response] = await Promise.all([
+        legacy.waitForResponse(r => r.url() === api + path && r.request().method() === method),
+        control.click(),
+      ])
+      assert.equal(response.status(), 200)
+      if (path !== '/logout') await legacy.locator('#workspace[aria-busy=false]').waitFor()
+    }
+
+    await legacy.goto(origin + '/system/')
+    await legacy.locator('#token').fill(platformUser.browser.token)
+    await submit(legacy.locator('#login-button'), 'POST', '/login')
+    await submit(legacy.locator('#navigation').getByRole('button', { name: '租户套餐', exact: true }), 'GET', '')
+    await button('新增套餐').click()
+    await field('套餐标识').fill('vue_dictionary')
+    await field('套餐名称').fill('仅字典测试套餐')
+    await field('组织与权限').uncheck()
+    await field('字典管理').check()
+    await submit(legacy.locator('#submit-editor'), 'POST', '/plans')
+    await submit(legacy.locator('#navigation').getByRole('button', { name: '租户管理', exact: true }), 'GET', '')
+    await button('新增租户').click()
+    await field('租户标识').fill('vue_limited')
+    await field('租户名称').fill('受限测试租户')
+    await field('管理员标识').fill(tenantUser.subject)
+    await field('租户套餐').selectOption('vue_dictionary')
+    await submit(legacy.locator('#submit-editor'), 'POST', '/tenants')
+    await submit(legacy.locator('#logout'), 'DELETE', '/logout')
+    assert.equal(blocked, false)
+  } finally {
+    await context.close()
   }
-  await visit(page, 'plans')
-  await page.getByText('新增套餐', { exact: true }).click()
-  await modal.locator('.arco-form-item').filter({hasText:'套餐名称'}).locator('input').fill('仅字典测试套餐')
-  await modal.getByPlaceholder('standard').fill('vue_dictionary')
-  await modal.getByText('组织权限', { exact: true }).click()
-  const plan = await save('plans', 'POST')
-  assert.deepEqual(plan.features, ['dictionaries'])
-  await visit(page, 'tenants')
-  await page.getByText('新增租户', { exact: true }).click()
-  await modal.locator('.arco-form-item').filter({hasText:'租户名称'}).locator('input').fill('受限测试租户')
-  await modal.getByPlaceholder('factory_a').fill('vue_limited')
-  await modal.getByPlaceholder('规范小写 UUID').fill(tenantUser.subject)
-  const tenant = await save('tenants', 'POST')
-  assert.equal(tenant.planId, plan.id)
-  await page.getByText('编辑续期', { exact: true }).click()
-  await modal.getByText('续期一年', { exact: true }).click()
-  const renewed = await save('tenants/vue_limited', 'PUT')
-  assert.equal(Date.parse(renewed.expiresAt) - Date.parse(tenant.expiresAt), 365 * 86400000)
-  await expect(page.locator('main')).toContainText('仅字典测试套餐')
 }
 
-export async function testTenant({ page, expect, login, open, logout, visit, tenantUser, activateAccount }) {
-  await createTenant(page, tenantUser, visit, expect)
+export async function testTenant({ page, expect, login, open, logout, visit, platformUser, tenantUser }) {
+  await createTenant(page, platformUser, tenantUser)
   const tenant = await open()
   try {
     await login(tenant, tenantUser)
@@ -65,9 +85,6 @@ export async function testTenant({ page, expect, login, open, logout, visit, ten
     await visit(tenant, 'home')
     await visit(tenant, 'security')
     await expect(inputs.first()).toHaveValue('21')
-    await activateAccount(tenant, 'vue_limited')
-    await visit(tenant, 'dictionaries')
-    await visit(tenant, 'users', 'home')
     await logout(tenant)
   } finally {
     await tenant.close()

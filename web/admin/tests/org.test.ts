@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  checkIdentity, checkInitialOptions, checkOption, checkSort, draft, filterTree, flatten, maxOptions,
-  newOption, payload, previewImport, tree,
+  checkIdentity, checkOption, checkSort, draft, filterTree, flatten, payload, previewImport, tree,
   type Branch, type Dictionary, type Entry, type Option, type Role,
 } from '../src/views/org/model'
 
@@ -63,24 +62,6 @@ describe('用户与角色授权', () => {
 })
 
 describe('字典项与排序', () => {
-  it('创建字典时可不填选项，也可在同一个请求中设置多项', () => {
-    const entry = draft(base)
-    expect(checkInitialOptions(entry.items)).toBe('')
-    entry.items.push(option, { ...newOption(1), label: ' 高 ', value: 'high', enabled: false })
-    expect(checkInitialOptions(entry.items)).toBe('')
-    expect(payload('dictionaries', entry, menus)).toEqual({
-      ...base, items: [option, { label: '高', value: 'high', enabled: false, color: 'blue', sort: 20 }],
-    })
-    expect(entry.items[1].label).toBe(' 高 ')
-  })
-  it('逐项校验首批选项的编码、排序、名称及总数，并标明出错项', () => {
-    expect(checkInitialOptions([option, option])).toContain('第 2 项')
-    expect(checkInitialOptions([newOption(0)])).toContain('第 1 项')
-    expect(checkInitialOptions([{ ...option, sort: -1 }])).toContain('排序')
-    const items = Array.from({ length: maxOptions }, (_, i) => ({ ...option, value: 'n' + i }))
-    expect(checkInitialOptions(items)).toBe('')
-    expect(checkInitialOptions([...items, option])).toContain('最多')
-  })
   it('允许原值覆盖，不允许新增同一编码或非法编码', () => {
     expect(checkOption(option, [option], 'low')).toBe('')
     expect(checkOption(option, [option])).toBeTruthy()

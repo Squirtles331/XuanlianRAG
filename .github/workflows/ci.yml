@@ -255,16 +255,12 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version: "22.23.4"
-          package-manager-cache: false
       - name: Warm up the Windows helper with a synthetic invalid path
         env:
           KB_PRIVATE_DIRECTORY: ${{ runner.temp }}\probe
           KB_PRIVATE_REGISTRY: ${{ runner.temp }}\outside
         run: |
-          # 首次系统模块加载较慢。只接受跨目录拒绝码，日常登记校验仍受两秒时限约束。
+          # 首次系统模块加载较慢。只接受跨目录拒绝码，测试仍然执行原有的 2 秒时限。
           $source = Get-Content -Raw kb-server/src/main/resources/private-registry.ps1
           $command = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($source))
           $process = Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList "-NoLogo -NoProfile -NonInteractive -EncodedCommand $command" -WindowStyle Hidden -Wait -PassThru
@@ -277,4 +273,4 @@ jobs:
           JAVA_TOOL_OPTIONS: -Djava.io.tmpdir=${{ runner.temp }}
         run: |
           ../.github/ci/windows-owner.ps1
-          ./scripts/Build-KbSystem.ps1
+          mvn -B verify
