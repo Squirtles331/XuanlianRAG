@@ -17,7 +17,13 @@ from industrial_ai.platform.releases.governed import GovernedReleases
 from industrial_ai.platform.security.pg_access import PgAccess
 from industrial_ai.runtime.agent_registry.service import AgentRegistry
 from industrial_ai.runtime.agent_runtime.journal import AgentJournal, SessionTurn
-from industrial_ai.runtime.agent_runtime.workbench import Entry, Feedback, Shortcut, Workbench
+from industrial_ai.runtime.agent_runtime.workbench import (
+    CorrectionPolicy,
+    Entry,
+    Feedback,
+    Shortcut,
+    Workbench,
+)
 from industrial_ai.runtime.task_engine.activity import Activity, RecentRuns
 from industrial_ai.runtime.task_engine.contracts import CreateTask
 from industrial_ai.runtime.task_engine.service import TaskService
@@ -54,6 +60,7 @@ class BasicWorkbench:
     entries: tuple[Entry, ...]
     feedback_target: FeedbackTarget | None
     answer_policy: AnswerPolicy | None = None
+    review_correction: CorrectionPolicy | None = None
 
     def __post_init__(self) -> None:
         """在注册前固定配置，避免多个场景争用同一受理身份。
@@ -143,4 +150,5 @@ class BasicWorkbench:
             inspect,
             target,
             submit,
+            self.review_correction,
         )

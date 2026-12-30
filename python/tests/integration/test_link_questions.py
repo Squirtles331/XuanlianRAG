@@ -171,9 +171,10 @@ class Questions(_Fixture):
 
         注入故意失配的结果编号验证工作台绑定不能被替换。
         """
-        from industrial_ai.runtime.task_engine.activity import RecentRuns
+        from industrial_ai.runtime.workflow_definition.catalog import NodeCatalog
+        from industrial_ai.runtime.workflow_definition.service import WorkflowRegistry
 
-        tasks = TaskService(engine, access, registry=self.fx.service)
+        registry = WorkflowRegistry(engine, access, NodeCatalog())
 
         def enrich(conn, request, action):
             """读取当前纠错的测试投影。
@@ -187,14 +188,22 @@ class Questions(_Fixture):
                 }
             )
 
-        return Ports(RecentRuns(tasks).transaction, enrich, pytest.fail, pytest.fail, pytest.fail)
+        return Ports(
+            registry.transaction,
+            enrich,
+            lambda *_: self.assessment,
+            lambda *_: self.proof,
+            pytest.fail,
+        )
 
-    def browser(self):
+    def browser(self, review=None):
         """用相同的请求认证器装配反馈与经验候选。
 
         后续读取不复用创建时的主体或权限。
         """
-        ports = IndustrialPorts.basic(answer_policy=self.policy, experience=self.experiences)
+        ports = IndustrialPorts.basic(
+            answer_policy=self.policy, experience=self.experiences, review_correction=review
+        )
         app = create_app(
             config(), agent_access=self.fx.authenticate, agent_runs=self.create, industrial=ports
         )
@@ -339,3 +348,102 @@ def test_feedback_rechecks_live_objects_after_commit(fx, source):
         page = client.get(FEEDBACK)
         assert page.status_code == 200, page.text
         assert page.json()["items"] == []
+
+
+def test_review_uses_permitted_redacted_source_without_private_session(fx):
+    """独立审核只允许使用受权脱敏投影，不能读取原作者私有反馈或问答。
+
+    使用合成评价和拒绝凭据验证独立审核。目标为拒绝，不执行任何资产登记。
+    """
+    from industrial_ai.industry.assets.experience import Decision
+    from tests.unit.test_wp066_experience import score
+
+    q = Questions(fx)
+    author = fx.actor
+    reviewer = uuid4()
+    with q.browser() as client:
+        path = q.open(client)
+        run = q.ask(client, path)
+        result = q.complete(run)
+        body = dict(
+            run_id=str(run),
+            result_id=str(result),
+            expected_revision=q.source.expected_revision,
+            correction_ref=str(q.source.correction_ref),
+            category="wrong",
+            rating=2,
+        )
+        saved = client.post(FEEDBACK, json=body, headers={"Idempotency-Key": "rate"}).json()
+        cases = "/api/v1/experience-candidates"
+        created = client.post(
+            cases,
+            json=q.source.request.model_dump(mode="json") | saved,
+            headers={"Idempotency-Key": "propose"},
+        ).json()
+        detail = cases + "/" + created["candidate_id"]
+        q.assessment = score(proposal()).model_copy(
+            update={
+                "candidate_digest": created["subject_digest"],
+                "covered_agents": q.source.consumers,
+                "synthetic": True,
+            }
+        )
+        assessed = client.post(
+            detail + "/evaluations",
+            json=dict(expected_revision=1, evaluation_id=str(q.assessment.evaluation_id)),
+            headers={"Idempotency-Key": "evaluate"},
+        )
+        assert assessed.status_code == 200, assessed.text
+        q.proof = Decision(
+            proof_id=uuid4(),
+            reviewer=reviewer,
+            subject_digest=assessed.json()["subject_digest"],
+            signed_at=datetime.now(UTC),
+            expires_at=fx.expiry,
+            verdict="reject",
+        )
+        command = {
+            "json": dict(expected_revision=2, proof_id=str(q.proof.proof_id)),
+            "headers": {"Idempotency-Key": "review"},
+        }
+        assert client.post(detail + "/decisions", **command).status_code == 403
+    # 新审核人另行认证。只授予项目与脱敏案例的权限，不授权原问答输入输出。
+    fx.actor = reviewer
+    fx.jti = uuid4().hex
+    fx.grant(fx.project)
+    with q.browser() as client:
+        assert client.get(detail).status_code == 403
+
+    def shared(conn, access, feedback, owner, data):
+        """用授权记录验证脱敏案例、目标和原答复的精确对应。
+
+        审核操作的角色及签核能力仍由经验服务另行检查。
+        """
+        access.authorize(conn, q.source.permission_ref, Action.READ, "1")
+        access.authorize(conn, q.source.redacted_ref, Action.READ, q.source.redacted_digest)
+        access.authorize(conn, q.source.request.asset_id, Action.READ, "1")
+        return (
+            owner == author
+            and str(feedback) == saved["feedback_id"]
+            and data.run_id == run
+            and data.result_id == result
+            and data.expected_revision == q.source.expected_revision
+            and data.correction_ref == q.source.correction_ref
+            and q.live
+        )
+
+    with q.browser(shared) as client:
+        assert client.get(detail).status_code == 403
+        for ref in (q.source.permission_ref, q.source.redacted_ref, q.source.request.asset_id):
+            fx.grant(ref)
+        assert client.get(path, params=q.selection).status_code == 403
+        assert client.get(FEEDBACK + "/" + saved["feedback_id"]).status_code == 403
+        assert client.get(FEEDBACK).json()["items"] == []
+        assert client.get(detail).json() == assessed.json()
+        verdict = client.post(detail + "/decisions", **command)
+        assert verdict.status_code == 200, verdict.text
+        assert verdict.json()["state"] == "rejected"
+        assert client.post(detail + "/decisions", **command).json() == verdict.json()
+        fx.remove(q.source.permission_ref)
+        assert client.get(detail).status_code == 403
+        assert client.post(detail + "/decisions", **command).status_code == 403

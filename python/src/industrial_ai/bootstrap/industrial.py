@@ -31,7 +31,7 @@ from industrial_ai.interfaces.workflows import workflows_router
 from industrial_ai.platform.releases.governed import GovernedReleases
 from industrial_ai.platform.security.pg_access import PgAccess
 from industrial_ai.runtime.agent_registry.service import AgentRegistry
-from industrial_ai.runtime.agent_runtime.workbench import Entry, Workbench
+from industrial_ai.runtime.agent_runtime.workbench import CorrectionPolicy, Entry, Workbench
 from industrial_ai.runtime.task_engine.service import TaskService
 from industrial_ai.runtime.workflow_definition.catalog import NodeCatalog
 from industrial_ai.runtime.workflow_definition.release import WorkflowPublisher
@@ -64,6 +64,7 @@ class IndustrialPorts:
         entries: tuple[Entry, ...] = (),
         feedback_target: FeedbackTarget | None = None,
         answer_policy: AnswerPolicy | None = None,
+        review_correction: CorrectionPolicy | None = None,
         experience: Callable[[Engine, PgAccess], Ports] | None = None,
         facts: Callable[[Engine, PgAccess], FactService] | None = None,
         snapshots: Callable[[FactService], SnapshotService] | None = None,
@@ -78,7 +79,9 @@ class IndustrialPorts:
         return cls(
             nodes=NodeCatalog(control_nodes()),
             publisher=designer,
-            basic_workbench=BasicWorkbench(entries, feedback_target, answer_policy),
+            basic_workbench=BasicWorkbench(
+                entries, feedback_target, answer_policy, review_correction
+            ),
             experience=experience,
             facts=facts,
             snapshots=snapshots,
@@ -97,6 +100,12 @@ class IndustrialPorts:
             raise ValueError("快照需要事实服务")
         if self.planned_delivery is not None and self.delivery is None:
             raise ValueError("规划出稿需要材料交付服务")
+        if (
+            self.basic_workbench
+            and self.basic_workbench.review_correction
+            and self.experience is None
+        ):
+            raise ValueError("脱敏纠错审核需要经验服务")
         if self.workbench is not None and self.basic_workbench is not None:
             raise ValueError("工作台不能同时使用两种身份工厂")
         if (

@@ -168,6 +168,9 @@ def eligible(entry: Entry, project: UUID, binding: dict[str, Any]) -> None:
         raise DomainError(ErrorCode.NODE_DISABLED, "入口缺少可核验的问答配置")
 
 
+type CorrectionPolicy = Callable[[Connection, "PgAccess", UUID, UUID, Feedback], bool]
+
+
 @dataclass(frozen=True, slots=True)
 class Workbench:
     """由组合根按请求绑定工作台授权和各模块受信读取端。
@@ -184,6 +187,7 @@ class Workbench:
     inspect: Callable[[Connection, "PgAccess", Shortcut], bool]
     target: Callable[[Connection, "PgAccess", Feedback], bool]
     submit_question: Callable[[UUID, CreateTask, str], dict[str, Any]]
+    review_correction: CorrectionPolicy | None = None
 
     @property
     def project(self) -> UUID:
@@ -453,11 +457,17 @@ class Workbench:
         if row is None:
             raise DomainError(ErrorCode.ACL_DENIED, "纠错反馈不可见")
         data = _feedback_body(row)
-        if (
-            data.category not in _CORRECTIONS
-            or data.correction_ref is None
-            or self.target(conn, self.access, data) is not True
-        ):
+        if data.category not in _CORRECTIONS or data.correction_ref is None:
+            raise DomainError(ErrorCode.ACL_DENIED, "纠错反馈不可见")
+        author = row["principal_id"]
+        # 独立审核人不能借用原作者的私有会话。仅当专业端显式允许当前审核人
+        # 使用这一条纠错的脱敏投影时，向经验服务传递待比对的标识和版本。
+        # 不改变反馈详情、分页、问答历史的本人限定，也不回退到另一种授权。
+        if author != self.access.principal.principal_id and self.review_correction is not None:
+            allowed = self.review_correction(conn, self.access, feedback_id, author, data)
+        else:
+            allowed = self.target(conn, self.access, data)
+        if allowed is not True:
             raise DomainError(ErrorCode.ACL_DENIED, "纠错反馈不可见")
         self.access.authorize(conn, self.project, Action.READ, "1")
         return dict(

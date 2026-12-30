@@ -17,6 +17,7 @@ pytestmark = pytest.mark.contract
     [
         {"planned_delivery": unavailable},
         {"experience": unavailable},
+        {"review_correction": unavailable, "answer_policy": unavailable},
         {"answer_policy": unavailable, "feedback_target": unavailable},
         {"snapshots": unavailable},
     ],
