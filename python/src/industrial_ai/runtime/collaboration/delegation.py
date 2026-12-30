@@ -104,9 +104,33 @@ def issued(conn: Connection, params: dict[str, Any]) -> dict[UUID, Assignment]:
 
     计划最多十二个逻辑委派，重规划也不能重置限额。
     """
-    rows = conn.execute(text(f"SELECT body FROM assignment WHERE {_SCOPE}"), params)
-    assignments = [Assignment.model_validate(row.body) for row in rows]
-    return {a.item.item_id: a for a in assignments}
+    rows = conn.execute(
+        text(f"""
+            SELECT body,item_id,child_run,effect,release_id,budget_ref,budget
+              FROM assignment WHERE {_SCOPE}
+        """),
+        params,
+    )
+    result: dict[UUID, Assignment] = {}
+    for row in rows:
+        # 唯一约束作用于关系列。JSON 快照不能重定向子运行、替换发布，
+        # 也不能通过降低历史额度或冒用同一计划项覆盖已结算的费用。
+        try:
+            binding = Assignment.model_validate(row.body)
+        except ValidationError:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "委派快照损坏") from None
+        if (
+            binding.item.item_id != row.item_id
+            or binding.item.release_id != row.release_id
+            or binding.child_run != row.child_run
+            or binding.effect != row.effect
+            or binding.budget_ref != row.budget_ref
+            or binding.item.budget != row.budget
+            or row.item_id in result
+        ):
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "委派快照与登记字段不一致")
+        result[row.item_id] = binding
+    return result
 
 
 class Delegator:
