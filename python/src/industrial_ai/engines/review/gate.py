@@ -95,7 +95,8 @@ def evaluate(
     doc = MaterialIR.model_validate(doc)
     digest = doc.digest()
     findings = []
-    keys = {c.key for c in doc.chapters}
+    sizes = {c.key: len(c.paragraphs) for c in doc.chapters}
+    keys = set(sizes)
     for missing in sorted(set(rule.required) - keys):
         findings.append(
             ReviewFinding(
@@ -104,7 +105,7 @@ def evaluate(
         )
     for plan, c in zip(doc.outline.sections, doc.chapters, strict=True):
         for i, p in enumerate(c.paragraphs):
-            if p.kind == "pending" or p.text == "待编写":
+            if p.kind == "pending" or p.text.strip() in {"待编写", "待补充"}:
                 findings.append(
                     ReviewFinding(
                         severity="block",
@@ -114,7 +115,11 @@ def evaluate(
                         owner=c.editor,
                     )
                 )
-            if any(term in plan.title or term in p.text for term in rule.forbidden):
+            # 事实键也会随证据表一起导出，须和章节标题、正文使用相同词表。
+            if any(
+                term in plan.title or term in p.text or any(term in key for key in p.facts)
+                for term in rule.forbidden
+            ):
                 findings.append(
                     ReviewFinding(
                         severity="block",
@@ -125,10 +130,18 @@ def evaluate(
                     )
                 )
     if assessment is not None:
+        try:
+            assessment = SemanticReview.model_validate(assessment)
+        except ValueError:
+            raise DomainError(ErrorCode.REVIEW_BLOCKED, "语义审核结果无效") from None
         if (
             assessment.material_hash != digest
             or assessment.rule_hash != rule.digest()
-            or any(item.chapter not in keys for item in assessment.findings)
+            or any(
+                f.chapter not in keys
+                or (f.paragraph is not None and f.paragraph >= sizes[f.chapter])
+                for f in assessment.findings
+            )
         ):
             raise DomainError(ErrorCode.REVIEW_BLOCKED, "语义审核对象或版本不匹配")
         findings.extend(assessment.findings)
@@ -161,6 +174,11 @@ def require_independent(
 
     修订后只能重审，不能在原报告上借一份旧签名。
     """
+    try:
+        report = ReviewReport.model_validate(report)
+        decision = ReviewDecision.model_validate(decision)
+    except ValueError:
+        raise DomainError(ErrorCode.REVIEW_BLOCKED, "报告或签核身份无效") from None
     if (
         decision.action != "approve"
         or decision.reviewer in editors
@@ -295,6 +313,7 @@ class ReviewGate:
             decision = self._decision(conn, report, proof)
             if decision.reviewer != self.access.principal.principal_id:
                 raise DomainError(ErrorCode.ACL_DENIED, "不可代签")
+            self._recheck(conn, doc, report, decision, Action.APPROVE)
             conn.execute(
                 text("""
                 INSERT INTO review_decision(
@@ -335,7 +354,10 @@ class ReviewGate:
 
         不能通过更换最后一个编辑者使原生成者取得独立复核资格。
         """
-        decision = ReviewDecision.model_validate(self.signed(conn, self.access, proof))
+        try:
+            decision = ReviewDecision.model_validate(self.signed(conn, self.access, proof))
+        except ValueError:
+            raise DomainError(ErrorCode.REVIEW_BLOCKED, "签核身份无效") from None
         editors = set(
             conn.execute(
                 text("""
@@ -356,6 +378,26 @@ class ReviewGate:
         if decision.action == "approve":
             require_independent(report, decision, editors, now)
         return decision
+
+    def _recheck(
+        self,
+        conn: Connection,
+        doc: MaterialIR,
+        report: ReviewReport,
+        decision: ReviewDecision,
+        action: Action,
+    ) -> None:
+        """签核端口返回后再核对授权、依赖和批准时限。
+
+        外部核验期间可能发生撤权或来源撤销。只回读已结算的评估，
+        不能因重复核验再次发起收费模型请求。
+        """
+        current = self._review(conn, doc, report.report_id, action)
+        if (
+            current != report
+            or conn.scalar(text("SELECT clock_timestamp()")) >= decision.expires_at
+        ):
+            raise DomainError(ErrorCode.REVIEW_BLOCKED, "审核依据已变化或签核已到期")
 
     def _registered(self, conn: Connection, report_id: UUID, decision: ReviewDecision) -> None:
         """确保独立签核已落库且没有被替换。
@@ -382,5 +424,6 @@ class ReviewGate:
         self._registered(conn, report_id, decision)
         if decision.action != "approve":
             raise DomainError(ErrorCode.REVIEW_BLOCKED, "审核未通过")
+        self._recheck(conn, doc, report, decision, Action.READ)
         self.access.assert_live(conn)
         return decision.digest()

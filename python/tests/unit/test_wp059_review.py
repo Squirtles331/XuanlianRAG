@@ -9,9 +9,10 @@ from uuid import uuid4
 import pytest
 from tests.unit.test_wp057_writing import example
 
-from industrial_ai.contracts.errors import DomainError
+from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.engines.review.gate import (
     ReviewDecision,
+    ReviewFinding,
     ReviewRule,
     SemanticReview,
     evaluate,
@@ -92,3 +93,68 @@ def test_gate(problem):
         return
     with pytest.raises(DomainError):
         require_independent(report, decision, {actor}, now)
+
+
+@pytest.mark.parametrize("paragraph", [2, 99])
+def test_semantic_findings_must_target_current_paragraph(paragraph: int) -> None:
+    """不能将语义问题定位到不存在的段落。
+
+    同一章的最后一段应当保留可整改警告。
+    """
+    actor = uuid4()
+    doc = approved_input(actor)
+    rule = ReviewRule(revision=doc.outline.template)
+    finding = ReviewFinding(
+        severity="warning", reason="semantic", chapter="summary", paragraph=1, owner=actor
+    )
+    assessed = assessment_for(doc, rule).model_copy(update={"findings": (finding,)})
+    assert evaluate(doc, rule, assessed, uuid4()).findings == (finding,)
+    shifted = finding.model_copy(update={"paragraph": paragraph})
+    with pytest.raises(DomainError) as exc:
+        evaluate(doc, rule, assessed.model_copy(update={"findings": (shifted,)}), uuid4())
+    assert exc.value.code == ErrorCode.REVIEW_BLOCKED
+
+
+@pytest.mark.parametrize("text", [" 待编写 ", "待补充"])
+def test_placeholder_is_not_reviewed_prose(text: str) -> None:
+    """无论段落类型如何，未完成占位都要阻断签核。
+
+    语义审核返回空问题列表也不能覆盖本地规则。
+    """
+    actor = uuid4()
+    doc = approved_input(actor)
+    chapter = doc.chapters[0]
+    first = chapter.paragraphs[0].model_copy(update={"text": text})
+    chapter = chapter.model_copy(update={"paragraphs": (first, *chapter.paragraphs[1:])})
+    doc = doc.model_copy(update={"chapters": (chapter, doc.chapters[1])})
+    rule = ReviewRule(revision=doc.outline.template)
+    report = evaluate(doc, rule, assessment_for(doc, rule), uuid4())
+    with pytest.raises(DomainError) as exc:
+        require_independent(report, decision_for(report, uuid4()), {actor}, datetime.now(UTC))
+    assert exc.value.code == ErrorCode.REVIEW_BLOCKED
+
+
+def test_missing_reviewer_cannot_count_as_independent() -> None:
+    """从审批端复制的对象可能缺失主体。
+
+    缺失身份不能按不同于作者的独立签名人放行。
+    """
+    actor = uuid4()
+    doc = approved_input(actor)
+    rule = ReviewRule(revision=doc.outline.template)
+    report = evaluate(doc, rule, assessment_for(doc, rule), uuid4())
+    decision = decision_for(report, uuid4()).model_copy(update={"reviewer": None})
+    with pytest.raises(DomainError) as exc:
+        require_independent(report, decision, {actor}, datetime.now(UTC))
+    assert exc.value.code == ErrorCode.REVIEW_BLOCKED
+
+
+def test_forbidden_term_in_exported_key() -> None:
+    """证据表展示的事实键也需要审查。
+
+    即使展示正文与标题不含命中词，也不能直接导出受限字典键。
+    """
+    doc = approved_input(uuid4())
+    rule = ReviewRule(revision=doc.outline.template, forbidden=("power",))
+    report = evaluate(doc, rule, assessment_for(doc, rule), uuid4())
+    assert {f.chapter for f in report.findings if f.reason == "sensitive"} == {"summary", "detail"}
