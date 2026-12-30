@@ -6,6 +6,7 @@
 from uuid import uuid4
 
 import pytest
+from tests.unit.test_wp026_compiler import branch, enabled
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.runtime.agent_runtime.schema import validate_payload
@@ -15,7 +16,6 @@ from industrial_ai.runtime.workflow_definition.compiler import Compiler, Permiss
 from industrial_ai.runtime.workflow_definition.contracts import WorkflowRevision, digest
 from industrial_ai.runtime.workflow_engine.contracts import Snapshot, StepView, VariableValue
 from industrial_ai.runtime.workflow_engine.decisions import control_nodes, decide, project
-from tests.unit.test_wp026_compiler import branch, enabled
 
 pytestmark = pytest.mark.unit
 
@@ -84,7 +84,7 @@ def test_parallel_joins(policy: str) -> None:
     raw["nodes"][3]["config"]["strategy"] = policy
     for item in raw["nodes"][4:]:
         item.update(type_key="transform", config={"mapper_ref": str(uuid4())})
-        if policy == "FIRST_VALID" or policy == "OPTIONAL_PARTIAL" and item["node_id"] == "b":
+        if policy == "FIRST_VALID" or (policy == "OPTIONAL_PARTIAL" and item["node_id"] == "b"):
             item["error_policy"] = "optional"
     compiler = Compiler(
         enabled(),

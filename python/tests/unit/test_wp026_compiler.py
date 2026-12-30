@@ -7,13 +7,13 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
+from tests.unit.test_wp025_workflows import example
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.runtime.workflow_definition.catalog import NodeCatalog, Registration
 from industrial_ai.runtime.workflow_definition.compiler import Compiler, InvalidFlow, Permission
 from industrial_ai.runtime.workflow_definition.contracts import WorkflowRevision, digest
 from industrial_ai.runtime.workflow_definition.expressions import expression
-from tests.unit.test_wp025_workflows import example
 
 pytestmark = pytest.mark.unit
 

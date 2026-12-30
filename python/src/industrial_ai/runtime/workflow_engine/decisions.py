@@ -99,7 +99,7 @@ def _collect(
     check(view.inputs, ir.graph.input_schema)
     run_vars = {}
     written = set()
-    outputs = {}
+    outputs: dict[str, dict[str, Any]] = {}
     if not view.steps.keys() <= nodes.keys():
         raise DomainError(ErrorCode.VERSION_CONFLICT, "检查点含额外节点")
     for variable in ir.graph.variables:
@@ -180,7 +180,7 @@ def _join(
     """
     if not parents:
         return "skip", {}, ()
-    strategy = MergePolicy(node.config["strategy"])
+    strategy = MergePolicy(str(node.config["strategy"]))
     unfinished = tuple(sorted(k for k, v in parents.items() if v.status not in _DONE))
     failed = [
         k for k, v in parents.items() if v.status in (StepStatus.FAILED, StepStatus.CANCELLED)
@@ -266,9 +266,9 @@ def decide(ir: CompiledIR, snapshot: Snapshot, *, check: CheckPayload) -> Execut
     scope = _collect(ir, view, nodes, outgoing, check)
     empty = StepView(status=StepStatus.PENDING)
     capacity = ir.graph.limits.max_parallel - sum(s.status in _BUSY for s in view.steps.values())
-    ready = []
+    ready: list[NodeInputSnapshot] = []
     skip = []
-    cancel = []
+    cancel: list[str] = []
     warnings = set()
     for key in ir.order:
         node = nodes[key]
@@ -276,10 +276,8 @@ def decide(ir: CompiledIR, snapshot: Snapshot, *, check: CheckPayload) -> Execut
         parents = {}
         for edge in incoming[key]:
             parent = view.steps.get(edge.source, empty)
-            if (
-                parent.status == StepStatus.SKIPPED
-                or parent.edge_id
-                and edge.edge_id != parent.edge_id
+            if parent.status == StepStatus.SKIPPED or (
+                parent.edge_id and edge.edge_id != parent.edge_id
             ):
                 continue
             parents[edge.source] = parent
@@ -296,10 +294,8 @@ def decide(ir: CompiledIR, snapshot: Snapshot, *, check: CheckPayload) -> Execut
         else:
             mode, payload, losers = "ready", {}, ()
         if current.status != StepStatus.PENDING:
-            if (
-                current.status == StepStatus.SKIPPED
-                and mode != "skip"
-                or (current.status != StepStatus.SKIPPED and mode != "ready")
+            if (current.status == StepStatus.SKIPPED and mode != "skip") or (
+                current.status != StepStatus.SKIPPED and mode != "ready"
             ):
                 raise DomainError(ErrorCode.RECOVERY_REQUIRED, "步骤与前驱状态不一致")
             if not outgoing[key] and current.status in _DONE:

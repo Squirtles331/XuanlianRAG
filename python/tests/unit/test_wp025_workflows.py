@@ -80,7 +80,7 @@ def test_directory_and_positions() -> None:
         ("tool", "1", {"tool_ref": "latest"}),
     ],
 )
-def test_invalid_or_unregistered(kind: str, version: str, config: dict[str, str]) -> None:
+def test_invalid_or_unregistered(kind: str, version: str, config: dict[str, Any]) -> None:
     """TC-025-NEG 拒绝未声明的配置或节点版本。
 
     诊断只使用局部标识，不返回节点参数。

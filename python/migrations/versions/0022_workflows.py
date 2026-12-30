@@ -22,7 +22,8 @@ def upgrade() -> None:
             workflow_key varchar(64) NOT NULL, name varchar(128) NOT NULL,
             created_by uuid NOT NULL, trace_id uuid NOT NULL,
             row_version integer NOT NULL DEFAULT 1 CHECK (row_version>0),
-            created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+            created_at timestamptz NOT NULL DEFAULT now(),
+            updated_at timestamptz NOT NULL DEFAULT now(),
             UNIQUE(tenant_id,project_id,id), UNIQUE(tenant_id,workflow_key)
         )
     """)

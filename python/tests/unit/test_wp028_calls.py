@@ -1,0 +1,174 @@
+"""WP-028 节点调用和安全恢复测试。
+
+所有命令仅在离线受控合同边界构造，不调用网络、进程或持久化运行服务。
+"""
+
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+import pytest
+from tests.unit.test_wp025_workflows import example
+from tests.unit.test_wp026_compiler import enabled
+
+from industrial_ai.contracts.errors import DomainError, ErrorCode
+from industrial_ai.runtime.task_engine.contracts import Checkpoint, RunStatus
+from industrial_ai.runtime.task_engine.leases import Lease, Output
+from industrial_ai.runtime.workflow_definition.compiler import CompiledIR, Compiler, Permission
+from industrial_ai.runtime.workflow_definition.contracts import WorkflowRevision, digest
+from industrial_ai.runtime.workflow_engine.calls import Frame, LinkView, follow, prepare
+from industrial_ai.runtime.workflow_engine.contracts import NodeInputSnapshot
+
+pytestmark = pytest.mark.unit
+
+
+def scenario(kind: str) -> tuple[CompiledIR, Frame, NodeInputSnapshot, Output]:
+    """创建已固定图、调用节点和 M09 输入输出引用。
+
+    模型、子流和人审共用同一工作权规则。
+    """
+    raw = example()
+    config = {
+        "agent": {"agent_release_ref": str(uuid4())},
+        "subworkflow": {"workflow_release_ref": str(uuid4())},
+        "human_confirm": {"policy_ref": str(uuid4())},
+        "llm": {"model_ref": str(uuid4()), "prompt_ref": str(uuid4())},
+    }[kind]
+    port = "subject" if kind == "human_confirm" else "q"
+    values: dict[str, object] = {port: "data"}
+    if kind == "llm":
+        port = "slots"
+        raw["input_schema"] = {
+            **raw["input_schema"],
+            "properties": {"q": {"type": "string"}, "slots": {"type": "object"}},
+            "required": ["q", "slots"],
+        }
+        values = {"slots": {}}
+    raw["nodes"].append(
+        {
+            "node_id": "child",
+            "type_key": kind,
+            "type_version": "1",
+            "config": config,
+            "budget_ref": uuid4(),
+            "input_bindings": {port: {"ref": "input.slots" if kind == "llm" else "input.q"}},
+        }
+    )
+    raw["edges"] = [
+        {"edge_id": "a", "source": "entry", "target": "child"},
+        {"edge_id": "b", "source": "child", "target": "done"},
+    ]
+    identity = uuid4()
+    ir = Compiler(
+        enabled(),
+        resolve=lambda _, n: Permission(
+            node_digest=digest(n.model_dump(mode="json")),
+            approval_digest="c" * 64,
+            inputs={} if kind in ("human_confirm", "llm") else {"q": "string"},
+            child_paths=((identity,),),
+        ),
+    ).compile(uuid4(), WorkflowRevision.model_validate(raw))
+    expires = datetime.now(UTC) + timedelta(minutes=2)
+    lease = Lease(
+        run_id=uuid4(),
+        step_id=uuid4(),
+        attempt_id=uuid4(),
+        attempt_no=1,
+        fence=3,
+        owner="worker",
+        expires_at=expires,
+    )
+    parent = Frame(
+        tenant_id=uuid4(),
+        project_id=uuid4(),
+        principal_id=uuid4(),
+        trace_id=uuid4(),
+        root_run_id=lease.run_id,
+        lease=lease,
+        revision=1,
+        identities=(ir.workflow_id,),
+        deadline=expires,
+        checkpoint=Checkpoint(
+            release_id=uuid4(), ir_digest=ir.fingerprint(), input_ref=uuid4(), input_digest="a" * 64
+        ),
+    )
+    prepared = NodeInputSnapshot(node_id="child", values=values, evidence_digest="c" * 64)
+    return ir, parent, prepared, Output(ref=uuid4(), digest=digest(values))
+
+
+@pytest.mark.parametrize("kind", ["agent", "subworkflow", "human_confirm", "llm"])
+def test_replay_wait_and_link_binding(kind: str) -> None:
+    """TC-028-POS、RECOVERY-1 更换尝试后去重标识不变。
+
+    多次读取同一关联不产生第二次调用，未核实的费用和签核均停止处理。
+    """
+    ir, parent, prepared, payload = scenario(kind)
+    ident = uuid4()
+    command = prepare(
+        ir, parent, prepared, payload=payload, intent_ref=uuid4(), authorize=lambda *_: ident
+    )
+    retry = parent.model_copy(
+        update={"lease": parent.lease.model_copy(update={"fence": 4, "attempt_id": uuid4()})}
+    )
+    other = prepare(
+        ir, retry, prepared, payload=payload, intent_ref=uuid4(), authorize=lambda *_: ident
+    )
+    assert command.effect_key == other.effect_key
+    link = LinkView(
+        link_id=uuid4(),
+        parent_run_id=parent.lease.run_id,
+        step_id=parent.lease.step_id,
+        effect_key=command.effect_key,
+        target_ref=command.target_ref,
+        status=RunStatus.RUNNING,
+    )
+    assert follow(command, parent_status=RunStatus.RUNNING, read=lambda _: link).action == "wait"
+    assert (
+        follow(
+            command,
+            parent_status=RunStatus.CANCEL_REQUESTED,
+            read=lambda _: link,
+            expected_link=link.link_id,
+        ).action
+        == "cancel"
+    )
+    complete = link.model_copy(update={"status": RunStatus.SUCCEEDED, "receipt": payload})
+    result = follow(
+        command,
+        parent_status=RunStatus.RUNNING,
+        read=lambda _: complete,
+        expected_link=link.link_id,
+    )
+    if kind == "human_confirm":
+        assert result.error == ErrorCode.APPROVAL_REQUIRED
+    elif kind == "llm":
+        assert result.error == ErrorCode.BUDGET_PENDING
+    else:
+        assert result.action == "resume" and result.receipt == payload
+    with pytest.raises(DomainError):
+        follow(
+            command, parent_status=RunStatus.RUNNING, read=lambda _: complete, expected_link=uuid4()
+        )
+
+
+def test_recursive_target_and_missing_authority() -> None:
+    """TC-028-NEG 重入父流程和过期工作权均拒绝。
+
+    切换版本和意图引用不能使已失效的授权重新生效。
+    """
+    ir, parent, prepared, payload = scenario("subworkflow")
+    with pytest.raises(DomainError) as err:
+        prepare(
+            ir,
+            parent,
+            prepared,
+            payload=payload,
+            intent_ref=uuid4(),
+            authorize=lambda *_: ir.workflow_id,
+        )
+    assert err.value.code == ErrorCode.PLAN_LIMIT
+    expired = parent.model_copy(update={"deadline": datetime.now(UTC) - timedelta(seconds=4)})
+    with pytest.raises(DomainError) as err:
+        prepare(
+            ir, expired, prepared, payload=payload, intent_ref=uuid4(), authorize=lambda *_: uuid4()
+        )
+    assert err.value.code == ErrorCode.STALE_FENCE
