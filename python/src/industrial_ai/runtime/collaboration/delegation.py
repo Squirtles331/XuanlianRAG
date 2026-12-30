@@ -12,7 +12,7 @@ from sqlalchemy import Connection, text
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.runtime.collaboration.plans import Authority, Hash, Item, PlanRevision, Scope
-from industrial_ai.runtime.collaboration.store import Plans, _SCOPE
+from industrial_ai.runtime.collaboration.store import _SCOPE, Plans
 from industrial_ai.runtime.workflow_definition.contracts import Contract, digest
 
 
@@ -145,7 +145,28 @@ class Delegator:
         # 先锁住计划头再预留。预留和创建均使用同一命令摘要。
         # 事务失败时不能留下已排队子运行，更不能在此发起实际调用。
         budget_ref = self.reserve(conn, auth, item, effect)
+        if (
+            not isinstance(budget_ref, UUID)
+            or not budget_ref.int
+            or budget_ref == auth.budget_ref
+            or any(a.budget_ref == budget_ref for a in prior.values())
+        ):
+            raise DomainError(ErrorCode.DELEGATION_DENIED, "子预算引用不独立")
         child = self.child(conn, auth, rev, item, scope, budget_ref, effect)
+        if (
+            not isinstance(child, UUID)
+            or not child.int
+            or child in (auth.root_run, auth.parent_run)
+            or any(a.child_run == child for a in prior.values())
+        ):
+            raise DomainError(ErrorCode.DELEGATION_DENIED, "子运行引用不独立")
+        # 额度预留和 M09 创建可能等待行锁。登记前重新检查父租约和实际权限，
+        # 否则新策略或已经过期的期限仍能随同子运行提交。
+        self.plans.require(conn, auth, rev)
+        latest = self.live(conn, auth, rev, item)
+        now = conn.execute(text("SELECT clock_timestamp()")).scalar_one()
+        if grant(auth, item, latest, now) != scope:
+            raise DomainError(ErrorCode.DELEGATION_DENIED, "委派期间授权发生变化")
         a = Assignment(
             item=item, child_run=child, authorized_scope=scope, budget_ref=budget_ref, effect=effect
         )
@@ -153,7 +174,8 @@ class Delegator:
             text("""
           INSERT INTO assignment(tenant_id,project_id,plan_id,revision,item_id,child_run,effect,
             release_id,budget_ref,budget,body,trace_id)
-          VALUES (:tenant,:project,:plan,:rev,:item,:child,:effect,:agent,:ref,:amount,CAST(:body AS jsonb),:trace)
+          VALUES (:tenant,:project,:plan,:rev,:item,:child,:effect,
+                  :agent,:ref,:amount,CAST(:body AS jsonb),:trace)
         """),
             {
                 **params,
