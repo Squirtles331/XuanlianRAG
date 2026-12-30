@@ -276,10 +276,8 @@ def decide(ir: CompiledIR, snapshot: Snapshot, *, check: CheckPayload) -> Execut
         parents = {}
         for edge in incoming[key]:
             parent = view.steps.get(edge.source, empty)
-            if (
-                parent.status == StepStatus.SKIPPED
-                or parent.edge_id
-                and edge.edge_id != parent.edge_id
+            if parent.status == StepStatus.SKIPPED or (
+                parent.edge_id and edge.edge_id != parent.edge_id
             ):
                 continue
             parents[edge.source] = parent
@@ -296,10 +294,8 @@ def decide(ir: CompiledIR, snapshot: Snapshot, *, check: CheckPayload) -> Execut
         else:
             mode, payload, losers = "ready", {}, ()
         if current.status != StepStatus.PENDING:
-            if (
-                current.status == StepStatus.SKIPPED
-                and mode != "skip"
-                or (current.status != StepStatus.SKIPPED and mode != "ready")
+            if (current.status == StepStatus.SKIPPED and mode != "skip") or (
+                current.status != StepStatus.SKIPPED and mode != "ready"
             ):
                 raise DomainError(ErrorCode.RECOVERY_REQUIRED, "步骤与前驱状态不一致")
             if not outgoing[key] and current.status in _DONE:

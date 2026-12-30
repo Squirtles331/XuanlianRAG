@@ -136,7 +136,7 @@ class WorkflowRegistry:
         with self.transaction("workflow.list", self._project, Action.READ) as conn:
             if type(limit) is not int or not 1 <= limit <= 50:
                 raise DomainError(ErrorCode.FLOW_INVALID, "分页范围无效")
-            items = []
+            items: list[WorkflowInfo] = []
             while len(items) <= limit:
                 page = (
                     conn.execute(

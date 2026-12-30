@@ -7,7 +7,6 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.runtime.workflow_definition.catalog import NodeCatalog, Registration
 from industrial_ai.runtime.workflow_definition.compiler import Compiler, InvalidFlow, Permission

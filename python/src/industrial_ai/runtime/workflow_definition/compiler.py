@@ -6,7 +6,7 @@
 
 from collections.abc import Callable
 from graphlib import CycleError, TopologicalSorter
-from typing import Any, NoReturn
+from typing import NoReturn
 from uuid import UUID
 
 from pydantic import Field
@@ -362,17 +362,13 @@ class Compiler:
                 kind: str
                 if parts[0] == "input":
                     schema = inputs.get(parts[1])
-                    if (
-                        not schema
-                        or not optional
-                        and parts[1] not in graph.input_schema.get("required", [])
+                    if not schema or (
+                        not optional and parts[1] not in graph.input_schema.get("required", [])
                     ):
                         raise DomainError(ErrorCode.FLOW_INVALID, "输入不可用")
                     if len(parts) == 3:
-                        if (
-                            schema["type"] != "array"
-                            or not optional
-                            and int(parts[2]) >= schema.get("minItems", 0)
+                        if schema["type"] != "array" or (
+                            not optional and int(parts[2]) >= schema.get("minItems", 0)
                         ):
                             raise DomainError(ErrorCode.FLOW_INVALID, "下标不能保证有效")
                         return str(schema["items"]["type"])
@@ -399,8 +395,10 @@ class Compiler:
                 if (
                     producer is None
                     or producer not in ancestors[at]
-                    or not optional
-                    and (producer not in dom[at] or nodes[producer].error_policy == "optional")
+                    or (
+                        not optional
+                        and (producer not in dom[at] or nodes[producer].error_policy == "optional")
+                    )
                 ):
                     raise DomainError(ErrorCode.FLOW_INVALID, "引用未支配当前节点")
                 return kind
@@ -409,13 +407,16 @@ class Compiler:
                 try:
                     kind = resolve(binding.ref, binding.optional)
                     if (
-                        port in required
-                        and not compatible(required[port], kind)
-                        or binding.optional
-                        and not binding.use_default
-                        and node.type_key != "merge"
-                        or binding.use_default
-                        and not compatible(kind, value_type(binding.default))
+                        (port in required and not compatible(required[port], kind))
+                        or (
+                            binding.optional
+                            and not binding.use_default
+                            and node.type_key != "merge"
+                        )
+                        or (
+                            binding.use_default
+                            and not compatible(kind, value_type(binding.default))
+                        )
                     ):
                         _fail("绑定类型或缺失策略不正确", key, port=port, field="input_bindings")
                 except DomainError:

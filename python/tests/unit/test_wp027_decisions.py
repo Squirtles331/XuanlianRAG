@@ -6,7 +6,6 @@
 from uuid import uuid4
 
 import pytest
-
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.runtime.agent_runtime.schema import validate_payload
 from industrial_ai.runtime.task_engine.contracts import RunStatus, StepStatus
@@ -84,7 +83,7 @@ def test_parallel_joins(policy: str) -> None:
     raw["nodes"][3]["config"]["strategy"] = policy
     for item in raw["nodes"][4:]:
         item.update(type_key="transform", config={"mapper_ref": str(uuid4())})
-        if policy == "FIRST_VALID" or policy == "OPTIONAL_PARTIAL" and item["node_id"] == "b":
+        if policy == "FIRST_VALID" or (policy == "OPTIONAL_PARTIAL" and item["node_id"] == "b"):
             item["error_policy"] = "optional"
     compiler = Compiler(
         enabled(),

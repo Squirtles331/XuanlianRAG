@@ -102,7 +102,9 @@ class Binding(Contract):
 
         默认值仅能补充可选来源，且不能把空值当作已定义的业务值。
         """
-        if self.use_default != (self.default is not None) or self.use_default and not self.optional:
+        if self.use_default != (self.default is not None) or (
+            self.use_default and not self.optional
+        ):
             raise ValueError("默认值应与可选来源一起声明")
         return self
 
