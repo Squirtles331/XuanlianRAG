@@ -4,6 +4,7 @@
 意图随该事务提交后才允许调用外部服务，结果与步骤及检查点在后续事务一同提交。
 """
 
+from collections.abc import Callable, Mapping
 from uuid import UUID, uuid4
 
 from pydantic import ValidationError
@@ -56,7 +57,8 @@ def _receipt(conn: Connection, tenant: UUID, step: UUID) -> RowMapping | None:
     rows = (
         conn.execute(
             text(
-                "SELECT id,effect_key,effect_status,intent_ref FROM execution_receipt "
+                "SELECT id,effect_key,effect_status,intent_ref,effect_slot,canonical_args_hash,"
+                "external_idempotency_key FROM execution_receipt "
                 "WHERE tenant_id=:tenant AND step_id=:step LIMIT 2 FOR UPDATE"
             ),
             {"tenant": tenant, "step": step},
@@ -148,8 +150,46 @@ def mark_unknown(conn: Connection, tenant: UUID, step: UUID) -> None:
         raise _conflict()
 
 
+def _confirmed_intent(
+    tenant: UUID, root: UUID, step: UUID, receipt: Mapping[str, object], key: str | None
+) -> Effect:
+    """用已登记的原始范围和参数复算动作键。
+
+    工作者只回传键，不能用新的动作引用、槽位或参数替换旧记录。
+    意图状态、外部幂等标识、原始动作键任一不符都不能登记成功。
+    """
+    if receipt["effect_status"] == "unknown":
+        raise _unknown()
+    if (
+        receipt["effect_status"] != "intent"
+        or type(key) is not str
+        or key != receipt["effect_key"]
+        or key != receipt["external_idempotency_key"]
+    ):
+        raise _conflict()
+    try:
+        intent = Effect.model_validate(
+            {
+                "slot": receipt["effect_slot"],
+                "intent_ref": receipt["intent_ref"],
+                "args_digest": receipt["canonical_args_hash"],
+            }
+        )
+    except ValidationError:
+        raise _conflict() from None
+    if key != effect_key(tenant, root, step, intent):
+        raise _conflict()
+    return intent
+
+
 def commit_effect(
-    conn: Connection, tenant: UUID, step: UUID, key: str | None, output: Output
+    conn: Connection,
+    tenant: UUID,
+    step: UUID,
+    key: str | None,
+    output: Output,
+    *,
+    authorize: Callable[[Effect], None] | None = None,
 ) -> None:
     """在当前工作事务中登记唯一的确定结果。
 
@@ -160,16 +200,15 @@ def commit_effect(
         output = Output.model_validate(output)
     except ValidationError:
         raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "副作用输出无效") from None
-    _locked_root(conn, tenant, step)
+    root = _locked_root(conn, tenant, step)
     receipt = _receipt(conn, tenant, step)
     if receipt is None:
         if key is not None:
             raise _conflict()
         return
-    if receipt["effect_status"] == "unknown":
-        raise _unknown()
-    if type(key) is not str or key != receipt["effect_key"]:
-        raise _conflict()
+    intent = _confirmed_intent(tenant, root, step, receipt, key)
+    if authorize is not None:
+        authorize(intent)
 
     # 迟到提交不能把未知或已确认的结果改成成功。条件更新再次核对原意图和
     # 状态，使用数据库时钟记录实际写入时刻，不接收工作进程自报的时间。

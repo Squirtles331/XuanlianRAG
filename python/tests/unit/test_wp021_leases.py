@@ -11,6 +11,7 @@ import pytest
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.runtime.task_engine.contracts import StepStatus, check_step
+from industrial_ai.runtime.task_engine.effects import _confirmed_intent
 from industrial_ai.runtime.task_engine.leases import (
     Effect,
     Lease,
@@ -24,6 +25,37 @@ from industrial_ai.runtime.task_engine.leases import (
 pytestmark = pytest.mark.unit
 _NOW = datetime(2027, 2, 3, 10, 30, tzinfo=UTC)
 _TENANT, _ROOT, _STEP = UUID(int=1), UUID(int=2), UUID(int=3)
+
+
+@pytest.mark.parametrize(
+    ("field", "replacement"),
+    [
+        ("canonical_args_hash", "f" * 64),
+        ("effect_slot", "other"),
+        ("external_idempotency_key", "f" * 64),
+        ("intent_ref", None),
+        ("effect_status", "committed"),
+    ],
+)
+def test_commit_requires_original_intent(field: str, replacement: str | None) -> None:
+    """即使调用者给出原始键，损坏的持久记录也不能变成有效回执。
+
+    分别验证槽位、参数、外部幂等键、意图和状态的变化。
+    """
+    effect = Effect(slot="local", args_digest="a" * 64, intent_ref=UUID(int=4))
+    key = effect_key(_TENANT, _ROOT, _STEP, effect)
+    row = {
+        "effect_key": key,
+        "external_idempotency_key": key,
+        "effect_status": "intent",
+        "effect_slot": effect.slot,
+        "intent_ref": str(effect.intent_ref),
+        "canonical_args_hash": effect.args_digest,
+    }
+    assert _confirmed_intent(_TENANT, _ROOT, _STEP, row, key) == effect
+    with pytest.raises(DomainError) as changed:
+        _confirmed_intent(_TENANT, _ROOT, _STEP, {**row, field: replacement}, key)
+    assert changed.value.code == ErrorCode.VERSION_CONFLICT
 
 
 def test_lease_effect_and_output_roundtrip() -> None:

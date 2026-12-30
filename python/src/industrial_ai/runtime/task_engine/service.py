@@ -55,6 +55,31 @@ _FIELDS = (
 )
 
 
+class RunRegistration(Protocol):
+    """上游登记与重放授权共用的任务事务端口。
+
+    指纹绑定初始范围。回执重放只做权限复核，不重复写入详情或分配资源。
+    """
+
+    digest: str
+
+    def __call__(self, conn: Connection, access: "PgAccess", run: UUID, task: CreateTask) -> None:
+        """首次创建时登记上游范围。
+
+        登记失败必须随主事务撤回任务及投递记录。
+        """
+        ...
+
+    def authorize_replay(
+        self, conn: Connection, access: "PgAccess", run: UUID, task: CreateTask
+    ) -> None:
+        """重放前验证原始运行与上游授权。
+
+        历史幂等命令不能充当持久权限凭证。
+        """
+        ...
+
+
 class TaskRegistry(Protocol):
     """向 M05 请求同一事务内的固定版本校验。
 
@@ -240,6 +265,7 @@ class TaskService:
         key: str,
         payload: _Data,
         apply: Callable[[str, str], _Data],
+        replay: Callable[[UUID], None] | None = None,
     ) -> _Data:
         """按项目、操作和主体串行化幂等键，历史结果在实时授权通过后才能重放。
 
@@ -257,7 +283,7 @@ class TaskService:
         old = (
             conn.execute(
                 text(
-                    "SELECT request_hash,response FROM task_command WHERE "
+                    "SELECT request_hash,response,run_id FROM task_command WHERE "
                     "tenant_id=:tenant AND project_id=:project AND actor_id=:actor "
                     "AND operation=:op AND key_hash=:key"
                 ),
@@ -269,6 +295,10 @@ class TaskService:
         if old is not None:
             if old["request_hash"] != fingerprint:
                 raise _conflict()
+            if old["response"].get("run_id") != str(old["run_id"]):
+                raise DomainError(ErrorCode.RECOVERY_REQUIRED, "命令回执与运行不一致")
+            if replay is not None:
+                replay(old["run_id"])
             return dict(old["response"])
         result = apply(token, fingerprint)
         conn.execute(
@@ -459,7 +489,7 @@ class TaskService:
         data: CreateTask,
         key: str,
         *,
-        registration: Callable[[Connection, "PgAccess", UUID, CreateTask], None] | None = None,
+        registration: RunRegistration | None = None,
         registration_digest: str | None = None,
     ) -> _Data:
         """供已通过上游输入检查的服务创建任务，不直接开放给 HTTP 调用方。
@@ -471,11 +501,23 @@ class TaskService:
             digest = self._verify(conn, data)
             payload = data.model_dump(mode="json")
             if registration is not None:
-                if not registration_digest or not re.fullmatch(
-                    r"[0-9a-f]{64}", registration_digest
+                if (
+                    not registration_digest
+                    or not re.fullmatch(r"[0-9a-f]{64}", registration_digest)
+                    or registration.digest != registration_digest
                 ):
                     raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "登记范围摘要无效")
                 payload["registration_digest"] = registration_digest
+            elif registration_digest is not None:
+                raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "缺少运行登记端口")
+
+            def _replay(run: UUID) -> None:
+                """同键请求在命令锁内复核实时授权。
+
+                首次登记回调含写入逻辑，不可直接用于重放检查。
+                """
+                if registration is not None:
+                    registration.authorize_replay(conn, self._access, run, data)
 
             def _insert(token: str, fingerprint: str) -> _Data:
                 """只在本键没有成功回执时执行一次创建。
@@ -510,7 +552,7 @@ class TaskService:
                     registration(conn, self._access, UUID(accepted["run_id"]), data)
                 return accepted
 
-            return self._command(conn, "create", key, payload, _insert)
+            return self._command(conn, "create", key, payload, _insert, _replay)
 
     def get_run(self, run_id: UUID) -> _Data:
         """返回当前可见运行的权威状态。
