@@ -1,5 +1,13 @@
 # Python 开发交接（2026-12-30）
 
+## 基础工作台与 26 项组合复验
+
+正式分支仅登记复验和缺陷证据，代码仍为 c8577e7 对应树。受信入口、工作流编辑器、协同恢复、材料预览、历史与反馈的组合装配在 rehearsal/python-ready4 的 2657b70。见[复现和入口说明](../evidence/20261230-basic/report.md)、[逐步候选和直接前置](../evidence/20261230-basic/queue.json)、[最终实测](../evidence/20261230-basic/results.json)、[失败复测](../evidence/20261230-basic/failures.json)及[清理凭据](../evidence/20261230-basic/cleanup.json)。最终 2855 离线与 550 集成测试通过，较 55844f1 净增 59 项。专项和中间结果不再累计。
+
+恢复先运行 `python tools/validate_starter.py --self-test`，评估 4b7e1dc 的 M04/M09 暂停处理及 WP-018 至 020 下游证据影响。这个公共补丁位于两个分支分叉前，只取一次。正式 STEP-048 等待容器端到端验证，再按前置评估 rehearsal/python-flow4 的 5b056b5。STEP-082 等容器 Qdrant 加授权 Embedding，复验 083 起的知识链后才能按图评估 rehearsal/python-knowledge4 的 1b46a39。两路条件满足后再按图逐个核对 119、125、127、129、131。不可将 26 个顺序提交直接整批合入。工作台场景、正式签核和业务运行须装配真实受信端口，未验收真实服务。
+
+下文保留此前交接。
+
 ## 双路径独立装配与增量回归
 
 正式 Python 代码仍为 c8577e7，本轮仅登记隔离分支证据，未改工程状态。基线 a466a56。D 盘已清理 103 个已停机的临时测试库和 659 个缓存目录，核验 1278 份相邻证据哈希一致。新增或加严 26 项基础功能的测试，完整候选 55844f1 实测 3346 项通过，较 4f8a767 净增 113 项。见[复验及恢复命令](../evidence/20261230-dual-path/report.md)、[26 步提交和分路测试](../evidence/20261230-dual-path/queue.json)、[完整实测](../evidence/20261230-dual-path/results.json)与[初测失败](../evidence/20261230-dual-path/failures.json)。

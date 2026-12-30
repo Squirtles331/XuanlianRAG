@@ -1,0 +1,400 @@
+[
+  {
+    "folder": "pause/20261230-230246-883",
+    "head": "a9f3ac39caea5e93e6154e33e43828b339e20ca3",
+    "changes": "?? python/tests/integration/test_wp020_paused.py",
+    "command": "<workspace>\\python\\.venv\\Scripts\\python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/pgtest.xml tests/integration/test_wp020_paused.py",
+    "time": "2026-12-30T23:02:52.4541650+08:00",
+    "exit": 1,
+    "reason": "发布及依赖暂停时，M09 本人任务列表整体冲突",
+    "resolution": "4b7e1dcd85572dd00f65e46a4f495f9be4952eae",
+    "junit_sha256": "07e4ca4f29182f05ba62524b69f74e0cc4b370afac85487e1df119d883f8699c",
+    "failed": [
+      "tests.integration.test_wp020_paused::test_paused_publication_in_task_list[False]",
+      "tests.integration.test_wp020_paused::test_paused_publication_in_task_list[True]"
+    ],
+    "diagnostic": [
+      {
+        "node": "tests.integration.test_wp020_paused::test_paused_publication_in_task_list[False]",
+        "first": "industrial_ai.contracts.errors.DomainError: 任务操作未完成"
+      },
+      {
+        "node": "tests.integration.test_wp020_paused::test_paused_publication_in_task_list[True]",
+        "first": "industrial_ai.contracts.errors.DomainError: 任务操作未完成"
+      }
+    ],
+    "retest": "2657b7012f7c4cfed143f8124fce957481cab0fd",
+    "confirmed": [
+      "tests.integration.test_wp020_paused::test_paused_publication_in_task_list[False]",
+      "tests.integration.test_wp020_paused::test_paused_publication_in_task_list[True]"
+    ]
+  },
+  {
+    "folder": "pause/20261230-230338-451",
+    "head": "4b7e1dcd85572dd00f65e46a4f495f9be4952eae",
+    "changes": "",
+    "command": "<workspace>\\python\\.venv\\Scripts\\python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/pgtest.xml ./tests/contract/test_wp018_release_contract.py ./tests/contract/test_wp018_verify_contract.py ./tests/contract/test_wp019_http.py ./tests/contract/test_wp019_models_contract.py ./tests/contract/test_wp020_contracts.py ./tests/contract/test_wp020_http.py ./tests/integration/test_wp018_governance_pg.py ./tests/integration/test_wp018_lock_order_pg.py ./tests/integration/test_wp018_r1_remediation_pg.py ./tests/integration/test_wp018_release_pg_integration.py ./tests/integration/test_wp018_verify_integration.py ./tests/integration/test_wp018_verify_r1_integration.py ./tests/integration/test_wp019_registry.py ./tests/integration/test_wp019_schema.py ./tests/integration/test_wp020_paused.py ./tests/integration/test_wp020_schema.py ./tests/integration/test_wp020_tasks.py ./tests/security/test_wp018_nullable_quantifiers.py ./tests/security/test_wp018_r2_security.py ./tests/security/test_wp018_r3_security.py ./tests/security/test_wp018_release_security.py ./tests/security/test_wp018_verify_security.py ./tests/security/test_wp019_models_security.py ./tests/unit/test_wp018_lock_order.py ./tests/unit/test_wp018_r1_remediation.py ./tests/unit/test_wp018_r2_remediation.py ./tests/unit/test_wp018_r3_remediation.py ./tests/unit/test_wp018_release_core.py ./tests/unit/test_wp018_rollout.py ./tests/unit/test_wp018_verify_core.py ./tests/unit/test_wp018_verify_r1.py ./tests/unit/test_wp018_verify_r2.py ./tests/unit/test_wp018_verify_r3.py ./tests/unit/test_wp019_models.py ./tests/unit/test_wp020_states.py",
+    "time": "2026-12-30T23:03:46.4022560+08:00",
+    "exit": 1,
+    "reason": "测试环境配置错误，离线合同被 PostgreSQL 覆盖，另缺独立 Redis。改用测试专属环境变量，恢复合同默认连接并独立启动 Redis，同提交 470 项复测通过",
+    "resolution": "4b7e1dcd85572dd00f65e46a4f495f9be4952eae",
+    "junit_sha256": "95be8ce773f341b6b73bcf507f1ff6c53e7617e0008048f989196a41a11921ee",
+    "failed": [
+      "tests.contract.test_wp019_http::test_boundaries_reject_without_leaking_payload[AUTH_INVALID-401]",
+      "tests.contract.test_wp019_http::test_boundaries_reject_without_leaking_payload[ACL_DENIED-403]",
+      "tests.contract.test_wp019_http::test_boundaries_reject_without_leaking_payload[REVOKED-403]",
+      "tests.contract.test_wp019_http::test_boundaries_reject_without_leaking_payload[VERSION_CONFLICT-409]",
+      "tests.contract.test_wp019_http::test_boundaries_reject_without_leaking_payload[DEPENDENCY_UNAVAILABLE-503]",
+      "tests.integration.test_wp018_verify_integration::test_tc018_integration_1_real_pg_and_redis_environment_fingerprint",
+      "tests.integration.test_wp018_verify_integration::test_tc018_integration_1_redis_revocation_signal_is_derived_pg_is_authority"
+    ],
+    "diagnostic": [
+      {
+        "node": "tests.contract.test_wp019_http::test_boundaries_reject_without_leaking_payload[AUTH_INVALID-401]",
+        "first": "assert 503 == 401"
+      },
+      {
+        "node": "tests.contract.test_wp019_http::test_boundaries_reject_without_leaking_payload[ACL_DENIED-403]",
+        "first": "assert 503 == 403"
+      },
+      {
+        "node": "tests.contract.test_wp019_http::test_boundaries_reject_without_leaking_payload[REVOKED-403]",
+        "first": "assert 503 == 403"
+      },
+      {
+        "node": "tests.contract.test_wp019_http::test_boundaries_reject_without_leaking_payload[VERSION_CONFLICT-409]",
+        "first": "assert 503 == 409"
+      },
+      {
+        "node": "tests.contract.test_wp019_http::test_boundaries_reject_without_leaking_payload[DEPENDENCY_UNAVAILABLE-503]",
+        "first": "IndexError: list index out of range"
+      },
+      {
+        "node": "tests.integration.test_wp018_verify_integration::test_tc018_integration_1_real_pg_and_redis_environment_fingerprint",
+        "first": "Failed: BLOCKED: 真实 Redis 不可达（TimeoutError: Timeout connecting to server）"
+      },
+      {
+        "node": "tests.integration.test_wp018_verify_integration::test_tc018_integration_1_redis_revocation_signal_is_derived_pg_is_authority",
+        "first": "Failed: BLOCKED: 真实 Redis 不可达（TimeoutError: Timeout connecting to server）"
+      }
+    ],
+    "retest": "2657b7012f7c4cfed143f8124fce957481cab0fd",
+    "confirmed": [
+      "tests.contract.test_wp019_http::test_boundaries_reject_without_leaking_payload[AUTH_INVALID-401]",
+      "tests.contract.test_wp019_http::test_boundaries_reject_without_leaking_payload[ACL_DENIED-403]",
+      "tests.contract.test_wp019_http::test_boundaries_reject_without_leaking_payload[REVOKED-403]",
+      "tests.contract.test_wp019_http::test_boundaries_reject_without_leaking_payload[VERSION_CONFLICT-409]",
+      "tests.contract.test_wp019_http::test_boundaries_reject_without_leaking_payload[DEPENDENCY_UNAVAILABLE-503]",
+      "tests.integration.test_wp018_verify_integration::test_tc018_integration_1_real_pg_and_redis_environment_fingerprint",
+      "tests.integration.test_wp018_verify_integration::test_tc018_integration_1_redis_revocation_signal_is_derived_pg_is_authority"
+    ]
+  },
+  {
+    "folder": "baseapp/20261230-224942-319",
+    "head": "55844f1a33f9ed6ea9122cd2361b15554ee89c7f",
+    "changes": "?? python/tests/contract/test_basic_app.py",
+    "command": "<workspace>\\python\\.venv\\Scripts\\python.exe -m pytest -q --tb=short --junitxml=<run>/offline.xml tests/contract/test_basic_app.py",
+    "time": "2026-12-30T22:49:42.3444742+08:00",
+    "exit": 1,
+    "reason": "基础工作台与内置设计器装配尚未提供",
+    "resolution": "ffeeaf6c8268d351ca87ade5601547ac62b43b08",
+    "junit_sha256": "205fd59d41a8355b5c0b780c650b18aeee12fcd8dbd27df34dad33e06017e0d7",
+    "failed": [
+      "tests.contract.test_basic_app::test_designer_and_workbench_require_explicit_identity",
+      "tests.contract.test_basic_app::test_basic_rejects_ambiguous_entry",
+      "tests.contract.test_basic_app::test_no_execution_provider_cannot_advertise_active_entry"
+    ],
+    "diagnostic": [
+      {
+        "node": "tests.contract.test_basic_app::test_designer_and_workbench_require_explicit_identity",
+        "first": "AttributeError: type object 'IndustrialPorts' has no attribute 'basic'"
+      },
+      {
+        "node": "tests.contract.test_basic_app::test_basic_rejects_ambiguous_entry",
+        "first": "AttributeError: type object 'IndustrialPorts' has no attribute 'basic'"
+      },
+      {
+        "node": "tests.contract.test_basic_app::test_no_execution_provider_cannot_advertise_active_entry",
+        "first": "AttributeError: type object 'IndustrialPorts' has no attribute 'basic'"
+      }
+    ],
+    "retest": "2657b7012f7c4cfed143f8124fce957481cab0fd",
+    "confirmed": [
+      "tests.contract.test_basic_app::test_designer_and_workbench_require_explicit_identity",
+      "tests.contract.test_basic_app::test_basic_rejects_ambiguous_entry",
+      "tests.contract.test_basic_app::test_no_execution_provider_cannot_advertise_active_entry"
+    ]
+  },
+  {
+    "folder": "basebiz/20261230-225012-564",
+    "head": "55844f1a33f9ed6ea9122cd2361b15554ee89c7f",
+    "changes": " M python/src/industrial_ai/interfaces/workbench.py  M python/src/industrial_ai/runtime/agent_runtime/workbench.py  M python/tests/unit/test_wp061_workbench.py ?? python/tests/integration/test_basic_workbench.py",
+    "command": "<workspace>\\python\\.venv\\Scripts\\python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/pgtest.xml tests/integration/test_basic_workbench.py tests/integration/test_wp061_workbench.py tests/integration/test_compat_asset_experience.py",
+    "time": "2026-12-30T22:50:17.7147289+08:00",
+    "exit": 1,
+    "reason": "反馈测试装配复用了前次身份，改为每请求建立授权上下文",
+    "resolution": "6fed8f825cc624b13bcd7959aab5a852f8b26a4b",
+    "junit_sha256": "e9c02b29b6f8f49f7be93c63f90c2b5c7e439421b8291d6ff37bf716eb04adc5",
+    "failed": [
+      "tests.integration.test_basic_workbench::test_feedback_to_experience_http",
+      "tests.integration.test_basic_workbench::test_personal_feedback_paging"
+    ],
+    "diagnostic": [
+      {
+        "node": "tests.integration.test_basic_workbench::test_feedback_to_experience_http",
+        "first": "AssertionError: {\"code\":\"ACL_DENIED\",\"message\":\"当前无权执行该操作\",\"trace_id\":\"730d6180-88a5-4489-8a0b-d7d1e1036dbd\",\"retryable\":false,\"details\":[]}"
+      },
+      {
+        "node": "tests.integration.test_basic_workbench::test_personal_feedback_paging",
+        "first": "AssertionError: {\"code\":\"ACL_DENIED\",\"message\":\"当前无权执行该操作\",\"trace_id\":\"8c7395b9-6288-4c00-b3d6-641c2455f50c\",\"retryable\":false,\"details\":[]}"
+      }
+    ],
+    "retest": "2657b7012f7c4cfed143f8124fce957481cab0fd",
+    "confirmed": [
+      "tests.integration.test_basic_workbench::test_feedback_to_experience_http",
+      "tests.integration.test_basic_workbench::test_personal_feedback_paging"
+    ]
+  },
+  {
+    "folder": "basewf/20261230-224958-733-before",
+    "head": "55844f1a33f9ed6ea9122cd2361b15554ee89c7f",
+    "changes": "?? python/tests/integration/test_wp025_editor.py ?? python/tests/unit/test_wp025_editor_routes.py",
+    "command": "<workspace>/python/.venv/Scripts/python.exe -m pytest -p no:cacheprovider -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/offline.xml tests/unit/test_compat_workflow.py tests/unit/test_wp025_editor_routes.py tests/unit/test_wp025_workflows.py tests/unit/test_wp026_compiler.py tests/unit/test_wp027_decisions.py tests/unit/test_wp028_calls.py tests/unit/test_wp029_release.py tests/unit/test_wp030_driver.py tests/unit/test_wp031_plans.py tests/unit/test_wp032_delegate.py tests/unit/test_wp033_board.py tests/unit/test_wp034_replan.py tests/unit/test_wp035_node.py tests/unit/test_wp036_isolation.py tests/unit/test_wp065_delivery.py tests/contract/test_compat_app.py",
+    "time": "2026-12-30T22:49:58.7972230+08:00",
+    "exit": 1,
+    "reason": "尚未提供编辑器读接口与分页",
+    "resolution": "ca7a9049592a4d39bdeea27e0f0fb04d58f84955",
+    "junit_sha256": "6c90e55d343dfc7ec7d17682989506782b2742eb39dcbf01a28e6ec972b4e7ee",
+    "failed": [
+      "tests.unit.test_wp025_editor_routes::test_read_contracts_need_authentication",
+      "tests.unit.test_wp025_editor_routes::test_history_rejects_bad_query_before_lookup[limit=0]",
+      "tests.unit.test_wp025_editor_routes::test_history_rejects_bad_query_before_lookup[limit=51]",
+      "tests.unit.test_wp025_editor_routes::test_history_rejects_bad_query_before_lookup[cursor=0]",
+      "tests.unit.test_wp025_editor_routes::test_history_rejects_bad_query_before_lookup[cursor=-1]",
+      "tests.unit.test_wp025_editor_routes::test_history_rejects_bad_query_before_lookup[cursor=2147483648]",
+      "tests.unit.test_wp025_editor_routes::test_history_rejects_bad_query_before_lookup[cursor=5&cursor=9]",
+      "tests.unit.test_wp025_editor_routes::test_history_rejects_bad_query_before_lookup[tenant_id=1]"
+    ],
+    "diagnostic": [
+      {
+        "node": "tests.unit.test_wp025_editor_routes::test_read_contracts_need_authentication",
+        "first": "AssertionError: assert 'get' in {}"
+      },
+      {
+        "node": "tests.unit.test_wp025_editor_routes::test_history_rejects_bad_query_before_lookup[limit=0]",
+        "first": "assert 405 in (400, 422)"
+      },
+      {
+        "node": "tests.unit.test_wp025_editor_routes::test_history_rejects_bad_query_before_lookup[limit=51]",
+        "first": "assert 405 in (400, 422)"
+      },
+      {
+        "node": "tests.unit.test_wp025_editor_routes::test_history_rejects_bad_query_before_lookup[cursor=0]",
+        "first": "assert 405 in (400, 422)"
+      },
+      {
+        "node": "tests.unit.test_wp025_editor_routes::test_history_rejects_bad_query_before_lookup[cursor=-1]",
+        "first": "assert 405 in (400, 422)"
+      },
+      {
+        "node": "tests.unit.test_wp025_editor_routes::test_history_rejects_bad_query_before_lookup[cursor=2147483648]",
+        "first": "assert 405 in (400, 422)"
+      },
+      {
+        "node": "tests.unit.test_wp025_editor_routes::test_history_rejects_bad_query_before_lookup[cursor=5&cursor=9]",
+        "first": "assert 405 in (400, 422)"
+      },
+      {
+        "node": "tests.unit.test_wp025_editor_routes::test_history_rejects_bad_query_before_lookup[tenant_id=1]",
+        "first": "assert 405 in (400, 422)"
+      }
+    ],
+    "retest": "2657b7012f7c4cfed143f8124fce957481cab0fd",
+    "confirmed": [
+      "tests.unit.test_wp025_editor_routes::test_read_contracts_need_authentication",
+      "tests.unit.test_wp025_editor_routes::test_history_rejects_bad_query_before_lookup[limit=0]",
+      "tests.unit.test_wp025_editor_routes::test_history_rejects_bad_query_before_lookup[limit=51]",
+      "tests.unit.test_wp025_editor_routes::test_history_rejects_bad_query_before_lookup[cursor=0]",
+      "tests.unit.test_wp025_editor_routes::test_history_rejects_bad_query_before_lookup[cursor=-1]",
+      "tests.unit.test_wp025_editor_routes::test_history_rejects_bad_query_before_lookup[cursor=2147483648]",
+      "tests.unit.test_wp025_editor_routes::test_history_rejects_bad_query_before_lookup[cursor=5&cursor=9]",
+      "tests.unit.test_wp025_editor_routes::test_history_rejects_bad_query_before_lookup[tenant_id=1]"
+    ]
+  },
+  {
+    "folder": "basewf/20261230-225141-316",
+    "head": "ca7a9049592a4d39bdeea27e0f0fb04d58f84955",
+    "changes": "",
+    "command": "<workspace>\\python\\.venv\\Scripts\\python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/pgtest.xml tests/integration/test_wp025_editor.py",
+    "time": "2026-12-30T22:51:45.9780498+08:00",
+    "exit": 1,
+    "reason": "受保护的校验及调试入口缺少幂等头声明，按合同发送且验证缺失时拒绝",
+    "resolution": "378b0bedc5afa56084c202a74687f5bd5806b231",
+    "junit_sha256": "a4fa0f3eb3a2f350c4d51fbc3ce98ac6d46a97be4d1706290c64129990ee100b",
+    "failed": [
+      "tests.integration.test_wp025_editor::test_reopen_and_compile_from_visible_list",
+      "tests.integration.test_wp025_editor::test_reopen_draft_and_repair_without_overwriting_history"
+    ],
+    "diagnostic": [
+      {
+        "node": "tests.integration.test_wp025_editor::test_reopen_and_compile_from_visible_list",
+        "first": "AssertionError: assert {'code': 'MOD...': False, ...} == {'errors': []}"
+      },
+      {
+        "node": "tests.integration.test_wp025_editor::test_reopen_draft_and_repair_without_overwriting_history",
+        "first": "assert (400 == 200)"
+      }
+    ],
+    "retest": "2657b7012f7c4cfed143f8124fce957481cab0fd",
+    "confirmed": [
+      "tests.integration.test_wp025_editor::test_reopen_and_compile_from_visible_list",
+      "tests.integration.test_wp025_editor::test_reopen_draft_and_repair_without_overwriting_history"
+    ]
+  },
+  {
+    "folder": "basewf/20261230-225326-939-before-recovery",
+    "head": "378b0bedc5afa56084c202a74687f5bd5806b231",
+    "changes": " M python/tests/integration/test_compat_workflow_collaboration.py  M python/tests/unit/test_wp031_plans.py",
+    "command": "<workspace>/python/.venv/Scripts/python.exe -m pytest -p no:cacheprovider -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/offline.xml tests/unit/test_compat_workflow.py tests/unit/test_wp025_editor_routes.py tests/unit/test_wp025_workflows.py tests/unit/test_wp026_compiler.py tests/unit/test_wp027_decisions.py tests/unit/test_wp028_calls.py tests/unit/test_wp029_release.py tests/unit/test_wp030_driver.py tests/unit/test_wp031_plans.py tests/unit/test_wp032_delegate.py tests/unit/test_wp033_board.py tests/unit/test_wp034_replan.py tests/unit/test_wp035_node.py tests/unit/test_wp036_isolation.py tests/unit/test_wp065_delivery.py tests/contract/test_compat_app.py",
+    "time": "2026-12-30T22:53:27.1176249+08:00",
+    "exit": 1,
+    "reason": "未支持按 M09 检查点摘要恢复计划",
+    "resolution": "a9dc0edc76a2191e9fe0f51f7dad9b78de63dfe2",
+    "junit_sha256": "a5dd1082311a477a48b1c98e5fdc415a08a1ee1e14e223ea0729821d63d78b78",
+    "failed": [
+      "tests.unit.test_wp031_plans::test_wake_from_persisted_plan_rebuilds_authorized_revision"
+    ],
+    "diagnostic": [
+      {
+        "node": "tests.unit.test_wp031_plans::test_wake_from_persisted_plan_rebuilds_authorized_revision",
+        "first": "AttributeError: 'Plans' object has no attribute 'restore'"
+      }
+    ],
+    "retest": "2657b7012f7c4cfed143f8124fce957481cab0fd",
+    "confirmed": [
+      "tests.unit.test_wp031_plans::test_wake_from_persisted_plan_rebuilds_authorized_revision"
+    ]
+  },
+  {
+    "folder": "basewf/20261230-225457-236-before-delivery",
+    "head": "a9dc0edc76a2191e9fe0f51f7dad9b78de63dfe2",
+    "changes": " M python/tests/unit/test_compat_workflow.py",
+    "command": "<workspace>/python/.venv/Scripts/python.exe -m pytest -p no:cacheprovider -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/offline.xml tests/unit/test_compat_workflow.py tests/unit/test_wp025_editor_routes.py tests/unit/test_wp025_workflows.py tests/unit/test_wp026_compiler.py tests/unit/test_wp027_decisions.py tests/unit/test_wp028_calls.py tests/unit/test_wp029_release.py tests/unit/test_wp030_driver.py tests/unit/test_wp031_plans.py tests/unit/test_wp032_delegate.py tests/unit/test_wp033_board.py tests/unit/test_wp034_replan.py tests/unit/test_wp035_node.py tests/unit/test_wp036_isolation.py tests/unit/test_wp065_delivery.py tests/contract/test_compat_app.py",
+    "time": "2026-12-30T22:54:57.3151938+08:00",
+    "exit": 1,
+    "reason": "尚未提供交付节点结果回传",
+    "resolution": "c7562355b737a536e418583ab96943ee85a15a7a",
+    "junit_sha256": "ec18a96c06ad05ede6c82edb3b118dc8b2872c603746fdca587a537715017fb5",
+    "failed": [
+      "tests.unit.test_compat_workflow::test_dispatch_delivery_returns_authorized_result_to_graph[ok]",
+      "tests.unit.test_compat_workflow::test_dispatch_delivery_returns_authorized_result_to_graph[moved]",
+      "tests.unit.test_compat_workflow::test_dispatch_delivery_returns_authorized_result_to_graph[material]",
+      "tests.unit.test_compat_workflow::test_dispatch_delivery_returns_authorized_result_to_graph[permission]",
+      "tests.unit.test_compat_workflow::test_dispatch_delivery_returns_authorized_result_to_graph[checkpoint]",
+      "tests.unit.test_compat_workflow::test_dispatch_delivery_returns_authorized_result_to_graph[wrong_step]",
+      "tests.unit.test_compat_workflow::test_dispatch_delivery_returns_authorized_result_to_graph[outside]"
+    ],
+    "diagnostic": [
+      {
+        "node": "tests.unit.test_compat_workflow::test_dispatch_delivery_returns_authorized_result_to_graph[ok]",
+        "first": "AttributeError: module 'industrial_ai.runtime.workflow_engine.delivery' has no attribute 'deliver_dispatch'"
+      },
+      {
+        "node": "tests.unit.test_compat_workflow::test_dispatch_delivery_returns_authorized_result_to_graph[moved]",
+        "first": "AttributeError: module 'industrial_ai.runtime.workflow_engine.delivery' has no attribute 'deliver_dispatch'"
+      },
+      {
+        "node": "tests.unit.test_compat_workflow::test_dispatch_delivery_returns_authorized_result_to_graph[material]",
+        "first": "AttributeError: module 'industrial_ai.runtime.workflow_engine.delivery' has no attribute 'deliver_dispatch'"
+      },
+      {
+        "node": "tests.unit.test_compat_workflow::test_dispatch_delivery_returns_authorized_result_to_graph[permission]",
+        "first": "AttributeError: module 'industrial_ai.runtime.workflow_engine.delivery' has no attribute 'deliver_dispatch'"
+      },
+      {
+        "node": "tests.unit.test_compat_workflow::test_dispatch_delivery_returns_authorized_result_to_graph[checkpoint]",
+        "first": "AttributeError: module 'industrial_ai.runtime.workflow_engine.delivery' has no attribute 'deliver_dispatch'"
+      },
+      {
+        "node": "tests.unit.test_compat_workflow::test_dispatch_delivery_returns_authorized_result_to_graph[wrong_step]",
+        "first": "AttributeError: module 'industrial_ai.runtime.workflow_engine.delivery' has no attribute 'deliver_dispatch'"
+      },
+      {
+        "node": "tests.unit.test_compat_workflow::test_dispatch_delivery_returns_authorized_result_to_graph[outside]",
+        "first": "AttributeError: module 'industrial_ai.runtime.workflow_engine.delivery' has no attribute 'deliver_dispatch'"
+      }
+    ],
+    "retest": "2657b7012f7c4cfed143f8124fce957481cab0fd",
+    "confirmed": [
+      "tests.unit.test_compat_workflow::test_dispatch_delivery_returns_authorized_result_to_graph[ok]",
+      "tests.unit.test_compat_workflow::test_dispatch_delivery_returns_authorized_result_to_graph[moved]",
+      "tests.unit.test_compat_workflow::test_dispatch_delivery_returns_authorized_result_to_graph[material]",
+      "tests.unit.test_compat_workflow::test_dispatch_delivery_returns_authorized_result_to_graph[permission]",
+      "tests.unit.test_compat_workflow::test_dispatch_delivery_returns_authorized_result_to_graph[checkpoint]",
+      "tests.unit.test_compat_workflow::test_dispatch_delivery_returns_authorized_result_to_graph[wrong_step]",
+      "tests.unit.test_compat_workflow::test_dispatch_delivery_returns_authorized_result_to_graph[outside]"
+    ]
+  },
+  {
+    "commit": "f0db2fcb0b190d700de20d9ddbaee4683d03a7e4",
+    "time": "2026-12-30T22:52:57.2599896+08:00",
+    "elapsed": 1.4243706,
+    "command": "python.exe -m pytest -p no:cacheprovider --tb=short -v tests/unit/test_wp048_recall.py tests/unit/test_wp062_analysis.py",
+    "exit": 1,
+    "python": "Python 3.14.5",
+    "env": "Windows PowerShell 7.7.0",
+    "output": "asset.log",
+    "sha256": "a1b034449249ea4e1de30d7e6fc6c8a3ad78cd1fa6a88bf1905fa4289651fe6b",
+    "folder": "basebiz/before-20261230-225257-080",
+    "failed": [
+      "tests.unit.test_wp048_recall::test_equipment_code_matches_across_keyboard_widths[km-20]",
+      "tests.unit.test_wp048_recall::test_equipment_code_matches_across_keyboard_widths[Km-20]",
+      "tests.unit.test_wp062_analysis::test_overview_without_extracted_evidence"
+    ],
+    "reason": "设备型号宽度不一致或资料证据为空",
+    "resolution": [
+      "7c492664eb5d49f282ed2a053344cf62a7b42d31",
+      "b8cd327e08c3dd8a650999e739616fd75dd1f4b9"
+    ],
+    "diagnostic": [
+      "E   AssertionError: assert (ContextSlot(... warnings=())) == (ContextSlot(...warnings=()),)",
+      "E     ",
+      "E     At index 0 diff: ContextSlot(slot_id=UUID('00000000-0000-0000-0000-000000000002'), kind='memory', priority='relevant', classification='D2_internal', warni",
+      "E     Left contains 2 more items, first extra item: ContextSlot(slot_id=UUID('00000000-0000-0000-0000-000000000003'), kind='memory', priority='relevant', classi",
+      "E     "
+    ],
+    "retest": "2657b7012f7c4cfed143f8124fce957481cab0fd",
+    "confirmed": [
+      "tests.unit.test_wp048_recall::test_equipment_code_matches_across_keyboard_widths[km-20]",
+      "tests.unit.test_wp048_recall::test_equipment_code_matches_across_keyboard_widths[Km-20]",
+      "tests.unit.test_wp062_analysis::test_overview_without_extracted_evidence"
+    ]
+  },
+  {
+    "commit": "67c7443129940ba36b6470ae31c1b12ea9231b06",
+    "time": "2026-12-30T23:01:08.4032219+08:00",
+    "elapsed": 3.3354975,
+    "command": "python.exe -m pytest -p no:cacheprovider --tb=short -v tests/unit/test_wp061_workbench.py",
+    "exit": 1,
+    "python": "Python 3.14.5",
+    "env": "Windows PowerShell 7.7.0",
+    "output": "asset.log",
+    "sha256": "d78f9709b71222e1f25ccefc01ca40710f47606d62378bc6ad36acf9b13e5081",
+    "folder": "basebiz/entry-before-20261230-230108-063",
+    "failed": [
+      "tests.unit.test_wp061_workbench::test_entry_expiry_does_not_hide_other_entries_or_tasks[APPROVAL_REQUIRED-1]",
+      "tests.unit.test_wp061_workbench::test_entry_expiry_does_not_hide_other_entries_or_tasks[APPROVAL_REQUIRED-2]"
+    ],
+    "reason": "审批在初筛或交付前到期阻断工作台其他对象",
+    "resolution": "00e13998f51dce86eaa431abe89161b7fd10d8ac",
+    "diagnostic": [
+      "E   industrial_ai.contracts.errors.DomainError: 入口不可用",
+      "E   industrial_ai.contracts.errors.DomainError: 入口不可用"
+    ],
+    "retest": "2657b7012f7c4cfed143f8124fce957481cab0fd",
+    "confirmed": [
+      "tests.unit.test_wp061_workbench::test_entry_expiry_does_not_hide_other_entries_or_tasks[APPROVAL_REQUIRED-1]",
+      "tests.unit.test_wp061_workbench::test_entry_expiry_does_not_hide_other_entries_or_tasks[APPROVAL_REQUIRED-2]"
+    ]
+  }
+]

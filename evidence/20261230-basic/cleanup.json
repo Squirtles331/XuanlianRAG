@@ -1,0 +1,164 @@
+{
+  "databases": 22,
+  "leftover": 0,
+  "bytes": 1295218259.0,
+  "adjacent_evidence_verified": 251.0,
+  "cache_dirs_after": 0,
+  "cleanup_log_sha256": "3ABE1578459A5DAD6A30AF4EAA00D99049418492234DCECF82972D848B11F99E",
+  "tests": [
+    {
+      "path": "baseapp/20261230-225607-870",
+      "bytes": 54667225.0,
+      "state": "Database cluster state:               shut down",
+      "proof_count": 10,
+      "proof_verified": true
+    },
+    {
+      "path": "baseapp/20261230-225708-593",
+      "bytes": 54724963.0,
+      "state": "Database cluster state:               shut down",
+      "proof_count": 10,
+      "proof_verified": true
+    },
+    {
+      "path": "baseapp/20261230-230409-610",
+      "bytes": 54978915.0,
+      "state": "Database cluster state:               shut down",
+      "proof_count": 10,
+      "proof_verified": true
+    },
+    {
+      "path": "basebiz/20261230-225012-564",
+      "bytes": 54075152.0,
+      "state": "Database cluster state:               shut down",
+      "proof_count": 10,
+      "proof_verified": true
+    },
+    {
+      "path": "basebiz/20261230-225104-301",
+      "bytes": 54116112.0,
+      "state": "Database cluster state:               shut down",
+      "proof_count": 10,
+      "proof_verified": true
+    },
+    {
+      "path": "basebiz/20261230-225420-381",
+      "bytes": 54654305.0,
+      "state": "Database cluster state:               shut down",
+      "proof_count": 10,
+      "proof_verified": true
+    },
+    {
+      "path": "basebiz/20261230-225507-238",
+      "bytes": 54153017.0,
+      "state": "Database cluster state:               shut down",
+      "proof_count": 10,
+      "proof_verified": true
+    },
+    {
+      "path": "basedoc/20261230-225012-579",
+      "bytes": 54175032.0,
+      "state": "Database cluster state:               shut down",
+      "proof_count": 10,
+      "proof_verified": true
+    },
+    {
+      "path": "basedoc/20261230-225420-433",
+      "bytes": 54233952.0,
+      "state": "Database cluster state:               shut down",
+      "proof_count": 10,
+      "proof_verified": true
+    },
+    {
+      "path": "basedoc/20261230-225514-966",
+      "bytes": 54366600.0,
+      "state": "Database cluster state:               shut down",
+      "proof_count": 10,
+      "proof_verified": true
+    },
+    {
+      "path": "basedoc/20261230-230207-063",
+      "bytes": 54399368.0,
+      "state": "Database cluster state:               shut down",
+      "proof_count": 10,
+      "proof_verified": true
+    },
+    {
+      "path": "basewf/20261230-225141-316",
+      "bytes": 54067354.0,
+      "state": "Database cluster state:               shut down",
+      "proof_count": 10,
+      "proof_verified": true
+    },
+    {
+      "path": "basewf/20261230-225420-409",
+      "bytes": 54191613.0,
+      "state": "Database cluster state:               shut down",
+      "proof_count": 10,
+      "proof_verified": true
+    },
+    {
+      "path": "flow3/20261230-225823-292",
+      "bytes": 53765038.0,
+      "state": "Database cluster state:               shut down",
+      "proof_count": 12,
+      "proof_verified": true
+    },
+    {
+      "path": "flow4/20261230-230524-840",
+      "bytes": 53765038.0,
+      "state": "Database cluster state:               shut down",
+      "proof_count": 12,
+      "proof_verified": true
+    },
+    {
+      "path": "knowledge3/20261230-225823-306",
+      "bytes": 55151932.0,
+      "state": "Database cluster state:               shut down",
+      "proof_count": 12,
+      "proof_verified": true
+    },
+    {
+      "path": "knowledge4/20261230-230524-863",
+      "bytes": 55160124.0,
+      "state": "Database cluster state:               shut down",
+      "proof_count": 12,
+      "proof_verified": true
+    },
+    {
+      "path": "pause/20261230-230246-883",
+      "bytes": 53409433.0,
+      "state": "Database cluster state:               shut down",
+      "proof_count": 10,
+      "proof_verified": true
+    },
+    {
+      "path": "pause/20261230-230338-451",
+      "bytes": 54585814.0,
+      "state": "Database cluster state:               shut down",
+      "proof_count": 12,
+      "proof_verified": true
+    },
+    {
+      "path": "pause/20261230-230521-373",
+      "bytes": 54585814.0,
+      "state": "Database cluster state:               shut down",
+      "proof_count": 17,
+      "proof_verified": true
+    },
+    {
+      "path": "ready3/20261230-225833-878",
+      "bytes": 103926097.0,
+      "state": "Database cluster state:               shut down",
+      "proof_count": 17,
+      "proof_verified": true
+    },
+    {
+      "path": "ready4/20261230-230450-889",
+      "bytes": 104065361.0,
+      "state": "Database cluster state:               shut down",
+      "proof_count": 17,
+      "proof_verified": true
+    }
+  ]
+}
