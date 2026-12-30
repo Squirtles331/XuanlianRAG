@@ -6,7 +6,9 @@
 from alembic import op
 
 revision = "0022"
-down_revision = "0036"
+# 工作流仅依赖已接入的正式基线。知识库与记忆的工程前置独立恢复，
+# 不应因工作流先行而在专库中提前创建其他业务表。
+down_revision = "0024"
 branch_labels = None
 depends_on = None
 

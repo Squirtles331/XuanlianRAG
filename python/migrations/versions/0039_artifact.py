@@ -6,7 +6,9 @@
 from alembic import op
 
 revision = "0039"
-down_revision = "0035"
+# 成果既消费协同图，也消费材料及审核数据。将两条候选链汇入同一版本，
+# 明确由 Alembic 计算已有依赖，避免第二条路线重跑第一条的建表语句。
+down_revision = ("0035", "0036")
 branch_labels = None
 depends_on = None
 
