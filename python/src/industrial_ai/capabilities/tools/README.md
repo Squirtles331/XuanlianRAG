@@ -1,5 +1,18 @@
 # STEP-099 工具登记与风险准入
 
+## STEP-101 调用与只读对账
+
+受信工作进程通过 `ToolInvocations.invoke` 发起一次已登记动作。M06 选取 `tool.<键>`，M09 的 `Effect.args_digest` 使用 `fingerprint(call.arguments)`，`begin_effect` 的返回值为 `ToolCall.effect_key`。收到结果后仅向 M09 提交受控输出引用。发起后失联、超时、结果不明或写回失败都交 M09 的 `fail`、`unknown` 或租约恢复处理，不重发。独立迁移 `0023` 创建 `tool_invocation_ref`，只保存不可重复的发起关联，不复制动作状态。
+
+部署时注入受审的 `Adapter`。MES 和 ERP 只能读，目标及执行器版本必须与目录一致。参数只在固定操作下使用，不能选择 URL、SQL、凭据或脚本。部署端负责网络总超时、禁止重定向，以及映射真实来源、分类和响应结构。未获得 IN07 时不登记真实网络操作。仅允许内部候选存储处理候选写入。
+
+- `InvocationPorts.admit` 绑定原工具注册表的实时准入。调用前、发起记录提交后、交付前各查一次。
+- `receipt(conn, call, review)` 由 M09 经授权读取。正常调用核对租约、意图及效果键。对账时必须重新核对当前操作主体、证据读取、发布、限额、查询外发权和对响应引用的读取权。不得用历史许可替代。
+- `output(conn, call, result)` 核实实际返回对象范围和权限。M20 同时检查来源对象 ACL、分级、参数指纹和输出结构。
+- `reconcile` 只读。M09 已提交则返回其结果引用。M09 未确认时只允许按原幂等键查询供应方记录。找到记录只返回证据指纹，仍由 M09 或人工对账决定处理。无回查能力时保持未确认。
+
+2026-12-30 查阅 [HTTPX 发布](https://github.com/encode/httpx/releases)、[0.28.1 请求超时与重定向实现](https://github.com/encode/httpx/blob/0.28.1/httpx/_client.py#L838-L925)及[依赖声明](https://github.com/encode/httpx/blob/0.28.1/pyproject.toml)，BSD-3-Clause，Python >=3.8。项目锁定 0.29.0，不换版，不在企业接口契约缺失时添加网络路径。超时后的业务结果不能仅根据传输层异常判断。复用现有 M09 持久回执和主库唯一约束。离线与 PG 合同测试分别在两个 `test_wp051_invocation.py`，执行结果见独立测试记录，真实企业联调仍需 IN07。
+
 本分支提供工具定义、修订、发布绑定、撤销和受控调用前的核验。真实调用、超时、对账以及业务连接器的网络操作留给 STEP-101。M09 保管动作状态和调用回执，`EffectReceipt` 只描述已有回执的引用。
 
 ## 装配方式
