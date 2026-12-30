@@ -1,0 +1,16 @@
+time=2026-12-30T21:19:48.3581471+08:00
+commit=3d6a33fe7c2be7e50b47e1e0700e76aa0ef28df7
+python=Python 3.14.5
+name=upgrade
+command=<workspace>\python\.venv\Scripts\python.exe -m alembic upgrade head
+env=Windows PowerShell 7.7.0
+changes=?? evidence/20261230-assets/
+exit=0
+time=2026-12-30T21:19:50.5400613+08:00
+commit=3d6a33fe7c2be7e50b47e1e0700e76aa0ef28df7
+python=Python 3.14.5
+name=pgtest
+command=<workspace>\python\.venv\Scripts\python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<workspace>\deliverables\python-recovery\103\20261230-211944-410/pgtest.xml ./tests/integration/test_wp052_assets.py ./tests/unit/test_wp052_assets.py
+env=Windows PowerShell 7.7.0
+changes=?? evidence/20261230-assets/
+exit=0
