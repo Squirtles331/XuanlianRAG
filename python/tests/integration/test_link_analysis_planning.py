@@ -1,21 +1,33 @@
-"""真实事务串联 M17 入选证据、M22 事实、快照与已审核方法的规划提纲。
+"""真实事务串联 M17 入选证据、M22 事实、快照、诊断规划和 M23 至 M25 草稿交付。
 
 只在隔离测试库使用合成输入与审批记录，不使用模型、客户资料或正式签核。
 """
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 from uuid import uuid4
 
 import pytest
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
+from industrial_ai.engines.artifact.delivery import Delivery
+from industrial_ai.engines.artifact.planning import PlannedDelivery
 from industrial_ai.engines.fact.contracts import FactDecision
 from industrial_ai.engines.fact.service import FactService
 from industrial_ai.engines.fact.snapshots import SnapshotService
-from industrial_ai.engines.writing.material import Outline
+from industrial_ai.engines.review.gate import ReviewGate, ReviewRule
+from industrial_ai.engines.writing.material import Outline, Reference
 from industrial_ai.engines.writing.snapshots import SnapshotBinding
-from industrial_ai.industry.assets.cards import FactDictionary, ReviewProof, Template, reviewer
+from industrial_ai.engines.writing.store import MaterialStore
+from industrial_ai.industry.assets.cards import (
+    FactDictionary,
+    ReviewProof,
+    Template,
+    load_card,
+    reviewer,
+)
+from industrial_ai.industry.assets.cards import ReviewRule as RuleCard
 from industrial_ai.industry.assets.contracts import (
     AppendAsset,
     Content,
@@ -124,8 +136,70 @@ def _catalog(fx, signer):
     return catalog, read, publish
 
 
-def test_analysis_reviewed_snapshot_to_planning(fx):
-    """从真实选中引文生成精确事实，经独立确认与快照审批后交给诊断和规划。
+def _delivery(fx, planning, writing, publish, request, tmp_path):
+    """为原规划登记独立的审核规则和受控候选，保留临时文件以便回读。
+
+    只替代对象存储与外部输入。材料、审核及草稿仍由原服务在主库登记。
+    """
+    rule = publish(
+        RuleCard(
+            kind="I09",
+            asset_key="overview_required",
+            industries=(request.industry,),
+            scenarios=(request.kind,),
+            grade="fixture",
+            trigger="required",
+            location="overview",
+            blocking=True,
+            required_signer="reviewer",
+        )
+    )
+    objects = {}
+
+    def put(data, doc, key):
+        """第一次写入时登记候选读取权限，重放时必须仍是同一份规划和正文。
+
+        对象命令与材料版本命令分别由服务端固定。
+        """
+        if key not in objects:
+            fx.grant(key)
+            objects[key] = (data, doc)
+        assert objects[key] == (data, doc)
+        return Reference(ref=key, digest_hex=doc.digest())
+
+    def dependencies(conn, access, doc):
+        """使用同一目录实时回查审核卡，按已批准的章节键核对必填项。
+
+        没有语义审核结果时，必须保留中央审核的阻断项。
+        """
+        card = load_card(conn, planning.catalog, rule.revision_id, planning.read)
+        assert access is fx.access and isinstance(card, RuleCard) and card.blocking
+        assert request.industry in card.industries and request.kind in card.scenarios
+        ref = Reference(ref=rule.revision_id, digest_hex=rule.content.card_digest)
+        return ReviewRule(revision=ref, required=(card.location,)), None
+
+    def upload(access, key, body, checksum):
+        """输出到专用临时目录并核对文件摘要。
+
+        重放不能再次生成或覆盖已登记的文件。
+        """
+        assert access is fx.access and sha256(body).hexdigest() == checksum
+        with (tmp_path / key.hex).open("xb") as target:
+            target.write(body)
+        return key
+
+    store = MaterialStore(fx.engine, fx.access, writing, lambda a, r: objects[r.ref][1])
+    gate = ReviewGate(
+        fx.engine, fx.access, writing.review(dependencies), lambda *_: pytest.fail("草稿不能签核")
+    )
+    delivery = Delivery(store, gate, upload, lambda a, k: (tmp_path / k.hex).read_bytes())
+    return PlannedDelivery(
+        planning, delivery, put, lambda data, doc: (data, doc) in objects.values()
+    )
+
+
+def test_analysis_reviewed_snapshot_to_planning(fx, tmp_path):
+    """从真实选中引文生成精确事实，经独立确认、诊断和规划交付受控草稿。
 
     已撤回事实、过期签核、未确认候选及错误的决定关联都不允许继续复用。
     """
@@ -277,6 +351,7 @@ def test_analysis_reviewed_snapshot_to_planning(fx):
         diagnosis_digest=result.fingerprint(),
         roadmap=path,
     )
+    fx.grant(request.material_id)
     chapters = (Blueprint(key="overview", title="合成设备资料", required=("load",)),)
     planning = Planning(catalog, read, lambda *_: chapters).with_diagnosis(
         diagnosis, scope, sign_id
@@ -306,10 +381,32 @@ def test_analysis_reviewed_snapshot_to_planning(fx):
         assert value.value == "12.50 kg" and value.key == "load"
         assert value.evidence[0].ref == source.evidence_ids[0]
         assert value.evidence[0].digest_hex == extraction.checked.quotes[0].citation.content_hash
+    planned = _delivery(fx, planning, writing, publish, request, tmp_path)
+    delivery = planned.delivery
+    command = uuid4()
+    generated = planned.produce(request, command)
+    assert generated.revision == 1 and delivery.store.current(request.material_id) == draft
+    report = delivery.gate.read_report(delivery.store.current, report_id=generated.review.report_id)
+    assert report == generated.review and report.material_hash == draft.digest()
+    assert report.snapshot == outline.snapshot and report.template == outline.template
+    assert [(issue.reason, issue.severity) for issue in report.findings] == [
+        ("unverified", "block")
+    ]
+    manifest, content = delivery.download(generated.artifact.id)
+    assert manifest == generated.artifact and manifest.formal is False and manifest.format == "md"
+    assert manifest.material_id == request.material_id and manifest.revision == report.revision
+    markdown = content.decode()
+    assert "草稿 · 禁止正式使用" in markdown and "合成设备资料" in markdown
+    assert r"12\.50 kg" in markdown and str(source.evidence_ids[0]).replace("-", r"\-") in markdown
+    assert planned.produce(request, command) == generated
+    assert len(list(tmp_path.iterdir())) == 1
     snapshot_proofs.clear()
     with pytest.raises(DomainError) as revoked:
         planning.plan(request)
     assert revoked.value.code == ErrorCode.REVIEW_BLOCKED
+    with pytest.raises(DomainError) as denied_file:
+        delivery.download(manifest.id)
+    assert denied_file.value.code == ErrorCode.REVIEW_BLOCKED
     snapshot_proofs.add((proof_id, review.digest))
     revoke = FactDecision(
         action="revoke", decision_id=uuid4(), expected_generation=saved.generation
@@ -322,3 +419,11 @@ def test_analysis_reviewed_snapshot_to_planning(fx):
     with pytest.raises(DomainError) as invalid, fx.engine.begin() as conn:
         writing.draft(conn, fx.access, request.material_id, outline)
     assert invalid.value.code in {ErrorCode.VERSION_CONFLICT, ErrorCode.REVIEW_BLOCKED}
+    for operation in (
+        lambda: planned.produce(request, command),
+        lambda: delivery.gate.read_report(delivery.store.current, report_id=report.report_id),
+        lambda: delivery.download(manifest.id),
+    ):
+        with pytest.raises(DomainError) as outdated:
+            operation()
+        assert outdated.value.code in {ErrorCode.VERSION_CONFLICT, ErrorCode.REVIEW_BLOCKED}
