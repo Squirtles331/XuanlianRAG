@@ -70,6 +70,17 @@ class ArtifactManifest(ArtifactRequest):
         return self
 
 
+class ArtifactPage(Value):
+    """当前修订可用的成果清单。
+
+    游标指向上一页最后扫描的登记号。旧签核失效时本页可以不足指定条数。
+    """
+
+    revision: int
+    items: tuple[ArtifactManifest, ...]
+    next_cursor: UUID | None
+
+
 def _manifest(row: RowMapping) -> ArtifactManifest:
     """按白名单投影允许查看的元信息。
 
@@ -187,6 +198,64 @@ class Delivery:
         if digest != record.decision_hash:
             raise DomainError(ErrorCode.REVIEW_BLOCKED, "签核已更改")
         return view
+
+    def list_artifacts(
+        self, material_id: UUID, *, cursor: UUID | None = None, limit: int = 20
+    ) -> ArtifactPage:
+        """按固定编号分页列出当前正文仍可使用的草稿和正式件。
+
+        只返回受限元数据，不从存储批量下载。撤销或独立签核失效的正式件
+        不再展示，授权失败或登记不一致则中止整页读取。
+        """
+        if type(limit) is not int or not 1 <= limit <= 50:
+            raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "成果分页大小不合法")
+        doc = self.store.current(material_id)
+        with self.engine.begin() as conn:
+            self._check(conn, doc, Action.READ)
+            ids = (
+                conn.execute(
+                    text("""
+                SELECT a.id FROM artifact a
+                WHERE a.tenant_id=:t AND a.project_id=:p AND a.material_id=:m AND a.revision=:v
+                AND (CAST(:after AS uuid) IS NULL OR a.id>:after)
+                AND NOT EXISTS (SELECT 1 FROM artifact_publication p
+                                WHERE p.id=a.id AND p.revoked_at IS NOT NULL)
+                ORDER BY a.id LIMIT :n
+            """),
+                    {
+                        **self.scope,
+                        "m": material_id,
+                        "v": doc.revision,
+                        "after": cursor,
+                        "n": limit + 1,
+                    },
+                )
+                .scalars()
+                .all()
+            )
+            items = []
+            for key in ids[:limit]:
+                try:
+                    view = self._active(conn, doc, key)
+                except DomainError as exc:
+                    if exc.code not in (ErrorCode.REVIEW_BLOCKED, ErrorCode.REVOKED):
+                        raise
+                    continue
+                items.append(view)
+            self._check(conn, doc, Action.READ)
+            self.access.audit(
+                conn,
+                "artifact.list",
+                material_id,
+                allowed=True,
+                reason="ALLOW",
+                version=str(doc.revision),
+            )
+            return ArtifactPage(
+                revision=doc.revision,
+                items=tuple(items),
+                next_cursor=ids[limit - 1] if len(ids) > limit else None,
+            )
 
     def inspect(self, key: UUID) -> ArtifactManifest:
         """取得仍然有效的文件信息。

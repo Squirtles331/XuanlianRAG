@@ -4,14 +4,16 @@
 """
 
 from collections.abc import Callable
+from typing import Annotated
 from uuid import UUID, uuid5
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from pydantic import Field
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.engines.artifact.delivery import (
     ArtifactManifest,
+    ArtifactPage,
     ArtifactRequest,
     Delivery,
     Publication,
@@ -142,6 +144,27 @@ def delivery_router(factory: Callable[[str, UUID], Delivery]) -> APIRouter:
             _current(svc, material_id, data.revision), _command(svc, "review", key)
         )
 
+    @router.get("/materials/{material_id}/reviews/latest")
+    def latest_review(material_id: UUID, request: Request, auth: Credential) -> ReviewReport | None:
+        """回看当前修订最近的审核结果。
+
+        尚未审核返回空值，不回退到上个版本的结论。
+        """
+        svc = factory(auth.credentials, request.state.http_trace)
+        return svc.gate.read_report(svc.store.current, material_id=material_id)
+
+    @router.get("/reviews/{report_id}")
+    def read_review(report_id: UUID, request: Request, auth: Credential) -> ReviewReport:
+        """按报告号复核并读取已登记报告。
+
+        不接受客户端上传审核发现或签核人。
+        """
+        svc = factory(auth.credentials, request.state.http_trace)
+        report = svc.gate.read_report(svc.store.current, report_id=report_id)
+        if report is None:
+            raise DomainError(ErrorCode.ACL_DENIED, "审核报告不可见")
+        return report
+
     @router.post("/reviews/{report_id}/decisions")
     def decide(
         report_id: UUID, data: SignOff, request: Request, auth: Credential, key: IdempotencyKey
@@ -173,6 +196,21 @@ def delivery_router(factory: Callable[[str, UUID], Delivery]) -> APIRouter:
         """
         svc = factory(auth.credentials, request.state.http_trace)
         return svc.draft(material_id, data, _command(svc, "draft", key))
+
+    @router.get("/materials/{material_id}/artifacts")
+    def list_artifacts(
+        material_id: UUID,
+        request: Request,
+        auth: Credential,
+        cursor: UUID | None = None,
+        limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    ) -> ArtifactPage:
+        """列出当前材料版本仍可下载的成果登记。
+
+        下载时仍需重新授权并核对文件完整性。
+        """
+        svc = factory(auth.credentials, request.state.http_trace)
+        return svc.list_artifacts(material_id, cursor=cursor, limit=limit)
 
     @router.get("/artifacts/{artifact_id}")
     def inspect(artifact_id: UUID, request: Request, auth: Credential) -> ArtifactManifest:
