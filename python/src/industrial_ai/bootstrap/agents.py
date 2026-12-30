@@ -11,10 +11,12 @@ from uuid import UUID
 from fastapi import FastAPI
 from sqlalchemy import Engine
 
+from industrial_ai.bootstrap.industrial import IndustrialPorts, install_industrial
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.interfaces.agent_runs import Submitter, agent_run_router
 from industrial_ai.interfaces.agents import agent_router
 from industrial_ai.interfaces.human_actions import human_router
+from industrial_ai.interfaces.qa import qa_router
 from industrial_ai.interfaces.run_events import event_router
 from industrial_ai.interfaces.tasks import task_router
 from industrial_ai.platform.releases.governed import GovernedReleases
@@ -34,6 +36,7 @@ def install_agents(
     agent_access: AgentAccess | None,
     registered_strategies: frozenset[str],
     agent_runs: RunFactory | None = None,
+    industrial: IndustrialPorts | None = None,
 ) -> None:
     """向已有应用注册 M05、M06、M09 契约，缺失身份依赖时禁止访问。
 
@@ -86,19 +89,38 @@ def install_agents(
         access = _authenticate(token, trace_id)
         return _task_service(access, _registry(access))
 
-    def _runs(token: str, trace_id: UUID) -> Submitter:
+    def _submitter(access: PgAccess) -> Submitter:
         """为独立运行绑定同一组可信依赖。
 
         凭据仅解析一次。缺少运行装配时禁止回退到直接创建任务。
         """
-        access = _authenticate(token, trace_id)
         if agent_runs is None:
             raise DomainError(ErrorCode.DEPENDENCY_UNAVAILABLE, "运行服务尚未配置")
         registry = _registry(access)
         return agent_runs(engine, access, registry, _task_service(access, registry))
 
+    def _runs(token: str, trace_id: UUID) -> Submitter:
+        """为已有问答接口解析一次身份。
+
+        工业场景改用已解析的访问上下文，禁止再次解析出另一个主体。
+        """
+        return _submitter(_authenticate(token, trace_id))
+
     app.include_router(agent_router(lambda token, trace: _registry(_authenticate(token, trace))))
     app.include_router(agent_run_router(_runs))
+    app.include_router(qa_router(_runs))
     app.include_router(task_router(_tasks))
     app.include_router(event_router(_tasks))
     app.include_router(human_router(_tasks))
+    if industrial is not None:
+        if agent_access is None:
+            raise ValueError("工业服务需要认证端口")
+        install_industrial(
+            app,
+            engine,
+            _authenticate,
+            industrial,
+            _submitter if agent_runs is not None else None,
+            registry_for=_registry,
+            tasks_for=_task_service,
+        )

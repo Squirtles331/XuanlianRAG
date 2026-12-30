@@ -1,0 +1,54 @@
+[
+  {
+    "path": "python-recovery/stage/20261230-210823-275/empty.log",
+    "sha256": "1209FA00FB48A3E5533CF4AA487B58330CF033780B83328F810287B95EFB1951",
+    "fix": "a2cdd43",
+    "initial_errors": [
+      "E   AttributeError: 'NoEvidence' object has no attribute 'guard_commit'",
+      "E   AttributeError: 'NoEvidence' object has no attribute 'guard_commit'",
+      "E   AttributeError: 'NoEvidence' object has no attribute 'guard_commit'",
+      "FAILED tests/unit/test_wp046_commit.py::test_no_evidence_cannot_outlive_its_sources[same]",
+      "FAILED tests/unit/test_wp046_commit.py::test_no_evidence_cannot_outlive_its_sources[revoke]",
+      "FAILED tests/unit/test_wp046_commit.py::test_no_evidence_cannot_outlive_its_sources[swap]",
+      "3 failed, 15 passed in 4.06s"
+    ],
+    "retest": "results.json",
+    "exit": 1
+  },
+  {
+    "path": "python-recovery/stage/20261230-211005-365/types.log",
+    "sha256": "150AFD465F17D7C032A8401814CF01E911889DBD9BEB1FB2EBBE68B5B88FF6A2",
+    "fix": "bbb007f",
+    "initial_errors": [
+      "src\\industrial_ai\\runtime\\task_engine\\effects.py:209: error: Argument 4 to \"_confirmed_intent\" has incompatible type \"RowMapping\"; expected \"Mapping[str, object]\"  [arg-type]"
+    ],
+    "retest": "results.json",
+    "exit": 1
+  },
+  {
+    "path": "python-cards-20261230/20261230-212231-326/before.log",
+    "sha256": "3B2414FB3285F77D59A6DC0FE4102C3C1A3490573244CB5140B0937DCF61822D",
+    "fix": "391ec2f",
+    "initial_errors": [
+      "FAILED tests/unit/test_wp053_cards.py::test_demo_cannot_use_bound_proof[I03]",
+      "FAILED tests/unit/test_wp053_cards.py::test_demo_cannot_use_bound_proof[I07]",
+      "FAILED tests/unit/test_wp053_cards.py::test_missing_source[source_ref] - Fail...",
+      "FAILED tests/unit/test_wp053_cards.py::test_missing_source[source_version] - ...",
+      "FAILED tests/unit/test_wp053_cards.py::test_replaced_source_and_card_cannot_reuse_approval",
+      "FAILED tests/unit/test_wp053_cards.py::test_approval_port_revalidates_proof",
+      "6 failed, 6 passed in 0.87s"
+    ],
+    "retest": "results.json",
+    "exit": 1
+  },
+  {
+    "path": "python-recovery/stage/20261230-212807-198/lint.log",
+    "sha256": "4D5244A20F61FD941628A9D168978861E72A76BCA8C69521A8165E397B4CEBCE",
+    "fix": "6bfe387",
+    "initial_errors": [
+      "tests\\integration\\test_wp051_b11.py:7:1: I001 [*] Import block is un-sorted or un-formatted"
+    ],
+    "retest": "results.json",
+    "exit": 1
+  }
+]

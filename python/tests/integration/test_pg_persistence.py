@@ -9,10 +9,12 @@ import os
 from uuid import UUID, uuid4
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 
+from industrial_ai.bootstrap import app as bootstrap
 from industrial_ai.bootstrap.settings import Environment, Settings
 from industrial_ai.infrastructure.outbox import MemoryTransport, OutboxRelay
 from industrial_ai.infrastructure.persistence.base import (
@@ -40,6 +42,34 @@ PG_URL = os.environ.get(
 )
 TENANT = UUID("11111111-1111-1111-1111-111111111111")
 OWNER = UUID("22222222-2222-2222-2222-222222222222")
+
+
+def test_shutdown_releases_only_owned_postgres_pool(monkeypatch):
+    """同时启动两个应用，关闭其中一个时只回收自己的真实连接。
+
+    保留驱动对象以验证物理连接状态，避免由垃圾回收碰巧释放资源。
+    """
+    settings = Settings(environment=Environment.TEST, database_url=PG_URL)
+    first = create_engine_from_settings(settings)
+    second = create_engine_from_settings(settings)
+    engines = iter((first, second))
+    monkeypatch.setattr(bootstrap, "create_engine_from_settings", lambda _: next(engines))
+    try:
+        with TestClient(bootstrap.create_app(settings)) as outer:
+            assert outer.get("/readyz").status_code == 200
+            with first.connect() as conn:
+                primary = conn.connection.driver_connection
+            with TestClient(bootstrap.create_app(settings)) as inner:
+                assert inner.get("/readyz").status_code == 200
+                with second.connect() as conn:
+                    secondary = conn.connection.driver_connection
+                assert not secondary.closed
+            assert secondary.closed and not primary.closed
+            assert outer.get("/readyz").status_code == 200
+        assert primary.closed
+    finally:
+        first.dispose()
+        second.dispose()
 
 
 def _pg_engine():

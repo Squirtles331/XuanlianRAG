@@ -1,0 +1,83 @@
+[
+  {
+    "start": "2026-12-30T21:17:40.5679979+08:00",
+    "branch": "feature/python-step-097",
+    "head": "d305d5d3b0090089d53969ae498d9fc7742b3055",
+    "changes": "",
+    "python": "Python 3.14.5",
+    "env": "PowerShell 7.7.0",
+    "command": "python.exe tools/check_architecture.py",
+    "exit": "0",
+    "end": "2026-12-30T21:17:41.4829274+08:00",
+    "sha256": "2C80A7DA112B6E092994D388D5A371EA119E167D45F215FA4AA3CA6CCAB15A41",
+    "result": "分层架构检查 PASS（domain 纯净/contracts 无ORM/interfaces 不触infra/infrastructure 不触interfaces/全包 PEP649）"
+  },
+  {
+    "start": "2026-12-30T21:17:38.4761871+08:00",
+    "branch": "feature/python-step-097",
+    "head": "d305d5d3b0090089d53969ae498d9fc7742b3055",
+    "changes": "",
+    "python": "Python 3.14.5",
+    "env": "PowerShell 7.7.0",
+    "command": "python.exe tools/check_comments.py",
+    "exit": "0",
+    "end": "2026-12-30T21:17:40.5570644+08:00",
+    "sha256": "07CB8CEE5225DA67D95B26B62B5537EC29DF3BDF03695330F3C8A0CD5C77B22C",
+    "result": "注释规范检查 PASS（模块/公开对象多行中文 Docstring，无伪注释/占位）"
+  },
+  {
+    "start": "2026-12-30T21:17:35.5176444+08:00",
+    "branch": "feature/python-step-097",
+    "head": "d305d5d3b0090089d53969ae498d9fc7742b3055",
+    "changes": "",
+    "python": "Python 3.14.5",
+    "env": "PowerShell 7.7.0",
+    "command": "ruff.exe format --check src/industrial_ai/capabilities/skills/dependencies.py src/industrial_ai/capabilities/skills/service.py src/industrial_ai/capabilities/skills/store.py tests/contract/test_wp049_invocations.py tests/integration/test_wp049_skills.py",
+    "exit": "0",
+    "end": "2026-12-30T21:17:35.7093159+08:00",
+    "sha256": "C6054335D9571C0C59EF2B8AF5223D2F5D56A9DB5ABA43B6F39217ADD8928601",
+    "result": "5 files already formatted"
+  },
+  {
+    "start": "2026-12-30T21:17:35.7250293+08:00",
+    "branch": "feature/python-step-097",
+    "head": "d305d5d3b0090089d53969ae498d9fc7742b3055",
+    "changes": "",
+    "python": "Python 3.14.5",
+    "env": "PowerShell 7.7.0",
+    "command": "ruff.exe check src/industrial_ai/capabilities/skills/dependencies.py src/industrial_ai/capabilities/skills/service.py src/industrial_ai/capabilities/skills/store.py tests/contract/test_wp049_invocations.py tests/integration/test_wp049_skills.py",
+    "exit": "0",
+    "end": "2026-12-30T21:17:35.9043532+08:00",
+    "sha256": "A4443AFDCFB6D7363ADB285762515CCF7CF50473B1A05C20C1A50F6BED4D26B0",
+    "result": "All checks passed!"
+  },
+  {
+    "start": "2026-12-30T21:17:35.9069445+08:00",
+    "branch": "feature/python-step-097",
+    "head": "d305d5d3b0090089d53969ae498d9fc7742b3055",
+    "changes": "",
+    "python": "Python 3.14.5",
+    "env": "PowerShell 7.7.0",
+    "command": "python.exe -m pytest -q --tb=short --junitxml <workspace>/deliverables/python-skills-20261230/20261230-211735-405/records.xml tests/unit/test_wp049_skills.py tests/contract/test_wp049_invocations.py tests/contract/test_step097_routes.py",
+    "exit": "0",
+    "end": "2026-12-30T21:17:38.4721828+08:00",
+    "sha256": "F875D86C9587A9AE85BE22A833727339D0EF83ADCB5C5FC73E13AD1BA2B1F40A",
+    "result": [
+      "-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html",
+      "16 passed, 1 warning in 1.11s"
+    ]
+  },
+  {
+    "start": "2026-12-30T21:17:41.4865971+08:00",
+    "branch": "feature/python-step-097",
+    "head": "d305d5d3b0090089d53969ae498d9fc7742b3055",
+    "changes": "",
+    "python": "Python 3.14.5",
+    "env": "PowerShell 7.7.0",
+    "command": "python.exe -m mypy --no-error-summary",
+    "exit": "0",
+    "end": "2026-12-30T21:17:42.8282084+08:00",
+    "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855",
+    "result": null
+  }
+]

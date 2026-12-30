@@ -1,0 +1,26 @@
+[
+  {
+    "original": "pgtest.log",
+    "sha256": "add379c63b9d46f18fab3430d7b6ab1d836074fd76ff80ed3748a51a40ec77f3",
+    "file": "pgtest.txt",
+    "redacted_sha256": "7b989f8d488130f50272ec5fd9c0638961e83b9bbe71a423f73b70f45eadf5b3"
+  },
+  {
+    "original": "pgtest.xml",
+    "sha256": "38fbdd9e8b72cb087fbffd4474f3d153308349f9a575d1e6e1bc2f85ad03db53",
+    "file": "pgtest.xml",
+    "redacted_sha256": "3db27358fc7304a9aca45f273ce76c8ffe1e4defbe4705301d7e858cc7ea6d3e"
+  },
+  {
+    "original": "environment.txt",
+    "sha256": "45cb0d6d1d090618b835056632d097ccd0605b6e28b066e3d559ea6ccd9e2ff9",
+    "file": "environment.txt",
+    "redacted_sha256": "493333f6c78180d760ea8f3d7692cf5a236064f6ce84c36a0b5cabeacfeb8597"
+  },
+  {
+    "original": "upgrade.log",
+    "sha256": "a8ae7ffdeaf60c682b374985f3236284d4373873313dde900155e5574ecfc081",
+    "file": "upgrade.txt",
+    "redacted_sha256": "2aa8c1d9e9a08a6cccba1f141029bca133196061aafa306fc75a38c2897bc9a7"
+  }
+]

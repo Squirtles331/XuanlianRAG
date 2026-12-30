@@ -4,17 +4,24 @@
 只经服务端装配的上下文、受控能力和 M03 网关访问外部，状态提交由 M09 完成。
 """
 
-import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Protocol
+from hashlib import sha256
+from typing import TYPE_CHECKING, Any, Protocol
 from uuid import UUID
 
 from pydantic import ValidationError
 
+from industrial_ai.contracts.chat import chat_digest, chat_payload
 from industrial_ai.contracts.errors import DomainError, ErrorCode
-from industrial_ai.platform.model_gateway.contracts import ModelKind, ModelRequest, ModelResponse
+from industrial_ai.contracts.qa import answer_schema
+from industrial_ai.platform.model_gateway.contracts import (
+    ModelKind,
+    ModelProfile,
+    ModelRequest,
+    ModelResponse,
+)
 from industrial_ai.platform.security.contracts import DataLevel
 from industrial_ai.runtime.agent_registry.contracts import ResourceRef, RevisionSpec
 from industrial_ai.runtime.agent_runtime.contracts import (
@@ -25,6 +32,9 @@ from industrial_ai.runtime.agent_runtime.contracts import (
 )
 from industrial_ai.runtime.agent_runtime.schema import validate_payload
 
+if TYPE_CHECKING:
+    from sqlalchemy import Connection
+
 
 class Gateway(Protocol):
     """仅暴露 M03 已治理的调用签名，外部模型适配器不可直接注入策略。
@@ -33,7 +43,11 @@ class Gateway(Protocol):
     """
 
     def invoke(
-        self, request: ModelRequest, should_cancel: Callable[[], bool] | None = None
+        self,
+        request: ModelRequest,
+        should_cancel: Callable[[], bool] | None = None,
+        *,
+        pinned_profile: ModelProfile | None = None,
     ) -> ModelResponse:
         """发起受治理的调用，允许执行期间探测取消。
 
@@ -42,7 +56,55 @@ class Gateway(Protocol):
         ...
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, repr=False)
+class ContextBinding:
+    """绑定一次上下文计量的发布、请求摘要及外发前的复核端口。
+
+    画像中的服务端配置不能进入消息或诊断输出。更换画像必须重新规划预算。
+    """
+
+    ref: ResourceRef
+    task_ref: tuple[UUID, str]
+    model: ModelProfile
+    max_tokens: int
+    request_digest: str
+    recheck: Callable[[], None]
+    warnings: tuple[str, ...]
+    verify_answer: Callable[[dict[str, Any]], AgentResult] | None = None
+    guard_commit: Callable[["Connection"], None] | None = None
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class NoEvidence:
+    """受信检索确认没有可用证据时的本地拒答凭据。
+
+    仍绑定运行、任务和发布，不能把权限失败、依赖中断或预算不足当作空命中。
+    """
+
+    run_id: UUID
+    release_id: UUID
+    task_ref: tuple[UUID, str]
+    recheck: Callable[[], None]
+    guard_commit: Callable[["Connection"], None]
+
+
+def _refusal(code: str, receipts: tuple[UUID, ...] = ()) -> AgentResult:
+    """只展示服务端拒答文案，丢弃不完整或无法核验的回答正文。
+
+    已发生费用仍保留原回执。正常空命中与核验失败的部分结果分开登记。
+    """
+    return AgentResult(
+        answer="现有证据不足，无法回答。"
+        if code == "NO_EVIDENCE"
+        else "回答引用未能完整核实，已停止交付。",
+        structured_output={"outcome": "NO_ANSWER", "claims": []},
+        usage_receipt_refs=receipts,
+        partial=code != "NO_EVIDENCE",
+        warnings=(code,),
+    )
+
+
+@dataclass(frozen=True, slots=True, repr=False)
 class PreparedContext:
     """已通过权限与预算检查的上下文，由上游端口按固定依赖组装。
 
@@ -57,6 +119,7 @@ class PreparedContext:
     content: str
     level: DataLevel
     citations: tuple[UUID, ...] = ()
+    binding: ContextBinding | None = None
 
 
 type Capability = Callable[[RunContext, ResourceRef, AgentInput], AgentResult]
@@ -74,7 +137,7 @@ class RuntimePorts:
     resolve: Callable[[RunContext], RevisionSpec]
     authorize: Callable[[RunContext, tuple[UUID, ...]], bool]
     cancelled: Callable[[RunContext], bool]
-    assemble: Callable[[RunContext, RevisionSpec, AgentInput], PreparedContext]
+    assemble: Callable[[RunContext, RevisionSpec, AgentInput], PreparedContext | NoEvidence]
     begin: Callable[[RunContext, str], UUID] | None = None
     gateway: Gateway | None = None
     session: Callable[[RunContext], AgentSession] | None = None
@@ -144,6 +207,7 @@ class Capabilities:
         self._prepared = prepared
         self._ports = ports
         self._refs = (*inp.attachments, *inp.context_refs, *prepared.citations)
+        self._checked_digest: bytes | None = None
 
     def _intent(self, slot: str) -> UUID:
         """在跨边界前向 M09 申请一次有记录的动作。
@@ -159,19 +223,59 @@ class Capabilities:
         return request_id
 
     def model(self) -> AgentResult:
+        """调用受治理模型，并封存已核验问答的完整输出摘要。
+
+        对话策略可以传递本次结果，不允许核验结束后另行拼接未经核对的内容。
+        """
+        result = self._model()
+        if self._prepared.binding is not None and self._prepared.binding.verify_answer is not None:
+            self._checked_digest = sha256(result.model_dump_json().encode()).digest()
+        return result
+
+    def require_checked(self, result: AgentResult) -> None:
+        """确保策略交付的是本次实际核对过的结果。
+
+        同时覆盖原地修改的嵌套 JSON、正文、来源及费用回执。
+        """
+        if self._checked_digest != sha256(result.model_dump_json().encode()).digest():
+            raise DomainError(ErrorCode.CITATION_INVALID, "策略返回了未经核验的回答")
+
+    def _model(self) -> AgentResult:
         """按固定画像和结构化约束构造 M03 对话请求。
 
-        部分结果保留真实费用引用及证据，但不作为完整的结构化输出发布。
+        证据问答只交付核验后的断言。不能把入选资料清单直接当作答案出处。
         """
         gateway = self._ports.gateway
         if gateway is None or self._ports.receipts is None:
             raise _not_bound()
         ctx, prepared = self._ctx, self._prepared
-        content = json.dumps(
-            {"input": self._input.payload, "context": prepared.content},
-            ensure_ascii=False,
-            allow_nan=False,
+        binding = prepared.binding
+        payload = chat_payload(
+            prepared.instructions,
+            self._input.payload,
+            prepared.content,
+            max_tokens=binding.max_tokens if binding else None,
         )
+        if binding is not None:
+            # 策略能持有嵌套的业务字典。重新核对实际封装，拒绝计量后替换任务或结构。
+            if (
+                binding.model.profile_id != prepared.profile_id
+                or chat_digest(payload, self._spec.output_schema) != binding.request_digest
+            ):
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "上下文与已计量请求不一致")
+            binding.recheck()
+
+        def cancelled() -> bool:
+            """每次实际发送前复核来源和授权，包括适配器的重试。
+
+            此时网关可能已划拨本次费用，复核不得再次占用预算。
+            """
+            if datetime.now(UTC) >= ctx.deadline or self._ports.cancelled(ctx) is not False:
+                return True
+            if binding is not None:
+                binding.recheck()
+            return False
+
         request = ModelRequest(
             request_id=self._intent("model"),
             tenant_id=ctx.principal.tenant_id,
@@ -179,36 +283,56 @@ class Capabilities:
             agent_ref=str(ctx.agent_id),
             profile_id=prepared.profile_id,
             kind=ModelKind.CHAT,
-            payload={
-                "messages": [
-                    {"role": "system", "content": prepared.instructions},
-                    {"role": "user", "content": content},
-                ]
-            },
+            payload=payload,
             data_level=prepared.level,
             purpose=ctx.purpose,
-            object_version=str(ctx.release_id),
+            object_version=binding.task_ref[1] if binding else str(ctx.release_id),
             reservation_id=ctx.budget_ref,
             json_schema=self._spec.output_schema,
             trace_id=ctx.trace_id,
             root_run_id=ctx.root_run_id,
         )
-        response = gateway.invoke(
-            request,
-            should_cancel=lambda: datetime.now(UTC) >= ctx.deadline or self._ports.cancelled(ctx),
+        response = (
+            gateway.invoke(request, should_cancel=cancelled, pinned_profile=binding.model)
+            if binding
+            else gateway.invoke(request, should_cancel=cancelled)
         )
         if response.request_id != request.request_id or response.profile_id != prepared.profile_id:
             raise DomainError(ErrorCode.VERSION_CONFLICT, "响应与已固定请求不符")
         receipts = self._ports.receipts(ctx, response)
         if not receipts or response.usage_status != "settled":
             raise DomainError(ErrorCode.BUDGET_PENDING, "调用费用尚未确认")
+        if binding is not None:
+            binding.recheck()
+        warnings = binding.warnings if binding else ()
+        if binding is not None and binding.verify_answer is not None:
+            # 先确定真实费用再处置无法核实的输出，避免已结算的问答被误当成可重试。
+            # 拒绝自由文本和截断的 JSON，也不把供应商原始响应转交给上游。
+            if response.partial or response.structured is None:
+                return _refusal("PARTIAL_OUTPUT", receipts)
+            try:
+                checked = binding.verify_answer(response.structured)
+            except DomainError as exc:
+                if exc.code == ErrorCode.CITATION_INVALID:
+                    return _refusal("CITATION_INVALID", receipts)
+                raise
+            if not set(checked.citations) <= set(prepared.citations):
+                return _refusal("CITATION_INVALID", receipts)
+            return AgentResult(
+                answer=checked.answer,
+                structured_output=checked.structured_output,
+                citations=checked.citations,
+                citation_details=checked.citation_details,
+                usage_receipt_refs=receipts,
+                warnings=tuple(dict.fromkeys((*warnings, *checked.warnings))),
+            )
         return AgentResult(
             answer=response.content,
             structured_output=response.structured,
             citations=prepared.citations,
             usage_receipt_refs=receipts,
             partial=response.partial,
-            warnings=("PARTIAL_OUTPUT",) if response.partial else (),
+            warnings=(*warnings, "PARTIAL_OUTPUT") if response.partial else warnings,
         )
 
     def _invoke(
@@ -304,10 +428,31 @@ class AgentRuntime:
         if inp.expected_schema != spec.output_schema:
             raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "预期输出与发布不一致")
         prepared = self._ports.assemble(ctx, spec, inp)
+        qa = spec.output_schema == answer_schema()
+        if isinstance(prepared, NoEvidence):
+            if (
+                not qa
+                or spec.context_profile_ref is None
+                or spec.retrieval_profile_ref is None
+                or prepared.run_id != ctx.run_id
+                or prepared.release_id != ctx.release_id
+            ):
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "拒答与当前任务不一致")
+            prepared.recheck()
+            _boundary(ctx, self._ports, inputs)
+            return _refusal("NO_EVIDENCE")
+        verifier = prepared.binding.verify_answer if prepared.binding else None
+        if qa and (not prepared.citations or spec.retrieval_profile_ref is None):
+            raise DomainError(ErrorCode.NO_EVIDENCE, "问答缺少本次授权证据")
+        if qa != (verifier is not None) or (
+            prepared.binding is not None and prepared.citations and verifier is None
+        ):
+            raise DomainError(ErrorCode.NODE_DISABLED, "证据问答必须绑定引用核验端口")
         if (
             prepared.release_id != ctx.release_id
             or prepared.profile != spec.model_profile_ref
             or prepared.prompt != spec.prompt_ref
+            or (prepared.binding.ref if prepared.binding else None) != spec.context_profile_ref
             or not isinstance(prepared.level, DataLevel)
         ):
             raise DomainError(ErrorCode.VERSION_CONFLICT, "组装内容与清单不一致")
@@ -318,6 +463,8 @@ class AgentRuntime:
         else:
             strategy = self._strategies[spec.execution_strategy]
             result = AgentResult.model_validate(strategy(ctx, inp, capabilities))
+        if qa:
+            capabilities.require_checked(result)
         if result.structured_output is not None:
             validate_payload(result.structured_output, spec.output_schema)
         elif result.error is None and not result.partial:

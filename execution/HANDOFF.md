@@ -1,5 +1,87 @@
 # Python 开发交接（2026-12-30）
 
+## 最新进展 · Python 代码已合并，工程准入仍按执行图处理
+
+按用户要求将 rehearsal/python-ready6 的 2ac58ad 合入 python 的 1d34c5e。合并前逐文件核对暂存树，`python/` 的 Git 树为 `146e079d3aedd859145fefa6568abca0ba1c2b63`，与[候选实测](../evidence/20261230-links/shutdown-retest.json)版本相同。原分支的四条新增缺陷登记和全部测试证据保留。32 个功能分支的实现已汇总，后续从 python 继续开发，不要重复应用历史候选提交。
+
+代码归并不改变工程、外部验证或签核结论。[逐项清单](../evidence/20261230-links/queue.json)中的前置和 [STEP-048、082 阻塞说明](../evidence/20261230-links/report.md)仍有效。复验使用当前合并版本，运行 `python tools/validate_starter.py --self-test`、`python tools/check_evidence.py` 后按执行图补齐工程用例。正式应用启动继续按 [基础装配说明](../python/src/industrial_ai/bootstrap/BASIC.md) 显式提供已授权的业务端口。
+
+## 合并前记录 · 基础业务贯通与连接回收
+
+完整组合已推送至 rehearsal/python-ready6 的 2ac58ad。正式 python 保留原有集成范围，补入测试引擎回收 9481b65 和 API 关闭回收 63b4176。参见[报告](../evidence/20261230-links/report.md)、[逐项前置和提交](../evidence/20261230-links/queue.json)、[远程初测与本机失败](../evidence/20261230-links/ci-retest.json)、[最终 3462 项回归](../evidence/20261230-links/shutdown-retest.json)和[清理记录](../evidence/20261230-links/cleanup.json)。两项资源回收用例在本轮 55 项业务用例之外新增。
+
+恢复先执行 `python tools/validate_starter.py --self-test` 和 `python tools/check_evidence.py`。公共启动与关闭流程需按当前代码版本核对 PG、API 和订阅恢复。待 STEP-048 容器端到端、STEP-082 容器索引和获批 Embedding 分别满足后，再按清单独立复验知识和流程两线。共用 e1f0011 和 766f975，避免重复应用。暂不推进 26 项正式状态，保留 DEF-063-KB、DEF-072-KB 联验，未对外调用模型或进行业务签核。
+
+以下为历史交接。
+
+## 基础工作台与 26 项组合复验
+
+正式分支仅登记复验和缺陷证据，代码仍为 c8577e7 对应树。受信入口、工作流编辑器、协同恢复、材料预览、历史与反馈的组合装配在 rehearsal/python-ready4 的 2657b70。见[复现和入口说明](../evidence/20261230-basic/report.md)、[逐步候选和直接前置](../evidence/20261230-basic/queue.json)、[最终实测](../evidence/20261230-basic/results.json)、[失败复测](../evidence/20261230-basic/failures.json)及[清理凭据](../evidence/20261230-basic/cleanup.json)。最终 2855 离线与 550 集成测试通过，较 55844f1 净增 59 项。专项和中间结果不再累计。
+
+恢复先运行 `python tools/validate_starter.py --self-test`，评估 4b7e1dc 的 M04/M09 暂停处理及 WP-018 至 020 下游证据影响。这个公共补丁位于两个分支分叉前，只取一次。正式 STEP-048 等待容器端到端验证，再按前置评估 rehearsal/python-flow4 的 5b056b5。STEP-082 等容器 Qdrant 加授权 Embedding，复验 083 起的知识链后才能按图评估 rehearsal/python-knowledge4 的 1b46a39。两路条件满足后再按图逐个核对 119、125、127、129、131。不可将 26 个顺序提交直接整批合入。工作台场景、正式签核和业务运行须装配真实受信端口，未验收真实服务。
+
+下文保留此前交接。
+
+## 双路径独立装配与增量回归
+
+正式 Python 代码仍为 c8577e7，本轮仅登记隔离分支证据，未改工程状态。基线 a466a56。D 盘已清理 103 个已停机的临时测试库和 659 个缓存目录，核验 1278 份相邻证据哈希一致。新增或加严 26 项基础功能的测试，完整候选 55844f1 实测 3346 项通过，较 4f8a767 净增 113 项。见[复验及恢复命令](../evidence/20261230-dual-path/report.md)、[26 步提交和分路测试](../evidence/20261230-dual-path/queue.json)、[完整实测](../evidence/20261230-dual-path/results.json)与[初测失败](../evidence/20261230-dual-path/failures.json)。
+
+当前正式前置仍为 048、082。先执行 `python tools/validate_starter.py --self-test`。048 双智能体容器验证通过后按图从 049 开始，独立分支 rehearsal/python-flow2 停在 d268b79。082 需要容器 Qdrant 与授权 Embedding，随后还需复验 083 起的知识链。095 前置满足后可从 rehearsal/python-knowledge2 的 9a38d9a 按步骤取用。两者都具备条件后，再核对 rehearsal/python-ready2 后续 5 项的逐项前置。候选的两个父版本已调整，原 4f8a767 单链历史只供追溯。正式已发布迁移未改。不得用旧演练库直接升级或用分支回归替代工程门禁。
+
+以下交接记录保留历史版本和命令。
+
+## 分支兼容复核与发布死锁修复
+
+本地 python 代码基线 c8577e7 已修复 DEF-080，2447 项离线和 439 项集成测试通过。工作流、知识应用、事实与材料在独立树并行修复，rehearsal/python-ordered 的 4f8a767 已按依赖拆为 26 个提交，共 3233 项通过。两套结果有重叠。本轮增加 53 项跨包和 2 项并发测试。参见[完整报告和复现说明](../evidence/20261230-compatibility/report.md)、[失败记录](../evidence/20261230-compatibility/failures.json)、[分支与逐步验证](../evidence/20261230-compatibility/queue.json)和[修复后的组合测试](../evidence/20261230-compatibility/ordered.json)。
+
+当前可执行的正式前置仍为 STEP-048 和 082。分别需容器端到端和容器 Qdrant 加获批 Embedding，本轮按要求跳过。未将 26 项代码和 14 个候选迁移接入 python。恢复时先运行 `python tools/validate_starter.py --self-test`，再按下方交接恢复两条验证链。每步按当时台账、实际迁移头、完整依赖和授权复核。不要直接整批合入演练分支。下文为历史交接。
+
+## 26 个独立分支补充回归
+
+在 `c1c19ee` 之后复核余下的 26 个功能分支。每个分支均有自己的提交和实测，合计 241 项离线、53 项本机 PG 测试通过，较对应基线净增 154 项。详见[逐包修复和集成注意事项](../evidence/20261230-independent-26/report.md)、[分支提交和测试明细](../evidence/20261230-independent-26/results.json)及[初次失败记录](../evidence/20261230-independent-26/failures.json)。其中 127 最初因测试夹具未提供提纲端口失败，补足夹具后确认三个真实反例。129 的注释检查初次缺少工具目录，恢复本树工具目录后已通过。
+
+正式工程前置仍受 STEP-048 和 082 限制。本轮只在本地 python 分支登记交接资料，未合入这 26 项代码，原执行图与台账不变。下方 2884 项是集成候选的历史回归，不能与本轮分支测试相加。后续集成请按报告中的提交及文件范围核对上游差异，尤其注意 107 的消费者矩阵、115/117 与 119 的重叠代码和 121 至 131 的历史依赖。
+
+## 本地集成候选 6bfe387 的工程复验
+
+[组合回归报告](../evidence/20261230-recovery-delivery/report.md)和[完整命令、用例及输出摘要](../evidence/20261230-recovery-delivery/results.json)是本次测试依据。正式状态见 [LEDGER](LEDGER.json)。Windows 上 2884 项通过，其中离线 2446 项，独占服务集成 438 项。对比 python@95b6873 新增 287 项。未取得企业真实验收、签核或发布授权。
+
+- 原重开的十个前置已复审。STEP-031 至 046、073 至 080 和 S02 工程门禁复验通过。STEP-047、081 实施审查通过，048、082 仅部分用例完成。STEP-093、099、097、101、103、105 已按各自前置接入本地 Python，紧随的工程验证通过。必须由组合根注入可信身份、专业审核、连接器及预算端口。
+- 32 项余 26 项保持独立。只受 048 路径阻塞的为 049 至 071 的 12 项奇数步骤。只受 082 路径阻塞的为 095、107、109、111、113、115、117、121、123。两条路径都依赖的为 119、125、127、129、131。原分支及用例见[隔离工作清单](../evidence/20261230-python-parallel/report.md)。后续逐项核对迁移前驱和最新授权，不能整批合并。
+- 允许使用容器后先执行 TC-024-E2E-1 的双智能体、慢任务取消、重启与幂等验证。048 通过后从 049 开始，依赖逐项复查。另一路需容器 Qdrant 与获批 Embedding 才能执行 TC-041-INTEGRATION-1。082 通过后先复验 083、084 以及检索、回填和 Context，满足 090 等前置再接入 095。当前不能以回环或离线模拟顶替上述两项。
+- 从本树根运行 `python tools/validate_starter.py --self-test`。在本树 python 目录和锁定依赖下把 PYTHONPATH 指向本树 src，执行 `python -m pytest -q`。集成复跑必须使用独占空库及回环 Redis，按报告命令拆分环境。测试涉及写入、撤销和空库降级，禁止对共享环境直接运行。IN02、IN03、IN04 至 IN07 等真实输入继续按台账等待。评测、部署、灾备和正式准入维持原计划。
+
+以下为先前版本交接，仅用于追溯。
+
+## Python 并行预开发与本机复测
+
+从本地 `python@95b6873` 建立 32 个功能工作树和 `fix/python-prerequisites` 修复树。见[分支、测试与迁移交接](../evidence/20261230-python-parallel/report.md)及[命令、版本和日志摘要](../evidence/20261230-python-parallel/results.json)。功能分支的独立开发不改变正式图、台账或原有验收记录。不要把历史分支的测试结果用于更新后版本。
+
+- 本轮 `8edc438` 修改 M03 模型结构化响应边界和 M17/M09 提交前来源复核。此前 STEP-031/032、043–048、089–092 的关联证据不能直接证明这些修改正确，其他传递依赖按图复核。先恢复 STEP-031、073 的工程审查，分开执行 032、074 及后继复验。保持原来的十个重开步骤和 STEP-048 容器阻塞。
+- 测试已恢复。复现从对应工作树的 `python/` 目录开始，将 PYTHONPATH 指向本树 src。使用专用本地 PG 测试库和合成数据，按结果清单运行迁移与 pytest。WP-018、021 队列使用独占 Redis。旧分支的多个 Alembic 头必须在准入后统一迁移，不能逐树直接升级共享库。
+- 下一轮按依赖接合 M04 受权发布、M09 任务与回执、M01 权限及候选存储，先复核记忆、技能、工具与工作流定义的接口。评测 STEP-133–143 等待工程前置和授权环境，部署、灾备 STEP-145–148 和真实准入继续保留。没有外部签核、Docker、付费调用或生产操作。
+
+## 合并主线后的复测与接续
+
+- `c61ede5` 合入 `400287a`，保留索引和检索的历史证据。`553b76d` 修正导入顺序，`50e2868` 纠正失效前置，`1fc1901` 修复结构化问答截断。Windows 组 2,258 项通过，零跳过。见[复现命令和范围](../evidence/20261230-qa-1fc1901/report.md)及[结果](../evidence/20261230-qa-1fc1901/results.json)。
+- 从 STEP-031 重审、032 复验开始。依次恢复 033、034 与依赖的 035–042、045、046，按执行图核对其他前置。知识链可独立重审 STEP-073。此前各节的结果和恢复顺序对应各自版本。
+- B12-E2E 旧证据未覆盖任务上下文、摘要和提交检查变更。仅在专用测试库准备好后，从 `python/` 运行 `uv run --locked pytest -o "addopts=-ra --strict-markers" tests/integration/test_wp024_agent_runs.py` 并按实际用例复核。STEP-048 的既有阻塞及 IN01、IN02、IN03、IN08 未解除。STEP-089、091 尚未验收。
+
+## STEP-091 引用核验与问答已实施，尚未验收
+
+- 本地 `python` 分支从 `a2e2f94` 到 `30f2a4c`。Windows PowerShell 下对本步 13 个源文件执行 `python/.venv/Scripts/ruff.exe format --config python/pyproject.toml`，在独立工作树对本步文件执行 `git add`、`git commit`，均退出 0。按用户要求不运行测试、门禁、Docker、数据库和外部模型。未新增依赖、迁移或验收证据。
+- 见[接入说明](../python/README.md#引用核验与会话问答)。发布与任务使用相同的 [answer_schema()](../python/src/industrial_ai/contracts/qa.py)。装配本轮授权检索、原文目录和批准的模型。按断言核实本批证据号、字面、数字和常用单位，再从原版映射到页、行或单元格。仅交付用过的引文，语义支持待确认。无命中跳过回答模型。会话复用 M09 任务和检查点，历史分页需绑定受控输入输出读取及 [HistoryReader](../python/src/industrial_ai/bootstrap/qa_history.py) 的实时授权，未配置时拒绝读取。
+- 2026-12-30 补查 [LlamaIndex v0.14.26 发布](https://github.com/run-llama/llama_index/releases/tag/v0.14.26)、[引用节点生成](https://github.com/run-llama/llama_index/blob/v0.14.26/llama-index-core/llama_index/core/query_engine/citation_query_engine.py#L302)和[来源编号用例](https://github.com/run-llama/llama_index/blob/main/llama-index-core/tests/query_engine/test_citation_query_engine.py)。[llama-index-core](https://github.com/run-llama/llama_index/blob/v0.14.26/llama-index-core/pyproject.toml) 声明 MIT 和 Python >=3.11,<4.0。该接口重切正文并重新编号，无法直接保留项目的父子片身份、原文映射和逐版本审批。沿用已锁定的 Pydantic 2.14.4、标准库及 M11 至 M17 已有端口。仅查阅源码，未试装或执行用例。
+- [DEF-058 至 DEF-060](DEFECTS.md) 来自源码审阅，均待复测。WP-022、WP-045 工程前置尚未通过。接口、会话日志、结果结构和提交检查变更影响已重开的 TC-022-POS、NEG、CONTRACT-1，TC-024-POS、NEG 及 M06-FUNC、EDGE。旧证据不覆盖本次提交。TC-046-POS、NEG、SECURITY-2 和 M16、M17 的 FUNC、EDGE 仍为 NOT_RUN，TC-046-MODEL-1 缺 IN02、IN03、IN08 为 BLOCKED。STEP-092 未启动，G-S07-E 未运行。
+- 恢复验证时从 STEP-031 重审，先按下节恢复前置。在 `python/` 可用 `uv run --locked pytest tests/contract/test_wp022_execution.py tests/integration/test_wp024_agent_runs.py` 复核既有运行入口。完成 STEP-090 后，STEP-092 还需补齐本步用例，覆盖伪造编号、重复引文、单位截断、冲突与拒答、撤权、提交竞态、跨租户和历史分页。真实评测须另获授权。
+
+## STEP-089 Context 槽位与预算已实施，尚未验收
+
+- 本地 `python` 分支从 `9848602` 到 `ce50502`。Windows PowerShell 下对本次十二个 Python 源文件执行 `python/.venv/Scripts/ruff.exe format --config python/pyproject.toml`，在独立工作树中对本步文件执行 `git add`、`git commit`，均退出 0。未带入其他分支的改动。按用户要求不运行测试、校验门禁、Docker、数据库和外部模型，无新增验收证据。未改依赖、迁移或部署。
+- [接入说明](../python/README.md#context-槽位与预算)与[装配器](../python/src/industrial_ai/bootstrap/context.py)说明工作进程如何绑定任务、检索快照、已发布指令、工具结构、模型和逐对象批准。按 UTF-8 字节保守计量，整条选择，保留必需事实、冲突版本、引用摘要和定位。只交付完整单批。拆分需 M09 单独调度，费用预检不扣款。实际启用还需提供权威来源读取、批准和租约检查端口。输出引用真实性及语义支持留待 STEP-091。
+- [DEF-055 至 DEF-057](DEFECTS.md) 均来自源码审阅，待复测。M03 对话路由和目标核验变更，重开 TC-016-POS、NEG、SECURITY-2 和 M03-FUNC、EDGE，G-S02-E 待重新聚合。M06 请求封装、绑定与 M09 输入核验变更，重开 TC-022-POS、NEG、CONTRACT-1、TC-024-POS、NEG 和 M06-FUNC、EDGE，G-S03-E 仍阻塞。原证据仅适用于原提交。M16 交付及回读变更纳入尚未完成的 STEP-086、088。STEP-088 未通过，STEP-089 仅记 IMPLEMENTED。STEP-090 未启动，TC-045-POS、NEG 和 M17-FUNC、EDGE 为 NOT_RUN，TC-045-MODEL-1 缺 IN02 及逐对象批准、限额为 BLOCKED。G-S07-E 未运行。
+- 恢复验证时先从 STEP-031 重审，依次复核 WP-016、017、022、024 受影响入口。可在 `python/` 执行 `uv run --locked pytest tests/unit/test_wp016_verify_gateway.py tests/security/test_wp016_verify_security.py tests/contract/test_wp017_verify_contract.py tests/contract/test_wp022_execution.py tests/integration/test_wp024_agent_runs.py`，专用库及其他门禁见[开发验证](../python/README.md#开发验证)。按下节恢复知识链前置。STEP-090 应覆盖空任务与小窗口、嵌套转义、工具结构、低优先级整条舍弃、冲突同批、超大必需项、父子片变动、撤权、计费预检和画像切换。未经授权不进行真实模型调用。
+
 ## 索引与检索 CI 修复
 
 - 基线 `9848602`。代码 `c3fcb4d`、`64ed0ca` 修复 14 处 Ruff 和 4 处 mypy 错误。[复测报告](../evidence/20261230-python-ci-64ed0ca/report.md)及[原始结果](../evidence/20261230-python-ci-64ed0ca/results.json)记录 Windows 组 2,249 项通过，零跳过。未执行远程 CI 或实库迁移。
@@ -11,7 +93,7 @@
 - [接入说明](../python/README.md#重排与父片回填)和[工作进程装配](../python/src/industrial_ai/bootstrap/retrieval.py)沿用同一次检索的固定问题和授权快照。通过 `RetrievalProfile.to_manifest()` 生成清单顶层字段。已启用的画像须装配 `EvidenceBindings` 和本次正文额度。M09 提供稳定的 `rerank` 意图及一次性授权票据，M03 只外发原问和至多 40 个受权子片，结果未知须先按 M02 对账。非关键任务只在独立评测和降级审批有效时使用 RRF。
 - **权限变化**　所有画像均需 M01 按切片号和集合版本授予子片读权，包含未进入最终候选的分支命中。只有文档授权的旧配置会被拒绝。重排选出的至多 10 项另查父片读权，拒绝的父片不取正文。预算按 UTF-8 字节保守计量，保留原版、清洗版和片内范围，必要字面或额度不足显式返回 `NO_EVIDENCE`。后续只能引用 `ranking.passages` 中的证据，原问和证据不得写入日志。
 - [DEF-051 至 DEF-054](DEFECTS.md) 来自源码审阅，均待复测。未改 M03 核心、既有切片写入、数据库结构和公开接口。WP-017 的既往证据不覆盖本次多原版外发适配器。WP-040 需复核单片读取与定位，WP-043 需复核旧画像及原始排名轨迹的逐片权限。STEP-086 未验收，本步仅记 IMPLEMENTED。STEP-088 未启动，TC-044-POS、NEG、SECURITY-2 和 X-PARENT-ACL 均为 NOT_RUN，TC-044-MODEL-1 缺 IN02 为 BLOCKED，G-S07-E 未运行。
-- 恢复验证后先按下节从 STEP-073 重审、STEP-074 复验恢复至 STEP-086。可在 `python/` 执行 `uv run --locked pytest tests/unit/test_wp017_embedding_rerank.py tests/security/test_wp017_verify_security.py tests/contract/test_wp040_sets.py tests/integration/test_wp040_chunking.py`，专用库准备见[开发验证](../python/README.md#开发验证)。前置满足后重审 STEP-087，再于 STEP-088 补齐并执行越界及重复下标、停用供应商、未知费用、父片越权、等待中撤销、表格和公式定位、多来源去重、预算不足、关键业务禁止降级等场景。真实重排另需 IN02、逐对象批准与额度。STEP-089 上下文槽位及预算尚未实施。
+- 恢复验证后先按下节从 STEP-073 重审、STEP-074 复验恢复至 STEP-086。可在 `python/` 执行 `uv run --locked pytest tests/unit/test_wp017_embedding_rerank.py tests/security/test_wp017_verify_security.py tests/contract/test_wp040_sets.py tests/integration/test_wp040_chunking.py`，专用库准备见[开发验证](../python/README.md#开发验证)。前置满足后重审 STEP-087，再于 STEP-088 补齐并执行越界及重复下标、停用供应商、未知费用、父片越权、等待中撤销、表格和公式定位、多来源去重、预算不足、关键业务禁止降级等场景。真实重排另需 IN02、逐对象批准与额度。STEP-089 实施范围见上节。
 
 ## STEP-085 混合检索已实施，尚未验收
 
@@ -155,3 +237,8 @@
 - 首页以企业级知识库、智能体和可视化工作流介绍平台。第二部分「UI 展示」仅放置五张可打开原图的截图，第三部分「功能概览」按领域概述设计要点，另表列出组件与格式。第四部分「架构设计」先展示总览图，检索与协作细节可展开查看。第五部分「主要功能展示」用虚构资料配合[问答引用](../docs/diagrams/feature-knowledge-qa.svg)、[多智能体协作](../docs/diagrams/feature-agent-team.svg)、[可视化工作流](../docs/diagrams/feature-workflow.svg)三张示意图说明设计。第六部分「技术栈」独立列出组件、技术选型和主要用途。检索示例 `HR-001 年假` 已用 `lexical_terms` 核对。本次调整仅涉及文档，业务规格和验收范围不变。
 - 本机问答与 RAG 设计分开说明。中文与编号混合检索示例经 [lexical_terms](../python/src/industrial_ai/kb_slice/corpus.py) 核对。在 `python/` 运行 `.\.venv\Scripts\python.exe -X utf8 -m pytest -q tests/unit/kb_slice/test_kb_state.py::test_lexical_sources_limits_and_no_match tests/contract/kb_slice/test_kb_http.py::test_eight_operations_extract_history_and_topk`，2 项通过。产线、指标和引用之间的关联按事实核对设计描述。
 - 本地核对相对路径、图片原图和 320、390、1024 像素宽度的 Markdown 渲染。根目录复查命令为 `.\.venv\Scripts\python.exe -X utf8 tools/validate_starter.py --self-test` 和 `.\.venv\Scripts\python.exe -X utf8 tools/check_evidence.py`。本次文档变更不影响业务用例，未更改台账。同步 `9848602` 后，STEP-048 仍受容器环境阻塞。独立工作按台账和 STEP-087 的交接记录从 STEP-073 重审、STEP-074 复验接续，IN01、IN02、IN03 的限制不变。
+
+## Python 开源选型与后续迭代
+
+- [AGENTS.md 第 2.1 节](../AGENTS.md)要求每个模块开发前先查 GitHub。先让基础版可用，再根据实际问题查阅[开源选型与迭代方向](../docs/research/python-open-source-reuse.md)。未安装候选包，未改业务代码、依赖锁或验收状态。本次仅同步清单中 AGENTS.md 的摘要，不影响既有业务用例。
+- 继续按台账重审 STEP-073、复验 STEP-074，STEP-048 及 IN01–IN03 的阻塞情况不变。文档与清单可在仓库根目录用 `.\python\.venv\Scripts\python.exe -X utf8 tools/validate_starter.py --self-test` 和 `.\python\.venv\Scripts\python.exe -X utf8 tools/check_evidence.py` 复查。

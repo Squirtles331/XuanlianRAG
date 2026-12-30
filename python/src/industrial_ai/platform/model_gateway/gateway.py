@@ -60,7 +60,9 @@ from industrial_ai.platform.model_gateway.endpoints import (
 )
 from industrial_ai.platform.model_gateway.routing import RoutePolicy
 from industrial_ai.platform.model_gateway.schema_validation import (
+    MAX_DEPTH,
     SchemaValidationError,
+    unique_object,
     validate_instance,
 )
 from industrial_ai.platform.resources.budget import PriceRegistry
@@ -368,12 +370,15 @@ class ModelGateway:
         self,
         request: ModelRequest,
         should_cancel: Callable[[], bool] | None = None,
+        *,
+        pinned_profile: ModelProfile | None = None,
     ) -> CapabilityModelResponse:
         """执行一次受治理的模型调用（路由→治理→调用→校验→结算）。
 
         参数:
             request: 模型请求（显式画像可选，缺省走 Agent/企业默认）。
             should_cancel: 取消探针（True 时中止，费用未知转 PENDING）。
+            pinned_profile: 上下文计量时固定的完整对话画像，禁止未重新计量的回退。
 
         返回:
             ModelResponse: 规范化响应（含成本与结算状态）。
@@ -383,6 +388,19 @@ class ModelGateway:
         """
         try:
             chain, _reason = self._route.route(request)
+            if pinned_profile is not None:
+                # 仍先执行受控路由。画像修订、窗口或实际模型变化都会使既有计量失效，
+                # 因此不能用备选模型继续消费原请求的输入窗口和费用额度。
+                if (
+                    request.kind != ModelKind.CHAT
+                    or request.profile_id != pinned_profile.profile_id
+                    or not chain
+                    or chain[0] != pinned_profile
+                ):
+                    raise GatewayError(
+                        ErrorCode.VERSION_CONFLICT, "上下文计量画像已变更", request.request_id
+                    )
+                chain = chain[:1]
         except DomainError as exc:
             # F8：路由失败（ACL_DENIED/画像不存在）审计后上抛（拒绝路径可追溯）。
             self._policy.audit(
@@ -447,6 +465,14 @@ class ModelGateway:
                 # F8：链中 resolve 失败（停用/端点未注册/出站拒绝）审计后
                 # 继续回退到下一画像，而不是整链中断。
                 resolved = self._catalog.resolve(profile)
+                if pinned_profile is not None and (
+                    resolved.provider is None
+                    or resolved.endpoint.base_url != pinned_profile.api_endpoint
+                    or request.purpose not in resolved.provider.approved_purposes
+                ):
+                    raise GatewayError(
+                        ErrorCode.EGRESS_DENIED, "上下文外发目的地或用途不符", request.request_id
+                    )
             except DomainError as exc:
                 last_error = exc
                 self._policy.audit(
@@ -576,7 +602,12 @@ class ModelGateway:
         except DomainError as exc:
             # 5. 失败处理：费用未知 → PENDING 对账；其余 → 释放未用预留。
             if reservation is not None:
-                if exc.code == ErrorCode.EFFECT_UNKNOWN:
+                # 对话已收到协议响应但无法信任结束原因或用量时保留预占。
+                # 向量和重排沿用 WP-017 的非法协议响应释放规则。
+                chat_unknown = request.kind in _CHAT_KINDS and any(
+                    item.type == "malformed_response" for item in exc.details
+                )
+                if exc.code == ErrorCode.EFFECT_UNKNOWN or chat_unknown:
                     self._policy.settle_pending(request, profile, reservation, str(exc.code))
                 else:
                     self._policy.release(request, profile, reservation)
@@ -1059,6 +1090,31 @@ class ModelGateway:
             if isinstance(message, dict):
                 content = message.get("content")
             finish_reason = choices[0].get("finish_reason")
+        if (content is not None and not isinstance(content, str)) or (
+            finish_reason is not None and not isinstance(finish_reason, str)
+        ):
+            raise GatewayError(
+                ErrorCode.MODEL_SCHEMA_INVALID,
+                "提供商对话字段类型错误",
+                request.request_id,
+                details=[ErrorDetail(type="malformed_response", message="chat")],
+                retryable=False,
+            )
+        if (
+            request.kind == ModelKind.CHAT
+            and request.json_schema is not None
+            and finish_reason == "length"
+        ):
+            # 截断时即使碰巧得到合法 JSON 也不能交付。先舍弃候选内容，避免解析异常
+            # 导致释放已消耗的预留。用量齐全时仍走原结算流程，否则转待对账且不重试。
+            if not input_tokens or not output_tokens:
+                raise GatewayError(
+                    ErrorCode.EFFECT_UNKNOWN,
+                    "结构化对话截断且用量不完整",
+                    request.request_id,
+                    retryable=False,
+                )
+            return CapabilityModelResponse(**fields, partial=True, finish_reason=finish_reason)
         if request.kind in _CHAT_KINDS and content is None and request.json_schema is None:
             # 空响应可诊断失败，不产生假成功。
             raise GatewayError(
@@ -1164,15 +1220,46 @@ class ModelGateway:
                 retryable=False,
             )
         text = self._repair_json_once(content.strip())
+
+        def finite_number(token: str) -> float:
+            """统一处理特殊常量和指数过大的普通 JSON 数字。
+
+            Schema 可能只限制根对象，嵌套的无穷值也必须在反序列化边界拒绝。
+            """
+            value = float(token)
+            if not math.isfinite(value):
+                raise ValueError("结构化输出数值非有限")
+            return value
+
+        def bound_depth(value: Any, depth: int = 0) -> None:
+            """即使 Schema 允许额外字段也核对这些字段的实际深度。
+
+            使用与网关规则相同的上限，避免不同解释器递归上限影响处理结果。
+            """
+            if depth > MAX_DEPTH:
+                raise ValueError("结构化输出嵌套过深")
+            if isinstance(value, dict | list):
+                for child in value.values() if isinstance(value, dict) else value:
+                    bound_depth(child, depth + 1)
+
         try:
-            return json.loads(text)
-        except json.JSONDecodeError as exc:
+            parsed = json.loads(
+                text,
+                object_pairs_hook=unique_object,
+                parse_constant=finite_number,
+                parse_float=finite_number,
+            )
+            bound_depth(parsed)
+            return parsed
+        except (ValueError, OverflowError, RecursionError):
+            # 数字转换限制和嵌套过深同样属于无效 JSON。原始解析异常可能携带
+            # 整份模型回答，不得通过异常链或调试日志传给上游。
             raise GatewayError(
                 ErrorCode.MODEL_SCHEMA_INVALID,
                 "结构化输出 JSON 解析失败",
                 request.request_id,
                 retryable=False,
-            ) from exc
+            ) from None
 
     def _repair_json_once(self, text: str) -> str:
         """限制一次修正：剥离 markdown 代码围栏与首尾空白（不改变语义）。
@@ -1345,6 +1432,7 @@ class ModelStream:
         self.content = ""
         self._settled = False
         self._provider_request_id: str | None = None
+        self._truncated = False
 
     def __iter__(self) -> Iterator[StreamEvent]:
         """迭代流事件（done/partial/error 后流结束，结算状态见属性）。
@@ -1465,10 +1553,7 @@ class ModelStream:
                         elif event["event"] == "done":
                             done_received = True
                             # done 载荷携带 usage 时以之结算；否则沿用 delta 块捕获值。
-                            usage = event["data"].get("usage") or {}
-                            if usage:
-                                self.input_tokens = int(usage.get("prompt_tokens") or 0)
-                                self.output_tokens = int(usage.get("completion_tokens") or 0)
+                            self._capture_usage(event["data"].get("usage"))
                     if not done_received:
                         # EOF 无 [DONE]：断流 partial（费用未知 → PENDING）。
                         self._finalize_partial(profile, reservation, "stream_interrupted")
@@ -1543,6 +1628,28 @@ class ModelStream:
                     return
             # 正常收尾：结构化校验（如有）→ 结算 → done。
             content = "".join(content_parts)
+            if self._truncated:
+                # 先等待尾帧中的实际用量。即使收到 [DONE] 且正文碰巧能解析，
+                # 截断结果仍不得成为结构化候选或发出正常完成事件。
+                self.partial = True
+                if self.input_tokens and self.output_tokens:
+                    response = gateway._record_cost(
+                        request, profile, self._as_response(profile, "")
+                    )
+                    gateway._policy.settle(request, profile, reservation, response)
+                    self._settled = True
+                    gateway._policy.audit(
+                        "model_gateway.stream", False, "流式回答长度截断", request=request
+                    )
+                else:
+                    self._finalize_partial(profile, reservation, "length")
+                seq += 1
+                yield StreamEvent(
+                    event="partial",
+                    data={"reason": "length", "usage_status": self.usage_status},
+                    seq=seq,
+                )
+                return
             if request.json_schema is not None:
                 try:
                     parsed = gateway._parse_structured(request, content)
@@ -1594,7 +1701,9 @@ class ModelStream:
         except DomainError as exc:
             # 首输出前失败：费用未知 → PENDING，其余释放；审计后上抛。
             if reservation is not None:
-                if exc.code == ErrorCode.EFFECT_UNKNOWN:
+                if exc.code == ErrorCode.EFFECT_UNKNOWN or any(
+                    item.type == "malformed_sse" for item in exc.details
+                ):
                     gateway._policy.settle_pending(request, profile, reservation, str(exc.code))
                 else:
                     gateway._policy.release(request, profile, reservation)
@@ -1610,6 +1719,35 @@ class ModelStream:
             if quota_acquired:
                 gateway._policy.quota_release(request, profile)
 
+    def _malformed_frame(self) -> GatewayError:
+        """协议错误采用受控分类，避免将原始内容写入错误详情。
+
+        首帧也可能计费，网关据此转入待对账。
+        """
+        return GatewayError(
+            ErrorCode.MODEL_SCHEMA_INVALID,
+            "流式响应字段类型错误",
+            self._request.request_id,
+            details=[ErrorDetail(type="malformed_sse", message="frame")],
+            retryable=False,
+        )
+
+    def _capture_usage(self, usage: Any) -> None:
+        """仅接收非负整数，缺少的计数不得覆盖前一帧已确认的计数。
+
+        供应商可能把用量放在独立帧。拒绝布尔值、浮点数和数字字符串。
+        """
+        if usage is None:
+            return
+        if not isinstance(usage, dict):
+            raise self._malformed_frame()
+        prompt = usage.get("prompt_tokens", self.input_tokens)
+        completion = usage.get("completion_tokens", self.output_tokens)
+        if any(type(value) is not int or value < 0 for value in (prompt, completion)):
+            raise self._malformed_frame()
+        self.input_tokens = prompt
+        self.output_tokens = completion
+
     def _extract_delta(self, data: dict[str, Any]) -> str:
         """从 SSE delta 载荷提取内容增量（并捕获 provider 请求 ID 与 usage）。
 
@@ -1622,15 +1760,24 @@ class ModelStream:
         if data.get("id") is not None:
             self._provider_request_id = str(data["id"])
         # usage 可能随任意 delta 块到达（OpenAI 兼容协议），即时捕获。
-        usage = data.get("usage") or {}
-        if usage:
-            self.input_tokens = int(usage.get("prompt_tokens") or 0)
-            self.output_tokens = int(usage.get("completion_tokens") or 0)
-        choices = data.get("choices") or []
+        self._capture_usage(data.get("usage"))
+        choices = data.get("choices", [])
+        if not isinstance(choices, list):
+            raise self._malformed_frame()
         if not choices:
             return ""
-        delta = choices[0].get("delta") or {}
-        return str(delta.get("content") or "")
+        choice = choices[0]
+        if not isinstance(choice, dict):
+            raise self._malformed_frame()
+        reason = choice.get("finish_reason")
+        delta = choice.get("delta", {})
+        if (reason is not None and not isinstance(reason, str)) or not isinstance(delta, dict):
+            raise self._malformed_frame()
+        content = delta.get("content")
+        if content is not None and not isinstance(content, str):
+            raise self._malformed_frame()
+        self._truncated |= reason == "length"
+        return content or ""
 
     def _finalize_partial(self, profile: ModelProfile, reservation: Any, reason: str) -> None:
         """partial 收尾：费用未知转 PENDING 对账（绝不伪造零成本）。

@@ -42,7 +42,8 @@ NOW = datetime(2026, 12, 24, 12, 0, tzinfo=UTC)
 
 def _engine() -> sa.Engine:
     """连接真实 PG；不可达显式 skip（BLOCKED）。"""
-    engine = sa.create_engine(PG_URL, pool_pre_ping=True)
+    # 每例单独建引擎，连接归还时立即关闭，避免跨用例累积空闲会话。
+    engine = sa.create_engine(PG_URL, poolclass=sa.pool.NullPool)
     try:
         with engine.connect() as conn:
             conn.execute(sa.text("SELECT 1"))

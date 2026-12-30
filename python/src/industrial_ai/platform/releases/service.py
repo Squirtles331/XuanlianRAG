@@ -53,7 +53,7 @@ from industrial_ai.platform.releases.contracts import (
     RunReleasePin,
     closure_digest,
 )
-from industrial_ai.platform.releases.errors import ReleaseError
+from industrial_ai.platform.releases.errors import ReleaseError, SuspendedRelease
 
 __all__ = [
     "ActiveBinding",
@@ -323,6 +323,8 @@ class ReleaseService:
                         )
                     # 先递归探测更深的环，再对当前依赖做状态/兼容校验。
                     visit(target)
+                    if target.state == ReleaseState.SUSPENDED:
+                        raise SuspendedRelease(correlation_id=correlation_id)
                     if target.state != ReleaseState.PUBLISHED:
                         raise self._error(
                             ErrorCode.VERSION_CONFLICT,
@@ -342,6 +344,20 @@ class ReleaseService:
                 visiting.discard(node_id)
 
         visit(manifest)
+        # 审批到期不会改变清单内容摘要。发布前重读和运行时活检都必须检查完整闭包，
+        # 避免只返回直接依赖的调用方漏掉失效的间接版本。未发布的草稿仍允许先验证。
+        now = self._clock.now()
+        if any(
+            item.state == ReleaseState.PUBLISHED
+            and item.approval_expires_at is not None
+            and item.approval_expires_at <= now
+            for item in (manifest, *collected.values())
+        ):
+            raise self._error(
+                ErrorCode.APPROVAL_REQUIRED,
+                "发布或依赖审批已过期",
+                correlation_id=correlation_id,
+            )
         # 清单级 required_capabilities 必须被自身或其依赖闭包提供。
         available: set[str] = set(manifest.capabilities)
         for target in collected.values():
@@ -434,11 +450,7 @@ class ReleaseService:
                 correlation_id=correlation_id,
             )
         if manifest.state == ReleaseState.SUSPENDED:
-            raise self._error(
-                ErrorCode.VERSION_CONFLICT,
-                "版本已暂停，不可用于新运行",
-                correlation_id=correlation_id,
-            )
+            raise SuspendedRelease(correlation_id=correlation_id)
         if manifest.state != ReleaseState.PUBLISHED:
             raise self._error(
                 ErrorCode.VERSION_CONFLICT,

@@ -352,6 +352,135 @@ def test_input_over_window_rejected() -> None:
     assert len(calls) == 0
 
 
+@pytest.mark.parametrize(
+    ("reason", "content"),
+    [
+        ("length", '{"answer":"候选"}'),
+        ("length", '{"answer":"候'),
+        ("length", None),
+        ("stop", '{"answer":"候选"}'),
+    ],
+)
+def test_structured_chat_completion_boundary(reason: str, content: str | None) -> None:
+    """TC-016-NEG：供应商报告长度截断时，不向问答交付任何候选内容。
+
+    即使正文恰好是合法 JSON，也须保留用量且只结算一次。正常结束仍解析原结果。
+    """
+    profile = make_profile()
+    raw = _ok_response()
+    raw["choices"] = [{"finish_reason": reason, "message": {"content": content}}]
+    gateway, budget, _, _, _, calls = build_stack(
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        lambda req: httpx.Response(200, json=raw),
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
+    )
+    request = _chat_request(
+        profile.profile_id, json_schema={"type": "object", "required": ["answer"]}
+    )
+    result = gateway.invoke(request)
+    assert len(calls) == 1 and reservation_states(budget) == ["settled"]
+    assert (result.input_tokens, result.output_tokens) == (10, 5)
+    assert result.provider_request_id == "cmpl-verify" and result.finish_reason == reason
+    if reason == "length":
+        assert result.partial and result.content is None and result.structured is None
+    else:
+        assert not result.partial and result.structured == {"answer": "候选"}
+
+
+@pytest.mark.parametrize("usage", [{}, {"prompt_tokens": 10}, {"completion_tokens": 5}])
+def test_truncated_chat_missing_usage_stays_pending(usage: dict[str, int]) -> None:
+    """TC-016-NEG：截断响应缺少可靠用量时保留预占，交给对账流程。
+
+    已经返回了部分内容，不得按零结算、释放预占或再次调用。
+    """
+    profile = make_profile()
+    raw = _ok_response()
+    raw["choices"][0]["finish_reason"] = "length"
+    raw["usage"] = usage
+    gateway, budget, _, _, _, calls = build_stack(
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        lambda req: httpx.Response(200, json=raw),
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
+    )
+    with pytest.raises(DomainError) as exc:
+        gateway.invoke(_chat_request(profile.profile_id, json_schema={"type": "object"}))
+    assert exc.value.code == ErrorCode.EFFECT_UNKNOWN
+    assert len(calls) == 1 and reservation_states(budget) == ["pending"]
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        '{"answer":"旧版","answer":"新版"}',
+        '{"answer":{"evidence_id":"甲","evidence_id":"乙"}}',
+        '{"answer":NaN}',
+        '{"answer":Infinity}',
+        '{"answer":-Infinity}',
+        '{"answer":1e9999}',
+        '{"answer":' + "1" * 5000 + "}",
+        '{"answer":' + "[" * 1500 + "]" * 1500 + "}",
+    ],
+    ids=["duplicate", "nested", "nan", "infinity", "negative", "overflow", "digits", "deep"],
+)
+def test_ambiguous_structured_reply_is_rejected(content: str) -> None:
+    """重复字段和不可表示的数字不能绕过结构化输出的信任边界。
+
+    即使发布仅规定根对象，也必须拒绝歧义并隐藏供应商返回的内容。
+    """
+    profile = make_profile()
+    raw = _ok_response()
+    raw["choices"][0]["message"]["content"] = content
+    gateway, _, _, _, _, calls = build_stack(
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        lambda req: httpx.Response(200, json=raw),
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
+    )
+    with pytest.raises(DomainError) as exc:
+        gateway.invoke(_chat_request(profile.profile_id, json_schema={"type": "object"}))
+    assert exc.value.code == ErrorCode.MODEL_SCHEMA_INVALID
+    assert not exc.value.retryable and len(calls) == 1
+    assert content not in str(exc.value)
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '{"choices":[{"message":{"content":"private"},"finish_reason":"length",'
+        '"finish_reason":"stop"}]}',
+        '{"choices":[{"message":{"content":"private"}}],"usage":{"prompt_tokens":4,'
+        '"prompt_tokens":1,"completion_tokens":1}}',
+        '{"choices":[{"message":{"content":["private"]}}]}',
+        '{"choices":[{"message":{"content":"private"},"finish_reason":{}}]}',
+        '{"choices":[' + "9" * 5000 + "]}",
+    ],
+)
+def test_reject_ambiguous_http_envelope_without_releasing_usage(raw):
+    """TC-016-NEG：拒绝协议外层歧义字段及错误类型。
+
+    已收到响应时不能把未知费用按未调用释放，不能重试或携带原文。
+    """
+    profile = make_profile()
+    gateway, budget, _, _, _, calls = build_stack(
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        lambda req: httpx.Response(200, content=raw.encode()),
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
+    )
+    with pytest.raises(DomainError) as exc:
+        gateway.invoke(_chat_request(profile.profile_id))
+    assert exc.value.code == ErrorCode.MODEL_SCHEMA_INVALID
+    assert not exc.value.retryable and len(calls) == 1
+    assert "private" not in str(exc.value)
+    assert reservation_states(budget) == ["pending"]
+
+
 def test_structured_schema_fail_no_value_leak() -> None:
     """TC-016-NEG：结构化输出违反 schema → MODEL_SCHEMA_INVALID，明细不含实例值。
 

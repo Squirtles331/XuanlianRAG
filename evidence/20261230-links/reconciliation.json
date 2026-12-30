@@ -1,0 +1,307 @@
+{
+  "official": "33adb6d",
+  "verified_commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
+  "python_tree": "740d8b52b322d19a5dd600d40c26b5d51cb55d9f",
+  "reference": "evidence/20261230-compatibility/pre.json",
+  "runs": [
+    {
+      "name": "pgtest",
+      "log": "evidence/20261230-compatibility/20261230-221424-263-pgtest.txt",
+      "sha256": "6557e62c898dc3261abcbbd18187544506391538ff246ae2da4de3bdf31d57e0",
+      "exit": 0,
+      "passed": 439
+    },
+    {
+      "name": "offline",
+      "log": "evidence/20261230-compatibility/20261230-221424-727-offline.txt",
+      "sha256": "2e9dc6a9809dcfc91de507d957f1d1631229937d0c3da4a2d11eb3059c41baa8",
+      "exit": 0,
+      "passed": 2447
+    }
+  ],
+  "cases": [
+    {
+      "id": "DEF-066",
+      "previous": "工程回归通过",
+      "fix": "7991c534afbe2e4d504bf478f4d8226c440f43d6",
+      "records": [
+        "TC-016-NEG"
+      ],
+      "work_package_counts": {
+        "16": 205
+      },
+      "retest": "[本机工程复验](../evidence/20261230-recovery-prerequisites/report.md)"
+    },
+    {
+      "id": "DEF-067",
+      "previous": "工程回归通过",
+      "fix": "7991c534afbe2e4d504bf478f4d8226c440f43d6",
+      "records": [
+        "TC-016-NEG"
+      ],
+      "work_package_counts": {
+        "16": 205
+      },
+      "retest": "[本机工程复验](../evidence/20261230-recovery-prerequisites/report.md)"
+    },
+    {
+      "id": "DEF-068",
+      "previous": "工程回归通过",
+      "fix": "78db2c9a1566a83d7f17ab2e0b11ee67f6de0300",
+      "records": [
+        "TC-037-SECURITY-1",
+        "TC-037-INTEGRATION-2"
+      ],
+      "work_package_counts": {
+        "37": 161
+      },
+      "retest": "[本机工程复验](../evidence/20261230-recovery-prerequisites/report.md)"
+    },
+    {
+      "id": "DEF-069",
+      "previous": "工程回归通过",
+      "fix": "674dff036de9afedd97767955187ea0058827925",
+      "records": [
+        "M05-EDGE"
+      ],
+      "work_package_counts": {
+        "19": 97
+      },
+      "retest": "[本机工程复验](../evidence/20261230-recovery-prerequisites/report.md)"
+    },
+    {
+      "id": "DEF-070",
+      "previous": "工程回归通过",
+      "fix": "674dff036de9afedd97767955187ea0058827925",
+      "records": [
+        "X-EFFECT-UNKNOWN"
+      ],
+      "work_package_counts": {
+        "21": 88
+      },
+      "retest": "[本机工程复验](../evidence/20261230-recovery-prerequisites/report.md)"
+    },
+    {
+      "id": "DEF-071",
+      "previous": "工程回归通过",
+      "fix": "674dff036de9afedd97767955187ea0058827925",
+      "records": [
+        "TC-020-INTEGRATION-1",
+        "TC-022-CONTRACT-1"
+      ],
+      "work_package_counts": {
+        "20": 115,
+        "22": 112,
+        "24": 54
+      },
+      "retest": "[本机工程复验](../evidence/20261230-recovery-prerequisites/report.md)"
+    },
+    {
+      "id": "DEF-072",
+      "previous": "本地路径已复验，待 STEP-090、092 联验",
+      "fix": "a2cdd43a3ec440a829d43dec39a804820309a5af",
+      "records": [
+        "TC-022-NEG"
+      ],
+      "work_package_counts": {
+        "22": 112,
+        "46": 18
+      },
+      "retest": "[本机工程复验](../evidence/20261230-recovery-prerequisites/report.md)"
+    },
+    {
+      "id": "DEF-073",
+      "previous": "工程回归通过",
+      "fix": "7500de7f710a42e40d24fa8ac24853bf302eeee9",
+      "records": [
+        "TC-018-SECURITY-2"
+      ],
+      "work_package_counts": {
+        "18": 256
+      },
+      "retest": "[本机工程复验](../evidence/20261230-recovery-prerequisites/report.md)"
+    },
+    {
+      "id": "DEF-074",
+      "previous": "工程回归通过",
+      "fix": "6c1e2a747c27ecdb826890e7d12407efc14f9f36",
+      "records": [
+        "TC-050-NEG",
+        "TC-050-SECURITY-1"
+      ],
+      "work_package_counts": {
+        "50": 47
+      },
+      "retest": "[本机工程复验](../evidence/20261230-recovery-foundation/report.md)"
+    },
+    {
+      "id": "DEF-075",
+      "previous": "工程回归通过",
+      "fix": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
+      "records": [
+        "TC-049-NEG"
+      ],
+      "work_package_counts": {
+        "49": 23
+      },
+      "retest": "[本机工程复验](../evidence/20261230-recovery-foundation/report.md)"
+    },
+    {
+      "id": "DEF-076",
+      "previous": "工程回归通过",
+      "fix": "8b87d7caf4ca63abb82d0157d11af9995d5b669f",
+      "records": [
+        "TC-047-SECURITY-2"
+      ],
+      "work_package_counts": {
+        "47": 26
+      },
+      "retest": "[本机工程复验](../evidence/20261230-recovery-foundation/report.md)"
+    },
+    {
+      "id": "DEF-077",
+      "previous": "工程回归通过",
+      "fix": "0ff32d895510242f2162e673942bb1c1e1fa717f",
+      "records": [
+        "TC-052-INTEGRATION-1"
+      ],
+      "work_package_counts": {
+        "52": 27
+      },
+      "retest": "[本机工程复验](../evidence/20261230-recovery-assets/report.md)"
+    },
+    {
+      "id": "DEF-078",
+      "previous": "工程回归通过",
+      "fix": "8ce77b77e05db1c8614074734b780f3f934f1ab7",
+      "records": [
+        "TC-051-INTEGRATION-1",
+        "M20-EDGE"
+      ],
+      "work_package_counts": {
+        "51": 20
+      },
+      "retest": "[本机工程复验](../evidence/20261230-recovery-delivery/report.md)"
+    },
+    {
+      "id": "DEF-079",
+      "previous": "工程回归通过",
+      "fix": "42afad3f2635281ff7b9df0a97358c7ce8887f04",
+      "records": [
+        "TC-053-NEG"
+      ],
+      "work_package_counts": {
+        "53": 41
+      },
+      "retest": "[本机工程复验](../evidence/20261230-recovery-delivery/report.md)"
+    },
+    {
+      "id": "DEF-062",
+      "previous": "工程回归通过",
+      "fix": "8edc438066a0f1b0c6903a62988f7be20086e4af",
+      "records": [
+        "TC-016-NEG"
+      ],
+      "work_package_counts": {
+        "16": 205
+      },
+      "retest": "[本机复测记录](../evidence/20261230-python-parallel/report.md)、[正式工程复验](../evidence/20261230-recovery-prerequisites/report.md)"
+    },
+    {
+      "id": "DEF-063",
+      "previous": "运行合同复验通过，待 STEP-090、092 联验",
+      "fix": "8edc438066a0f1b0c6903a62988f7be20086e4af",
+      "records": [
+        "TC-022-NEG"
+      ],
+      "work_package_counts": {
+        "22": 112,
+        "46": 18
+      },
+      "retest": "[本机复测记录](../evidence/20261230-python-parallel/report.md)、[提交复核](../evidence/20261230-recovery-delivery/report.md)"
+    },
+    {
+      "id": "DEF-041",
+      "previous": "工程回归通过",
+      "fix": "a58b7a787a1bb23b1e43b0d06fba0db6515d625e",
+      "records": [
+        "STEP-079",
+        "TC-040-POS",
+        "TC-040-NEG",
+        "M14-FUNC"
+      ],
+      "work_package_counts": {
+        "40": 103
+      },
+      "retest": "[STEP-080 及 103 项回归](../evidence/20261230-recovery-foundation/report.md)"
+    },
+    {
+      "id": "DEF-042",
+      "previous": "工程回归通过",
+      "fix": "a58b7a787a1bb23b1e43b0d06fba0db6515d625e",
+      "records": [
+        "STEP-079",
+        "TC-040-POS",
+        "TC-040-NEG",
+        "M14-FUNC"
+      ],
+      "work_package_counts": {
+        "40": 103
+      },
+      "retest": "[STEP-080 及 103 项回归](../evidence/20261230-recovery-foundation/report.md)"
+    },
+    {
+      "id": "DEF-043",
+      "previous": "工程回归通过",
+      "fix": "a58b7a787a1bb23b1e43b0d06fba0db6515d625e",
+      "records": [
+        "STEP-079",
+        "TC-040-NEG",
+        "M14-EDGE"
+      ],
+      "work_package_counts": {
+        "40": 103
+      },
+      "retest": "[STEP-080 及 103 项回归](../evidence/20261230-recovery-foundation/report.md)"
+    },
+    {
+      "id": "DEF-044",
+      "previous": "工程回归通过",
+      "fix": "a58b7a787a1bb23b1e43b0d06fba0db6515d625e",
+      "records": [
+        "STEP-079",
+        "TC-040-NEG",
+        "M14-EDGE"
+      ],
+      "work_package_counts": {
+        "40": 103
+      },
+      "retest": "[STEP-080 及 103 项回归](../evidence/20261230-recovery-foundation/report.md)"
+    },
+    {
+      "id": "DEF-080",
+      "previous": "已复测关闭",
+      "fix": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
+      "records": [
+        "STEP-035",
+        "STEP-036",
+        "STEP-039",
+        "STEP-040",
+        "TC-018-INTEGRATION-1",
+        "TC-020-NEG",
+        "TC-020-INTEGRATION-1",
+        "G-S02-E"
+      ],
+      "work_package_counts": {
+        "18": 256,
+        "20": 115
+      },
+      "retest": "[两项并发专项六轮](../evidence/20261230-compatibility/concurrency.json)及[正式基线回归](../evidence/20261230-compatibility/pre.json)"
+    }
+  ],
+  "pending": [
+    "DEF-063-KB",
+    "DEF-072-KB"
+  ],
+  "ledger_sha256": "9009d66d0b6c0b0fca433dcfa63ce8ae724b72dedb5091a3f0641cabb18af4f0"
+}

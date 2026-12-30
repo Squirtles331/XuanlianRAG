@@ -1,0 +1,14 @@
+{
+  "databases": 103,
+  "cacheFolders": 659,
+  "cacheFiles": 4222.0,
+  "verifiedEvidence": 1278.0,
+  "pgBytes": 5297850408.0,
+  "cacheBytes": 1720116187.0,
+  "preservedIndexes": 83,
+  "leftover": 0,
+  "mypy-cache.jsonl": "6559558d2abf32169730d394cba33d11e4d4054cce7c33555b64e93f99d3acb2",
+  "pg-deleted.jsonl": "193e37a12eccb27f0aae640d254fef00eb585acc5c1070acf1498e89934309ec",
+  "python-cache.jsonl": "18eee10f3d911f687fe96388fbb86c329982b710b64337eb6e6869c158af49ce",
+  "pg-legacy.jsonl": "4d23c870454c6372fc8b2e4dc5d111e7666e7e84dcb3f5779047aecd711de600"
+}

@@ -110,6 +110,28 @@ def test_create_concurrently_replay_and_event_sequence(setup_task):
     assert svc.list_tasks(None, 10)["items"] == []
 
 
+@pytest.mark.parametrize("broken", ["null", "[]", '{"run_id":"other"}'])
+def test_malformed_task_receipt_never_grants_replay(setup_task, broken):
+    """命令记录和运行关联不一致时拒绝重放。
+
+    只损坏本次合成任务的历史响应，不得重建任务或二次派发。
+    """
+    fx, svc, req = setup_task
+    accepted = svc.create(req, "receipt")
+    with fx.engine.begin() as conn:
+        conn.execute(
+            text("UPDATE task_command SET response=CAST(:bad AS jsonb) WHERE tenant_id=:t"),
+            {"t": fx.tenant, "bad": broken},
+        )
+    with pytest.raises(DomainError) as denied:
+        svc.create(req, "receipt")
+    assert denied.value.code == ErrorCode.RECOVERY_REQUIRED
+    assert [str(row["id"]) for row in _query(fx, "SELECT id FROM task_run WHERE tenant_id=:t")] == [
+        accepted["run_id"]
+    ]
+    assert len(_query(fx, "SELECT id FROM outbox_event WHERE tenant_id=:t")) == 1
+
+
 def test_cas_pause_resume_cancel_and_immutable_terminal(setup_task):
     """两个调度者争抢同一版本只成功一个，客户端不能复活旧终态。
 

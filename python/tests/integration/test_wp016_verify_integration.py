@@ -97,6 +97,17 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
+        if _Handler.mode in {"truncated", "ambiguous"}:
+            self.wfile.write(b'data: {"choices":[{"delta":{"content":"{}"}}]}\n\n')
+            self.wfile.flush()
+            reason = '"finish_reason":"length"'
+            if _Handler.mode == "ambiguous":
+                reason += ',"finish_reason":"stop"'
+            self.wfile.write(('data: {"choices":[{"delta":{},' + reason + "}]}\n\n").encode())
+            self.wfile.write(b'data: {"usage":{"prompt_tokens":5,"completion_tokens":4}}\n\n')
+            self.wfile.write(b"data: [DONE]\n\n")
+            self.wfile.flush()
+            return
         self.wfile.write('data: {"choices":[{"delta":{"content":"流式"}}]}\n\n'.encode())
         self.wfile.flush()
         if _Handler.mode == "disconnect":
@@ -301,6 +312,36 @@ def test_real_http_sse_stream_settles() -> None:
     finally:
         server.shutdown()
         thread.join(timeout=5)
+
+
+@pytest.mark.parametrize("mode,expected", [("truncated", "settled"), ("ambiguous", "pending")])
+def test_real_http_stream_rejects_unsafe_finish(mode, expected):
+    """TC-016-SECURITY-2：真实回环 HTTP 验证截断和重复结束原因。
+
+    即使收到合法对象和完整结束帧，也不能交付结构化候选或发生第二次调用。
+    """
+    _Handler.mode = mode
+    _Handler.calls = 0
+    server, thread, url = _start_server(_Handler)
+    try:
+        gateway, budget, _, profile = _stack(url, [_grant()])
+        request = _req(profile.profile_id).model_copy(update={"json_schema": {"type": "object"}})
+        stream = gateway.stream(request)
+        events = list(stream)
+        assert events[-1].event == "partial" and not any(e.event == "done" for e in events)
+        assert stream.partial and stream.structured is None
+        assert [r.status.value for r in budget._reservations.values()] == [expected]
+        assert _Handler.calls == 1
+        if mode == "ambiguous":
+            assert events[-2].event == "error"
+            assert events[-2].data["code"] == ErrorCode.MODEL_SCHEMA_INVALID
+        else:
+            assert events[-1].data["reason"] == "length"
+            assert (stream.input_tokens, stream.output_tokens) == (5, 4)
+    finally:
+        server.shutdown()
+        thread.join(timeout=5)
+        server.server_close()
 
 
 def test_real_http_429_retry_after_success() -> None:

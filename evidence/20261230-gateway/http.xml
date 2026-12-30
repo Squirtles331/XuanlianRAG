@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="13" time="5.376" timestamp="2026-12-30T21:12:27.758832+08:00" hostname="local-test">
+<testcase classname="tests.integration.test_wp016_verify_integration" name="test_real_http_chat_through_m01_m02_settles" time="0.129" />
+<testcase classname="tests.integration.test_wp016_verify_integration" name="test_real_http_sse_stream_settles" time="0.521" />
+<testcase classname="tests.integration.test_wp016_verify_integration" name="test_real_http_stream_rejects_unsafe_finish[truncated-settled]" time="0.524" />
+<testcase classname="tests.integration.test_wp016_verify_integration" name="test_real_http_stream_rejects_unsafe_finish[ambiguous-pending]" time="0.525" />
+<testcase classname="tests.integration.test_wp016_verify_integration" name="test_real_http_429_retry_after_success" time="0.526" />
+<testcase classname="tests.integration.test_wp016_verify_integration" name="test_real_http_stream_disconnect_partial_pending" time="0.021" />
+<testcase classname="tests.integration.test_wp016_verify_integration" name="test_real_http_egress_denied_zero_connections" time="0.504" />
+<testcase classname="tests.integration.test_wp016_integration" name="test_real_http_chat_roundtrip_settles" time="0.034" />
+<testcase classname="tests.integration.test_wp016_integration" name="test_real_http_sse_stream_settles" time="0.025" />
+<testcase classname="tests.integration.test_wp016_integration" name="test_real_http_429_retry_after_success" time="0.539" />
+<testcase classname="tests.integration.test_wp016_integration" name="test_real_http_stream_disconnect_partial_pending" time="0.525" />
+<testcase classname="tests.integration.test_wp016_integration" name="test_real_http_egress_denied_zero_connections" time="0.510" />
+<testcase classname="tests.integration.test_wp016_integration" name="test_real_http_strict_guard_denies_unapproved_endpoint" time="0.506" /></testsuite></testsuites>

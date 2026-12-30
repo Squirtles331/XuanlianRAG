@@ -6,6 +6,7 @@
 
 import hashlib
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from threading import Barrier, get_ident
 from uuid import uuid4
 
@@ -16,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from industrial_ai.bootstrap.knowledge import build_chunker
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.knowledge.catalog.contracts import AddVersion, ShareSpace
+from industrial_ai.knowledge.chunking.evidence import EvidenceRef, read_children, read_evidence
 from industrial_ai.knowledge.chunking.planning import Strategy
 from industrial_ai.knowledge.cleaning.contracts import ReviewCommand
 from tests.contract.test_wp038_pdf import sample_pdf
@@ -159,6 +161,77 @@ def test_tc040_chain_links_each_chunk_to_its_immutable_source(env):
         assert ir.blocks[0].text[span.clean_start : span.clean_end] == item.text
         assert parsed.blocks[0].text[span.raw_start : span.raw_end] == item.text
     assert _counts(env) == (1, 2, 1, 1)
+
+
+def test_tc040_read_evidence_checks_every_child_and_parent(env):
+    """重排输入与回填输出都应按命中次序定位真实的切片来源。
+
+    同一父块的子片逐条复核，明确拒绝时仅返回子片。矛盾授权、
+    查错版本、摘要或父引用必须阻断整组，不能误配并继续交付。
+    """
+    source = _clean(env, data=("甲" * 210 + "乙" * 110).encode())
+    result = _chunker(env).consume(_message(env, source))
+    children = tuple(reversed(result.children))
+    assert len(children) > 1 and len(result.parents) == 1
+    refs = tuple(
+        EvidenceRef(
+            tenant_id=result.tenant_id,
+            project_id=result.project_id,
+            knowledge_space_id=result.space_id,
+            document_id=result.document_id,
+            version_id=result.version_id,
+            classification=result.classification,
+            chunk_set_id=result.chunk_set_id,
+            chunk_id=child.chunk_id,
+            parent_id=child.parent_id,
+            ordinal=child.ordinal,
+            content_hash=child.content_hash,
+        )
+        for child in children
+    )
+    checked = []
+    with env.identity.engine.begin() as conn:
+        assert read_children(conn, refs) == tuple(child.text for child in children)
+
+        def allowed(current, ref):
+            """核实权限端口对每个命中均使用调用方提供的事务。
+
+            仅授权本次合成的测试引用。
+            """
+            assert current is conn
+            checked.append(ref)
+            return ref in refs
+
+        records = read_evidence(conn, refs, authorize_parent=allowed)
+        assert tuple(checked) == refs
+        assert tuple(pair.child for pair in records) == children
+        for pair in records:
+            assert pair.parent == result.parents[0]
+            assert (pair.source_ref, pair.parse_id, pair.clean_id) == (
+                result.source_ref,
+                result.parse_id,
+                result.clean_id,
+            )
+        denied = read_evidence(conn, refs, authorize_parent=lambda *_: False)
+        assert tuple(pair.child for pair in denied) == children
+        assert all(pair.parent is None for pair in denied)
+        _fails(
+            ErrorCode.ACL_DENIED,
+            read_evidence,
+            conn,
+            refs,
+            authorize_parent=lambda _, ref: ref == refs[0],
+        )
+        _fails(ErrorCode.ACL_DENIED, read_children, conn, (refs[0], refs[0]))
+        for error, changed in (
+            (ErrorCode.RECOVERY_REQUIRED, replace(refs[-1], content_hash="a" * 64)),
+            (ErrorCode.RECOVERY_REQUIRED, replace(refs[-1], parent_id=uuid4())),
+            (ErrorCode.ACL_DENIED, replace(refs[-1], knowledge_space_id=uuid4())),
+            (ErrorCode.ACL_DENIED, replace(refs[-1], version_id=uuid4())),
+        ):
+            bad = (*refs[:-1], changed)
+            _fails(error, read_children, conn, bad)
+            _fails(error, read_evidence, conn, bad, authorize_parent=lambda *_: True)
 
 
 def test_strategy_changes_create_a_second_set_without_overwriting_history(env):
@@ -489,7 +562,7 @@ def test_missing_original_blocks_reads_and_replay_until_restored(env):
 
 @pytest.mark.security
 @pytest.mark.e2e
-def test_chunk_preview_paginates_by_parent_and_rechecks_acl(env, caplog):
+def test_chunk_preview_paginates_by_parent_and_rechecks_acl(env, caplog, monkeypatch):
     """真实 ASGI 请求逐页读取子片，只能得到指定父编号下的结果。
 
     响应不输出内部摘要，撤权后使用此前有效的游标也必须重新鉴权。
@@ -513,6 +586,16 @@ def test_chunk_preview_paginates_by_parent_and_rechecks_acl(env, caplog):
         assert [item["chunk_id"] for item in parents.json()["items"]] == [
             str(parent.chunk_id) for parent in result.parents
         ]
+        # 缩小本地响应目标，仅保留完整的一条父片，使用原游标继续，不能重读首项。
+        with monkeypatch.context() as budget:
+            budget.setattr("industrial_ai.knowledge.chunking.service._PAGE_TARGET_BYTES", 1)
+            first = api.get(path, params={**args, "kind": "parent", "limit": 100}).json()
+            assert [x["chunk_id"] for x in first["items"]] == [str(result.parents[0].chunk_id)]
+            after = api.get(
+                path,
+                params={**args, "kind": "parent", "limit": 100, "cursor": first["next_cursor"]},
+            ).json()
+            assert [x["chunk_id"] for x in after["items"]] == [str(result.parents[1].chunk_id)]
         parent_id = result.parents[0].chunk_id
         children = [child for child in result.children if child.parent_id == parent_id]
         assert 1 < len(children) < len(result.children)

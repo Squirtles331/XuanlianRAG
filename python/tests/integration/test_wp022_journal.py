@@ -85,6 +85,57 @@ def test_commit_and_revoke_session_and_output(setup_task):
         journal.open_session(req.agent_id, req.purpose, req.release_id, datetime.now(UTC))
 
 
+@pytest.mark.security
+@pytest.mark.parametrize("change", ["budget", "expired", "version", "digest", "missing"])
+def test_registration_replay_requires_live_scope(setup_task, change):
+    """已提交的任务回执不能代替实时预算授权、会话或可信登记。
+
+    每次只更改一项前提，验证旧请求被拒绝且没有产生第二笔任务。
+    """
+    fx, svc, req = setup_task
+    journal = AgentJournal(fx.engine, fx.access, fx.service)
+    session = journal.open_session(req.agent_id, req.purpose, req.release_id, req.deadline)
+    budget = uuid4()
+    fx.grant(budget)
+    original = _create(fx, svc, req, journal, budget, session)
+    registration = journal.registration(budget, session)
+    expected = ErrorCode.ACL_DENIED
+    if change == "budget":
+        fx.remove(budget)
+    elif change in {"version", "expired"}:
+        if change == "version":
+            expected = ErrorCode.VERSION_CONFLICT
+        statement = (
+            "UPDATE agent_session SET version=version+1 WHERE session_id=:id"
+            if change == "version"
+            else "UPDATE agent_session SET expires_at=clock_timestamp() WHERE session_id=:id"
+        )
+        with fx.engine.begin() as conn:
+            conn.execute(text(statement), {"id": session.session_id})
+    else:
+        expected = ErrorCode.MODEL_SCHEMA_INVALID
+    with pytest.raises(DomainError) as denied:
+        svc.create(
+            req,
+            "registered",
+            registration=None if change == "missing" else registration,
+            registration_digest="0" * 64 if change == "digest" else registration.digest,
+        )
+    assert denied.value.code == expected
+    with fx.engine.connect() as conn:
+        rows = conn.scalars(
+            text("SELECT run_id FROM agent_run_detail WHERE tenant_id=:tenant"),
+            {"tenant": fx.tenant},
+        ).all()
+        assert rows == [original.run_id]
+        assert (
+            conn.scalar(
+                text("SELECT count(*) FROM task WHERE tenant_id=:tenant"), {"tenant": fx.tenant}
+            )
+            == 1
+        )
+
+
 def test_cross_agent_and_missing_budget_rollback(setup_task):
     """跨智能体会话或未授权预算不得留下任务、事件、投递记录和其他运行详情。
 

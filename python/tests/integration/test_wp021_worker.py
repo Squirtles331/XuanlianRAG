@@ -167,6 +167,33 @@ def test_scanner_recovery_heartbeat_and_effect_receipt(setup_task):
         runtime.complete(extended, output, effect_key=key)
 
 
+@pytest.mark.security
+def test_revoked_intent_cannot_commit_or_restart(setup_task):
+    """外部调用后撤销意图授权，不得用原有动作键提交候选结果。
+
+    原意图仍须交给对账，恢复时不能冒充未执行过的纯计算。
+    """
+    fx, svc, req = setup_task
+    run = UUID(svc.create(req, "intent-revoked")["run_id"])
+    runtime = _worker(fx, svc, req)
+    lease = runtime.claim(run, "owner", 30)
+    effect = _effect(fx)
+    key = runtime.begin_effect(lease, effect)
+    output = _output(fx)
+    fx.remove(effect.intent_ref)
+    with pytest.raises(DomainError) as denied:
+        runtime.complete(lease, output, effect_key=key)
+    assert denied.value.code == ErrorCode.ACL_DENIED
+    assert _receipt(fx)["effect_status"] == "intent"
+    assert svc.checkpoint(run).output_ref is None
+    assert svc.get_run(run)["status"] == "running"
+    _expire(fx, lease)
+    assert runtime.recover(run)
+    assert svc.get_run(run)["status"] == "waiting_reconciliation"
+    assert _receipt(fx)["effect_status"] == "unknown"
+    assert runtime.claim(run, "new-owner", 30) is None
+
+
 def test_real_broker_duplicate_and_tampered_notification(setup_task):
     """从真实 Redis 读取投递包，篡改的摘要不能抢占任务或污染收件表。
 

@@ -102,6 +102,37 @@ def _publish(service: ReleaseService, manifest: ReleaseManifest, *, expires_at=N
     return service.get(approved.manifest_id), binding
 
 
+@pytest.mark.parametrize("stage", ["publish", "resolve", "leaf"])
+def test_transitive_approval_deadline(stage):
+    """M04-EDGE：间接依赖到期后不再允许发布、新绑定或继续解析。
+
+    到期前先完成整条闭包，推进可信时钟到审批到期点，不改动清单正文。
+    """
+    clock = FrozenClock(NOW)
+    service = ReleaseService(clock=clock)
+    _publish(service, _manifest(kind="model", key="leaf"), expires_at=NOW + timedelta(seconds=30))
+    leaf = ManifestDependency(resource_kind="model", resource_key="leaf", required_version="1.0.0")
+    _publish(service, _manifest(kind="model", key="middle", deps=(leaf,)))
+    mid = ManifestDependency(resource_kind="model", resource_key="middle", required_version="1.0.0")
+    doc = service.save(_manifest(deps=(mid,)))
+    service.validate(doc.manifest_id)
+    service.approve(doc.manifest_id, APPROVER, NOW + timedelta(hours=1))
+    if stage != "publish":
+        service.publish(doc.manifest_id)
+        assert service.resolve_active(TENANT, "workflow", "main").manifest_id == doc.manifest_id
+    clock.advance(30)
+    with pytest.raises(ReleaseError) as expired:
+        if stage == "publish":
+            service.publish(doc.manifest_id)
+        elif stage == "leaf":
+            service.resolve_active(TENANT, "model", "leaf")
+        else:
+            service.resolve_active(TENANT, "workflow", "main")
+    assert expired.value.code == ErrorCode.APPROVAL_REQUIRED
+    if stage == "publish":
+        assert service.get_active_binding(TENANT, "workflow", "main") is None
+
+
 def _assert_closed(service: ReleaseService, manifest_id):
     """断言清单处于可解析的 PUBLISHED 且摘要/闭包自洽。
 

@@ -136,6 +136,22 @@ def test_page_local_headers_and_inherited_units() -> None:
     assert all(g.children == (g.parent,) for g in groups)
 
 
+def test_unit_after_blank_row_supersedes_inherited_unit() -> None:
+    """续表的新单位比上一页单位优先，原有空白行仍可回查。
+
+    表头和单位即使不相邻也不得同时显示两种量纲。
+    """
+    first = _block(_cell(1, "产量", header=True), _cell(2, "单位：吨"), _cell(3, "1"))
+    next_page = _block(
+        _cell(4, "产量", header=True), _cell(5, ""), _cell(6, "单位：千克"), _cell(7, "2"), order=5
+    )
+    groups = _groups(first, next_page)
+    assert len(groups) == 2
+    value = render(groups[1].parent, {1: first, 5: next_page})
+    assert "单位：千克" in value and "单位：吨" not in value
+    assert (5, 2) in _indexes(groups[1].parent)
+
+
 def test_merged_rows_crossing_soft_limit_are_atomic() -> None:
     """纵向合并传递相交时不能只保留部分行。
 

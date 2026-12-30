@@ -1,0 +1,551 @@
+[
+  {
+    "step": "049",
+    "path": "python26-workflow/049/20261230-213648-014-before/offline.log",
+    "sha256": "033df43f6b07cdd0a0b791c6912a560557afc259f027a63007e8db70791baf39",
+    "failed": [
+      "FAILED tests/unit/test_wp025_workflows.py::test_handler_revalidates_copied_node[changes0]",
+      "FAILED tests/unit/test_wp025_workflows.py::test_handler_revalidates_copied_node[changes1]",
+      "FAILED tests/unit/test_wp025_workflows.py::test_handler_revalidates_copied_node[changes2]",
+      "FAILED tests/unit/test_wp025_workflows.py::test_draft_keeps_unconnected_nodes_but_rejects_invalid_references[orphan]",
+      "FAILED tests/unit/test_wp025_workflows.py::test_draft_keeps_unconnected_nodes_but_rejects_invalid_references[nil_budget]",
+      "FAILED tests/unit/test_wp025_workflows.py::test_draft_keeps_unconnected_nodes_but_rejects_invalid_references[unicode_version]"
+    ],
+    "first": [
+      "E   Failed: DID NOT RAISE DomainError"
+    ],
+    "final_commit": "f24c71a5ed16df1b7929ff310c0d3d4eea1724a2",
+    "retest": "python26/049/20261230-213951-464"
+  },
+  {
+    "step": "051",
+    "path": "python26-workflow/051/20261230-213819-613-before/offline.log",
+    "sha256": "513520b1c2070111b8eb45b041ef4386990795d9ea6ec9b5110b2bee4e3cd08e",
+    "failed": [
+      "FAILED tests/unit/test_wp026_compiler.py::test_fixed_ports_cannot_be_extended_by_a_permission[inputs]",
+      "FAILED tests/unit/test_wp026_compiler.py::test_fixed_ports_cannot_be_extended_by_a_permission[outputs]"
+    ],
+    "first": [
+      "E   Failed: DID NOT RAISE InvalidFlow"
+    ],
+    "final_commit": "d63e931de9b2a6b0e5408670787c579e351e1d8e",
+    "retest": "python26/051/20261230-213957-827"
+  },
+  {
+    "step": "053",
+    "path": "python26-workflow/053/20261230-213910-287-before/offline.log",
+    "sha256": "9ce34c75b327a4f0ffd0855f029d869890093f892053cfcfab6e05de447f96ba",
+    "failed": [
+      "FAILED tests/unit/test_wp027_decisions.py::test_recovery_requires_the_committed_projection[assignment]",
+      "FAILED tests/unit/test_wp027_decisions.py::test_recovery_requires_the_committed_projection[merge]",
+      "FAILED tests/unit/test_wp027_decisions.py::test_recovery_requires_the_committed_projection[end]"
+    ],
+    "first": [
+      "E   Failed: DID NOT RAISE DomainError"
+    ],
+    "final_commit": "7b91c23f7b7403023057d2f3b1bc3920c2390a26",
+    "retest": "python26/053/20261230-214225-480"
+  },
+  {
+    "step": "053",
+    "path": "python26-workflow/053/20261230-213926-086-after/mypy.log",
+    "sha256": "47dc7551abcb2c386d3ccf37e1bca12fa8f814b613f49df04d70d1e3b729a252",
+    "failed": [],
+    "first": [
+      "src\\industrial_ai\\runtime\\workflow_engine\\decisions.py:102: error: Need type annotation for \"outputs\" (hint: \"outputs: dict[<type>, <type>] = ...\")  [var-annotated]"
+    ],
+    "final_commit": "7b91c23f7b7403023057d2f3b1bc3920c2390a26",
+    "retest": "python26/053/20261230-214225-480"
+  },
+  {
+    "step": "055",
+    "path": "python26-workflow/055/20261230-214016-174-before/offline.log",
+    "sha256": "dcf5776c92a9e011d05eb1364f5100651cefd3cef5f5b41c8042cc610f7ee2be",
+    "failed": [
+      "FAILED tests/unit/test_wp028_calls.py::test_wrong_wait_kind_never_opens_another_channel[agent]",
+      "FAILED tests/unit/test_wp028_calls.py::test_wrong_wait_kind_never_opens_another_channel[subworkflow]",
+      "FAILED tests/unit/test_wp028_calls.py::test_wrong_wait_kind_never_opens_another_channel[llm]",
+      "FAILED tests/unit/test_wp028_calls.py::test_wrong_wait_kind_never_opens_another_channel[human_confirm]",
+      "FAILED tests/unit/test_wp028_calls.py::test_zero_receipt_never_resumes_llm[budget_receipt_id]",
+      "FAILED tests/unit/test_wp028_calls.py::test_zero_receipt_never_resumes_llm[receipt]",
+      "FAILED tests/unit/test_wp028_calls.py::test_expired_during_authorization - Fa..."
+    ],
+    "first": [
+      "E   Failed: 错误等待类型"
+    ],
+    "final_commit": "098e9980ef59996b83a02ad13bd95c8952236d12",
+    "retest": "python26/055/20261230-214343-198"
+  },
+  {
+    "step": "057",
+    "path": "python26-workflow/057/20261230-214118-996-before/offline.log",
+    "sha256": "b2e369fa07c2b4a8bb7add28ac30ce610500124fbdecd8a60d4afb044321b124",
+    "failed": [
+      "FAILED tests/unit/test_wp029_release.py::test_manifest_pins_exact_artifact - ...",
+      "FAILED tests/unit/test_wp029_release.py::test_debug_rejects_missing_authority_and_modified_ir[budget_id]",
+      "FAILED tests/unit/test_wp029_release.py::test_debug_rejects_missing_authority_and_modified_ir[egress_id]",
+      "FAILED tests/unit/test_wp029_release.py::test_debug_rejects_missing_authority_and_modified_ir[fixture_id]",
+      "FAILED tests/unit/test_wp029_release.py::test_debug_rejects_missing_authority_and_modified_ir[semantic]",
+      "FAILED tests/unit/test_wp029_release.py::test_debug_rejects_missing_authority_and_modified_ir[protocol]"
+    ],
+    "first": [
+      "E   Failed: DID NOT RAISE DomainError"
+    ],
+    "final_commit": "28e1e10faa59aa6490ce0305d24ff4171ad2ea74",
+    "retest": "python26/057/20261230-214341-232"
+  },
+  {
+    "step": "057",
+    "path": "python26-workflow/057/20261230-214149-624-before/offline.log",
+    "sha256": "972fdf601089b1b6165bee8a64c10f8e6e171f8dd259fac214c5e2d5e67b093b",
+    "failed": [
+      "FAILED tests/unit/test_wp029_release.py::test_manifest_pins_exact_artifact - ...",
+      "FAILED tests/unit/test_wp029_release.py::test_debug_rejects_missing_authority_and_modified_ir[budget_id]",
+      "FAILED tests/unit/test_wp029_release.py::test_debug_rejects_missing_authority_and_modified_ir[egress_id]",
+      "FAILED tests/unit/test_wp029_release.py::test_debug_rejects_missing_authority_and_modified_ir[fixture_id]",
+      "FAILED tests/unit/test_wp029_release.py::test_debug_rejects_missing_authority_and_modified_ir[semantic]",
+      "FAILED tests/unit/test_wp029_release.py::test_debug_rejects_missing_authority_and_modified_ir[protocol]"
+    ],
+    "first": [
+      "E   Failed: DID NOT RAISE DomainError"
+    ],
+    "final_commit": "28e1e10faa59aa6490ce0305d24ff4171ad2ea74",
+    "retest": "python26/057/20261230-214341-232"
+  },
+  {
+    "step": "059",
+    "path": "python26-workflow/059/20261230-214321-695-before/offline.log",
+    "sha256": "9a91920646e749d2c19ea2be4e8482ae0d9d087715c9f4c784c3ab58ac399772",
+    "failed": [
+      "FAILED tests/unit/test_wp030_driver.py::test_late_wake_cannot_consume_stale_or_unbound_work[paused]",
+      "FAILED tests/unit/test_wp030_driver.py::test_late_wake_cannot_consume_stale_or_unbound_work[terminal]",
+      "FAILED tests/unit/test_wp030_driver.py::test_late_wake_cannot_consume_stale_or_unbound_work[wrong_channel]",
+      "FAILED tests/unit/test_wp030_driver.py::test_late_wake_cannot_consume_stale_or_unbound_work[unknown]",
+      "FAILED tests/unit/test_wp030_driver.py::test_late_wake_cannot_consume_stale_or_unbound_work[digest]",
+      "FAILED tests/unit/test_wp030_driver.py::test_late_wake_cannot_consume_stale_or_unbound_work[missing_parent]",
+      "FAILED tests/unit/test_wp030_driver.py::test_late_wake_cannot_consume_stale_or_unbound_work[wrong_slot]"
+    ],
+    "first": [
+      "E   Failed: 不可读取当前待办"
+    ],
+    "final_commit": "42cc6ba37140bef2fb6a9db3a033b98c60dd2d20",
+    "retest": "python26/059/20261230-214444-689"
+  },
+  {
+    "step": "061",
+    "path": "python26-agents/061/after-20261230-213718-105/lint.log",
+    "sha256": "b887e669a699886866969963f7250e696c16bb7edb9c39c83d5f38d3528ec4bd",
+    "failed": [],
+    "first": [
+      "E501 Line too long (105 > 100)"
+    ],
+    "final_commit": "1751db1407417c064dc401a8ad24306fb36708d0",
+    "retest": "python26/061/20261230-214005-523"
+  },
+  {
+    "step": "061",
+    "path": "python26-agents/061/after-20261230-213718-105/mypy.log",
+    "sha256": "7eb70037ecf2aea76dbfb6cdc90895888aaa039d0661e690ab2d590722f87a23",
+    "failed": [],
+    "first": [
+      "src\\industrial_ai\\runtime\\collaboration\\plans.py:239: error: Need type annotation for \"result\" (hint: \"result: list[<type>] = ...\")  [var-annotated]"
+    ],
+    "final_commit": "1751db1407417c064dc401a8ad24306fb36708d0",
+    "retest": "python26/061/20261230-214005-523"
+  },
+  {
+    "step": "061",
+    "path": "python26-agents/061/before-20261230-213658-928/wp031.log",
+    "sha256": "7b46c8c64429ad4062a143d7a64d546e4b51f30ed6d5c167eaf1e775706db978",
+    "failed": [
+      "FAILED tests/unit/test_wp031_plans.py::test_untrusted_wave_cannot_omit_or_reorder_dependencies[missing]",
+      "FAILED tests/unit/test_wp031_plans.py::test_untrusted_wave_cannot_omit_or_reorder_dependencies[duplicate]",
+      "FAILED tests/unit/test_wp031_plans.py::test_untrusted_wave_cannot_omit_or_reorder_dependencies[unknown]",
+      "FAILED tests/unit/test_wp031_plans.py::test_untrusted_wave_cannot_omit_or_reorder_dependencies[early]",
+      "FAILED tests/unit/test_wp031_plans.py::test_untrusted_wave_cannot_omit_or_reorder_dependencies[same]",
+      "FAILED tests/unit/test_wp031_plans.py::test_untrusted_wave_cannot_omit_or_reorder_dependencies[empty]",
+      "FAILED tests/unit/test_wp031_plans.py::test_nested_copy_cannot_relax_plan_hard_limits[change0]",
+      "FAILED tests/unit/test_wp031_plans.py::test_nested_copy_cannot_relax_plan_hard_limits[change1]",
+      "FAILED tests/unit/test_wp031_plans.py::test_nested_copy_cannot_relax_plan_hard_limits[change2]"
+    ],
+    "first": [
+      "E   Failed: DID NOT RAISE ValidationError"
+    ],
+    "final_commit": "1751db1407417c064dc401a8ad24306fb36708d0",
+    "retest": "python26/061/20261230-214005-523"
+  },
+  {
+    "step": "063",
+    "path": "python26-agents/063/before-20261230-213829-969/wp032.log",
+    "sha256": "7172d7ba6d21673fd969152365b6221d18b4a568e3a78a8ca556934d7c6d7b4b",
+    "failed": [
+      "FAILED tests/unit/test_wp032_delegate.py::test_assign_checks_subaccount_and_commit_boundary[parent_budget]",
+      "FAILED tests/unit/test_wp032_delegate.py::test_assign_checks_subaccount_and_commit_boundary[root]",
+      "FAILED tests/unit/test_wp032_delegate.py::test_assign_checks_subaccount_and_commit_boundary[parent]",
+      "FAILED tests/unit/test_wp032_delegate.py::test_assign_checks_subaccount_and_commit_boundary[sibling_budget]",
+      "FAILED tests/unit/test_wp032_delegate.py::test_assign_checks_subaccount_and_commit_boundary[sibling_run]",
+      "FAILED tests/unit/test_wp032_delegate.py::test_assign_checks_subaccount_and_commit_boundary[revoked]",
+      "FAILED tests/unit/test_wp032_delegate.py::test_assign_checks_subaccount_and_commit_boundary[expired]"
+    ],
+    "first": [
+      "E   Failed: DID NOT RAISE DomainError"
+    ],
+    "final_commit": "0f7ddd11259bf2ba9c74b282226dc0738ad242c8",
+    "retest": "python26/063/20261230-214147-586"
+  },
+  {
+    "step": "065",
+    "path": "python26-agents/065/before-20261230-213934-430/wp033.log",
+    "sha256": "d26afbca1100e228026802dfbef7b8142e91567f19e82c55168a5dd0397a4d4f",
+    "failed": [
+      "FAILED tests/unit/test_wp033_board.py::test_blackboard_write_rechecks_expiry_and_existing_grant[expiry]",
+      "FAILED tests/unit/test_wp033_board.py::test_blackboard_write_rechecks_expiry_and_existing_grant[private]",
+      "FAILED tests/unit/test_wp033_board.py::test_blackboard_write_rechecks_expiry_and_existing_grant[evidence]",
+      "FAILED tests/unit/test_wp033_board.py::test_blackboard_write_rechecks_expiry_and_existing_grant[revoked_prior]"
+    ],
+    "first": [
+      "E   Failed: DID NOT RAISE DomainError"
+    ],
+    "final_commit": "f9786048cdfb6b03d594bdf216245d463e50a87a",
+    "retest": "python26/065/20261230-214139-074"
+  },
+  {
+    "step": "067",
+    "path": "python26-agents/067/before-20261230-214121-355/wp034.log",
+    "sha256": "6ccc28d412acb99c971126a9885dd1721a0920b755efb626234c2d15619a5a45",
+    "failed": [
+      "FAILED tests/unit/test_wp034_replan.py::test_recovery_does_not_recommend_forbidden_candidate[ancestor]",
+      "FAILED tests/unit/test_wp034_replan.py::test_recovery_does_not_recommend_forbidden_candidate[recursive]",
+      "FAILED tests/unit/test_wp034_replan.py::test_recovery_does_not_recommend_forbidden_candidate[deep]",
+      "FAILED tests/unit/test_wp034_replan.py::test_recovery_rejects_invalid_runtime_counters[True-30]",
+      "FAILED tests/unit/test_wp034_replan.py::test_recovery_rejects_invalid_runtime_counters[1.5-30]",
+      "FAILED tests/unit/test_wp034_replan.py::test_recovery_rejects_invalid_runtime_counters[1-31]",
+      "FAILED tests/unit/test_wp034_replan.py::test_recovery_rejects_invalid_runtime_counters[1-10.5]",
+      "FAILED tests/unit/test_wp034_replan.py::test_recovery_rejects_invalid_runtime_counters[1--1]"
+    ],
+    "first": [
+      "E   AssertionError: assert 'replace' == 'human'"
+    ],
+    "final_commit": "5882b6b2309a1577ff1b328c0ae4a82479379a64",
+    "retest": "python26/067/20261230-214409-766"
+  },
+  {
+    "step": "069",
+    "path": "python26-agents/069/before-20261230-214240-331/wp035.log",
+    "sha256": "55c1a6bd9d58719d02c4d3d469bec4294e0ce5b62b5587fcf9379ec4f38ff56f",
+    "failed": [
+      "FAILED tests/unit/test_wp035_node.py::test_cancellation_dominates_parallel_failure[failed-cancelled]",
+      "FAILED tests/unit/test_wp035_node.py::test_pin_drift_before_dispatch[outer_release]",
+      "FAILED tests/unit/test_wp035_node.py::test_pin_drift_before_dispatch[outer_ir]",
+      "FAILED tests/unit/test_wp035_node.py::test_pin_drift_before_dispatch[production_budget]"
+    ],
+    "first": [
+      "E   AssertionError: assert ('human' == 'cancel'"
+    ],
+    "final_commit": "c0e3c8b3d2383d28e79b725fe98317a6683562e5",
+    "retest": "python26/069/20261230-214426-042"
+  },
+  {
+    "step": "071",
+    "path": "python26-agents/071/before-20261230-214401-493/wp036.log",
+    "sha256": "6caae73fd1441ec20eb0589a28e18aad0558b3dc6a6a5b3709248a0975d1570d",
+    "failed": [
+      "FAILED tests/unit/test_wp036_isolation.py::test_revoked_scope_cannot_read_old_cache[customers]",
+      "FAILED tests/unit/test_wp036_isolation.py::test_revoked_scope_cannot_read_old_cache[tools]",
+      "FAILED tests/unit/test_wp036_isolation.py::test_corrupt_child_receipt_is_denied[root]",
+      "FAILED tests/unit/test_wp036_isolation.py::test_corrupt_child_receipt_is_denied[parent]",
+      "FAILED tests/unit/test_wp036_isolation.py::test_corrupt_child_receipt_is_denied[negative]",
+      "FAILED tests/unit/test_wp036_isolation.py::test_corrupt_child_receipt_is_denied[boolean]",
+      "FAILED tests/unit/test_wp036_isolation.py::test_corrupt_child_receipt_is_denied[active]"
+    ],
+    "first": [
+      "E   AssertionError: assert '953fceded7da2c30958fc3b69576f5a75b8e8fce45a03cc2b6c9df48d889bddc' != '953fceded7da2c30958fc3b69576f5a75b8e8fce45a03cc2b6c9df48d889bddc'"
+    ],
+    "final_commit": "246e37391ca8afddb9acb3c33522c8642d841640",
+    "retest": "python26/071/20261230-214453-376"
+  },
+  {
+    "step": "095",
+    "path": "python26/095/20261230-214215-912/pgtest.log",
+    "sha256": "b72605fc28ef9d03de2f5d74acedb622b65a926d3a847f193e898e4bfa1b0183",
+    "failed": [
+      "FAILED tests/integration/test_wp048_recall.py::test_authority_changes_during_memory_io[profile-recall]",
+      "FAILED tests/integration/test_wp048_recall.py::test_authority_changes_during_memory_io[profile-projection]",
+      "FAILED tests/integration/test_wp048_recall.py::test_authority_changes_during_memory_io[source-recall]",
+      "FAILED tests/integration/test_wp048_recall.py::test_authority_changes_during_memory_io[source-projection]",
+      "FAILED tests/integration/test_wp048_recall.py::test_authority_changes_during_memory_io[value-recall]",
+      "FAILED tests/integration/test_wp048_recall.py::test_authority_changes_during_memory_io[value-projection]",
+      "FAILED tests/integration/test_wp048_recall.py::test_authority_changes_during_memory_io[project-recall]",
+      "FAILED tests/integration/test_wp048_recall.py::test_authority_changes_during_memory_io[project-projection]"
+    ],
+    "first": [
+      "E   Failed: DID NOT RAISE DomainError"
+    ],
+    "final_commit": "3f860bd1325b8b5aa0d2d2c0ba888f529d23cdea",
+    "retest": "python26/095/20261230-214310-860"
+  },
+  {
+    "step": "107",
+    "path": "python26/107/20261230-214310-860/pgtest.log",
+    "sha256": "9b1c180b6bf34efbcf80201b9dc73d62ab74c6387f539673b40fd9d05a7fdec8",
+    "failed": [
+      "FAILED tests/integration/test_wp054_strategy.py::test_subscription[peer_replay]",
+      "FAILED tests/integration/test_wp054_strategy.py::test_subscription[peer_read]"
+    ],
+    "first": [
+      "E   Failed: DID NOT RAISE DomainError"
+    ],
+    "final_commit": "10bf888af30337d6acd549674dc167f4cc882f0c",
+    "retest": "python26/107/20261230-214409-716"
+  },
+  {
+    "step": "109",
+    "path": "python26-materials/109/20261230-213649-429/before.log",
+    "sha256": "90d25af72af7fda06e36ed47b8e8276e5bb514743b228c39bd2254d1f06b3b82",
+    "failed": [
+      "FAILED tests/unit/test_wp055_facts.py::test_complete_measurement_only[12.50kg/h]",
+      "FAILED tests/unit/test_wp055_facts.py::test_complete_measurement_only[12.50kg\\xb7m]",
+      "FAILED tests/unit/test_wp055_facts.py::test_complete_measurement_only[12.50kg\\xb2]",
+      "FAILED tests/unit/test_wp055_facts.py::test_complete_measurement_only[12.50kg\\uff0f\\u65f6]",
+      "FAILED tests/unit/test_wp055_facts.py::test_complete_calendar_day[12025-01-01]",
+      "FAILED tests/unit/test_wp055_facts.py::test_complete_calendar_day[2025-01-011]"
+    ],
+    "first": [
+      "E   Failed: DID NOT RAISE DomainError"
+    ],
+    "final_commit": "a05e692fe0dc92cf31b9449d947ee7e88badf72d",
+    "retest": "python26/109/20261230-214005-735"
+  },
+  {
+    "step": "109",
+    "path": "python26-materials/109/20261230-213701-208/before.log",
+    "sha256": "ea4cd5426677119b492d665e3b9866478060137512e7732de0cea0fd6ddc9591",
+    "failed": [
+      "FAILED tests/unit/test_wp055_facts.py::test_complete_measurement_only[12.50kg/h]",
+      "FAILED tests/unit/test_wp055_facts.py::test_complete_measurement_only[12.50kg\\xb7m]",
+      "FAILED tests/unit/test_wp055_facts.py::test_complete_measurement_only[12.50kg\\xb2]",
+      "FAILED tests/unit/test_wp055_facts.py::test_complete_measurement_only[12.50kg\\uff0f\\u65f6]",
+      "FAILED tests/unit/test_wp055_facts.py::test_reject_partial_number[112.5-1,112.5kg]",
+      "FAILED tests/unit/test_wp055_facts.py::test_reject_partial_number[2-1e2kg] - ...",
+      "FAILED tests/unit/test_wp055_facts.py::test_complete_calendar_day[12025-01-01]",
+      "FAILED tests/unit/test_wp055_facts.py::test_complete_calendar_day[2025-01-011]"
+    ],
+    "first": [
+      "E   Failed: DID NOT RAISE DomainError"
+    ],
+    "final_commit": "a05e692fe0dc92cf31b9449d947ee7e88badf72d",
+    "retest": "python26/109/20261230-214005-735"
+  },
+  {
+    "step": "109",
+    "path": "python26-materials/109/20261230-213710-696/lint.log",
+    "sha256": "487e1cd6894d72bd409531cb2c487bcfd36056fa41681c30143a582b5ff96762",
+    "failed": [],
+    "first": [
+      "E501 Line too long (103 > 100)"
+    ],
+    "final_commit": "a05e692fe0dc92cf31b9449d947ee7e88badf72d",
+    "retest": "python26/109/20261230-214005-735"
+  },
+  {
+    "step": "111",
+    "path": "python26-materials/111/20261230-213802-503/before.log",
+    "sha256": "07154799201ce850ccbb1e03c1d89c95d372a223208071f1fda17aca2f6b4dd6",
+    "failed": [
+      "FAILED tests/unit/test_wp056_metrics.py::test_approved_denominator_policy - p...",
+      "FAILED tests/unit/test_wp056_metrics.py::test_snapshot_cannot_alias_one_fact_as_two_operands"
+    ],
+    "first": [
+      "E   pydantic_core._pydantic_core.ValidationError: 1 validation error for Formula"
+    ],
+    "final_commit": "8699b6f03b30c470291fbac5bbc067abaa867164",
+    "retest": "python26/111/20261230-214532-653"
+  },
+  {
+    "step": "113",
+    "path": "python26-materials/113/20261230-213911-629/before.log",
+    "sha256": "e2eaf800684e819cff27f34d09e82a812a59b3ffd3b73f101f3c1e04fd8daf15",
+    "failed": [
+      "FAILED tests/unit/test_wp057_writing.py::test_one_evidence_version_per_document",
+      "FAILED tests/unit/test_wp057_writing.py::test_jobs_revalidate_bound_material"
+    ],
+    "first": [
+      "E   Failed: DID NOT RAISE ValidationError"
+    ],
+    "final_commit": "2955b8f8d25f8b99c670f042c22c1268e284f79e",
+    "retest": "python26/113/20261230-214124-684"
+  },
+  {
+    "step": "115",
+    "path": "python26-materials/115/20261230-214007-639/before.log",
+    "sha256": "35df84e73e593cc23efaa0e6e3338fa5c6098193246505234716f8f2fc893d13",
+    "failed": [
+      "FAILED tests/unit/test_wp058_editing.py::test_unlock_only_selected_paragraph"
+    ],
+    "first": [
+      "E   industrial_ai.contracts.errors.DomainError: 解锁不能同时修改正文"
+    ],
+    "final_commit": "b0ca7fbd278a13b97d5c29e473c44cea712b06f7",
+    "retest": "python26/115/20261230-214109-417"
+  },
+  {
+    "step": "117",
+    "path": "python26-materials/117/20261230-214128-904/before.log",
+    "sha256": "0ef9275f919b06c0a5477332f3af1c47529b28402f7a31d4ec5b3a9023be9e15",
+    "failed": [
+      "FAILED tests/unit/test_wp059_review.py::test_semantic_findings_must_target_current_paragraph[2]",
+      "FAILED tests/unit/test_wp059_review.py::test_semantic_findings_must_target_current_paragraph[99]",
+      "FAILED tests/unit/test_wp059_review.py::test_placeholder_is_not_reviewed_prose[ \\u5f85\\u7f16\\u5199 ]",
+      "FAILED tests/unit/test_wp059_review.py::test_placeholder_is_not_reviewed_prose[\\u5f85\\u8865\\u5145]",
+      "FAILED tests/unit/test_wp059_review.py::test_missing_reviewer_cannot_count_as_independent"
+    ],
+    "first": [
+      "E   Failed: DID NOT RAISE DomainError"
+    ],
+    "final_commit": "0ee3b5f7139b52df9fd40558c9472ca2f84b63c0",
+    "retest": "python26/117/20261230-214328-119"
+  },
+  {
+    "step": "119",
+    "path": "python26-materials/119/20261230-214307-282/before.log",
+    "sha256": "fc787fc7c6f7cf6ec9a4b385509da5d29424ae24832c32a9c4611dca9c5f33af",
+    "failed": [
+      "FAILED tests/unit/test_wp060_artifact.py::test_render_rejects_hidden_direction_override[md]",
+      "FAILED tests/unit/test_wp060_artifact.py::test_render_rejects_hidden_direction_override[docx]",
+      "FAILED tests/unit/test_wp060_artifact.py::test_manifest_binds_format_and_integrity[changes0]",
+      "FAILED tests/unit/test_wp060_artifact.py::test_manifest_binds_format_and_integrity[changes1]",
+      "FAILED tests/unit/test_wp060_artifact.py::test_manifest_binds_format_and_integrity[changes2]",
+      "FAILED tests/unit/test_wp060_artifact.py::test_manifest_binds_format_and_integrity[changes3]",
+      "FAILED tests/unit/test_wp060_artifact.py::test_manifest_binds_format_and_integrity[changes4]",
+      "FAILED tests/unit/test_wp060_artifact.py::test_manifest_binds_format_and_integrity[changes5]"
+    ],
+    "first": [
+      "E   Failed: DID NOT RAISE DomainError"
+    ],
+    "final_commit": "9fb94a87c17026d45c55ae34b51c56a87db61572",
+    "retest": "python26/119/20261230-214444-714"
+  },
+  {
+    "step": "121",
+    "path": "python26/121/20261230-213755-359/offline.log",
+    "sha256": "71dab6ac0006428a0813a3cf01835e2ee8b1a105407f138bafb174035311159a",
+    "failed": [
+      "FAILED tests/unit/test_wp061_workbench.py::test_dashboard_rejects_non_integral_window[True]",
+      "FAILED tests/unit/test_wp061_workbench.py::test_dashboard_rejects_non_integral_window[1.5]",
+      "FAILED tests/unit/test_wp061_workbench.py::test_dashboard_rechecks_visible_items_after_scanning",
+      "FAILED tests/unit/test_wp061_workbench.py::test_dashboard_source_cannot_expand_scan_limit"
+    ],
+    "first": [
+      "E   Failed: DID NOT RAISE DomainError"
+    ],
+    "final_commit": "7948d717d16d1952a1a41aeba5cf8dd742125966",
+    "retest": "python26/121/20261230-214702-648"
+  },
+  {
+    "step": "123",
+    "path": "python26/123/20261230-213755-359/offline.log",
+    "sha256": "80b959ff0c9e6f1e90a94c22579b2c49afd6d1c0a5ce2535f56e9741f2b6f7ce",
+    "failed": [
+      "FAILED tests/unit/test_wp062_analysis.py::test_changed_source_blocks_write[output_digest-candidate]",
+      "FAILED tests/unit/test_wp062_analysis.py::test_changed_source_blocks_write[output_digest-decision]",
+      "FAILED tests/unit/test_wp062_analysis.py::test_changed_source_blocks_write[dictionary_revision-candidate]",
+      "FAILED tests/unit/test_wp062_analysis.py::test_changed_source_blocks_write[dictionary_revision-decision]",
+      "FAILED tests/unit/test_wp062_analysis.py::test_changed_source_blocks_write[evidence_ids-candidate]",
+      "FAILED tests/unit/test_wp062_analysis.py::test_changed_source_blocks_write[evidence_ids-decision]",
+      "FAILED tests/unit/test_wp062_analysis.py::test_changed_source_blocks_write[revoked-candidate]",
+      "FAILED tests/unit/test_wp062_analysis.py::test_changed_source_blocks_write[revoked-decision]"
+    ],
+    "first": [
+      "E   Failed: DID NOT RAISE DomainError"
+    ],
+    "final_commit": "c4c474e8060123e827460a9ce530e382e5c617c1",
+    "retest": "python26/123/20261230-213925-023"
+  },
+  {
+    "step": "125",
+    "path": "python26/125/20261230-213820-681/offline.log",
+    "sha256": "ff2508ac8bb7f6cf5e413589270ddbdd70062b57c7ce2dac6b0feda657315d7e",
+    "failed": [
+      "FAILED tests/unit/test_wp063_diagnosis.py::test_confirmed_reads_current_evidence_after_signature[withdraw]",
+      "FAILED tests/unit/test_wp063_diagnosis.py::test_confirmed_reads_current_evidence_after_signature[conflict]",
+      "FAILED tests/unit/test_wp063_diagnosis.py::test_confirmed_reads_current_evidence_after_signature[replace_evidence]"
+    ],
+    "first": [
+      "E   Failed: DID NOT RAISE DomainError"
+    ],
+    "final_commit": "f1aa6f80b438866ec00992e723f2a6778f498ea1",
+    "retest": "python26/125/20261230-213935-255"
+  },
+  {
+    "step": "127",
+    "path": "python26/127/20261230-213820-682/offline.log",
+    "sha256": "869e10ea4e5455eb98135ef8aa0830375fbe22baa1ff1b96e5afedcd42f3b27f",
+    "failed": [
+      "FAILED tests/unit/test_wp064_planning.py::test_review_is_bound_to_current_material[same]",
+      "FAILED tests/unit/test_wp064_planning.py::test_review_is_bound_to_current_material[human_edit]",
+      "FAILED tests/unit/test_wp064_planning.py::test_review_is_bound_to_current_material[same_revision]",
+      "FAILED tests/unit/test_wp064_planning.py::test_review_is_bound_to_current_material[boolean]"
+    ],
+    "first": [
+      "E   AttributeError: 'NoneType' object has no attribute 'plan'"
+    ],
+    "final_commit": "0e36009ae94127df7e00c6f385209a2f26fc09a5",
+    "retest": "python26/127/20261230-214724-445"
+  },
+  {
+    "step": "127",
+    "path": "python26/127/20261230-213838-115/offline.log",
+    "sha256": "a109887f690244343bb85358b6adfca23a2b6427b1a39f4faf25cda2b32b50f4",
+    "failed": [
+      "FAILED tests/unit/test_wp064_planning.py::test_review_is_bound_to_current_material[human_edit]",
+      "FAILED tests/unit/test_wp064_planning.py::test_review_is_bound_to_current_material[same_revision]",
+      "FAILED tests/unit/test_wp064_planning.py::test_review_is_bound_to_current_material[boolean]"
+    ],
+    "first": [
+      "E   Failed: DID NOT RAISE DomainError"
+    ],
+    "final_commit": "0e36009ae94127df7e00c6f385209a2f26fc09a5",
+    "retest": "python26/127/20261230-214724-445"
+  },
+  {
+    "step": "129",
+    "path": "python26/129/20261230-214024-811/offline.log",
+    "sha256": "11f661266573b2b2db4dc2637bc07cf632f59079cdc2e0cbef10c0ee30fe46b7",
+    "failed": [
+      "FAILED tests/unit/test_wp065_delivery.py::test_release_and_signature_still_valid_at_registration[revoked]",
+      "FAILED tests/unit/test_wp065_delivery.py::test_release_and_signature_still_valid_at_registration[graph]",
+      "FAILED tests/unit/test_wp065_delivery.py::test_release_and_signature_still_valid_at_registration[decision]"
+    ],
+    "first": [
+      "E   Failed: DID NOT RAISE DomainError"
+    ],
+    "final_commit": "1f2d3745eb4b4005e2cccdf33f6d4661b1a54f8c",
+    "retest": "python26/129/20261230-214215-930"
+  },
+  {
+    "step": "129",
+    "path": "python26/129/20261230-214124-047/comments.log",
+    "sha256": "58c78b2e12a35ba1c2fc84147e135419810ecba9f46f24806125da9b77a4a52d",
+    "failed": [],
+    "first": [
+      "FAIL: 1 处注释规范违规"
+    ],
+    "final_commit": "1f2d3745eb4b4005e2cccdf33f6d4661b1a54f8c",
+    "retest": "python26/129/20261230-214215-930"
+  },
+  {
+    "step": "131",
+    "path": "python26/131/20261230-214024-818/pgtest.log",
+    "sha256": "3d40aed1039135a10365558d01db37bf55e9d421d658e2ed9ac6e715ed21ac60",
+    "failed": [
+      "FAILED tests/integration/test_wp066_experience.py::test_experience_atomicity[evaluation]",
+      "FAILED tests/integration/test_wp066_experience.py::test_experience_atomicity[revoked]",
+      "FAILED tests/integration/test_wp066_experience.py::test_experience_atomicity[expired]"
+    ],
+    "first": [
+      "E   Failed: DID NOT RAISE DomainError"
+    ],
+    "final_commit": "1cddbda1d9de2b6a22f7a20b8489dcdf19deead5",
+    "retest": "python26/131/20261230-214702-613"
+  }
+]

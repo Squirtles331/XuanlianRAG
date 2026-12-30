@@ -1,0 +1,31 @@
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001, 初始运行时迁移：S01 已实现域的权威表。
+INFO  [alembic.runtime.migration] Running upgrade 0001 -> 0002, 运行时辅助表迁移：变量/事件/人审/回执/Outbox 投递。
+INFO  [alembic.runtime.migration] Running upgrade 0002 -> 0003, S02 治理/资源/发布权威表迁移（06 冻结基线）。
+INFO  [alembic.runtime.migration] Running upgrade 0003 -> 0004, M02 权威资源表迁移：逐预留/配额/价格版本/逐预留对账（06 冻结基线）。
+INFO  [alembic.runtime.migration] Running upgrade 0004 -> 0005, M02 被放弃尝试对账迁移：追加明细表与外键/唯一约束（仅 ADD）。
+INFO  [alembic.runtime.migration] Running upgrade 0005 -> 0006, WP-018 发布增强迁移：ConfigRevision/schema、逐 Agent 灰度、运行固定。
+INFO  [alembic.runtime.migration] Running upgrade 0006 -> 0007, M05 智能体定义、不可变修订、发布关联、用途范围和幂等回执。
+INFO  [alembic.runtime.migration] Running upgrade 0007 -> 0008, M09 任务范围、运行版本、重试来源、检查点和命令回执。
+INFO  [alembic.runtime.migration] Running upgrade 0008 -> 0009, M09 过期扫描、步骤重试时间和权威回执完成时间。
+INFO  [alembic.runtime.migration] Running upgrade 0009 -> 0010, M06 会话与运行详情，以及 M09 人工决定的版本和命令摘要。
+INFO  [alembic.runtime.migration] Running upgrade 0010 -> 0011, 知识空间和原件目录的租户隔离约束。
+INFO  [alembic.runtime.migration] Running upgrade 0011 -> 0012, 登记不可变的解析修订。
+INFO  [alembic.runtime.migration] Running upgrade 0012 -> 0013, 登记清洗修订和单独的人工异常处理记录。
+INFO  [alembic.runtime.migration] Running upgrade 0013 -> 0014, 保存清洗修订对应的不可变父子切片。
+INFO  [alembic.runtime.migration] Running upgrade 0014 -> 0015, 为知识库增加向量空间、代际、投影回执和活动绑定。
+INFO  [alembic.runtime.migration] Running upgrade 0015 -> 0016, 为撤销和整份删除登记版本墓碑，并独立保留原件处置凭证。
+INFO  [alembic.runtime.migration] Running upgrade 0016 -> 0017, 保存索引对账的双向游标、逐点差异和修复凭据。
+INFO  [alembic.runtime.migration] Running upgrade 0017 -> 0018, 为记忆候选与版本建立持久化约束。
+INFO  [alembic.runtime.migration] Running upgrade 0018 -> 0019, 为工具登记与准入建立持久化约束。
+INFO  [alembic.runtime.migration] Running upgrade 0019 -> 0020, 为技能登记与修订建立持久化约束。
+INFO  [alembic.runtime.migration] Running upgrade 0020 -> 0023, M20 工具发起记录，一次性关联至 M09 的动作回执。
+INFO  [alembic.runtime.migration] Running upgrade 0023 -> 0024, M21 资产定义、固定修订和显式依赖。
+INFO  [alembic.runtime.migration] Running upgrade 0024 -> 0021, M18 私有记忆投影和双向可恢复对账。
+INFO  [alembic.runtime.migration] Running upgrade 0021 -> 0027, 按智能体追加受审的订阅。
+INFO  [alembic.runtime.migration] Running upgrade 0027 -> 0025, 为 M22 创建带租户隔离的事实候选、冲突和不可变版本。
+INFO  [alembic.runtime.migration] Running upgrade 0025 -> 0026, M22 固定事实快照和依赖索引。
+INFO  [alembic.runtime.migration] Running upgrade 0026 -> 0028, 按项目和材料版本固定来源与章节。
+INFO  [alembic.runtime.migration] Running upgrade 0028 -> 0029, 审核记录绑定到不可变的材料版本。
+INFO  [alembic.runtime.migration] Running upgrade 0029 -> 0036, 记录问答反馈及原始对象引用。

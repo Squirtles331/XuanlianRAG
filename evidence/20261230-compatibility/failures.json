@@ -1,0 +1,152 @@
+[
+  {
+    "id": "DEF-081",
+    "description": "Alembic 六个 head 无法指定唯一升级路径",
+    "source": "deliverables/python-compat/compat/20261230-215957-927/upgrade_sql.log",
+    "original_sha256": "d117e022c67d88aa0f60c6fcf90b57d54592ab83b1eebd3ccb245ec343b39d10",
+    "summary": "FAILED: Multiple head revisions are present for given argument 'head'; please specify a specific target revision, '<branchname>@head' to narrow to a specific head, or 'heads' for all heads",
+    "errors": [
+      "FAILED: Multiple head revisions are present for given argument 'head'; please specify a specific target revision, '<branchname>@head' to narrow to a specific head, or 'heads' for all heads"
+    ],
+    "fix": "e376fbcac6374a3fcfa43b7f08bd302840a5384c",
+    "time": "2026-12-30T21:59:59.8282191+08:00",
+    "commit": "937e947b2461991f61620fdc0ab918ac2994cbc0",
+    "clean": false,
+    "command": "python.exe -m alembic upgrade head --sql",
+    "exit": -1,
+    "initial_heads": [
+      "0021 (head)",
+      "0026 (head)",
+      "0031 (head)",
+      "0035 (head)",
+      "0036 (head)",
+      "0039 (head)"
+    ]
+  },
+  {
+    "id": "DEF-082",
+    "description": "召回、授权复核及诊断回调期间撤权未拒绝",
+    "source": "deliverables/python-compat/ca/20261230-220151-770/pgtest.log",
+    "original_sha256": "6f9e8f0f04378f3789cbd5370ab001795858d7d79aacab4093aa547929153456",
+    "summary": "7 failed, 1 warning in 3.60s",
+    "errors": [
+      "FAILED tests/integration/test_compat_asset_permissions.py::test_recall_rechecks_earlier_memory_after_last_policy[source_ref]",
+      "FAILED tests/integration/test_compat_asset_permissions.py::test_recall_rechecks_earlier_memory_after_last_policy[value_ref]",
+      "FAILED tests/integration/test_compat_asset_permissions.py::test_recall_rechecks_earlier_memory_after_last_policy[project]",
+      "FAILED tests/integration/test_compat_asset_permissions.py::test_catalog_revoked_while_consumer_checks_proof[subscribe]",
+      "FAILED tests/integration/test_compat_asset_permissions.py::test_catalog_revoked_while_consumer_checks_proof[read]",
+      "FAILED tests/integration/test_compat_asset_permissions.py::test_catalog_revoked_while_consumer_checks_proof[replay]",
+      "FAILED tests/integration/test_compat_asset_permissions.py::test_catalog_revoked_while_consumer_checks_proof[diagnosis]"
+    ],
+    "fix": "3b1ab398886ae7473d03f05b130169a32ceb0790",
+    "time": "2026-12-30T22:01:56.9151513+08:00",
+    "commit": "e376fbcac6374a3fcfa43b7f08bd302840a5384c",
+    "clean": false,
+    "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/pgtest.xml tests/integration/test_compat_asset_permissions.py",
+    "exit": 1
+  },
+  {
+    "id": "DEF-083",
+    "description": "资料分类、空间、来源与草稿模板和材料绑定缺失",
+    "source": "deliverables/python-compat/ca/offline-before-20261230-220416-673/asset.log",
+    "original_sha256": "8460353c4601688716319a4f1d49bd3e0e3be38ad4da5cb6a64b52ca8e12d2bf",
+    "summary": "========================= 5 failed, 2 passed in 1.84s =========================",
+    "errors": [
+      "FAILED tests/unit/test_compat_asset_contracts.py::test_extraction_pins_full_document_binding[classification]",
+      "FAILED tests/unit/test_compat_asset_contracts.py::test_extraction_pins_full_document_binding[space_id]",
+      "FAILED tests/unit/test_compat_asset_contracts.py::test_extraction_pins_full_document_binding[source_ref]",
+      "FAILED tests/unit/test_compat_asset_contracts.py::test_real_outline_and_draft_are_bound_before_put[template]",
+      "FAILED tests/unit/test_compat_asset_contracts.py::test_real_outline_and_draft_are_bound_before_put[material]"
+    ],
+    "fix": "07e30e42c42779188b2e2d101394a87702198956",
+    "record": "保留现场日志，仅作失败复现，不归算通过。"
+  },
+  {
+    "id": "DEF-084",
+    "description": "非法协同目标及空外层发布标识没有提前拒绝",
+    "source": "deliverables/python26-workflow/compat/20261230-220440-680-before/offline.log",
+    "original_sha256": "082e903fa55317f8d11a33b9db102a1874e04a10d821c5b941b17e7ced5a49ae",
+    "summary": "4 failed in 5.20s",
+    "errors": [
+      "FAILED tests/unit/test_compat_workflow.py::test_hybrid_goal_is_a_reference_before_dispatch[\\u65e0\\u6388\\u6743\\u76ee\\u6807\\u7684\\u6587\\u672c]",
+      "FAILED tests/unit/test_compat_workflow.py::test_hybrid_goal_is_a_reference_before_dispatch[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx]",
+      "FAILED tests/unit/test_compat_workflow.py::test_hybrid_goal_is_a_reference_before_dispatch[00000000-0000-0000-0000-000000000000]",
+      "FAILED tests/unit/test_compat_workflow.py::test_outer_publish_id_not_empty - ..."
+    ],
+    "fix": "4c0fb5f09537ec6440a5d1ef4bad6e12a6bda1d0",
+    "record": "保留现场日志，仅作失败复现，不归算通过。"
+  },
+  {
+    "id": "DEF-080",
+    "description": "并发同键创建任务，PG 清单查询发生死锁",
+    "source": "deliverables/python-compat/compat/20261230-220905-907/pgtest.log",
+    "original_sha256": "911985003ef200f68e5d93e901fdb51db6fbdd0ccd345860f7893739ada04708",
+    "summary": "1 failed, 510 passed, 2720 deselected, 1 warning in 278.10s (0:04:38)",
+    "errors": [
+      "FAILED tests/integration/test_wp020_tasks.py::test_create_concurrently_replay_and_event_sequence"
+    ],
+    "fix": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
+    "time": "2026-12-30T22:09:19.2202914+08:00",
+    "commit": "c53cea9914e46ccef5ae5ea20514cd853c1232d5",
+    "clean": true,
+    "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers -m integration --junitxml=<run>/pgtest.xml",
+    "exit": 1,
+    "postgres_sha256": "bf24a352a024b61648cad9307d30d7ba74e6a212b2abc4dd968c8809cff9ad5c",
+    "deadlock_excerpt": [
+      "2026-12-30 22:10:40.813 CST [7756] ERROR:  deadlock detected",
+      "2026-12-30 22:10:40.813 CST [7756] DETAIL:  Process 7756 waits for ShareLock on transaction 2468; blocked by process 40060.",
+      "Process 40060 waits for ShareLock on transaction 2466; blocked by process 7756.",
+      "Process 7756: SELECT * FROM release_manifest WHERE tenant_id = $1 FOR UPDATE",
+      "Process 40060: SELECT * FROM release_manifest WHERE tenant_id = $1 FOR UPDATE",
+      "2026-12-30 22:10:40.813 CST [7756] CONTEXT:  while locking tuple (7,4) in relation \"release_manifest\"",
+      "2026-12-30 22:10:41.828 CST [30184] ERROR:  deadlock detected",
+      "2026-12-30 22:10:41.828 CST [30184] DETAIL:  Process 30184 waits for ShareLock on transaction 2468; blocked by process 40060.",
+      "Process 40060 waits for ShareLock on transaction 2467; blocked by process 30184.",
+      "Process 30184: SELECT * FROM release_manifest WHERE tenant_id = $1 FOR UPDATE",
+      "Process 40060: SELECT * FROM release_manifest WHERE tenant_id = $1 FOR UPDATE",
+      "2026-12-30 22:10:41.828 CST [30184] CONTEXT:  while locking tuple (7,24) in relation \"release_manifest\""
+    ]
+  },
+  {
+    "id": "DEF-080",
+    "description": "M04 同租户行锁读取没有按主键排序",
+    "source": "deliverables/python26-workflow/pre/20261230-221312-777/offline.log",
+    "original_sha256": "46f4c92fb6ba1091653c70d0601d728f6d10b68fabffefbd70c6ad2e0f6a12f2",
+    "summary": "1 failed in 1.00s",
+    "errors": [
+      "FAILED tests/unit/test_wp018_lock_order.py::test_snapshot_locks_all_rows_in_one_stable_order"
+    ],
+    "fix": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
+    "record": "保留现场日志，仅作失败复现，不归算通过。"
+  },
+  {
+    "id": "FORMAT",
+    "description": "装配模块格式检查未通过",
+    "source": "deliverables/python-compat/compat/20261230-220323-246/format.log",
+    "original_sha256": "cc716bce9f94273b60552918bfd5634890ac6550b90e4673fed1485e37d18c58",
+    "summary": "1 file would be reformatted, 574 files already formatted",
+    "errors": [],
+    "fix": "6ec9d4538e9d2db7b1a155f52bcb8b53790d0186",
+    "time": "2026-12-30T22:03:23.6406935+08:00",
+    "commit": "e376fbcac6374a3fcfa43b7f08bd302840a5384c",
+    "clean": false,
+    "command": "ruff.exe format --check src tests migrations",
+    "exit": 1
+  },
+  {
+    "id": "FIXTURE",
+    "description": "重复路由测试未处理延迟展开的嵌套路由",
+    "source": "deliverables/python-compat/compat/20261230-220500-758/offline.log",
+    "original_sha256": "0450f8bc7bdd974719793dfc2711dd337ef4084492ae2bbecc6fe23032ba5cd0",
+    "summary": "1 failed, 7 passed, 1 warning in 5.54s",
+    "errors": [
+      "FAILED tests/contract/test_compat_app.py::test_openapi_has_one_route_per_operation"
+    ],
+    "fix": "6ec9d4538e9d2db7b1a155f52bcb8b53790d0186",
+    "time": "2026-12-30T22:05:00.8311447+08:00",
+    "commit": "e376fbcac6374a3fcfa43b7f08bd302840a5384c",
+    "clean": false,
+    "command": "python.exe -m pytest -q --tb=short --junitxml=<run>/offline.xml tests/contract/test_compat_app.py",
+    "exit": 1
+  }
+]

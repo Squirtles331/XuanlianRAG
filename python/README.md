@@ -100,6 +100,42 @@ STEP-087 复用 `build_retriever(...).retrieve()`。旧画像未配置重排字�
 
 [证据选择](src/industrial_ai/knowledge/rag/evidence.py) 按 UTF-8 字节保守计量，先满足必要字面，再最大化入选命中覆盖，优先保留排名靠前的命中，有余量时补全父片。同父命中合并名次，完全相同的正文只计一次并保留独立出处和最严分级。每条引用保留原版、切片集合、代际、章节、页码或表格坐标及原版、清洗版、片内的字符半开区间。预算或必要字面无法满足时返回 `NO_EVIDENCE` 和具体警告。字面出现不能证明事实成立。
 
+## Context 槽位与预算
+
+STEP-089 的工作进程入口为 [ContextAssembler](src/industrial_ai/bootstrap/context.py)。将实例的 `assemble` 绑定到 `RuntimePorts.assemble`。已声明 `context_profile_ref` 的修订必须返回匹配的计量结果。需要知识证据时，调用一次 `build_retriever(..., evidence=...).for_context()`，将结果传入同一运行的 `retrieved`。后续复核只回读主库，不重新执行外部检索或重排。普通 `retrieve()` 仍按原接口返回结果。
+
+| 输入 | 约束 |
+| --- | --- |
+| M04 直接依赖 | `context_profile` 的顶层配置必须指定正整数 `expected_output`、`safety_margin`。默认要求证据，超额时请求澄清。允许配置 `require_evidence`、`overflow`（`clarify` 或 `split`）、`max_batches`（默认 8，最多 16）。 |
+| 指令和工具 | `prompt_revision` 提供 `instructions` 和 `classification`。每个 `tool` 提供已登记的 `input_schema` 和 `classification`，仅发送资源名、版本及受限输入结构。任务、工具返回、证据、记忆等均在用户消息的数据区，不能授权工具执行。 |
+| 模型 | `model_profile` 清单中的 `profile_id` 和整数 `revision` 与传入的 M03 对话画像匹配，画像须有窗口、批准用途、提供商和与目录目标一致的 `api_endpoint`。已计量消息固定画像并发送 `max_tokens`。改用其他模型前必须重新规划。 |
+| 任务与来源 | `read_sources` 先核对当前权限、归属、确认状态和有效期，再返回 `ContextSources`。独立任务使用 M09 输入引用和内容摘要。检索问题按对象号、版本绑定。一般来源只能提供事实、会话、记忆、工具返回、示例。证据由 [M16 适配器](src/industrial_ai/bootstrap/context_evidence.py) 提供，默认全选为必需，可用 `required` 指定必需证据号，用 `conflicts` 列出冲突组。必需字面和冲突来源不可省略。 |
+| 外发与工作权 | `checkpoint` 核对租约、委派和取消。`read_grants` 从主库为每个实际外发的对象版本返回独立批准。M01 复核读权、外发权、用途、目的地和整批最高分级。普通通道禁止 D3、D4。M03 在发送前再次按任务版本检查批准，重试也要复核来源。 |
+
+[规划器](src/industrial_ai/knowledge/context/planner.py) 取模型输入硬上限和「窗口减输出预留及安全余量」的较小值。按最终请求的 UTF-8 字节数保守估算输入，包含指令、任务、工具结构、消息包装、模型名、转义和引用，另给本地输出结构留量。按必需、相关、可选顺序选择完整槽位，省略时给出警告。冲突证据保留各版本，原文坐标与摘要只存于受信批次的引用表。持久记录只取 `batch.usage` 中的计数、摘要、类别及警告，不能记录整个计划或来源。
+
+`plan()` 返回 `READY`、`SPLIT` 或 `CLARIFY`。分批时重复固定输入、必需事实和全部冲突项，单条必需证据放不下时返回澄清。只有完整单批可由 `assemble()` 直接交付。多批需由 M09 分别调度和批准，不能只发首批。[费用预检](src/industrial_ai/bootstrap/context_budget.py) 按有效价格和画像上限读取父预留，不扣款、不锁定余额。实际预占和结算由 M03、M02 完成。
+
+## 引用核验与会话问答
+
+问答发布须绑定知识空间、检索画像和要求证据的上下文画像。将 [answer_schema()](src/industrial_ai/contracts/qa.py) 同时用作发布的 `output_schema` 和受控输入的 `expected_schema`。输入的 `payload.question` 须为 1 至 2048 个字符的非空问题，与本轮检索原问逐字一致。给 `ContextAssembler` 提供同一运行的 `retrieved` 和原文目录 `catalog`。引用格式指令纳入预算。检索和重排如需计费，由 M09 单独调度，禁止借一次问答动作追加调用。
+
+[核验器](src/industrial_ai/knowledge/context/answers.py)只接受本批实际发送的证据。模型返回 `outcome` 和 `claims`，每条断言包含 `text` 和非空的 `citations`。引文须携带原样的 `evidence_id` 和连续的 `quote`。引文重复时必须同时给出 `start` 和 `end`，按该片段的 Unicode 字符从零计数，左闭右开。
+
+- `ANSWER` 按断言核对引文、数字和常用单位。[原文回查](src/industrial_ai/bootstrap/citation_sources.py)复核原件、处理版本、切片摘要和字符映射。服务端生成展示编号，`AgentResult.citations` 只列实际使用的证据，`citation_details` 按编号保留版本、片段和原文位置。字面吻合不能证明语义支持，结果带 `SEMANTIC_SUPPORT_UNVERIFIED`，不作单位换算或事实确认。
+- `CONFLICT` 至少引用两个不同的证据号，已标记的冲突来源须全部列出。证据不足时可返回 `{"outcome":"NO_ANSWER","claims":[]}`。检索确认没有证据时直接拒答，跳过回答模型。
+- 引用核验失败或输出截断时丢弃候选正文，保留已有费用回执并标记部分结果。非流式结构化问答遇到 `finish_reason="length"` 时，即使 JSON 完整也不交付。缺少可靠用量时保留预占、转入待对账并返回 `EFFECT_UNKNOWN`，不自动重试。撤权、版本变化、预算不足及依赖故障单独报错。提交前在 M09 事务内复核已使用资料的访问权。
+
+[会话接口](src/industrial_ai/interfaces/qa.py)沿用运行接口的鉴权。两个 POST 都要求 `Idempotency-Key`，时间字段须包含时区。
+
+| 请求 | 入参与结果 |
+| --- | --- |
+| `POST /api/v1/sessions` | 提交 `agent_id`、`release_id`、`purpose`、`expires_at`，返回会话编号和版本。 |
+| `POST /api/v1/sessions/{session_id}/messages` | 提交相同的智能体、发布和用途，另附已登记问题的 `input_ref`、`input_digest` 和不晚于会话到期时间的 `deadline`，返回 202 和 M09 运行回执。 |
+| `GET /api/v1/sessions/{session_id}/messages` | 以 `agent_id`、`release_id`、`purpose` 查询。默认最近 20 轮，`limit` 取 1 至 50，下一页将 `next_cursor` 作为 `cursor`。 |
+
+历史查询需将 [HistoryReader](src/industrial_ai/bootstrap/qa_history.py) 绑定至 `ExecutionBindings.history`，提供当前目录、策略、受控输出读取和派生来源授权。只读取已成功提交的完整问答。任一轮的输入输出摘要、权限、原版或索引代际失效时整页拒绝交付。历史不会自动进入后续模型请求，需要时由受信来源按权限选取会话槽位。
+
 ## 开发验证
 
 仓库级工具读取根目录的规格、执行台账和历史证据。工程级工具在本目录读取 Python 源码和依赖锁。

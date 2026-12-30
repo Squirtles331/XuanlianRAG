@@ -10,6 +10,7 @@
 全部经 M01 外发 + M02 预算（富治理装配），传输经 httpx.MockTransport。
 """
 
+import json
 from uuid import uuid4
 
 import httpx
@@ -481,3 +482,119 @@ def test_stream_intermediate_attempts_recorded() -> None:
     assert all(r.outcome.startswith("stream_interrupted:") for r in records)
     assert all(r.profile_id == profile.profile_id for r in records)
     assert reservation_states(budget) == [ReservationStatus.SETTLED.value]
+
+
+@pytest.mark.parametrize(
+    ("usage", "expected"),
+    [
+        ({"prompt_tokens": 4, "completion_tokens": 1}, "settled"),
+        ({"prompt_tokens": 4}, "pending"),
+        (None, "pending"),
+    ],
+)
+def test_stream_length_cannot_become_structured_success(usage, expected):
+    """TC-016-NEG：长度截断的 JSON 即使可解析也不能交付。
+
+    结束标志与用量可分帧到达，实际用量齐备只结算一次，缺失时必须保留预占。
+    """
+    profile = make_chat_profile()
+    lines = [
+        *chat_delta_lines('{"answer":"候选"}'),
+        'data: {"choices":[{"delta":{},"finish_reason":"length"}]}',
+        "data: " + json.dumps({"choices": [], "usage": usage}),
+        "data: [DONE]",
+    ]
+    gateway, budget, _, _, _ = build_rich_stack(
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        lambda _: httpx.Response(200, content=sse_body(lines)),
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
+    )
+    stream = gateway.stream(_chat_request(profile.profile_id, json_schema={"type": "object"}))
+    events = list(stream)
+    assert [e.event for e in events] == ["token.delta", "partial"]
+    assert events[-1].data == {"reason": "length", "usage_status": expected}
+    assert stream.partial and stream.structured is None
+    assert stream.usage_status == expected
+    assert reservation_states(budget) == [expected]
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [
+        "[]",
+        '{"choices":[null]}',
+        '{"choices":[{"delta":{"content":["private-candidate"]}}]}',
+        '{"choices":[],"usage":{"prompt_tokens":true,"completion_tokens":1}}',
+        '{"usage":{"prompt_tokens":"private-candidate"}}',
+        '{"usage":{"prompt_tokens":1,"prompt_tokens":9}}',
+        '{"usage":[]}',
+    ],
+)
+def test_stream_malformed_envelope_preserves_pending(broken):
+    """TC-016-SECURITY-2：输出后的非法帧不得产生正常完成事件。
+
+    只向调用方报告受控错误，不回传提供商原始字段。
+    """
+    profile = make_chat_profile()
+    lines = [*chat_delta_lines("开头"), "data: " + broken, "data: [DONE]"]
+    gateway, budget, _, _, _ = build_rich_stack(
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        lambda _: httpx.Response(200, content=sse_body(lines)),
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
+    )
+    events = list(gateway.stream(_chat_request(profile.profile_id)))
+    assert [e.event for e in events] == ["token.delta", "error", "partial"]
+    assert events[1].data["code"] == ErrorCode.MODEL_SCHEMA_INVALID
+    assert "private-candidate" not in repr(events)
+    assert reservation_states(budget) == ["pending"]
+
+
+def test_invalid_first_frame_is_typed_and_pending():
+    """首帧尚未输出任何内容，协议错误通过网关错误返回。
+
+    收到 200 的响应不可触发重试或释放本次对话的费用预占。
+    """
+    profile = make_chat_profile()
+    lines = ['data: {"usage":{"prompt_tokens":1,"prompt_tokens":9}}', "data: [DONE]"]
+    gateway, budget, _, _, _ = build_rich_stack(
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        lambda _: httpx.Response(200, content=sse_body(lines)),
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
+    )
+    with pytest.raises(DomainError) as exc:
+        list(gateway.stream(_chat_request(profile.profile_id)))
+    assert exc.value.code == ErrorCode.MODEL_SCHEMA_INVALID and not exc.value.retryable
+    assert reservation_states(budget) == ["pending"]
+
+
+def test_terminal_frame_seals_usage_and_text():
+    """结束帧后即使还有合法增量或计费字段，也不能追加到已结束的结果。
+
+    用量允许分帧提供，未提供的计数不会重置为零。
+    """
+    profile = make_chat_profile()
+    lines = [
+        *chat_delta_lines("实际正文"),
+        'data: {"usage":{"prompt_tokens":4}}',
+        'data: {"usage":{"completion_tokens":2}}',
+        "data: [DONE]",
+        *chat_delta_lines("越界正文"),
+        'data: {"usage":{"completion_tokens":9}}',
+    ]
+    gateway, budget, _, _, _ = build_rich_stack(
+        [profile],
+        [make_grant(TENANT, PRINCIPAL)],
+        lambda _: httpx.Response(200, content=sse_body(lines)),
+        tenant_id=TENANT,
+        principal_id=PRINCIPAL,
+    )
+    stream = gateway.stream(_chat_request(profile.profile_id))
+    assert [event.event for event in stream] == ["token.delta", "done"]
+    assert stream.content == "实际正文" and (stream.input_tokens, stream.output_tokens) == (4, 2)
+    assert reservation_states(budget) == ["settled"]

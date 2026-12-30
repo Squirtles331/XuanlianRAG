@@ -108,6 +108,13 @@ class HybridRetriever:
             return future.result(), dense
 
     def retrieve(self) -> RagResult:
+        """按原有接口返回候选或证据，快照仍由检索工作进程持有。
+
+        普通查询不要求重排，不会因为下游支持上下文而增加模型调用。
+        """
+        return self.retrieve_with_scope()[1]
+
+    def retrieve_with_scope(self, *, require_ranking: bool = False) -> tuple[Snapshot, RagResult]:
         """将检索失败关联到本次受信追踪号，保留原始的重试分类。
 
         模型错误已有计费动作关联号时直接向上传递，不能丢失未知回执的对账依据。
@@ -115,7 +122,7 @@ class HybridRetriever:
         """
         detail = ErrorDetail(type="correlation_id", message=str(self._trace_id))
         try:
-            return self._retrieve()
+            return self._retrieve(require_ranking)
         except DomainError as exc:
             if any(item.type == "correlation_id" for item in exc.details):
                 raise
@@ -127,7 +134,7 @@ class HybridRetriever:
                 ErrorCode.MODEL_SCHEMA_INVALID, "检索输入或回执格式无效", [detail]
             ) from None
 
-    def _retrieve(self) -> RagResult:
+    def _retrieve(self, require_ranking: bool) -> tuple[Snapshot, RagResult]:
         """执行规划、分路召回、名次融合和交付前复核。
 
         无证据时不调用回答模型，也不扩大授权范围寻找其他来源。
@@ -141,6 +148,8 @@ class HybridRetriever:
         self._check()
         planning = monotonic_ns()
         profile = scope.profile
+        if require_ranking and profile.rerank is None:
+            raise DomainError(ErrorCode.NODE_DISABLED, "上下文证据需要固定的重排画像")
         if profile.rerank is not None and self._ranker is None:
             raise DomainError(ErrorCode.NODE_DISABLED, "已发布重排未装配证据额度或工作端口")
         planned = plan(self._query, profile, self._proposals)
@@ -199,7 +208,7 @@ class HybridRetriever:
             self._verify(scope, references, degraded, ranking)
             self._check()
             warnings.extend(ranking.warnings)
-        return RagResult(
+        return scope, RagResult(
             outcome=("EVIDENCE" if ranking.passages else "NO_EVIDENCE")
             if ranking is not None
             else ("CANDIDATES" if candidates else "NO_EVIDENCE"),

@@ -1,0 +1,53 @@
+{
+  "runs": [
+    {
+      "name": "upgrade",
+      "commit": "55844f1a33f9ed6ea9122cd2361b15554ee89c7f",
+      "command": "python.exe -m alembic upgrade head",
+      "exit": 0,
+      "time": "2026-12-30T22:42:16.0042536+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "5778174db26d888c35fc71a4b7c924d32f63551a16384187339f00ae4856dd51",
+      "original_sha256": "d86df1a30f9f55962ace9d9b1598ad0a69196a9b6660624599a52368529f48a5",
+      "log": "evidence/20261230-dual-path/20261230-224212-709-upgrade.txt"
+    },
+    {
+      "name": "pgtest",
+      "commit": "55844f1a33f9ed6ea9122cd2361b15554ee89c7f",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/pgtest.xml tests/integration/test_wp024_journal_retry.py::test_recovery_lock_timeout_fails_closed",
+      "exit": 0,
+      "time": "2026-12-30T22:42:18.2967256+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "085c318002dcf599fa09d9d98763b2def37c7009c662dc148a9e11814e9fe36c",
+      "original_sha256": "2e0f592bad61e62682156aac9acee65f84818aa2a40e0262b0fef8c77b963224",
+      "log": "evidence/20261230-dual-path/20261230-224212-709-pgtest.txt",
+      "junit_sha256": "b3e724539b4098f3d6f6ed5ed8516428666512d4968d379ca8654b7c38fd6a5f",
+      "nodes": [
+        "tests.integration.test_wp024_journal_retry::test_recovery_lock_timeout_fails_closed"
+      ],
+      "passed": 1
+    }
+  ],
+  "expected_lock_timeout": [
+    {
+      "run": "20261230-224212-709",
+      "sha256": "65c26c34e06ce7efd46520b6773c666e8ad806df44f0a7928debb3827ee99087",
+      "context": [
+        "2026-12-30 22:42:21.024 CST [42808] ERROR:  canceling statement due to lock timeout",
+        "2026-12-30 22:42:21.024 CST [42808] CONTEXT:  while locking tuple (0,1) in relation \"agent_run_detail\"",
+        "2026-12-30 22:42:21.024 CST [42808] STATEMENT:  SELECT * FROM agent_run_detail WHERE tenant_id=$1 AND project_id=$2 AND principal_id=$3 AND run_id=$4 FOR SHARE"
+      ]
+    },
+    {
+      "run": "20261230-223610-085",
+      "sha256": "da591433f4aa9acf91639c080abf3800792a8e35a9c6d5ed62c42e0108d67a9b",
+      "context": [
+        "2026-12-30 22:39:24.820 CST [40132] ERROR:  canceling statement due to lock timeout",
+        "2026-12-30 22:39:24.820 CST [40132] CONTEXT:  while locking tuple (0,32) in relation \"agent_run_detail\"",
+        "2026-12-30 22:39:24.820 CST [40132] STATEMENT:  SELECT * FROM agent_run_detail WHERE tenant_id=$1 AND project_id=$2 AND principal_id=$3 AND run_id=$4 FOR SHARE"
+      ]
+    }
+  ]
+}

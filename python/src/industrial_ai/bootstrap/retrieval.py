@@ -35,7 +35,9 @@ from industrial_ai.knowledge.rag.contracts import (
     ActiveBinding,
     Binding,
     Branch,
+    EvidenceBudget,
     Hit,
+    RagResult,
     Ranking,
     RetrievalProfile,
     Route,
@@ -475,6 +477,96 @@ class _Recall:
                 raise DomainError(ErrorCode.RECOVERY_REQUIRED, "召回引用与主库不符")
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class RetrievedEvidence:
+    """由同一次受信检索生成的证据和复核能力，只在当前工作进程传递。
+
+    不能把客户端提交的检索结果、快照或历史授权反序列化为此能力。
+    """
+
+    run: RunContext
+    question: Question
+    scope: Snapshot
+    result: RagResult
+    budget: EvidenceBudget
+    recheck: Callable[[], None]
+
+
+class WorkerRetriever(HybridRetriever):
+    """保留当前运行的读取端口，供下游在外发前再次核对本轮证据。
+
+    每次调用独立捕获自己的结果和快照，避免并发查询共用可变的最近结果。
+    """
+
+    def __init__(self, recall: _Recall) -> None:
+        """从已授权的问题和发布构建原有召回器。
+
+        仅在装配证据预算时提供重排能力。
+        """
+        self._reader = recall
+        super().__init__(
+            trace_id=recall.worker.run.trace_id,
+            query=recall.question.text,
+            proposals=recall.question.proposals,
+            resolve=recall.resolve,
+            lexical=recall.lexical,
+            dense=recall.dense,
+            verify=recall.verify,
+            checkpoint=recall.worker.check,
+            ranker=EvidenceReader(recall, recall.evidence).ranker()
+            if recall.evidence is not None
+            else None,
+        )
+
+    def for_context(self) -> RetrievedEvidence:
+        """执行一次检索，后续只查权威状态，不重复嵌入、召回或计费重排。
+
+        必须保留所有分支的引用，撤权检查不能仅覆盖入选的父片。
+        """
+        recall = self._reader
+        bindings = recall.evidence
+        if bindings is None:
+            raise DomainError(ErrorCode.NODE_DISABLED, "缺少上下文证据额度")
+        scope, result = self.retrieve_with_scope(require_ranking=True)
+        if result.plan.original != recall.question.text:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "证据与固定问题不一致")
+        refs = tuple(dict.fromkeys(h.source for b in result.branches for h in b.hits))
+
+        def recheck() -> None:
+            """重新检查工作权、活跃版本、权限、正文定位和降级许可。
+
+            原始问题变动或代际下线后禁止继续使用已有的检索正文。
+            """
+            recall.worker.check()
+            recall.verify(scope, refs, result.fallback_ref is not None, result.ranking)
+            # 投递回执只能证明子片索引，不能证明父片正文和定位依然存在。
+            # 只核对原来交付的片段，不重新搜索组合或用新增可读的父片替换子片。
+            ranking = result.ranking
+            if ranking is not None and ranking.passages:
+                options = EvidenceReader(recall, bindings).load(
+                    scope, ranking.items, ranking.failure
+                )
+                for passage in ranking.passages:
+                    for citation in passage.citations:
+                        for hit in citation.matches:
+                            current = options[hit.rank - 1]
+                            piece = current.parent if citation.kind == "parent" else current.child
+                            # 同父命中在交付时合并，回读时按原始单个命中核对其余全部字段。
+                            if (
+                                piece is None
+                                or piece.text != passage.text
+                                or piece.citation != citation.model_copy(update={"matches": (hit,)})
+                            ):
+                                raise DomainError(
+                                    ErrorCode.EVIDENCE_REVOKED, "证据正文、版本或定位已变化"
+                                )
+                recall.worker.check()
+
+        return RetrievedEvidence(
+            recall.worker.run, recall.question, scope, result, bindings.budget, recheck
+        )
+
+
 def build_retriever(
     engine: Engine,
     access: PgAccess,
@@ -490,7 +582,7 @@ def build_retriever(
     begin: Begin | None = None,
     approve_fallback: ApproveFallback | None = None,
     evidence: EvidenceBindings | None = None,
-) -> HybridRetriever:
+) -> WorkerRetriever:
     """为当前运行装配一次授权检索，调用 retrieve 获取可回查候选。
 
     问题端口负责在读正文前验证问题属于本次任务、主体和会话。
@@ -514,14 +606,4 @@ def build_retriever(
     worker.check()
     with worker.transaction() as (_, question):
         recall = _Recall(worker, question, evidence)
-    return HybridRetriever(
-        trace_id=run.trace_id,
-        query=question.text,
-        proposals=question.proposals,
-        resolve=recall.resolve,
-        lexical=recall.lexical,
-        dense=recall.dense,
-        verify=recall.verify,
-        checkpoint=worker.check,
-        ranker=EvidenceReader(recall, evidence).ranker() if evidence is not None else None,
-    )
+    return WorkerRetriever(recall)

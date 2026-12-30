@@ -322,35 +322,52 @@
       "evidence": [
         "evidence/step-031-wp-016-implementation.md",
         "evidence/step-031-wp-016-remediation.md",
-        "evidence/step-032-wp-016-verification-r2.md"
+        "evidence/step-032-wp-016-verification-r2.md",
+        "evidence/20261230-qa-1fc1901/report.md",
+        "evidence/20261230-qa-1fc1901/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "bc16a7b",
-      "notes": "WP-016 实施：A18 复验 F1~F3 关闭 + A04 独立验收 AC-20261225-DS027 PASS；TC-016-MODEL-1 BLOCKED(IN02)"
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
+      "notes": "8635a2f M03 真实回环传输和鉴权、计量、流中断及结构化输出反例复验，IN02 仍阻塞。 此前记录仅适用于所附旧版本。1fc1901 修复结构化对话长度截断，已复跑离线回归。原定工程验证与真实验收仍未完成。以下为原提交记录。ce50502 增加按计量画像约束对话路由及外发目的地，需重审。 以下为旧提交的历史记录。WP-016 实施：A18 复验 F1~F3 关闭 + A04 独立验收 AC-20261225-DS027 PASS；TC-016-MODEL-1 BLOCKED(IN02)",
+      "defect_refs": [
+        "DEF-061"
+      ]
     },
     "STEP-032": {
       "state": "ENGINEERING_PASS",
       "evidence": [
-        "evidence/step-032-wp-016-verification-r2.md"
+        "evidence/step-032-wp-016-verification-r2.md",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "bc16a7b",
-      "notes": "WP-016 验证：合并树复验 + F6-DS0026-01 整改闭环（迁移 0005 budget_attempt），A04 验收 AC-20261225-DS027 PASS；TC-016-MODEL-1 BLOCKED(IN02)"
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
+      "notes": "8635a2f M03 真实回环传输和鉴权、计量、流中断及结构化输出反例复验，IN02 仍阻塞。 工程必需用例 3 项。 此前记录仅适用于所附旧版本。ce50502 重开对话路由、拒绝路径和外发安全用例，本轮未执行。 以下为旧提交的历史记录。WP-016 验证：合并树复验 + F6-DS0026-01 整改闭环（迁移 0005 budget_attempt），A04 验收 AC-20261225-DS027 PASS；TC-016-MODEL-1 BLOCKED(IN02)"
     },
     "STEP-033": {
       "state": "ENGINEERING_PASS",
       "evidence": [
         "evidence/step-033-wp-017-implementation.md",
-        "evidence/step-034-wp-017-verification-r1.md"
+        "evidence/step-034-wp-017-verification-r1.md",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "08a4bbf",
-      "notes": "WP-017 实施：第 1 轮整改 D-034-01/02 闭环 + A04 独立验收 AC-20261226-DS040 PASS（工程轨）；TC-017-MODEL-1 BLOCKED(IN02)"
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
+      "notes": "8635a2f 向量及重排协议、维度、异常索引、固定修订、退避与计费复核，外部模型轨另计。 此前记录仅适用于所附旧版本。ce50502 调整 M03 共用调用入口，需重审。嵌入及重排协议未改。 以下为旧提交的历史记录。WP-017 实施：第 1 轮整改 D-034-01/02 闭环 + A04 独立验收 AC-20261226-DS040 PASS（工程轨）；TC-017-MODEL-1 BLOCKED(IN02)"
     },
     "STEP-034": {
       "state": "ENGINEERING_PASS",
       "evidence": [
-        "evidence/step-034-wp-017-verification-r1.md"
+        "evidence/step-034-wp-017-verification-r1.md",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "08a4bbf",
-      "notes": "WP-017 验证：首轮 2 条失败断言原样转绿（D-034-01/02），A04 独立验收 AC-20261226-DS040 PASS（工程轨）；TC-017-MODEL-1 BLOCKED(IN02)"
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
+      "notes": "8635a2f 向量及重排协议、维度、异常索引、固定修订、退避与计费复核，外部模型轨另计。 工程必需用例 5 项。 此前记录仅适用于所附旧版本。ce50502 重开 M03-FUNC、M03-EDGE，本轮未执行。 以下为旧提交的历史记录。WP-017 验证：首轮 2 条失败断言原样转绿（D-034-01/02），A04 独立验收 AC-20261226-DS040 PASS（工程轨）；TC-017-MODEL-1 BLOCKED(IN02)"
     },
     "STEP-035": {
       "state": "ENGINEERING_PASS",
@@ -364,13 +381,22 @@
         "evidence/20261229-s03-36442f3/report.md",
         "evidence/20261229-s03-36442f3/results.json",
         "evidence/20261229-s03-6e3139e/report.md",
-        "evidence/20261229-s03-6e3139e/results.json"
+        "evidence/20261229-s03-6e3139e/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json",
+        "evidence/20261230-compatibility/report.md",
+        "evidence/20261230-compatibility/pre.json",
+        "evidence/20261230-compatibility/review.json",
+        "evidence/20261230-compatibility/concurrency.json",
+        "evidence/20261230-compatibility/failures.json"
       ],
-      "commit": "6e3139eac8b6378faa475c6ff2b7ba983804da7f",
-      "notes": "2026-12-29 复核。WP-018 在 0006 联合发布与配置基础上补齐正则边界、M01 实时权限和依赖检查、审批有效期、撤权及同事务审计。STEP-026、018、032、034 工程通过。命令、环境和退出码见 results.json。",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
+      "notes": "c8577e7 发布清单及依赖、撤权、固定版本、配置与灰度回滚全部复验。按原表顺序和行主键取锁，实测并发 CAS、不同扫描偏好和事务重入。 以下为历史记录。8635a2f M04 事务发布与在途固定依赖，复核全部传递审批到期、撤权与回滚。 此前记录仅适用于所附旧版本。DEF-CI-004：STEP-032、STEP-034 的工程前置尚未恢复，待重审。保留原版本证据，以下为历史记录。2026-12-29 复核。WP-018 在 0006 联合发布与配置基础上补齐正则边界、M01 实时权限和依赖检查、审批有效期、撤权及同事务审计。STEP-026、018、032、034 工程通过。命令、环境和退出码见 results.json。",
       "defect_refs": [
         "DEF-008",
-        "DEF-009"
+        "DEF-009",
+        "DEF-080"
       ]
     },
     "STEP-036": {
@@ -385,13 +411,22 @@
         "evidence/20261229-s03-36442f3/report.md",
         "evidence/20261229-s03-36442f3/results.json",
         "evidence/20261229-s03-6e3139e/report.md",
-        "evidence/20261229-s03-6e3139e/results.json"
+        "evidence/20261229-s03-6e3139e/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json",
+        "evidence/20261230-compatibility/report.md",
+        "evidence/20261230-compatibility/pre.json",
+        "evidence/20261230-compatibility/review.json",
+        "evidence/20261230-compatibility/concurrency.json",
+        "evidence/20261230-compatibility/failures.json"
       ],
-      "commit": "6e3139eac8b6378faa475c6ff2b7ba983804da7f",
-      "notes": "2026-12-29 复核。WP-018 六项必需 Case 全部通过。保留早期整改记录，复验覆盖 73 项可空量词、13 项治理 PG 检查和 0006→0005→0006。审批仅为虚构夹具。命令、环境和退出码见 results.json。",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
+      "notes": "c8577e7 发布清单及依赖、撤权、固定版本、配置与灰度回滚全部复验。按原表顺序和行主键取锁，实测并发 CAS、不同扫描偏好和事务重入。 以下为历史记录。8635a2f M04 事务发布与在途固定依赖，复核全部传递审批到期、撤权与回滚。 工程必需用例 6 项。 此前记录仅适用于所附旧版本。DEF-CI-004：STEP-035 的工程前置尚未恢复，待复验。保留原版本证据，以下为历史记录。2026-12-29 复核。WP-018 六项必需 Case 全部通过。保留早期整改记录，复验覆盖 73 项可空量词、13 项治理 PG 检查和 0006→0005→0006。审批仅为虚构夹具。命令、环境和退出码见 results.json。",
       "defect_refs": [
         "DEF-008",
-        "DEF-009"
+        "DEF-009",
+        "DEF-080"
       ]
     },
     "STEP-037": {
@@ -406,10 +441,18 @@
         "evidence/20261229-s03-2f1e869/report.md",
         "evidence/20261229-s03-2f1e869/results.json",
         "evidence/20261229-s06-ce98192/report.md",
-        "evidence/20261229-s06-ce98192/results.json"
+        "evidence/20261229-s06-ce98192/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json",
+        "evidence/20261230-compatibility/report.md",
+        "evidence/20261230-compatibility/pre.json",
+        "evidence/20261230-compatibility/review.json",
+        "evidence/20261230-compatibility/concurrency.json",
+        "evidence/20261230-compatibility/failures.json"
       ],
-      "commit": "ce98192085b9180ddcd89463ce64d1814d4c1e47",
-      "notes": "M05 采用项目授权、不可变修订和 M04 联合发布。0007 升降级与原有 0006 继承、授权、并发和注销已复测，1275 项通过。 各轨实际命令、环境和退出码见 results.json。 WP-037 新增主体一致的在用智能体绑定核验，已复验注册表、旧接口和新绑定，见 S06 证据。",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
+      "notes": "c8577e7 M05 复用同连接验证发布、版本、别名及注册命令权限，覆盖并发与撤销。 以下为历史记录。8635a2f M05 双智能体、版本与别名固定、项目撤权、命令重放和跨项目隔离。 此前记录仅适用于所附旧版本。DEF-CI-004：STEP-036 的工程前置尚未恢复，待重审。保留原版本证据，以下为历史记录。M05 采用项目授权、不可变修订和 M04 联合发布。0007 升降级与原有 0006 继承、授权、并发和注销已复测，1275 项通过。 各轨实际命令、环境和退出码见 results.json。 WP-037 新增主体一致的在用智能体绑定核验，已复验注册表、旧接口和新绑定，见 S06 证据。",
       "defect_refs": [
         "DEF-010"
       ]
@@ -426,10 +469,18 @@
         "evidence/20261229-s03-2f1e869/report.md",
         "evidence/20261229-s03-2f1e869/results.json",
         "evidence/20261229-s06-ce98192/report.md",
-        "evidence/20261229-s06-ce98192/results.json"
+        "evidence/20261229-s06-ce98192/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json",
+        "evidence/20261230-compatibility/report.md",
+        "evidence/20261230-compatibility/pre.json",
+        "evidence/20261230-compatibility/review.json",
+        "evidence/20261230-compatibility/concurrency.json",
+        "evidence/20261230-compatibility/failures.json"
       ],
-      "commit": "ce98192085b9180ddcd89463ce64d1814d4c1e47",
-      "notes": "M05 采用项目授权、不可变修订和 M04 联合发布。0007 升降级与原有 0006 继承、授权、并发和注销已复测，1275 项通过。 各轨实际命令、环境和退出码见 results.json。 WP-037 新增主体一致的在用智能体绑定核验，已复验注册表、旧接口和新绑定，见 S06 证据。",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
+      "notes": "c8577e7 M05 复用同连接验证发布、版本、别名及注册命令权限，覆盖并发与撤销。 以下为历史记录。8635a2f M05 双智能体、版本与别名固定、项目撤权、命令重放和跨项目隔离。 工程必需用例 5 项。 此前记录仅适用于所附旧版本。DEF-CI-004：STEP-037 的工程前置尚未恢复，待复验。保留原版本证据，以下为历史记录。M05 采用项目授权、不可变修订和 M04 联合发布。0007 升降级与原有 0006 继承、授权、并发和注销已复测，1275 项通过。 各轨实际命令、环境和退出码见 results.json。 WP-037 新增主体一致的在用智能体绑定核验，已复验注册表、旧接口和新绑定，见 S06 证据。",
       "defect_refs": [
         "DEF-010"
       ]
@@ -444,12 +495,21 @@
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json",
+        "evidence/20261230-compatibility/report.md",
+        "evidence/20261230-compatibility/pre.json",
+        "evidence/20261230-compatibility/review.json",
+        "evidence/20261230-compatibility/concurrency.json",
+        "evidence/20261230-compatibility/failures.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
-      "notes": "M09 任务状态机、受权查询、控制与同事务投递。0008 迁移、故障回滚、并发、权限和前置已复测，共 1387 项。 各轨实际命令、环境和退出码见 results.json。",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
+      "notes": "c8577e7 任务同键并发、幂等、检查点、事件、非法状态、损坏回执与终态复测。原失败用例额外独立复跑六轮。 以下为历史记录。8635a2f 运行状态、CAS、终态、并发幂等与损坏回执拒绝。 此前记录仅适用于所附旧版本。DEF-CI-004：STEP-036 的工程前置尚未恢复，待重审。保留原版本证据，以下为历史记录。M09 任务状态机、受权查询、控制与同事务投递。0008 迁移、故障回滚、并发、权限和前置已复测，共 1387 项。 各轨实际命令、环境和退出码见 results.json。",
       "defect_refs": [
-        "DEF-011"
+        "DEF-011",
+        "DEF-080"
       ]
     },
     "STEP-040": {
@@ -462,12 +522,21 @@
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json",
+        "evidence/20261230-compatibility/report.md",
+        "evidence/20261230-compatibility/pre.json",
+        "evidence/20261230-compatibility/review.json",
+        "evidence/20261230-compatibility/concurrency.json",
+        "evidence/20261230-compatibility/failures.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
-      "notes": "M09 任务状态机、受权查询、控制与同事务投递。0008 迁移、故障回滚、并发、权限和前置已复测，共 1387 项。 各轨实际命令、环境和退出码见 results.json。",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
+      "notes": "c8577e7 任务同键并发、幂等、检查点、事件、非法状态、损坏回执与终态复测。原失败用例额外独立复跑六轮。 以下为历史记录。8635a2f 运行状态、CAS、终态、并发幂等与损坏回执拒绝。 工程必需用例 3 项。 此前记录仅适用于所附旧版本。DEF-CI-004：STEP-039 的工程前置尚未恢复，待复验。保留原版本证据，以下为历史记录。M09 任务状态机、受权查询、控制与同事务投递。0008 迁移、故障回滚、并发、权限和前置已复测，共 1387 项。 各轨实际命令、环境和退出码见 results.json。",
       "defect_refs": [
-        "DEF-011"
+        "DEF-011",
+        "DEF-080"
       ]
     },
     "STEP-041": {
@@ -478,10 +547,13 @@
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
-      "notes": "真实 PG 和 Redis 执行恢复、取消、续约和迟到提交。杀停专用子进程、断开专用数据库连接、确认未知动作不重试。0009 升降级及 1469 项全量复验通过。 各轨实际命令、环境和退出码见 results.json。",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
+      "notes": "8635a2f 真实子进程、隔离 PG 连接中断与 Redis 重投，验证租约、迟到、参数绑定、撤销与未知结果。 此前记录仅适用于所附旧版本。DEF-CI-004：STEP-040 的工程前置尚未恢复，待重审。保留原版本证据，以下为历史记录。真实 PG 和 Redis 执行恢复、取消、续约和迟到提交。杀停专用子进程、断开专用数据库连接、确认未知动作不重试。0009 升降级及 1469 项全量复验通过。 各轨实际命令、环境和退出码见 results.json。",
       "defect_refs": []
     },
     "STEP-042": {
@@ -492,10 +564,13 @@
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
-      "notes": "真实 PG 和 Redis 执行恢复、取消、续约和迟到提交。杀停专用子进程、断开专用数据库连接、确认未知动作不重试。0009 升降级及 1469 项全量复验通过。 各轨实际命令、环境和退出码见 results.json。",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
+      "notes": "8635a2f 真实子进程、隔离 PG 连接中断与 Redis 重投，验证租约、迟到、参数绑定、撤销与未知结果。 工程必需用例 5 项。 此前记录仅适用于所附旧版本。DEF-CI-004：STEP-041 的工程前置尚未恢复，待复验。保留原版本证据，以下为历史记录。真实 PG 和 Redis 执行恢复、取消、续约和迟到提交。杀停专用子进程、断开专用数据库连接、确认未知动作不重试。0009 升降级及 1469 项全量复验通过。 各轨实际命令、环境和退出码见 results.json。",
       "defect_refs": []
     },
     "STEP-043": {
@@ -504,10 +579,13 @@
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
-      "notes": "M06 独立、工作流与子任务运行协议、输入输出及会话。0010 迁移和 1663 项测试通过。 各轨实际命令、环境和退出码见 results.json。",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
+      "notes": "8635a2f 独立与子任务协议，提交重读预算与会话，候选登记和错误传播。 此前记录仅适用于所附旧版本。ce50502 增加 M06 上下文绑定和发送前复核，需重审。 以下为旧提交的历史记录。M06 独立、工作流与子任务运行协议、输入输出及会话。0010 迁移和 1663 项测试通过。 各轨实际命令、环境和退出码见 results.json。",
       "defect_refs": [
         "DEF-013"
       ]
@@ -518,10 +596,13 @@
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
-      "notes": "M06 独立、工作流与子任务运行协议、输入输出及会话。0010 迁移和 1663 项测试通过。 各轨实际命令、环境和退出码见 results.json。",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
+      "notes": "8635a2f 独立与子任务协议，提交重读预算与会话，候选登记和错误传播。 工程必需用例 3 项。 此前记录仅适用于所附旧版本。ce50502 重开 M06 消息封装和能力边界验证，本轮未执行。 以下为旧提交的历史记录。M06 独立、工作流与子任务运行协议、输入输出及会话。0010 迁移和 1663 项测试通过。 各轨实际命令、环境和退出码见 results.json。",
       "defect_refs": [
         "DEF-013"
       ]
@@ -532,10 +613,13 @@
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
-      "notes": "SSE 续读、历史实时授权、运行级人工待办。0010 迁移和 1663 项复测通过。 各轨实际命令、环境和退出码见 results.json。",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
+      "notes": "8635a2f SSE 断连重放与历史撤权、人工决定与过期、状态机和取消恢复。 此前记录仅适用于所附旧版本。DEF-CI-004：STEP-040、STEP-042 的工程前置尚未恢复，待重审。保留原版本证据，以下为历史记录。SSE 续读、历史实时授权、运行级人工待办。0010 迁移和 1663 项复测通过。 各轨实际命令、环境和退出码见 results.json。",
       "defect_refs": [
         "DEF-012",
         "DEF-013"
@@ -547,32 +631,41 @@
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
-      "notes": "SSE 续读、历史实时授权、运行级人工待办。0010 迁移和 1663 项复测通过。 各轨实际命令、环境和退出码见 results.json。",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
+      "notes": "8635a2f SSE 断连重放与历史撤权、人工决定与过期、状态机和取消恢复。 工程必需用例 7 项。 此前记录仅适用于所附旧版本。DEF-CI-004：STEP-045 的工程前置尚未恢复，待复验。保留原版本证据，以下为历史记录。SSE 续读、历史实时授权、运行级人工待办。0010 迁移和 1663 项复测通过。 各轨实际命令、环境和退出码见 results.json。",
       "defect_refs": [
         "DEF-012",
         "DEF-013"
       ]
     },
     "STEP-047": {
-      "state": "IMPLEMENTED",
+      "state": "ENGINEERING_PASS",
       "evidence": [
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
-      "notes": "已接通固定发布、登记、执行端口、任务及事件链，保留测试适配器与真实运行隔离。垂直容器验收待补。"
+      "commit": "6bfe387f6ddd6185d60c01f2ef9825b85313933f",
+      "notes": "6bfe387 重新审查独立智能体与任务中心，ASGI、PG、Redis 和合同用例已复测。TC-024-E2E-1 要求容器，未执行。 此前记录仅适用于所附旧版本。ce50502 将独立任务的上下文来源与 M09 输入检查点绑定，需复核。 以下为旧提交的历史记录。已接通固定发布、登记、执行端口、任务及事件链，保留测试适配器与真实运行隔离。垂直容器验收待补。"
     },
     "STEP-048": {
       "state": "BLOCKED",
       "evidence": [
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
-      "notes": "WP-024 五项通过，TC-024-E2E-1 受 Docker/WSL 环境阻塞，TC-024-MODEL-2 等待 IN02。未取得技术或实际准入。 用户要求暂缓 Docker，未重新启动或改写容器验收结论。"
+      "commit": "6bfe387f6ddd6185d60c01f2ef9825b85313933f",
+      "notes": "6bfe387 重新审查独立智能体与任务中心，ASGI、PG、Redis 和合同用例已复测。TC-024-E2E-1 要求容器，未执行。 未完成 TC-024-E2E-1 此前记录仅适用于所附旧版本。ce50502 重开独立任务正反例及 M06 合同，原容器和模型阻塞未解除。 以下为旧提交的历史记录。WP-024 五项通过，TC-024-E2E-1 受 Docker/WSL 环境阻塞，TC-024-MODEL-2 等待 IN02。未取得技术或实际准入。 用户要求暂缓 Docker，未重新启动或改写容器验收结论。"
     },
     "STEP-049": {
       "state": "NOT_STARTED",
@@ -719,7 +812,7 @@
       "notes": ""
     },
     "STEP-073": {
-      "state": "IMPLEMENTED",
+      "state": "ENGINEERING_PASS",
       "evidence": [
         "evidence/20261229-s06-ce98192/report.md",
         "evidence/20261229-s06-ce98192/results.json",
@@ -730,10 +823,13 @@
         "evidence/20261230-s06-ed6e82e/contracts.json",
         "evidence/20261230-s06-a4be4e7/report.md",
         "evidence/20261230-s06-a4be4e7/results.json",
-        "evidence/20261230-s06-a4be4e7/contracts.json"
+        "evidence/20261230-s06-a4be4e7/contracts.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
-      "notes": "ce21c9a 新增指定目标代际切换并修改目录状态迁移与 0015 主库约束，需重新审查。以下为旧提交的历史记录。完成知识空间和显式共享、隔离上传、原件保留和状态发布控制。代码 1d477cc，迁移 0011，装配及合同见 S06 报告。 命令、环境、退出码及复测记录见 results.json。 2026-12-30 复验 ce98192。资料接口和目录变更，WP-037 复测 149 项通过。 当前命令与结果见 ed6e82e 的 results.json。 2026-12-30 复验 ed6e82e。目录授权与接口变更，WP-037 的 152 项通过。 当前环境与命令见 a4be4e7 的 results.json。",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
+      "notes": "8635a2f 目录 ACL、跨租户同名、对象完整性、发布前实时签核和检索末端复核。 此前记录仅适用于所附旧版本。ce21c9a 新增指定目标代际切换并修改目录状态迁移与 0015 主库约束，需重新审查。以下为旧提交的历史记录。完成知识空间和显式共享、隔离上传、原件保留和状态发布控制。代码 1d477cc，迁移 0011，装配及合同见 S06 报告。 命令、环境、退出码及复测记录见 results.json。 2026-12-30 复验 ce98192。资料接口和目录变更，WP-037 复测 149 项通过。 当前命令与结果见 ed6e82e 的 results.json。 2026-12-30 复验 ed6e82e。目录授权与接口变更，WP-037 的 152 项通过。 当前环境与命令见 a4be4e7 的 results.json。",
       "defect_refs": [
         "DEF-014",
         "DEF-015",
@@ -745,7 +841,7 @@
       ]
     },
     "STEP-074": {
-      "state": "IN_PROGRESS",
+      "state": "ENGINEERING_PASS",
       "evidence": [
         "evidence/20261229-s06-ce98192/report.md",
         "evidence/20261229-s06-ce98192/results.json",
@@ -756,10 +852,13 @@
         "evidence/20261230-s06-ed6e82e/contracts.json",
         "evidence/20261230-s06-a4be4e7/report.md",
         "evidence/20261230-s06-a4be4e7/results.json",
-        "evidence/20261230-s06-a4be4e7/contracts.json"
+        "evidence/20261230-s06-a4be4e7/contracts.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
-      "notes": "ce21c9a 变更了发布、实时权限和资料路由，重开六项工程用例，未运行。以下为旧提交的历史记录。六个唯一必需用例分轨通过，含五项安全反例的整改复测。全量本机 1870 项通过，无跳过。扫描和代际批准采用合成回执，未执行生产联调。 命令、环境、退出码及复测记录见 results.json。 2026-12-30 复验 ce98192。资料接口和目录变更，WP-037 复测 149 项通过。 当前命令与结果见 ed6e82e 的 results.json。 2026-12-30 复验 ed6e82e。目录授权与接口变更，WP-037 的 152 项通过。 当前环境与命令见 a4be4e7 的 results.json。",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
+      "notes": "8635a2f 目录 ACL、跨租户同名、对象完整性、发布前实时签核和检索末端复核。 工程必需用例 6 项。 此前记录仅适用于所附旧版本。ce21c9a 变更了发布、实时权限和资料路由，重开六项工程用例，未运行。以下为旧提交的历史记录。六个唯一必需用例分轨通过，含五项安全反例的整改复测。全量本机 1870 项通过，无跳过。扫描和代际批准采用合成回执，未执行生产联调。 命令、环境、退出码及复测记录见 results.json。 2026-12-30 复验 ce98192。资料接口和目录变更，WP-037 复测 149 项通过。 当前命令与结果见 ed6e82e 的 results.json。 2026-12-30 复验 ed6e82e。目录授权与接口变更，WP-037 的 152 项通过。 当前环境与命令见 a4be4e7 的 results.json。",
       "defect_refs": [
         "DEF-014",
         "DEF-015",
@@ -771,17 +870,20 @@
       ]
     },
     "STEP-075": {
-      "state": "IMPLEMENTED",
+      "state": "ENGINEERING_PASS",
       "evidence": [
         "evidence/20261230-s06-ed6e82e/report.md",
         "evidence/20261230-s06-ed6e82e/results.json",
         "evidence/20261230-s06-ed6e82e/contracts.json",
         "evidence/20261230-s06-a4be4e7/report.md",
         "evidence/20261230-s06-a4be4e7/results.json",
-        "evidence/20261230-s06-a4be4e7/contracts.json"
+        "evidence/20261230-s06-a4be4e7/contracts.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
-      "notes": "STEP-074 待复核，解析算法未改，暂不沿用工程通过。以下为旧提交的历史记录。实现六格式解析、可信扫描事件消费、不可变 DocumentIR、质量查询及批量进度。迁移 0012，代码 fb4c4bd 与 ed6e82e。 命令、环境、退出码及复测见 results.json。 2026-12-30 复验 ed6e82e。共享文档合同与解析端口变更，原合同未变，WP-038 的 171 项通过。 当前环境与命令见 a4be4e7 的 results.json。",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
+      "notes": "8635a2f 解析和安全限制，真实回环 B03 上传、发布、权限与文档流程。 此前记录仅适用于所附旧版本。STEP-074 待复核，解析算法未改，暂不沿用工程通过。以下为旧提交的历史记录。实现六格式解析、可信扫描事件消费、不可变 DocumentIR、质量查询及批量进度。迁移 0012，代码 fb4c4bd 与 ed6e82e。 命令、环境、退出码及复测见 results.json。 2026-12-30 复验 ed6e82e。共享文档合同与解析端口变更，原合同未变，WP-038 的 171 项通过。 当前环境与命令见 a4be4e7 的 results.json。",
       "defect_refs": [
         "DEF-021",
         "DEF-022",
@@ -797,17 +899,20 @@
       ]
     },
     "STEP-076": {
-      "state": "BLOCKED",
+      "state": "ENGINEERING_PASS",
       "evidence": [
         "evidence/20261230-s06-ed6e82e/report.md",
         "evidence/20261230-s06-ed6e82e/results.json",
         "evidence/20261230-s06-ed6e82e/contracts.json",
         "evidence/20261230-s06-a4be4e7/report.md",
         "evidence/20261230-s06-a4be4e7/results.json",
-        "evidence/20261230-s06-a4be4e7/contracts.json"
+        "evidence/20261230-s06-a4be4e7/contracts.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
-      "notes": "待恢复前置后复测 B03-E2E 的资料发布和权限链。以下为旧提交的历史记录。WP-038 唯一工程必需用例 6/6，含真实回环 B03-E2E。本机 2043 项通过，另测隔离入口。IN03 未提供，人工轨仍阻塞。 命令、环境、退出码及复测见 results.json。 2026-12-30 复验 ed6e82e。共享文档合同与解析端口变更，原合同未变，WP-038 的 171 项通过。 当前环境与命令见 a4be4e7 的 results.json。",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
+      "notes": "8635a2f 解析和安全限制，真实回环 B03 上传、发布、权限与文档流程。 工程必需用例 6 项。 此前记录仅适用于所附旧版本。待恢复前置后复测 B03-E2E 的资料发布和权限链。以下为旧提交的历史记录。WP-038 唯一工程必需用例 6/6，含真实回环 B03-E2E。本机 2043 项通过，另测隔离入口。IN03 未提供，人工轨仍阻塞。 命令、环境、退出码及复测见 results.json。 2026-12-30 复验 ed6e82e。共享文档合同与解析端口变更，原合同未变，WP-038 的 171 项通过。 当前环境与命令见 a4be4e7 的 results.json。",
       "defect_refs": [
         "DEF-021",
         "DEF-022",
@@ -823,14 +928,17 @@
       ]
     },
     "STEP-077": {
-      "state": "IMPLEMENTED",
+      "state": "ENGINEERING_PASS",
       "evidence": [
         "evidence/20261230-s06-a4be4e7/report.md",
         "evidence/20261230-s06-a4be4e7/results.json",
-        "evidence/20261230-s06-a4be4e7/contracts.json"
+        "evidence/20261230-s06-a4be4e7/contracts.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
-      "notes": "STEP-076 待复核，清洗算法未改，暂不沿用工程通过。以下为旧提交的历史记录。实现 m13.1 确定性清洗、原字段还原、重复来源、质量报告与异常处置。迁移 0013，代码 a4be4e7。 命令、环境、退出码及复测见 results.json。",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
+      "notes": "8635a2f 清洗结构、数值与表格保护，质量拒绝、重复执行与撤销。 此前记录仅适用于所附旧版本。STEP-076 待复核，清洗算法未改，暂不沿用工程通过。以下为旧提交的历史记录。实现 m13.1 确定性清洗、原字段还原、重复来源、质量报告与异常处置。迁移 0013，代码 a4be4e7。 命令、环境、退出码及复测见 results.json。",
       "defect_refs": [
         "DEF-032",
         "DEF-033",
@@ -843,14 +951,17 @@
       ]
     },
     "STEP-078": {
-      "state": "BLOCKED",
+      "state": "ENGINEERING_PASS",
       "evidence": [
         "evidence/20261230-s06-a4be4e7/report.md",
         "evidence/20261230-s06-a4be4e7/results.json",
-        "evidence/20261230-s06-a4be4e7/contracts.json"
+        "evidence/20261230-s06-a4be4e7/contracts.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
-      "notes": "待恢复前置后回归清洗到索引的共享权限链。以下为旧提交的历史记录。WP-039 唯一工程必需用例 4/4。本机 2193 项通过，另做两进程确定性复核。缺 IN03，真实人工轨仍阻塞。 命令、环境、退出码及复测见 results.json。",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
+      "notes": "8635a2f 清洗结构、数值与表格保护，质量拒绝、重复执行与撤销。 工程必需用例 4 项。 此前记录仅适用于所附旧版本。待恢复前置后回归清洗到索引的共享权限链。以下为旧提交的历史记录。WP-039 唯一工程必需用例 4/4。本机 2193 项通过，另做两进程确定性复核。缺 IN03，真实人工轨仍阻塞。 命令、环境、退出码及复测见 results.json。",
       "defect_refs": [
         "DEF-032",
         "DEF-033",
@@ -863,10 +974,14 @@
       ]
     },
     "STEP-079": {
-      "state": "IMPLEMENTED",
-      "evidence": [],
-      "commit": "a58b7a787a1bb23b1e43b0d06fba0db6515d625e",
-      "notes": "重构后基线 45ad61c，实施见 python/src/industrial_ai/knowledge/chunking/、python/src/industrial_ai/interfaces/knowledge.py 和 python/README.md。沿用数据库 0014，策略合同 m14.1 新增 boundary_revision=2。按用户要求本轮仅开发，未运行测试、迁移或 Docker。工程审查与复测待办，不沿用旧版通过记录。环境与操作见 HANDOFF.md。",
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
+      "notes": "881e322 父子一致、条款与单位、定位字节上限、分页游标、逐项授权及撤权复验。 此前记录仅适用于所附旧版本。重构后基线 45ad61c，实施见 python/src/industrial_ai/knowledge/chunking/、python/src/industrial_ai/interfaces/knowledge.py 和 python/README.md。沿用数据库 0014，策略合同 m14.1 新增 boundary_revision=2。按用户要求本轮仅开发，未运行测试、迁移或 Docker。工程审查与复测待办，不沿用旧版通过记录。环境与操作见 HANDOFF.md。",
       "defect_refs": [
         "DEF-041",
         "DEF-042",
@@ -875,28 +990,39 @@
       ]
     },
     "STEP-080": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
+      "notes": "881e322 父子一致、条款与单位、定位字节上限、分页游标、逐项授权及撤权复验。 工程必需用例 4 项。"
     },
     "STEP-081": {
-      "state": "IMPLEMENTED",
+      "state": "ENGINEERING_PASS",
       "evidence": [
         "evidence/20261230-python-ci-64ed0ca/report.md",
-        "evidence/20261230-python-ci-64ed0ca/results.json"
+        "evidence/20261230-python-ci-64ed0ca/results.json",
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
       ],
       "defect_refs": [
         "DEF-CI-001"
       ],
-      "commit": "ce21c9ad0330b11dd798ee460dfc54e5d146e8ff",
-      "notes": "按用户指示在重构后的 python/ 仅作代码实施。索引、授权复用、双向对账和发布见 knowledge/indexing、bootstrap/indexing.py、bootstrap/index_embeddings.py、interfaces/knowledge.py 及迁移 0015。未运行测试、迁移、Docker 或外部模型。STEP-074 需复验，STEP-080 未执行，工程前置未通过。未进入 STEP-082。操作、影响和恢复顺序见 HANDOFF.md。 后续 CI 修复见 64ed0ca 的复测报告，仅补充质量检查及 Windows 回归，业务验收仍待执行。"
+      "commit": "6bfe387f6ddd6185d60c01f2ef9825b85313933f",
+      "notes": "6bfe387 复查 M15 索引构建、双向对账、空间与代际绑定，23 个离线实例通过。容器 Qdrant 与获批 Embedding 未实测。 此前记录仅适用于所附旧版本。按用户指示在重构后的 python/ 仅作代码实施。索引、授权复用、双向对账和发布见 knowledge/indexing、bootstrap/indexing.py、bootstrap/index_embeddings.py、interfaces/knowledge.py 及迁移 0015。未运行测试、迁移、Docker 或外部模型。STEP-074 需复验，STEP-080 未执行，工程前置未通过。未进入 STEP-082。操作、影响和恢复顺序见 HANDOFF.md。 后续 CI 修复见 64ed0ca 的复测报告，仅补充质量检查及 Windows 回归，业务验收仍待执行。"
     },
     "STEP-082": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "BLOCKED",
+      "evidence": [
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
+      ],
+      "commit": "6bfe387f6ddd6185d60c01f2ef9825b85313933f",
+      "notes": "6bfe387 复查 M15 索引构建、双向对账、空间与代际绑定，23 个离线实例通过。容器 Qdrant 与获批 Embedding 未实测。 未完成 TC-041-INTEGRATION-1"
     },
     "STEP-083": {
       "state": "IMPLEMENTED",
@@ -965,10 +1091,15 @@
       "notes": ""
     },
     "STEP-089": {
-      "state": "NOT_STARTED",
+      "state": "IMPLEMENTED",
       "evidence": [],
-      "commit": null,
-      "notes": ""
+      "commit": "ce50502959b4e5ea6a035cfb9cb4a29a0abe05cf",
+      "notes": "实现 knowledge/context 槽位分区、整条取舍、分批与澄清、逐槽用量及证据注册。bootstrap/context、context_budget、context_evidence 接入发布、检索、运行输入、逐对象批准和父预留，M06、M03 固定实际请求、模型与输出上限。STEP-088 尚未验收。按用户要求不测试、跳过 Docker，未调用数据库或模型。STEP-090 未启动，影响和恢复命令见 HANDOFF.md。",
+      "defect_refs": [
+        "DEF-055",
+        "DEF-056",
+        "DEF-057"
+      ]
     },
     "STEP-090": {
       "state": "NOT_STARTED",
@@ -977,10 +1108,19 @@
       "notes": ""
     },
     "STEP-091": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "IMPLEMENTED",
+      "evidence": [
+        "evidence/20261230-qa-1fc1901/report.md",
+        "evidence/20261230-qa-1fc1901/results.json"
+      ],
+      "commit": "30f2a4c0680df68e7cd49b3ae915b0492316daef",
+      "notes": "1fc1901 修复结构化对话长度截断，已复跑离线回归。原定工程验证与真实验收仍未完成。以下为原提交记录。M17 封存实际入模证据，按断言核对引文、数字单位与冲突来源，回查原件及切片定位。M06 接入拒答、已核验引用明细和提交前复核。会话问答复用 M09 的任务与检查点。仅核对字面，语义及真实质量待评测。WP-045、WP-022 尚未通过工程前置。按用户要求不测试、跳过 Docker，未调用数据库或外部模型。STEP-092 未启动。影响和恢复命令见 HANDOFF.md。",
+      "defect_refs": [
+        "DEF-058",
+        "DEF-059",
+        "DEF-060",
+        "DEF-061"
+      ]
     },
     "STEP-092": {
       "state": "NOT_STARTED",
@@ -989,16 +1129,24 @@
       "notes": ""
     },
     "STEP-093": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
+      "notes": "881e322 四类作用域、候选、偏好冲突、过期与撤回，真实 PG 和应用入口授权。"
     },
     "STEP-094": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
+      "notes": "881e322 四类作用域、候选、偏好冲突、过期与撤回，真实 PG 和应用入口授权。 工程必需用例 3 项。"
     },
     "STEP-095": {
       "state": "NOT_STARTED",
@@ -1013,64 +1161,104 @@
       "notes": ""
     },
     "STEP-097": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
+      "notes": "881e322 技能模式、固定调用、权限交集、私有版本与动态递归限制。"
     },
     "STEP-098": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
+      "notes": "881e322 技能模式、固定调用、权限交集、私有版本与动态递归限制。 工程必需用例 5 项。"
     },
     "STEP-099": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
+      "notes": "881e322 已审核目录与固定发布，拒绝控制字段、任意目标及项目或连接器撤权后重放。"
     },
     "STEP-100": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
+      "notes": "881e322 已审核目录与固定发布，拒绝控制字段、任意目标及项目或连接器撤权后重放。 工程必需用例 3 项。"
     },
     "STEP-101": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
+      ],
+      "commit": "6bfe387f6ddd6185d60c01f2ef9825b85313933f",
+      "notes": "6bfe387 M09 受控回执、原动作与项目授权、预算和租约、只读连接器超时和回查，B11 本地真实回环通过。IN07 尚未批准。"
     },
     "STEP-102": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
+      ],
+      "commit": "6bfe387f6ddd6185d60c01f2ef9825b85313933f",
+      "notes": "6bfe387 M09 受控回执、原动作与项目授权、预算和租约、只读连接器超时和回查，B11 本地真实回环通过。IN07 尚未批准。 工程必需用例 6 项。"
     },
     "STEP-103": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261230-recovery-assets/report.md",
+        "evidence/20261230-recovery-assets/results.json",
+        "evidence/20261230-recovery-assets/review.json"
+      ],
+      "commit": "0ff32d895510242f2162e673942bb1c1e1fa717f",
+      "notes": "0ff32d8 M21 资产分类与目录，PG 实测租户隔离、发布撤回、固定依赖、审批与白名单变更，应用入口项目和对象 ACL 分权。"
     },
     "STEP-104": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261230-recovery-assets/report.md",
+        "evidence/20261230-recovery-assets/results.json",
+        "evidence/20261230-recovery-assets/review.json"
+      ],
+      "commit": "0ff32d895510242f2162e673942bb1c1e1fa717f",
+      "notes": "0ff32d8 M21 资产分类与目录，PG 实测租户隔离、发布撤回、固定依赖、审批与白名单变更，应用入口项目和对象 ACL 分权。 工程必需用例 3 项。"
     },
     "STEP-105": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
+      ],
+      "commit": "6bfe387f6ddd6185d60c01f2ef9825b85313933f",
+      "notes": "6bfe387 I01 至 I12 专业卡校验、来源与签核版本复核，实际 PG 验证专业撤签后禁止读取和重放。缺少 IN04、IN05、IN06 正式人工输入。"
     },
     "STEP-106": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
+      ],
+      "commit": "6bfe387f6ddd6185d60c01f2ef9825b85313933f",
+      "notes": "6bfe387 I01 至 I12 专业卡校验、来源与签核版本复核，实际 PG 验证专业撤签后禁止读取和重放。缺少 IN04、IN05、IN06 正式人工输入。 工程必需用例 2 项。"
     },
     "STEP-107": {
       "state": "NOT_STARTED",
@@ -1826,21 +2014,33 @@
     },
     "TC-016-POS": {
       "state": "PASS",
+      "notes": "8635a2f M03 真实回环传输和鉴权、计量、流中断及结构化输出反例复验，IN02 仍阻塞。 此前记录仅适用于所附旧版本。ce50502 变更 M03 对话路由、画像及目标核验，需重新验证。以下证据只适用于原提交。",
       "evidence": [
-        "evidence/step-032-wp-016-verification-r2.md"
+        "evidence/step-032-wp-016-verification-r2.md",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "bc16a7b",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-016-NEG": {
       "state": "PASS",
+      "notes": "8635a2f M03 真实回环传输和鉴权、计量、流中断及结构化输出反例复验，IN02 仍阻塞。 此前记录仅适用于所附旧版本。ce50502 变更 M03 对话路由、画像及目标核验，需重新验证。以下证据只适用于原提交。",
       "evidence": [
-        "evidence/step-032-wp-016-verification-r2.md"
+        "evidence/step-032-wp-016-verification-r2.md",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "bc16a7b",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-062",
+        "DEF-066",
+        "DEF-067"
+      ]
     },
     "TC-016-MODEL-1": {
       "state": "BLOCKED",
@@ -1849,34 +2049,47 @@
       ],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "实际外部轨缺少 IN02 授权或样本。合成测试不代替该轨。"
     },
     "TC-016-SECURITY-2": {
       "state": "PASS",
+      "notes": "8635a2f M03 真实回环传输和鉴权、计量、流中断及结构化输出反例复验，IN02 仍阻塞。 此前记录仅适用于所附旧版本。ce50502 变更 M03 对话路由、画像及目标核验，需重新验证。以下证据只适用于原提交。",
       "evidence": [
-        "evidence/step-032-wp-016-verification-r2.md"
+        "evidence/step-032-wp-016-verification-r2.md",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "bc16a7b",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-017-POS": {
       "state": "PASS",
       "evidence": [
-        "evidence/step-034-wp-017-verification-r1.md"
+        "evidence/step-034-wp-017-verification-r1.md",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "08a4bbf",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "8635a2f 向量及重排协议、维度、异常索引、固定修订、退避与计费复核，外部模型轨另计。"
     },
     "TC-017-NEG": {
       "state": "PASS",
       "evidence": [
-        "evidence/step-034-wp-017-verification-r1.md"
+        "evidence/step-034-wp-017-verification-r1.md",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "08a4bbf",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "8635a2f 向量及重排协议、维度、异常索引、固定修订、退避与计费复核，外部模型轨另计。"
     },
     "TC-017-MODEL-1": {
       "state": "BLOCKED",
@@ -1885,16 +2098,21 @@
       ],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "实际外部轨缺少 IN02 授权或样本。合成测试不代替该轨。"
     },
     "TC-017-INTEGRATION-2": {
       "state": "PASS",
       "evidence": [
-        "evidence/step-034-wp-017-verification-r1.md"
+        "evidence/step-034-wp-017-verification-r1.md",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "08a4bbf",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "8635a2f 向量及重排协议、维度、异常索引、固定修订、退避与计费复核，外部模型轨另计。"
     },
     "TC-018-POS": {
       "state": "PASS",
@@ -1904,13 +2122,22 @@
         "evidence/20261229-s03-36442f3/report.md",
         "evidence/20261229-s03-36442f3/results.json",
         "evidence/20261229-s03-6e3139e/report.md",
-        "evidence/20261229-s03-6e3139e/results.json"
+        "evidence/20261229-s03-6e3139e/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json",
+        "evidence/20261230-compatibility/report.md",
+        "evidence/20261230-compatibility/pre.json",
+        "evidence/20261230-compatibility/review.json",
+        "evidence/20261230-compatibility/concurrency.json",
+        "evidence/20261230-compatibility/failures.json"
       ],
-      "commit": "6e3139eac8b6378faa475c6ff2b7ba983804da7f",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-008"
-      ]
+      ],
+      "notes": "c8577e7 发布清单及依赖、撤权、固定版本、配置与灰度回滚全部复验。按原表顺序和行主键取锁，实测并发 CAS、不同扫描偏好和事务重入。 以下为历史记录。8635a2f M04 事务发布与在途固定依赖，复核全部传递审批到期、撤权与回滚。"
     },
     "TC-018-NEG": {
       "state": "PASS",
@@ -1920,13 +2147,22 @@
         "evidence/20261229-s03-36442f3/report.md",
         "evidence/20261229-s03-36442f3/results.json",
         "evidence/20261229-s03-6e3139e/report.md",
-        "evidence/20261229-s03-6e3139e/results.json"
+        "evidence/20261229-s03-6e3139e/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json",
+        "evidence/20261230-compatibility/report.md",
+        "evidence/20261230-compatibility/pre.json",
+        "evidence/20261230-compatibility/review.json",
+        "evidence/20261230-compatibility/concurrency.json",
+        "evidence/20261230-compatibility/failures.json"
       ],
-      "commit": "6e3139eac8b6378faa475c6ff2b7ba983804da7f",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-008"
-      ]
+      ],
+      "notes": "c8577e7 发布清单及依赖、撤权、固定版本、配置与灰度回滚全部复验。按原表顺序和行主键取锁，实测并发 CAS、不同扫描偏好和事务重入。 以下为历史记录。8635a2f M04 事务发布与在途固定依赖，复核全部传递审批到期、撤权与回滚。"
     },
     "TC-018-INTEGRATION-1": {
       "state": "PASS",
@@ -1938,15 +2174,25 @@
         "evidence/20261229-s03-6e3139e/report.md",
         "evidence/20261229-s03-6e3139e/results.json",
         "evidence/20261229-s06-ce98192/report.md",
-        "evidence/20261229-s06-ce98192/results.json"
+        "evidence/20261229-s06-ce98192/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json",
+        "evidence/20261230-compatibility/report.md",
+        "evidence/20261230-compatibility/pre.json",
+        "evidence/20261230-compatibility/review.json",
+        "evidence/20261230-compatibility/concurrency.json",
+        "evidence/20261230-compatibility/failures.json"
       ],
-      "commit": "ce98192085b9180ddcd89463ce64d1814d4c1e47",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-008",
         "DEF-009",
-        "DEF-020"
-      ]
+        "DEF-020",
+        "DEF-080"
+      ],
+      "notes": "c8577e7 发布清单及依赖、撤权、固定版本、配置与灰度回滚全部复验。按原表顺序和行主键取锁，实测并发 CAS、不同扫描偏好和事务重入。 以下为历史记录。8635a2f M04 事务发布与在途固定依赖，复核全部传递审批到期、撤权与回滚。"
     },
     "TC-018-SECURITY-2": {
       "state": "PASS",
@@ -1956,13 +2202,23 @@
         "evidence/20261229-s03-36442f3/report.md",
         "evidence/20261229-s03-36442f3/results.json",
         "evidence/20261229-s03-6e3139e/report.md",
-        "evidence/20261229-s03-6e3139e/results.json"
+        "evidence/20261229-s03-6e3139e/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json",
+        "evidence/20261230-compatibility/report.md",
+        "evidence/20261230-compatibility/pre.json",
+        "evidence/20261230-compatibility/review.json",
+        "evidence/20261230-compatibility/concurrency.json",
+        "evidence/20261230-compatibility/failures.json"
       ],
-      "commit": "6e3139eac8b6378faa475c6ff2b7ba983804da7f",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
       "manifest_digest": null,
       "defect_refs": [
-        "DEF-008"
-      ]
+        "DEF-008",
+        "DEF-073"
+      ],
+      "notes": "c8577e7 发布清单及依赖、撤权、固定版本、配置与灰度回滚全部复验。按原表顺序和行主键取锁，实测并发 CAS、不同扫描偏好和事务重入。 以下为历史记录。8635a2f M04 事务发布与在途固定依赖，复核全部传递审批到期、撤权与回滚。"
     },
     "TC-019-POS": {
       "state": "PASS",
@@ -1976,13 +2232,22 @@
         "evidence/20261229-s03-2f1e869/report.md",
         "evidence/20261229-s03-2f1e869/results.json",
         "evidence/20261229-s06-ce98192/report.md",
-        "evidence/20261229-s06-ce98192/results.json"
+        "evidence/20261229-s06-ce98192/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json",
+        "evidence/20261230-compatibility/report.md",
+        "evidence/20261230-compatibility/pre.json",
+        "evidence/20261230-compatibility/review.json",
+        "evidence/20261230-compatibility/concurrency.json",
+        "evidence/20261230-compatibility/failures.json"
       ],
-      "commit": "ce98192085b9180ddcd89463ce64d1814d4c1e47",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-010"
-      ]
+      ],
+      "notes": "c8577e7 M05 复用同连接验证发布、版本、别名及注册命令权限，覆盖并发与撤销。 以下为历史记录。8635a2f M05 双智能体、版本与别名固定、项目撤权、命令重放和跨项目隔离。"
     },
     "TC-019-NEG": {
       "state": "PASS",
@@ -1996,13 +2261,22 @@
         "evidence/20261229-s03-2f1e869/report.md",
         "evidence/20261229-s03-2f1e869/results.json",
         "evidence/20261229-s06-ce98192/report.md",
-        "evidence/20261229-s06-ce98192/results.json"
+        "evidence/20261229-s06-ce98192/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json",
+        "evidence/20261230-compatibility/report.md",
+        "evidence/20261230-compatibility/pre.json",
+        "evidence/20261230-compatibility/review.json",
+        "evidence/20261230-compatibility/concurrency.json",
+        "evidence/20261230-compatibility/failures.json"
       ],
-      "commit": "ce98192085b9180ddcd89463ce64d1814d4c1e47",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-010"
-      ]
+      ],
+      "notes": "c8577e7 M05 复用同连接验证发布、版本、别名及注册命令权限，覆盖并发与撤销。 以下为历史记录。8635a2f M05 双智能体、版本与别名固定、项目撤权、命令重放和跨项目隔离。"
     },
     "TC-019-INTEGRATION-1": {
       "state": "PASS",
@@ -2016,13 +2290,22 @@
         "evidence/20261229-s03-2f1e869/report.md",
         "evidence/20261229-s03-2f1e869/results.json",
         "evidence/20261229-s06-ce98192/report.md",
-        "evidence/20261229-s06-ce98192/results.json"
+        "evidence/20261229-s06-ce98192/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json",
+        "evidence/20261230-compatibility/report.md",
+        "evidence/20261230-compatibility/pre.json",
+        "evidence/20261230-compatibility/review.json",
+        "evidence/20261230-compatibility/concurrency.json",
+        "evidence/20261230-compatibility/failures.json"
       ],
-      "commit": "ce98192085b9180ddcd89463ce64d1814d4c1e47",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-010"
-      ]
+      ],
+      "notes": "c8577e7 M05 复用同连接验证发布、版本、别名及注册命令权限，覆盖并发与撤销。 以下为历史记录。8635a2f M05 双智能体、版本与别名固定、项目撤权、命令重放和跨项目隔离。"
     },
     "TC-020-POS": {
       "state": "PASS",
@@ -2034,13 +2317,22 @@
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json",
+        "evidence/20261230-compatibility/report.md",
+        "evidence/20261230-compatibility/pre.json",
+        "evidence/20261230-compatibility/review.json",
+        "evidence/20261230-compatibility/concurrency.json",
+        "evidence/20261230-compatibility/failures.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-011"
-      ]
+      ],
+      "notes": "c8577e7 任务同键并发、幂等、检查点、事件、非法状态、损坏回执与终态复测。原失败用例额外独立复跑六轮。 以下为历史记录。8635a2f 运行状态、CAS、终态、并发幂等与损坏回执拒绝。"
     },
     "TC-020-NEG": {
       "state": "PASS",
@@ -2052,13 +2344,23 @@
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json",
+        "evidence/20261230-compatibility/report.md",
+        "evidence/20261230-compatibility/pre.json",
+        "evidence/20261230-compatibility/review.json",
+        "evidence/20261230-compatibility/concurrency.json",
+        "evidence/20261230-compatibility/failures.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
       "manifest_digest": null,
       "defect_refs": [
-        "DEF-011"
-      ]
+        "DEF-011",
+        "DEF-080"
+      ],
+      "notes": "c8577e7 任务同键并发、幂等、检查点、事件、非法状态、损坏回执与终态复测。原失败用例额外独立复跑六轮。 以下为历史记录。8635a2f 运行状态、CAS、终态、并发幂等与损坏回执拒绝。"
     },
     "TC-020-INTEGRATION-1": {
       "state": "PASS",
@@ -2070,13 +2372,24 @@
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json",
+        "evidence/20261230-compatibility/report.md",
+        "evidence/20261230-compatibility/pre.json",
+        "evidence/20261230-compatibility/review.json",
+        "evidence/20261230-compatibility/concurrency.json",
+        "evidence/20261230-compatibility/failures.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
       "manifest_digest": null,
       "defect_refs": [
-        "DEF-011"
-      ]
+        "DEF-011",
+        "DEF-071",
+        "DEF-080"
+      ],
+      "notes": "c8577e7 任务同键并发、幂等、检查点、事件、非法状态、损坏回执与终态复测。原失败用例额外独立复跑六轮。 以下为历史记录。8635a2f 运行状态、CAS、终态、并发幂等与损坏回执拒绝。"
     },
     "TC-021-POS": {
       "state": "PASS",
@@ -2086,11 +2399,15 @@
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "8635a2f 真实子进程、隔离 PG 连接中断与 Redis 重投，验证租约、迟到、参数绑定、撤销与未知结果。"
     },
     "TC-021-NEG": {
       "state": "PASS",
@@ -2100,11 +2417,15 @@
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "8635a2f 真实子进程、隔离 PG 连接中断与 Redis 重投，验证租约、迟到、参数绑定、撤销与未知结果。"
     },
     "TC-021-RECOVERY-1": {
       "state": "PASS",
@@ -2116,23 +2437,31 @@
         "evidence/20261229-s03-2f1e869/report.md",
         "evidence/20261229-s03-2f1e869/results.json",
         "evidence/20261229-s06-ce98192/report.md",
-        "evidence/20261229-s06-ce98192/results.json"
+        "evidence/20261229-s06-ce98192/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "ce98192085b9180ddcd89463ce64d1814d4c1e47",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-020"
-      ]
+      ],
+      "notes": "8635a2f 真实子进程、隔离 PG 连接中断与 Redis 重投，验证租约、迟到、参数绑定、撤销与未知结果。"
     },
     "TC-022-POS": {
       "state": "PASS",
+      "notes": "8635a2f 独立与子任务协议，提交重读预算与会话，候选登记和错误传播。 此前记录仅适用于所附旧版本。ce50502 变更 M06 计量绑定、消息封装和外发前复核，需重新验证。以下证据只适用于原提交。",
       "evidence": [
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-013"
@@ -2140,30 +2469,44 @@
     },
     "TC-022-NEG": {
       "state": "PASS",
+      "notes": "本轮在拒答和候选提交时复核来源，关联的 STEP-090、092 后续另验。本轮在拒答和候选提交时复核来源，关联的 STEP-090、092 后续另验。8635a2f 独立与子任务协议，提交重读预算与会话，候选登记和错误传播。 此前记录仅适用于所附旧版本。ce50502 变更 M06 计量绑定、消息封装和外发前复核，需重新验证。以下证据只适用于原提交。",
       "evidence": [
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json",
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": [
-        "DEF-013"
+        "DEF-013",
+        "DEF-063",
+        "DEF-072"
       ]
     },
     "TC-022-CONTRACT-1": {
       "state": "PASS",
+      "notes": "8635a2f 独立与子任务协议，提交重读预算与会话，候选登记和错误传播。 此前记录仅适用于所附旧版本。ce50502 变更 M06 计量绑定、消息封装和外发前复核，需重新验证。以下证据只适用于原提交。",
       "evidence": [
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": [
-        "DEF-013"
+        "DEF-013",
+        "DEF-071"
       ]
     },
     "TC-023-POS": {
@@ -2172,14 +2515,18 @@
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-012",
         "DEF-013"
-      ]
+      ],
+      "notes": "8635a2f SSE 断连重放与历史撤权、人工决定与过期、状态机和取消恢复。"
     },
     "TC-023-NEG": {
       "state": "PASS",
@@ -2187,14 +2534,18 @@
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-012",
         "DEF-013"
-      ]
+      ],
+      "notes": "8635a2f SSE 断连重放与历史撤权、人工决定与过期、状态机和取消恢复。"
     },
     "TC-023-INTEGRATION-1": {
       "state": "PASS",
@@ -2202,14 +2553,18 @@
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-012",
         "DEF-013"
-      ]
+      ],
+      "notes": "8635a2f SSE 断连重放与历史撤权、人工决定与过期、状态机和取消恢复。"
     },
     "TC-023-SECURITY-2": {
       "state": "PASS",
@@ -2217,32 +2572,44 @@
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-012",
         "DEF-013"
-      ]
+      ],
+      "notes": "8635a2f SSE 断连重放与历史撤权、人工决定与过期、状态机和取消恢复。"
     },
     "TC-024-POS": {
       "state": "PASS",
+      "notes": "6bfe387 重新审查独立智能体与任务中心，ASGI、PG、Redis 和合同用例已复测。TC-024-E2E-1 要求容器，未执行。 此前记录仅适用于所附旧版本。ce50502 新增独立任务输入检查点与上下文来源比对，需重新验证。以下证据只适用于原提交。",
       "evidence": [
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
+      "commit": "6bfe387f6ddd6185d60c01f2ef9825b85313933f",
       "manifest_digest": null,
       "defect_refs": []
     },
     "TC-024-NEG": {
       "state": "PASS",
+      "notes": "6bfe387 重新审查独立智能体与任务中心，ASGI、PG、Redis 和合同用例已复测。TC-024-E2E-1 要求容器，未执行。 此前记录仅适用于所附旧版本。ce50502 新增独立任务输入检查点与上下文来源比对，需重新验证。以下证据只适用于原提交。",
       "evidence": [
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
+      "commit": "6bfe387f6ddd6185d60c01f2ef9825b85313933f",
       "manifest_digest": null,
       "defect_refs": []
     },
@@ -2255,7 +2622,7 @@
       "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
       "manifest_digest": null,
       "defect_refs": [],
-      "notes": "独占容器引擎不可用，WSL 创建虚拟机失败。实际本机 ASGI 与 PG 测试不代替容器验收。"
+      "notes": "容器双智能体端到端验证按要求暂缓。已完成本地合同与任务中心回归，不能替代容器用例。 此前记录仅适用于旧版本。独占容器引擎不可用，WSL 创建虚拟机失败。实际本机 ASGI 与 PG 测试不代替容器验收。"
     },
     "TC-024-MODEL-2": {
       "state": "BLOCKED",
@@ -2266,7 +2633,7 @@
       "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
       "manifest_digest": null,
       "defect_refs": [],
-      "notes": "IN02 未提供，禁止实际模型调用。"
+      "notes": "实际外部轨缺少 IN02 授权或样本。合成测试不代替该轨。"
     },
     "TC-025-POS": {
       "state": "NOT_RUN",
@@ -2556,8 +2923,8 @@
       "defect_refs": []
     },
     "TC-037-POS": {
-      "state": "NOT_RUN",
-      "notes": "ce21c9a 改动资料发布与代际授权，需重新验证。所列提交和证据只保留旧版记录，本轮未执行。",
+      "state": "PASS",
+      "notes": "8635a2f 目录 ACL、跨租户同名、对象完整性、发布前实时签核和检索末端复核。 此前记录仅适用于所附旧版本。ce21c9a 改动资料发布与代际授权，需重新验证。所列提交和证据只保留旧版记录，本轮未执行。",
       "evidence": [
         "evidence/20261229-s06-ce98192/report.md",
         "evidence/20261229-s06-ce98192/results.json",
@@ -2568,17 +2935,20 @@
         "evidence/20261230-s06-ed6e82e/contracts.json",
         "evidence/20261230-s06-a4be4e7/report.md",
         "evidence/20261230-s06-a4be4e7/results.json",
-        "evidence/20261230-s06-a4be4e7/contracts.json"
+        "evidence/20261230-s06-a4be4e7/contracts.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-019"
       ]
     },
     "TC-037-NEG": {
-      "state": "NOT_RUN",
-      "notes": "ce21c9a 改动资料发布与代际授权，需重新验证。所列提交和证据只保留旧版记录，本轮未执行。",
+      "state": "PASS",
+      "notes": "8635a2f 目录 ACL、跨租户同名、对象完整性、发布前实时签核和检索末端复核。 此前记录仅适用于所附旧版本。ce21c9a 改动资料发布与代际授权，需重新验证。所列提交和证据只保留旧版记录，本轮未执行。",
       "evidence": [
         "evidence/20261229-s06-ce98192/report.md",
         "evidence/20261229-s06-ce98192/results.json",
@@ -2589,17 +2959,20 @@
         "evidence/20261230-s06-ed6e82e/contracts.json",
         "evidence/20261230-s06-a4be4e7/report.md",
         "evidence/20261230-s06-a4be4e7/results.json",
-        "evidence/20261230-s06-a4be4e7/contracts.json"
+        "evidence/20261230-s06-a4be4e7/contracts.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-019"
       ]
     },
     "TC-037-SECURITY-1": {
-      "state": "NOT_RUN",
-      "notes": "ce21c9a 改动资料发布与代际授权，需重新验证。所列提交和证据只保留旧版记录，本轮未执行。",
+      "state": "PASS",
+      "notes": "8635a2f 目录 ACL、跨租户同名、对象完整性、发布前实时签核和检索末端复核。 此前记录仅适用于所附旧版本。ce21c9a 改动资料发布与代际授权，需重新验证。所列提交和证据只保留旧版记录，本轮未执行。",
       "evidence": [
         "evidence/20261229-s06-ce98192/report.md",
         "evidence/20261229-s06-ce98192/results.json",
@@ -2610,34 +2983,12 @@
         "evidence/20261230-s06-ed6e82e/contracts.json",
         "evidence/20261230-s06-a4be4e7/report.md",
         "evidence/20261230-s06-a4be4e7/results.json",
-        "evidence/20261230-s06-a4be4e7/contracts.json"
+        "evidence/20261230-s06-a4be4e7/contracts.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
-      "manifest_digest": null,
-      "defect_refs": [
-        "DEF-014",
-        "DEF-015",
-        "DEF-016",
-        "DEF-017",
-        "DEF-018"
-      ]
-    },
-    "TC-037-INTEGRATION-2": {
-      "state": "NOT_RUN",
-      "notes": "ce21c9a 改动资料发布与代际授权，需重新验证。所列提交和证据只保留旧版记录，本轮未执行。",
-      "evidence": [
-        "evidence/20261229-s06-ce98192/report.md",
-        "evidence/20261229-s06-ce98192/results.json",
-        "evidence/20261229-s06-ce98192/openapi.json",
-        "evidence/20261229-s06-ce98192/schema.json",
-        "evidence/20261230-s06-ed6e82e/report.md",
-        "evidence/20261230-s06-ed6e82e/results.json",
-        "evidence/20261230-s06-ed6e82e/contracts.json",
-        "evidence/20261230-s06-a4be4e7/report.md",
-        "evidence/20261230-s06-a4be4e7/results.json",
-        "evidence/20261230-s06-a4be4e7/contracts.json"
-      ],
-      "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-014",
@@ -2645,7 +2996,37 @@
         "DEF-016",
         "DEF-017",
         "DEF-018",
-        "DEF-020"
+        "DEF-068"
+      ]
+    },
+    "TC-037-INTEGRATION-2": {
+      "state": "PASS",
+      "notes": "8635a2f 目录 ACL、跨租户同名、对象完整性、发布前实时签核和检索末端复核。 此前记录仅适用于所附旧版本。ce21c9a 改动资料发布与代际授权，需重新验证。所列提交和证据只保留旧版记录，本轮未执行。",
+      "evidence": [
+        "evidence/20261229-s06-ce98192/report.md",
+        "evidence/20261229-s06-ce98192/results.json",
+        "evidence/20261229-s06-ce98192/openapi.json",
+        "evidence/20261229-s06-ce98192/schema.json",
+        "evidence/20261230-s06-ed6e82e/report.md",
+        "evidence/20261230-s06-ed6e82e/results.json",
+        "evidence/20261230-s06-ed6e82e/contracts.json",
+        "evidence/20261230-s06-a4be4e7/report.md",
+        "evidence/20261230-s06-a4be4e7/results.json",
+        "evidence/20261230-s06-a4be4e7/contracts.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
+      ],
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
+      "manifest_digest": null,
+      "defect_refs": [
+        "DEF-014",
+        "DEF-015",
+        "DEF-016",
+        "DEF-017",
+        "DEF-018",
+        "DEF-020",
+        "DEF-068"
       ]
     },
     "TC-038-POS": {
@@ -2656,11 +3037,15 @@
         "evidence/20261230-s06-ed6e82e/contracts.json",
         "evidence/20261230-s06-a4be4e7/report.md",
         "evidence/20261230-s06-a4be4e7/results.json",
-        "evidence/20261230-s06-a4be4e7/contracts.json"
+        "evidence/20261230-s06-a4be4e7/contracts.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "8635a2f 解析和安全限制，真实回环 B03 上传、发布、权限与文档流程。"
     },
     "TC-038-NEG": {
       "state": "PASS",
@@ -2670,14 +3055,18 @@
         "evidence/20261230-s06-ed6e82e/contracts.json",
         "evidence/20261230-s06-a4be4e7/report.md",
         "evidence/20261230-s06-a4be4e7/results.json",
-        "evidence/20261230-s06-a4be4e7/contracts.json"
+        "evidence/20261230-s06-a4be4e7/contracts.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-021",
         "DEF-031"
-      ]
+      ],
+      "notes": "8635a2f 解析和安全限制，真实回环 B03 上传、发布、权限与文档流程。"
     },
     "TC-038-INTEGRATION-1": {
       "state": "PASS",
@@ -2687,13 +3076,17 @@
         "evidence/20261230-s06-ed6e82e/contracts.json",
         "evidence/20261230-s06-a4be4e7/report.md",
         "evidence/20261230-s06-a4be4e7/results.json",
-        "evidence/20261230-s06-a4be4e7/contracts.json"
+        "evidence/20261230-s06-a4be4e7/contracts.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-025"
-      ]
+      ],
+      "notes": "8635a2f 解析和安全限制，真实回环 B03 上传、发布、权限与文档流程。"
     },
     "TC-038-HUMAN-2": {
       "state": "BLOCKED",
@@ -2704,32 +3097,40 @@
       "commit": "ed6e82eeb94706abb7213b5de3fcf74fdcc03c50",
       "manifest_digest": null,
       "defect_refs": [],
-      "notes": "缺少 IN03 客户真实资料授权、分级和保留条件及人工评审，未开展真实轨。"
+      "notes": "实际外部轨缺少 IN03 授权或样本。合成测试不代替该轨。"
     },
     "TC-039-POS": {
       "state": "PASS",
       "evidence": [
         "evidence/20261230-s06-a4be4e7/report.md",
         "evidence/20261230-s06-a4be4e7/results.json",
-        "evidence/20261230-s06-a4be4e7/contracts.json"
+        "evidence/20261230-s06-a4be4e7/contracts.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "8635a2f 清洗结构、数值与表格保护，质量拒绝、重复执行与撤销。"
     },
     "TC-039-NEG": {
       "state": "PASS",
       "evidence": [
         "evidence/20261230-s06-a4be4e7/report.md",
         "evidence/20261230-s06-a4be4e7/results.json",
-        "evidence/20261230-s06-a4be4e7/contracts.json"
+        "evidence/20261230-s06-a4be4e7/contracts.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-034",
         "DEF-039"
-      ]
+      ],
+      "notes": "8635a2f 清洗结构、数值与表格保护，质量拒绝、重复执行与撤销。"
     },
     "TC-039-HUMAN-1": {
       "state": "BLOCKED",
@@ -2739,29 +3140,40 @@
       ],
       "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "实际外部轨缺少 IN03 授权或样本。合成测试不代替该轨。"
     },
     "TC-040-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-041",
         "DEF-042"
-      ]
+      ],
+      "notes": "881e322 父子一致、条款与单位、定位字节上限、分页游标、逐项授权及撤权复验。"
     },
     "TC-040-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-041",
         "DEF-042",
         "DEF-043",
         "DEF-044"
-      ]
+      ],
+      "notes": "881e322 父子一致、条款与单位、定位字节上限、分页游标、逐项授权及撤权复验。"
     },
     "TC-040-HUMAN-1": {
       "state": "BLOCKED",
@@ -2769,21 +3181,31 @@
       "commit": null,
       "manifest_digest": null,
       "defect_refs": [],
-      "notes": "IN03 未提供。缺少合规样本、处理授权及独立人工对照，未执行真实人工轨。"
+      "notes": "实际外部轨缺少 IN03 授权或样本。合成测试不代替该轨。"
     },
     "TC-041-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
+      ],
+      "commit": "6bfe387f6ddd6185d60c01f2ef9825b85313933f",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "6bfe387 复查 M15 索引构建、双向对账、空间与代际绑定，23 个离线实例通过。容器 Qdrant 与获批 Embedding 未实测。"
     },
     "TC-041-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
+      ],
+      "commit": "6bfe387f6ddd6185d60c01f2ef9825b85313933f",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "6bfe387 复查 M15 索引构建、双向对账、空间与代际绑定，23 个离线实例通过。容器 Qdrant 与获批 Embedding 未实测。"
     },
     "TC-041-INTEGRATION-1": {
       "state": "BLOCKED",
@@ -2791,7 +3213,7 @@
       "commit": null,
       "manifest_digest": null,
       "defect_refs": [],
-      "notes": "按要求跳过 Docker 且不执行测试，未进行真实容器 Qdrant 联调。"
+      "notes": "暂缓 Docker，且无获批 Embedding，未执行真实 Qdrant 容器集成。 此前记录仅适用于旧版本。按要求跳过 Docker 且不执行测试，未进行真实容器 Qdrant 联调。"
     },
     "TC-041-MODEL-2": {
       "state": "BLOCKED",
@@ -2799,7 +3221,7 @@
       "commit": null,
       "manifest_digest": null,
       "defect_refs": [],
-      "notes": "IN02 未提供，缺少批准的模型、精确用途授权和额度。未发出外部请求。"
+      "notes": "实际外部轨缺少 IN02 授权或样本。合成测试不代替该轨。"
     },
     "TC-042-POS": {
       "state": "NOT_RUN",
@@ -2903,11 +3325,12 @@
       "defect_refs": []
     },
     "TC-045-MODEL-1": {
-      "state": "NOT_RUN",
+      "state": "BLOCKED",
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "缺少 IN02 批准的对话画像、逐对象外发许可及额度，未调用真实模型。"
     },
     "TC-046-POS": {
       "state": "NOT_RUN",
@@ -2924,11 +3347,12 @@
       "defect_refs": []
     },
     "TC-046-MODEL-1": {
-      "state": "NOT_RUN",
+      "state": "BLOCKED",
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "缺少 IN02 批准的模型画像、外发许可和额度，IN03 授权资料及 IN08 正式评测集、专家评分规则。未调用真实模型。"
     },
     "TC-046-SECURITY-2": {
       "state": "NOT_RUN",
@@ -2938,32 +3362,50 @@
       "defect_refs": []
     },
     "TC-047-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "881e322 四类作用域、候选、偏好冲突、过期与撤回，真实 PG 和应用入口授权。"
     },
     "TC-047-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "881e322 四类作用域、候选、偏好冲突、过期与撤回，真实 PG 和应用入口授权。"
     },
     "TC-047-MODEL-1": {
-      "state": "NOT_RUN",
+      "state": "BLOCKED",
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "实际外部轨缺少 IN02 授权或样本。合成测试不代替该轨。"
     },
     "TC-047-SECURITY-2": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-076"
+      ],
+      "notes": "881e322 四类作用域、候选、偏好冲突、过期与撤回，真实 PG 和应用入口授权。"
     },
     "TC-048-POS": {
       "state": "NOT_RUN",
@@ -2994,116 +3436,200 @@
       "defect_refs": []
     },
     "TC-049-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "881e322 技能模式、固定调用、权限交集、私有版本与动态递归限制。"
     },
     "TC-049-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-075"
+      ],
+      "notes": "881e322 技能模式、固定调用、权限交集、私有版本与动态递归限制。"
     },
     "TC-049-CONTRACT-1": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "881e322 技能模式、固定调用、权限交集、私有版本与动态递归限制。"
     },
     "TC-050-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "881e322 已审核目录与固定发布，拒绝控制字段、任意目标及项目或连接器撤权后重放。"
     },
     "TC-050-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-074"
+      ],
+      "notes": "881e322 已审核目录与固定发布，拒绝控制字段、任意目标及项目或连接器撤权后重放。"
     },
     "TC-050-SECURITY-1": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-074"
+      ],
+      "notes": "881e322 已审核目录与固定发布，拒绝控制字段、任意目标及项目或连接器撤权后重放。"
     },
     "TC-051-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
+      ],
+      "commit": "6bfe387f6ddd6185d60c01f2ef9825b85313933f",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "6bfe387 M09 受控回执、原动作与项目授权、预算和租约、只读连接器超时和回查，B11 本地真实回环通过。IN07 尚未批准。"
     },
     "TC-051-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
+      ],
+      "commit": "6bfe387f6ddd6185d60c01f2ef9825b85313933f",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "6bfe387 M09 受控回执、原动作与项目授权、预算和租约、只读连接器超时和回查，B11 本地真实回环通过。IN07 尚未批准。"
     },
     "TC-051-INTEGRATION-1": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
+      ],
+      "commit": "6bfe387f6ddd6185d60c01f2ef9825b85313933f",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-078"
+      ],
+      "notes": "6bfe387 M09 受控回执、原动作与项目授权、预算和租约、只读连接器超时和回查，B11 本地真实回环通过。IN07 尚未批准。"
     },
     "TC-051-E2E-2": {
-      "state": "NOT_RUN",
+      "state": "BLOCKED",
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "实际外部轨缺少 IN07 授权或样本。合成测试不代替该轨。"
     },
     "TC-052-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-assets/report.md",
+        "evidence/20261230-recovery-assets/results.json",
+        "evidence/20261230-recovery-assets/review.json"
+      ],
+      "commit": "0ff32d895510242f2162e673942bb1c1e1fa717f",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "0ff32d8 M21 资产分类与目录，PG 实测租户隔离、发布撤回、固定依赖、审批与白名单变更，应用入口项目和对象 ACL 分权。"
     },
     "TC-052-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-assets/report.md",
+        "evidence/20261230-recovery-assets/results.json",
+        "evidence/20261230-recovery-assets/review.json"
+      ],
+      "commit": "0ff32d895510242f2162e673942bb1c1e1fa717f",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "0ff32d8 M21 资产分类与目录，PG 实测租户隔离、发布撤回、固定依赖、审批与白名单变更，应用入口项目和对象 ACL 分权。"
     },
     "TC-052-INTEGRATION-1": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-assets/report.md",
+        "evidence/20261230-recovery-assets/results.json",
+        "evidence/20261230-recovery-assets/review.json"
+      ],
+      "commit": "0ff32d895510242f2162e673942bb1c1e1fa717f",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-077"
+      ],
+      "notes": "0ff32d8 M21 资产分类与目录，PG 实测租户隔离、发布撤回、固定依赖、审批与白名单变更，应用入口项目和对象 ACL 分权。"
     },
     "TC-053-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
+      ],
+      "commit": "6bfe387f6ddd6185d60c01f2ef9825b85313933f",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "6bfe387 I01 至 I12 专业卡校验、来源与签核版本复核，实际 PG 验证专业撤签后禁止读取和重放。缺少 IN04、IN05、IN06 正式人工输入。"
     },
     "TC-053-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
+      ],
+      "commit": "6bfe387f6ddd6185d60c01f2ef9825b85313933f",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-079"
+      ],
+      "notes": "6bfe387 I01 至 I12 专业卡校验、来源与签核版本复核，实际 PG 验证专业撤签后禁止读取和重放。缺少 IN04、IN05、IN06 正式人工输入。"
     },
     "TC-053-HUMAN-1": {
-      "state": "NOT_RUN",
+      "state": "BLOCKED",
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "实际外部轨缺少 IN04、IN05、IN06 授权或样本。合成测试不代替该轨。"
     },
     "TC-054-POS": {
       "state": "NOT_RUN",
@@ -3752,19 +4278,27 @@
     },
     "M03-FUNC": {
       "state": "PASS",
+      "notes": "8635a2f 向量及重排协议、维度、异常索引、固定修订、退避与计费复核，外部模型轨另计。 此前记录仅适用于所附旧版本。ce50502 调整 M03 共用调用入口及计量后回退边界，需重新验证。以下证据只适用于原提交。",
       "evidence": [
-        "evidence/step-034-wp-017-verification-r1.md"
+        "evidence/step-034-wp-017-verification-r1.md",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "08a4bbf",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": []
     },
     "M03-EDGE": {
       "state": "PASS",
+      "notes": "8635a2f 向量及重排协议、维度、异常索引、固定修订、退避与计费复核，外部模型轨另计。 此前记录仅适用于所附旧版本。ce50502 调整 M03 共用调用入口及计量后回退边界，需重新验证。以下证据只适用于原提交。",
       "evidence": [
-        "evidence/step-034-wp-017-verification-r1.md"
+        "evidence/step-034-wp-017-verification-r1.md",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "08a4bbf",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": []
     },
@@ -3776,13 +4310,22 @@
         "evidence/20261229-s03-36442f3/report.md",
         "evidence/20261229-s03-36442f3/results.json",
         "evidence/20261229-s03-6e3139e/report.md",
-        "evidence/20261229-s03-6e3139e/results.json"
+        "evidence/20261229-s03-6e3139e/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json",
+        "evidence/20261230-compatibility/report.md",
+        "evidence/20261230-compatibility/pre.json",
+        "evidence/20261230-compatibility/review.json",
+        "evidence/20261230-compatibility/concurrency.json",
+        "evidence/20261230-compatibility/failures.json"
       ],
-      "commit": "6e3139eac8b6378faa475c6ff2b7ba983804da7f",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-008"
-      ]
+      ],
+      "notes": "c8577e7 发布清单及依赖、撤权、固定版本、配置与灰度回滚全部复验。按原表顺序和行主键取锁，实测并发 CAS、不同扫描偏好和事务重入。 以下为历史记录。8635a2f M04 事务发布与在途固定依赖，复核全部传递审批到期、撤权与回滚。"
     },
     "M04-EDGE": {
       "state": "PASS",
@@ -3792,13 +4335,22 @@
         "evidence/20261229-s03-36442f3/report.md",
         "evidence/20261229-s03-36442f3/results.json",
         "evidence/20261229-s03-6e3139e/report.md",
-        "evidence/20261229-s03-6e3139e/results.json"
+        "evidence/20261229-s03-6e3139e/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json",
+        "evidence/20261230-compatibility/report.md",
+        "evidence/20261230-compatibility/pre.json",
+        "evidence/20261230-compatibility/review.json",
+        "evidence/20261230-compatibility/concurrency.json",
+        "evidence/20261230-compatibility/failures.json"
       ],
-      "commit": "6e3139eac8b6378faa475c6ff2b7ba983804da7f",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-008"
-      ]
+      ],
+      "notes": "c8577e7 发布清单及依赖、撤权、固定版本、配置与灰度回滚全部复验。按原表顺序和行主键取锁，实测并发 CAS、不同扫描偏好和事务重入。 以下为历史记录。8635a2f M04 事务发布与在途固定依赖，复核全部传递审批到期、撤权与回滚。"
     },
     "M05-FUNC": {
       "state": "PASS",
@@ -3812,13 +4364,22 @@
         "evidence/20261229-s03-2f1e869/report.md",
         "evidence/20261229-s03-2f1e869/results.json",
         "evidence/20261229-s06-ce98192/report.md",
-        "evidence/20261229-s06-ce98192/results.json"
+        "evidence/20261229-s06-ce98192/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json",
+        "evidence/20261230-compatibility/report.md",
+        "evidence/20261230-compatibility/pre.json",
+        "evidence/20261230-compatibility/review.json",
+        "evidence/20261230-compatibility/concurrency.json",
+        "evidence/20261230-compatibility/failures.json"
       ],
-      "commit": "ce98192085b9180ddcd89463ce64d1814d4c1e47",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-010"
-      ]
+      ],
+      "notes": "c8577e7 M05 复用同连接验证发布、版本、别名及注册命令权限，覆盖并发与撤销。 以下为历史记录。8635a2f M05 双智能体、版本与别名固定、项目撤权、命令重放和跨项目隔离。"
     },
     "M05-EDGE": {
       "state": "PASS",
@@ -3832,31 +4393,49 @@
         "evidence/20261229-s03-2f1e869/report.md",
         "evidence/20261229-s03-2f1e869/results.json",
         "evidence/20261229-s06-ce98192/report.md",
-        "evidence/20261229-s06-ce98192/results.json"
+        "evidence/20261229-s06-ce98192/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json",
+        "evidence/20261230-compatibility/report.md",
+        "evidence/20261230-compatibility/pre.json",
+        "evidence/20261230-compatibility/review.json",
+        "evidence/20261230-compatibility/concurrency.json",
+        "evidence/20261230-compatibility/failures.json"
       ],
-      "commit": "ce98192085b9180ddcd89463ce64d1814d4c1e47",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
       "manifest_digest": null,
       "defect_refs": [
-        "DEF-010"
-      ]
+        "DEF-010",
+        "DEF-069"
+      ],
+      "notes": "c8577e7 M05 复用同连接验证发布、版本、别名及注册命令权限，覆盖并发与撤销。 以下为历史记录。8635a2f M05 双智能体、版本与别名固定、项目撤权、命令重放和跨项目隔离。"
     },
     "M06-FUNC": {
       "state": "PASS",
+      "notes": "6bfe387 重新审查独立智能体与任务中心，ASGI、PG、Redis 和合同用例已复测。TC-024-E2E-1 要求容器，未执行。 此前记录仅适用于所附旧版本。ce50502 变更 M06 的上下文合同、输出限额和授权复核，需重新验证。以下证据只适用于原提交。",
       "evidence": [
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
+      "commit": "6bfe387f6ddd6185d60c01f2ef9825b85313933f",
       "manifest_digest": null,
       "defect_refs": []
     },
     "M06-EDGE": {
       "state": "PASS",
+      "notes": "6bfe387 重新审查独立智能体与任务中心，ASGI、PG、Redis 和合同用例已复测。TC-024-E2E-1 要求容器，未执行。 此前记录仅适用于所附旧版本。ce50502 变更 M06 的上下文合同、输出限额和授权复核，需重新验证。以下证据只适用于原提交。",
       "evidence": [
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
+      "commit": "6bfe387f6ddd6185d60c01f2ef9825b85313933f",
       "manifest_digest": null,
       "defect_refs": []
     },
@@ -3894,14 +4473,18 @@
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-012",
         "DEF-013"
-      ]
+      ],
+      "notes": "8635a2f SSE 断连重放与历史撤权、人工决定与过期、状态机和取消恢复。"
     },
     "M09-EDGE": {
       "state": "PASS",
@@ -3909,14 +4492,18 @@
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-012",
         "DEF-013"
-      ]
+      ],
+      "notes": "8635a2f SSE 断连重放与历史撤权、人工决定与过期、状态机和取消恢复。"
     },
     "M10-FUNC": {
       "state": "NOT_RUN",
@@ -3933,8 +4520,8 @@
       "defect_refs": []
     },
     "M11-FUNC": {
-      "state": "NOT_RUN",
-      "notes": "ce21c9a 改动资料发布与代际授权，需重新验证。所列提交和证据只保留旧版记录，本轮未执行。",
+      "state": "PASS",
+      "notes": "8635a2f 目录 ACL、跨租户同名、对象完整性、发布前实时签核和检索末端复核。 此前记录仅适用于所附旧版本。ce21c9a 改动资料发布与代际授权，需重新验证。所列提交和证据只保留旧版记录，本轮未执行。",
       "evidence": [
         "evidence/20261229-s06-ce98192/report.md",
         "evidence/20261229-s06-ce98192/results.json",
@@ -3945,9 +4532,12 @@
         "evidence/20261230-s06-ed6e82e/contracts.json",
         "evidence/20261230-s06-a4be4e7/report.md",
         "evidence/20261230-s06-a4be4e7/results.json",
-        "evidence/20261230-s06-a4be4e7/contracts.json"
+        "evidence/20261230-s06-a4be4e7/contracts.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-016",
@@ -3955,8 +4545,8 @@
       ]
     },
     "M11-EDGE": {
-      "state": "NOT_RUN",
-      "notes": "ce21c9a 改动资料发布与代际授权，需重新验证。所列提交和证据只保留旧版记录，本轮未执行。",
+      "state": "PASS",
+      "notes": "8635a2f 目录 ACL、跨租户同名、对象完整性、发布前实时签核和检索末端复核。 此前记录仅适用于所附旧版本。ce21c9a 改动资料发布与代际授权，需重新验证。所列提交和证据只保留旧版记录，本轮未执行。",
       "evidence": [
         "evidence/20261229-s06-ce98192/report.md",
         "evidence/20261229-s06-ce98192/results.json",
@@ -3967,9 +4557,12 @@
         "evidence/20261230-s06-ed6e82e/contracts.json",
         "evidence/20261230-s06-a4be4e7/report.md",
         "evidence/20261230-s06-a4be4e7/results.json",
-        "evidence/20261230-s06-a4be4e7/contracts.json"
+        "evidence/20261230-s06-a4be4e7/contracts.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-014",
@@ -3986,13 +4579,17 @@
         "evidence/20261230-s06-ed6e82e/contracts.json",
         "evidence/20261230-s06-a4be4e7/report.md",
         "evidence/20261230-s06-a4be4e7/results.json",
-        "evidence/20261230-s06-a4be4e7/contracts.json"
+        "evidence/20261230-s06-a4be4e7/contracts.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-023"
-      ]
+      ],
+      "notes": "8635a2f 解析和安全限制，真实回环 B03 上传、发布、权限与文档流程。"
     },
     "M12-EDGE": {
       "state": "PASS",
@@ -4002,65 +4599,87 @@
         "evidence/20261230-s06-ed6e82e/contracts.json",
         "evidence/20261230-s06-a4be4e7/report.md",
         "evidence/20261230-s06-a4be4e7/results.json",
-        "evidence/20261230-s06-a4be4e7/contracts.json"
+        "evidence/20261230-s06-a4be4e7/contracts.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-022",
         "DEF-024",
         "DEF-028"
-      ]
+      ],
+      "notes": "8635a2f 解析和安全限制，真实回环 B03 上传、发布、权限与文档流程。"
     },
     "M13-FUNC": {
       "state": "PASS",
       "evidence": [
         "evidence/20261230-s06-a4be4e7/report.md",
         "evidence/20261230-s06-a4be4e7/results.json",
-        "evidence/20261230-s06-a4be4e7/contracts.json"
+        "evidence/20261230-s06-a4be4e7/contracts.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-033",
         "DEF-038"
-      ]
+      ],
+      "notes": "8635a2f 清洗结构、数值与表格保护，质量拒绝、重复执行与撤销。"
     },
     "M13-EDGE": {
       "state": "PASS",
       "evidence": [
         "evidence/20261230-s06-a4be4e7/report.md",
         "evidence/20261230-s06-a4be4e7/results.json",
-        "evidence/20261230-s06-a4be4e7/contracts.json"
+        "evidence/20261230-s06-a4be4e7/contracts.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-032",
         "DEF-035",
         "DEF-036",
         "DEF-037"
-      ]
+      ],
+      "notes": "8635a2f 清洗结构、数值与表格保护，质量拒绝、重复执行与撤销。"
     },
     "M14-FUNC": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-041",
         "DEF-042"
-      ]
+      ],
+      "notes": "881e322 父子一致、条款与单位、定位字节上限、分页游标、逐项授权及撤权复验。"
     },
     "M14-EDGE": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-043",
         "DEF-044"
-      ]
+      ],
+      "notes": "881e322 父子一致、条款与单位、定位字节上限、分页游标、逐项授权及撤权复验。"
     },
     "M15-FUNC": {
       "state": "NOT_RUN",
@@ -4119,32 +4738,54 @@
       "defect_refs": []
     },
     "M19-FUNC": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "881e322 技能模式、固定调用、权限交集、私有版本与动态递归限制。"
     },
     "M19-EDGE": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-foundation/report.md",
+        "evidence/20261230-recovery-foundation/results.json",
+        "evidence/20261230-recovery-foundation/review.json"
+      ],
+      "commit": "881e322f7eeb1fcb317573b48b0bde2875d30fc5",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "881e322 技能模式、固定调用、权限交集、私有版本与动态递归限制。"
     },
     "M20-FUNC": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
+      ],
+      "commit": "6bfe387f6ddd6185d60c01f2ef9825b85313933f",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "6bfe387 M09 受控回执、原动作与项目授权、预算和租约、只读连接器超时和回查，B11 本地真实回环通过。IN07 尚未批准。"
     },
     "M20-EDGE": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
+      ],
+      "commit": "6bfe387f6ddd6185d60c01f2ef9825b85313933f",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-078"
+      ],
+      "notes": "6bfe387 M09 受控回执、原动作与项目授权、预算和租约、只读连接器超时和回查，B11 本地真实回环通过。IN07 尚未批准。"
     },
     "M21-FUNC": {
       "state": "NOT_RUN",
@@ -4259,17 +4900,20 @@
       "defect_refs": []
     },
     "B03-E2E": {
-      "state": "NOT_RUN",
-      "notes": "ce21c9a 改动资料发布与代际授权，需重新验证。所列提交和证据只保留旧版记录，本轮未执行。",
+      "state": "PASS",
+      "notes": "8635a2f 解析和安全限制，真实回环 B03 上传、发布、权限与文档流程。 此前记录仅适用于所附旧版本。ce21c9a 改动资料发布与代际授权，需重新验证。所列提交和证据只保留旧版记录，本轮未执行。",
       "evidence": [
         "evidence/20261230-s06-ed6e82e/report.md",
         "evidence/20261230-s06-ed6e82e/results.json",
         "evidence/20261230-s06-ed6e82e/contracts.json",
         "evidence/20261230-s06-a4be4e7/report.md",
         "evidence/20261230-s06-a4be4e7/results.json",
-        "evidence/20261230-s06-a4be4e7/contracts.json"
+        "evidence/20261230-s06-a4be4e7/contracts.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "a4be4e7d910c7aa9a9e28b0085f1bd1cfa84c10a",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-029"
@@ -4325,21 +4969,30 @@
       "defect_refs": []
     },
     "B11-E2E": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
+      ],
+      "commit": "6bfe387f6ddd6185d60c01f2ef9825b85313933f",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "6bfe387 M09 受控回执、原动作与项目授权、预算和租约、只读连接器超时和回查，B11 本地真实回环通过。IN07 尚未批准。"
     },
     "B12-E2E": {
       "state": "PASS",
       "evidence": [
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
+      "commit": "6bfe387f6ddd6185d60c01f2ef9825b85313933f",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "6bfe387 重新审查独立智能体与任务中心，ASGI、PG、Redis 和合同用例已复测。TC-024-E2E-1 要求容器，未执行。 此前记录仅适用于所附旧版本。ce50502、30f2a4c 更改任务上下文绑定、结果摘要和提交检查。原 test_wp024_agent_runs 六例只覆盖旧版本，需在专用测试库复验。"
     },
     "B13-E2E": {
       "state": "NOT_RUN",
@@ -4552,11 +5205,15 @@
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "8635a2f 真实子进程、隔离 PG 连接中断与 Redis 重投，验证租约、迟到、参数绑定、撤销与未知结果。"
     },
     "X-EFFECT-UNKNOWN": {
       "state": "PASS",
@@ -4566,11 +5223,17 @@
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [
+        "DEF-070"
+      ],
+      "notes": "8635a2f 真实子进程、隔离 PG 连接中断与 Redis 重投，验证租约、迟到、参数绑定、撤销与未知结果。"
     },
     "X-SSE-REVOKE": {
       "state": "PASS",
@@ -4578,14 +5241,18 @@
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json"
       ],
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
+      "commit": "8635a2ff25c526ee3f1501754ef18f0362e20125",
       "manifest_digest": null,
       "defect_refs": [
         "DEF-012",
         "DEF-013"
-      ]
+      ],
+      "notes": "8635a2f SSE 断连重放与历史撤权、人工决定与过期、状态机和取消恢复。"
     },
     "X-REPLAN-BOUNDS": {
       "state": "NOT_RUN",
@@ -4699,26 +5366,38 @@
       "state": "PASS",
       "evidence": [
         "evidence/20261229-s02-a4fd64b/report.md",
-        "evidence/20261229-s02-a4fd64b/results.json"
+        "evidence/20261229-s02-a4fd64b/results.json",
+        "evidence/20261230-recovery-prerequisites/report.md",
+        "evidence/20261230-recovery-prerequisites/results.json",
+        "evidence/20261230-recovery-prerequisites/review.json",
+        "evidence/20261230-compatibility/report.md",
+        "evidence/20261230-compatibility/pre.json",
+        "evidence/20261230-compatibility/review.json",
+        "evidence/20261230-compatibility/concurrency.json",
+        "evidence/20261230-compatibility/failures.json"
       ],
       "approval_ref": null,
-      "commit": "a4fd64b8eb3d5437a719d179fbb2aefa385db62d",
+      "commit": "c8577e7a8ca227435d5f2975c5f16926fc21b483",
       "defect_refs": [
         "DEF-007",
         "DEF-008",
-        "DEF-009"
+        "DEF-009",
+        "DEF-080"
       ],
-      "notes": "工程必需用例 28/28，仅工程门禁。IN01 和 IN02 缺失，真实身份和模型轨保持阻塞。"
+      "notes": "c8577e7 核对 WP-018 加锁顺序、发布回滚、权限复核及并发集成。其余工程用例沿用原有有效证据，真实外部轨继续阻塞。 以下为历史记录。8635a2f 工程用例 28 项。WP013–015 沿用未变模块已核实的证据，WP016–018 本次复验，真实外部轨继续阻塞。 此前记录仅适用于所附旧版本。ce50502 重开 M03 相关用例，本版工程门禁待重新聚合。 以下为旧提交的历史记录。工程必需用例 28/28，仅工程门禁。IN01 和 IN02 缺失，真实身份和模型轨保持阻塞。"
     },
     "G-S03-E": {
       "state": "BLOCKED",
       "evidence": [
         "evidence/20261229-s03-2f1e869/report.md",
-        "evidence/20261229-s03-2f1e869/results.json"
+        "evidence/20261229-s03-2f1e869/results.json",
+        "evidence/20261230-recovery-delivery/report.md",
+        "evidence/20261230-recovery-delivery/results.json",
+        "evidence/20261230-recovery-delivery/review.json"
       ],
       "approval_ref": null,
-      "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
-      "notes": "工程必需 28/29，缺 TC-024-E2E-1 容器实测。"
+      "commit": "6bfe387f6ddd6185d60c01f2ef9825b85313933f",
+      "notes": "6bfe387 重新复核独立智能体与任务中心，28/29 个工程用例通过，TC-024-E2E-1 等待容器实测。此前记录仅适用于旧版本。ce50502 重开 M06 及独立任务的相关用例，容器验收仍阻塞。 以下为旧提交的历史记录。工程必需 28/29，缺 TC-024-E2E-1 容器实测。"
     },
     "G-S04-E": {
       "state": "NOT_RUN",

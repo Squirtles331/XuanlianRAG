@@ -22,7 +22,7 @@ from industrial_ai.platform.releases.contracts import (
     ReleaseManifest,
     ReleaseRollout,
 )
-from industrial_ai.platform.releases.errors import ReleaseError
+from industrial_ai.platform.releases.errors import ReleaseError, SuspendedRelease
 from industrial_ai.platform.releases.pg_store import _flush_state, _load_state, _take_snapshot
 from industrial_ai.platform.releases.service import ReleaseService
 from industrial_ai.platform.security.contracts import Action, Principal
@@ -101,6 +101,7 @@ class GovernedReleases:
         access = self._access
         resource = object_id or UUID(int=0)
         checked = False
+        suspended = False
         try:
             with self._engine.begin() if conn is None else nullcontext(conn) as db:
                 access.assert_live(db)
@@ -157,6 +158,9 @@ class GovernedReleases:
                 return result
         except DomainError as exc:
             code = exc.code
+            # 仅对已通过授权的目标保留暂停分类，避免泄露无权目标的状态。
+            # 其他失败保持原有脱敏和审计路径，尤其不能隐藏真正的版本冲突。
+            suspended = checked and isinstance(exc, SuspendedRelease)
             # 通过别名、运行标识等间接定位时，用同一个错误隐藏不可见对象的存在性。
             if not checked and code in {ErrorCode.VERSION_CONFLICT, ErrorCode.STALE_FENCE}:
                 code = ErrorCode.ACL_DENIED
@@ -168,6 +172,8 @@ class GovernedReleases:
             code = ErrorCode.MODEL_SCHEMA_INVALID
         if conn is None:
             access.reject(self._engine, operation, resource, code)
+        if suspended:
+            raise SuspendedRelease(correlation_id=str(access.trace_id)) from None
         raise ReleaseError(code, "发布操作未完成", correlation_id=str(access.trace_id)) from None
 
     def _dependencies(self, conn: Connection, manifest: ReleaseManifest) -> None:
@@ -368,12 +374,6 @@ class GovernedReleases:
                     raise ReleaseError(ErrorCode.VERSION_CONFLICT, "固定依赖摘要漂移")
                 s._assert_manifest_live(item)
                 items.append(item)
-            now = datetime.now(UTC)
-            if any(
-                x.approval_expires_at is not None and x.approval_expires_at <= now
-                for x in (m, *items)
-            ):
-                raise ReleaseError(ErrorCode.APPROVAL_REQUIRED, "发布或依赖审批已过期")
             return tuple(items)
 
         return self._manifest("resolve_dependencies", Action.READ, manifest_id, _resolve, conn=conn)

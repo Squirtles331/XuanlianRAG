@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="16" time="1.114" timestamp="2026-12-30T21:17:37.016307+08:00" hostname="local-test">
+<testcase classname="tests.unit.test_wp049_skills" name="test_reject_ambiguous_inputs[bad0]" time="0.001" />
+<testcase classname="tests.unit.test_wp049_skills" name="test_reject_ambiguous_inputs[bad1]" time="0.001" />
+<testcase classname="tests.unit.test_wp049_skills" name="test_reject_ambiguous_inputs[bad2]" time="0.001" />
+<testcase classname="tests.unit.test_wp049_skills" name="test_reject_ambiguous_inputs[bad3]" time="0.001" />
+<testcase classname="tests.unit.test_wp049_skills" name="test_reject_ambiguous_inputs[bad4]" time="0.001" />
+<testcase classname="tests.unit.test_wp049_skills" name="test_reject_ambiguous_inputs[bad5]" time="0.001" />
+<testcase classname="tests.unit.test_wp049_skills" name="test_reject_ambiguous_inputs[bad6]" time="0.001" />
+<testcase classname="tests.unit.test_wp049_skills" name="test_reject_ambiguous_inputs[bad7]" time="0.001" />
+<testcase classname="tests.unit.test_wp049_skills" name="test_recursive_chain_and_hidden_conflict" time="0.002" />
+<testcase classname="tests.unit.test_wp049_skills" name="test_unique_frozen_graph" time="0.001" />
+<testcase classname="tests.unit.test_wp049_skills" name="test_limits_and_version_conflicts" time="0.003" />
+<testcase classname="tests.contract.test_wp049_invocations" name="test_dynamic_recursion_across_versions_cannot_reenter" time="0.003" />
+<testcase classname="tests.contract.test_wp049_invocations" name="test_parallel_siblings_and_unrelated_roots" time="0.005" />
+<testcase classname="tests.contract.test_wp049_invocations" name="test_dynamic_call_depth_has_a_hard_limit" time="0.009" />
+<testcase classname="tests.contract.test_wp049_invocations" name="test_port_failure_never_retries_or_exposes_data" time="0.002" />
+<testcase classname="tests.contract.test_step097_routes" name="test_skills_router_rejects_cached_identity" time="0.106" /></testsuite></testsuites>

@@ -1,0 +1,16 @@
+time=2026-12-30T21:14:48.8351153+08:00
+commit=99678ac7368ff278b5b5daaa9ddc86d4d1aa7bd4
+python=Python 3.14.5
+name=upgrade
+command=<workspace>\python\.venv\Scripts\python.exe -m alembic upgrade head
+env=Windows PowerShell 7.7.0
+changes=
+exit=0
+time=2026-12-30T21:14:51.3469874+08:00
+commit=99678ac7368ff278b5b5daaa9ddc86d4d1aa7bd4
+python=Python 3.14.5
+name=pgtest
+command=<workspace>\python\.venv\Scripts\python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<workspace>\deliverables\python-recovery\093\20261230-211445-343/pgtest.xml tests/integration/test_wp047_memory.py
+env=Windows PowerShell 7.7.0
+changes=
+exit=0

@@ -45,6 +45,7 @@ _STATUS = {
     ErrorCode.RATE_LIMIT: 429,
     ErrorCode.DEPENDENCY_UNAVAILABLE: 503,
     ErrorCode.RECOVERY_REQUIRED: 503,
+    ErrorCode.EFFECT_UNKNOWN: 503,
 }
 DEFAULT_MESSAGES = {
     400: "请求格式无效",

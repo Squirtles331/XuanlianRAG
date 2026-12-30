@@ -1,0 +1,41 @@
+{
+  "024": {
+    "reviewed": true,
+    "summary": "重新审查独立智能体与任务中心，ASGI、PG、Redis 和合同用例已复测。TC-024-E2E-1 要求容器，未执行。",
+    "passed": [
+      "TC-024-POS",
+      "TC-024-NEG",
+      "M06-FUNC",
+      "M06-EDGE",
+      "B12-E2E"
+    ]
+  },
+  "041": {
+    "reviewed": true,
+    "summary": "复查 M15 索引构建、双向对账、空间与代际绑定，23 个离线实例通过。容器 Qdrant 与获批 Embedding 未实测。",
+    "passed": [
+      "TC-041-POS",
+      "TC-041-NEG"
+    ]
+  },
+  "051": {
+    "reviewed": true,
+    "summary": "M09 受控回执、原动作与项目授权、预算和租约、只读连接器超时和回查，B11 本地真实回环通过。IN07 尚未批准。",
+    "passed": [
+      "TC-051-POS",
+      "TC-051-NEG",
+      "TC-051-INTEGRATION-1",
+      "M20-FUNC",
+      "M20-EDGE",
+      "B11-E2E"
+    ]
+  },
+  "053": {
+    "reviewed": true,
+    "summary": "I01 至 I12 专业卡校验、来源与签核版本复核，实际 PG 验证专业撤签后禁止读取和重放。缺少 IN04、IN05、IN06 正式人工输入。",
+    "passed": [
+      "TC-053-POS",
+      "TC-053-NEG"
+    ]
+  }
+}

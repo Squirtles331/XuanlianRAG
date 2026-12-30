@@ -1,0 +1,41 @@
+{
+  "040": {
+    "reviewed": true,
+    "summary": "父子一致、条款与单位、定位字节上限、分页游标、逐项授权及撤权复验。",
+    "passed": [
+      "TC-040-POS",
+      "TC-040-NEG",
+      "M14-FUNC",
+      "M14-EDGE"
+    ]
+  },
+  "047": {
+    "reviewed": true,
+    "summary": "四类作用域、候选、偏好冲突、过期与撤回，真实 PG 和应用入口授权。",
+    "passed": [
+      "TC-047-POS",
+      "TC-047-NEG",
+      "TC-047-SECURITY-2"
+    ]
+  },
+  "050": {
+    "reviewed": true,
+    "summary": "已审核目录与固定发布，拒绝控制字段、任意目标及项目或连接器撤权后重放。",
+    "passed": [
+      "TC-050-POS",
+      "TC-050-NEG",
+      "TC-050-SECURITY-1"
+    ]
+  },
+  "049": {
+    "reviewed": true,
+    "summary": "技能模式、固定调用、权限交集、私有版本与动态递归限制。",
+    "passed": [
+      "TC-049-POS",
+      "TC-049-NEG",
+      "TC-049-CONTRACT-1",
+      "M19-FUNC",
+      "M19-EDGE"
+    ]
+  }
+}

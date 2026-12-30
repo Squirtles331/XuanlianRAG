@@ -1,0 +1,50 @@
+[
+  {
+    "folder": "linkapp/20261230-231708-328",
+    "head": "2657b7012f7c4cfed143f8124fce957481cab0fd",
+    "changes": "?? python/tests/integration/test_link_questions.py",
+    "command": "<workspace>\\python\\.venv\\Scripts\\python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/pgtest.xml tests/integration/test_link_questions.py",
+    "time": "2026-12-30T23:17:15.0445697+08:00",
+    "exit": 1,
+    "reason": "初测基础组合缺少已提交问答的反馈核验入口",
+    "resolution": "4998c6d127b42934b64af39ba7dc2067745dc73a",
+    "junit_sha256": "1612b64a5d3fa55cb6a8f6f030bb99eee08f297b1be02881c7a5bc2c684997b0",
+    "failed": [
+      "tests.integration.test_link_questions::test_question_history_to_feedback_and_experience"
+    ],
+    "diagnostic": [
+      {
+        "node": "tests.integration.test_link_questions::test_question_history_to_feedback_and_experience",
+        "first": "TypeError: IndustrialPorts.basic() got an unexpected keyword argument 'answer_policy'"
+      }
+    ],
+    "retest": "c332769fb8561d664eb5537b8b2a518bb22ddfdf",
+    "confirmed": [
+      "tests.integration.test_link_questions::test_question_history_to_feedback_and_experience"
+    ]
+  },
+  {
+    "folder": "linkdoc/20261230-231801-028",
+    "head": "2657b7012f7c4cfed143f8124fce957481cab0fd",
+    "changes": " M python/src/industrial_ai/engines/writing/snapshots.py  M python/src/industrial_ai/interfaces/delivery.py ?? python/src/industrial_ai/engines/artifact/planning.py ?? python/tests/integration/test_link_material_delivery.py",
+    "command": "<workspace>\\python\\.venv\\Scripts\\python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/pgtest.xml tests/integration/test_link_material_delivery.py",
+    "time": "2026-12-30T23:18:08.9275997+08:00",
+    "exit": 1,
+    "reason": "测试断言没有按 Markdown 语法检查小数点转义，改为核对实际输出，DOCX 核对 XML",
+    "resolution": "9c24ef28fdf91c7b41662cd1782364c44b12cc01",
+    "junit_sha256": "4c86ce54ea77560767eeb0d0ce2814e12f51b00c7b105101ec1ea3349921e329",
+    "failed": [
+      "tests.integration.test_link_material_delivery::test_snapshot_to_registered_draft[md]"
+    ],
+    "diagnostic": [
+      {
+        "node": "tests.integration.test_link_material_delivery::test_snapshot_to_registered_draft[md]",
+        "first": "AssertionError: assert ('草稿' in '## 草稿 · 禁止正式使用 · 版本 1\\n\\n## 1\\\\. 合成工况\\n\\n1\\\\.1 12\\\\.50 kg 〔load〕\\n\\n1\\\\.2 【待补】待补充 〔missing〕\\n\\n| 事实 | 证据引用 |\\n| --- | --- |\\n| load | 59d5f62d\\\\-7317\\\\-4c76\\\\-bcf4\\\\-6"
+      }
+    ],
+    "retest": "c332769fb8561d664eb5537b8b2a518bb22ddfdf",
+    "confirmed": [
+      "tests.integration.test_link_material_delivery::test_snapshot_to_registered_draft[md]"
+    ]
+  }
+]
