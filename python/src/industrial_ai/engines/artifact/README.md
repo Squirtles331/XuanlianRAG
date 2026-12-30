@@ -5,7 +5,8 @@
 - `POST /api/v1/materials` 接收受控对象引用。按材料 ID 读取，按章节 PATCH 已确认的预览。提纲和生成计划仍由 M23 内部函数提供，需 M09 和授权模板接入。
 - `POST /api/v1/materials/{id}/reviews` 固定当前版本，`POST /api/v1/reviews/{id}/decisions` 只接受签名引用。整改通过修改材料并重新审核完成。项目和对象分别鉴权。
 - `POST /api/v1/materials/{id}/artifacts` 接受 revision 及 md 或 docx。按成果 ID GET 元信息和 download，POST publish 接收 report_id 和 proof，POST revoke 接收 revision。所有写命令要求 Idempotency-Key。按报告和格式登记一次。撤销后重发同一版式需要重新审核。
-- 本地只做隔离验证。临时 PG 可按 0017 → 0028 → 0029 → 0039 升级。正式集成前应统一分支迁移。核对真实样张、Word 客户端版式、签章、对象存储和业务模板需要另行授权。
+- `POST /api/v1/materials/runs` 由工业任务路由提供。需要工作台、固定为 writing 的发布入口、授权运行端口和幂等键。请求只带智能体、发布、用途、输入引用与摘要、截止时间。202 回执用于查询任务和订阅事件。生成结果仍需通过受控候选、人工编辑与审核流程。
+- 本地只做隔离验证。候选成果迁移 0039 汇合自 0024 分出的 0035 和 0036，先后次序均可。只在基线 0024 或全新空库演练。正式迁移和历史候选库需单独评审。核对真实样张、Word 客户端版式、签章、对象存储和业务模板需要另行授权。
 
 ## 2026-12-30 选型
 
