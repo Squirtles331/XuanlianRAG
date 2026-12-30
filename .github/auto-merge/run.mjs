@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { mergeVerified } from './policy.mjs'
+import { cleanupMergedBranch } from './cleanup.mjs'
 
 const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'))
 const root = 'repos/' + process.env.GITHUB_REPOSITORY + '/'
@@ -18,4 +19,12 @@ function api(path, mode) {
   return mode === 'pages' ? result.flat() : result
 }
 
-console.log(await mergeVerified(event, process.env.GITHUB_SHA, api))
+function onMerged(pr) {
+  console.log(cleanupMergedBranch(event.repository, pr))
+}
+
+if (process.env.GITHUB_EVENT_NAME === 'pull_request_target' && event.action === 'closed') {
+  onMerged(event.pull_request)
+} else if (process.env.GITHUB_EVENT_NAME === 'workflow_run') {
+  console.log(await mergeVerified(event, process.env.GITHUB_SHA, api, { onMerged }))
+}

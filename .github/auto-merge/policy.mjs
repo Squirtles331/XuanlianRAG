@@ -9,7 +9,7 @@ const manual = [
   /^execution\/(EXECUTION_GRAPH\.json|EXECUTION_RULES\.md|REQUIREMENTS\.json|TEST_CASES\.json)$/i,
 ]
 
-export async function mergeVerified({ repository, workflow_run: run }, master, api, wait = sleep) {
+export async function mergeVerified({ repository, workflow_run: run }, master, api, { wait = sleep, onMerged } = {}) {
   if (run.event !== 'pull_request' || run.path !== '.github/workflows/ci.yml' ||
       run.conclusion !== 'success' || run.head_repository?.id !== repository.id ||
       run.pull_requests.length !== 1) return 'No single verified PR'
@@ -58,6 +58,8 @@ export async function mergeVerified({ repository, workflow_run: run }, master, a
   }
 
   const result = await api(path + '/merge', { sha: run.head_sha, merge_method: 'merge' })
-  if (!result.merged) throw new Error('GitHub did not merge the tested revision')
+  if (result.merged !== true) throw new Error('GitHub did not merge the tested revision')
+  // 内置令牌合并 PR 后不依赖新的 closed 事件，在当前作业直接清理。
+  onMerged?.({ ...pr, merged: result.merged })
   return 'Merged #' + pr.number + ' at ' + result.sha
 }

@@ -4,16 +4,23 @@ on:
   workflow_run:
     workflows: [ci]
     types: [completed]
+  pull_request_target:
+    branches: [master]
+    types: [closed]
 
 permissions: {}
 
 jobs:
   merge:
     if: >-
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_repository.id == github.event.repository.id &&
-      github.event.workflow_run.pull_requests[0].base.ref == 'master'
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.id == github.event.repository.id &&
+       github.event.workflow_run.pull_requests[0].base.ref == 'master') ||
+      (github.event_name == 'pull_request_target' &&
+       github.event.pull_request.merged == true &&
+       github.event.pull_request.head.repo.id == github.event.repository.id)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     concurrency:
@@ -24,13 +31,13 @@ jobs:
       contents: write
       pull-requests: read
     steps:
-      # workflow_run 的写权限仅供主分支的脚本使用，不检出 PR 或加载其产物。
+      # 两个事件均只执行主分支脚本，禁止检出 PR 或加载其产物。
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
           sparse-checkout: .github/auto-merge
-      - name: Verify the tested revision and merge
+      - name: Merge verified PRs and clean up merged temporary branches
         env:
           GH_TOKEN: ${{ github.token }}
         run: node .github/auto-merge/run.mjs

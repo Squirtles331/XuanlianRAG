@@ -4,7 +4,7 @@ import { mergeVerified } from './policy.mjs'
 
 function fixture() {
   const repository = { id: 1 }
-  const head = { sha: 'tested', repo: repository }
+  const head = { sha: 'tested', repo: repository, ref: 'feature/changes' }
   const base = { ref: 'master', sha: 'base' }
   const run = {
     id: 30, event: 'pull_request', path: '.github/workflows/ci.yml', conclusion: 'success',
@@ -31,14 +31,18 @@ function fixture() {
       default: throw new Error(path)
     }
   }
-  return { run, pr, jobs, files, reviews, writes, check: (wait = async () => {}) =>
-    mergeVerified({ repository, workflow_run: run }, 'base', api, wait) }
+  const cleanups = []
+  return { run, pr, jobs, files, reviews, writes, cleanups, check: (wait = async () => {}) =>
+    mergeVerified({ repository, workflow_run: run }, 'base', api, {
+      wait, onMerged: merged => cleanups.push(merged),
+    }) }
 }
 
 test('merges only the tested head after all jobs passed', async () => {
   const item = fixture()
   assert.equal(await item.check(), 'Merged #9 at merged')
   assert.deepEqual(item.writes, [{ sha: 'tested', merge_method: 'merge' }])
+  assert.deepEqual(item.cleanups, [{ ...item.pr, merged: true }])
 })
 
 test('rechecks a pending merge calculation', async () => {
@@ -81,5 +85,6 @@ for (const [reason, change] of Object.entries({
     change(item)
     await item.check()
     assert.deepEqual(item.writes, [])
+    assert.deepEqual(item.cleanups, [])
   })
 }
