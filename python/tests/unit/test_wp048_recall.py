@@ -118,3 +118,31 @@ def test_invalid_text_and_changed_payload_cannot_be_reused() -> None:
         rank(
             p, "交付", None, (Match(a.memory_id, a.slot.model_copy(update={"text": "变更"}), None),)
         )
+
+
+@pytest.mark.parametrize("other", ["交付更改", "无关内容"])
+def test_version_collision_precedes_ranking_cutoff(other):
+    """同一业务引用的不同版本不能被排名窗口或词法过滤隐藏。
+
+    合法重复引用只交付一次，冲突内容必须整批拒绝。
+    """
+    profile = _profile(top_k=1, token_budget=120)
+    first = _match(1, "交付")
+    duplicate = Match(uuid4(), first.slot, None)
+    assert rank(profile, "交付", None, (first, duplicate)).slots == (first.slot,)
+    conflict = Match(uuid4(), _match(1, other).slot, None)
+    with pytest.raises(DomainError) as exc:
+        rank(profile, "交付", None, (first, conflict))
+    assert exc.value.code == ErrorCode.VERSION_CONFLICT
+
+
+@pytest.mark.parametrize("invalid", [(0.0, 0.0), (1.0,), (float("nan"), 1.0)])
+def test_bad_embedding_never_counts_as_fallback(invalid):
+    """缺失向量允许降级时，另一个已返回的异常向量仍属错误。
+
+    不能在词法降级过程中掩盖错误空间或损坏的回执。
+    """
+    profile = _profile(space_id=uuid4(), dimensions=2, token_budget=40, allow_lexical_fallback=True)
+    with pytest.raises(DomainError) as exc:
+        rank(profile, "交付", None, (_match(1, "交付", invalid),))
+    assert exc.value.code == ErrorCode.EMBED_SPACE_MISMATCH

@@ -60,6 +60,25 @@ class RecallProfile(_Data):
             raise DomainError(ErrorCode.ACL_DENIED, "记忆画像与智能体不匹配")
 
 
+def _require_vector(vector: Vector, dimensions: int | None) -> None:
+    """统一校验回执和直接传给排序器的稠密向量。
+
+    维度错误、非有限值和零范数都不是可降级的缺失投影。
+    """
+    if (
+        type(vector) is not tuple
+        or len(vector) != dimensions
+        or any(type(value) not in (int, float) for value in vector)
+    ):
+        raise DomainError(ErrorCode.EMBED_SPACE_MISMATCH, "记忆向量类型或维度不符")
+    try:
+        norm = math.hypot(*vector)
+    except OverflowError as exc:
+        raise DomainError(ErrorCode.EMBED_SPACE_MISMATCH, "记忆向量数值溢出") from exc
+    if not math.isfinite(norm) or norm == 0:
+        raise DomainError(ErrorCode.EMBED_SPACE_MISMATCH, "记忆向量范数无效")
+
+
 class Embedding(_Data):
     """仅接收已结算并绑定输入摘要的稠密向量。
 
@@ -75,15 +94,9 @@ class Embedding(_Data):
 
         零向量及非有限分量没有可用的余弦定义。
         """
-        norm = math.hypot(*self.vector)
-        if (
-            self.input_hash != expected
-            or self.space_id != profile.space_id
-            or len(self.vector) != profile.dimensions
-            or not math.isfinite(norm)
-            or norm == 0
-        ):
-            raise DomainError(ErrorCode.EMBED_SPACE_MISMATCH, "记忆向量身份或维度不符")
+        if self.input_hash != expected or self.space_id != profile.space_id:
+            raise DomainError(ErrorCode.EMBED_SPACE_MISMATCH, "记忆向量身份或空间不符")
+        _require_vector(self.vector, profile.dimensions)
         return self.vector
 
 
@@ -150,6 +163,13 @@ def rank(
         return Recall((), 0, ())
     warnings = []
     semantic = profile.space_id is not None
+    if semantic:
+        # 有一个投影尚未就绪时，仍须先检查其余回执，避免掩盖损坏的投影。
+        if query_vector is not None:
+            _require_vector(query_vector, profile.dimensions)
+        for item in matches:
+            if item.vector is not None:
+                _require_vector(item.vector, profile.dimensions)
     if semantic and (query_vector is None or any(m.vector is None for m in matches)):
         if not profile.allow_lexical_fallback:
             raise DomainError(ErrorCode.INDEX_NOT_READY, "记忆投影未就绪")
@@ -159,6 +179,7 @@ def rank(
     lexical: dict[UUID, int] = {}
     dense: dict[UUID, float] = {}
     slots: dict[UUID, ContextSlot] = {}
+    by_source: dict[UUID, ContextSlot] = {}
     for item in matches:
         slot = item.slot
         if (
@@ -166,8 +187,11 @@ def rank(
             or slot.priority != "relevant"
             or item.memory_id in slots
             or sha256(slot.text.encode()).hexdigest() != slot.source_version
+            or (slot.slot_id in by_source and by_source[slot.slot_id] != slot)
         ):
             raise DomainError(ErrorCode.VERSION_CONFLICT, "记忆候选与版本不符")
+        # 在过滤、排序和预算截断之前检查所有来源，防止低分候选隐藏版本冲突。
+        by_source[slot.slot_id] = slot
         slots[item.memory_id] = slot
         overlap = len(terms & _terms(slot.text))
         if query.strip().casefold() in slot.text.casefold():
@@ -188,8 +212,6 @@ def rank(
     for key in sorted(totals, key=lambda k: (-totals[k], k)):
         slot = slots[key]
         if slot.slot_id in selected:
-            if selected[slot.slot_id] != slot:
-                raise DomainError(ErrorCode.VERSION_CONFLICT, "一个对象引用了不同版本")
             continue
         cost = len(slot.text.encode())
         if reserved + cost > profile.token_budget:
