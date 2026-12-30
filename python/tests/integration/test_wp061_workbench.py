@@ -6,6 +6,7 @@
 from uuid import uuid4
 
 import pytest
+from pydantic import ValidationError
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.industry.assets.service import AssetCatalog, AssetPorts
@@ -40,6 +41,11 @@ def test_feedback(fx) -> None:
     data = Feedback(
         run_id=uuid4(), result_id=result, expected_revision=1, rating=3, category="wrong"
     )
+    # 内部适配器复制时可绕过入站模式。禁止先写坏数据再返回成功，
+    # 同一幂等键随后的有效命令仍然必须能正常写入。
+    for invalid in ({"rating": 6}, {"expected_revision": True}, {"category": "approve"}):
+        with pytest.raises(ValidationError):
+            work.feedback(data.model_copy(update=invalid), "same")
     saved = work.feedback(data, "same")
     assert saved == work.feedback(data, "same")
     with pytest.raises(DomainError) as exc:
