@@ -81,6 +81,18 @@ def _manifest(row: RowMapping) -> ArtifactManifest:
         raise DomainError(ErrorCode.RECOVERY_REQUIRED, "成果登记信息待核对") from None
 
 
+def _request_hash(
+    doc: MaterialIR, fmt: Format, draft_id: UUID | None, request: Publication | None
+) -> str:
+    """统一生成与回读时的请求指纹。
+
+    即使两份草稿内容相同也保留原审批对应的草稿编号。
+    """
+    return sha256(
+        f"{doc.digest()}|{fmt}|{draft_id}|{request.digest() if request else ''}".encode()
+    ).hexdigest()
+
+
 class Delivery:
     """正式版本每次操作都按当前事实和审批重放门禁。
 
@@ -143,27 +155,37 @@ class Delivery:
 
         审核依据随事实、正文或签名撤回变化时不继续使用历史发布。
         """
-        view = _manifest(self._row(conn, key))
+        row = self._row(conn, key)
+        view = _manifest(row)
         if (view.material_id, view.revision) != (doc.material_id, doc.revision):
             raise DomainError(ErrorCode.VERSION_CONFLICT, "成果版本已变化")
         self._check(conn, doc, Action.READ)
-        if view.formal:
-            record = conn.execute(
-                text("""
-                SELECT * FROM artifact_publication WHERE id=:id AND revoked_at IS NULL FOR SHARE
-            """),
-                dict(id=key),
-            ).first()
-            if not record:
-                raise DomainError(ErrorCode.REVOKED, "成果发布不可用")
-            digest = self.gate.require(
-                conn,
-                doc,
-                record.report_id,
-                Reference(ref=record.proof_ref, digest_hex=record.proof_hash),
+        # 正式标志损坏不能把已撤销文件降为普通草稿。即使没有标为正式，
+        # 也要核对发布关联和原始请求指纹，不能只看单个布尔字段。
+        record = conn.execute(
+            text("SELECT * FROM artifact_publication WHERE id=:id FOR SHARE"),
+            dict(id=key),
+        ).first()
+        if not view.formal:
+            if record or row["request_hash"] != _request_hash(doc, view.format, None, None):
+                raise DomainError(ErrorCode.RECOVERY_REQUIRED, "草稿登记与发布记录不一致")
+            return view
+        if not record or record.revoked_at is not None:
+            raise DomainError(ErrorCode.REVOKED, "成果发布不可用")
+        try:
+            request = Publication(
+                report_id=record.report_id,
+                proof=Reference(ref=record.proof_ref, digest_hex=record.proof_hash),
             )
-            if digest != record.decision_hash:
-                raise DomainError(ErrorCode.REVIEW_BLOCKED, "签核已更改")
+        except ValueError:
+            raise DomainError(ErrorCode.RECOVERY_REQUIRED, "发布依据格式无效") from None
+        if record.format != view.format or row["request_hash"] != _request_hash(
+            doc, view.format, record.draft_id, request
+        ):
+            raise DomainError(ErrorCode.RECOVERY_REQUIRED, "正式成果与发布依据不一致")
+        digest = self.gate.require(conn, doc, request.report_id, request.proof)
+        if digest != record.decision_hash:
+            raise DomainError(ErrorCode.REVIEW_BLOCKED, "签核已更改")
         return view
 
     def inspect(self, key: UUID) -> ArtifactManifest:
@@ -213,9 +235,7 @@ class Delivery:
         """
         formal = request is not None
         action = Action.APPROVE if formal else Action.WRITE
-        identity = sha256(
-            f"{doc.digest()}|{fmt}|{draft_id}|{request.digest() if request else ''}".encode()
-        ).hexdigest()
+        identity = _request_hash(doc, fmt, draft_id, request)
         params = {**self.scope, "id": key, "actor": self.store.actor, "h": identity}
         with self.engine.begin() as conn:
             self._check(conn, doc, action)

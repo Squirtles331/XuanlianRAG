@@ -91,6 +91,39 @@ def test_publish_replay_download_and_revoke(scoped_delivery):
     assert len(files) == 2
 
 
+@pytest.mark.parametrize("damage", ["downgrade", "format", "draft"])
+def test_publication_metadata_cannot_change_role(scoped_delivery, fx, damage):
+    """撤销后改标草稿或变更发布来源时不得再下载。
+
+    同一材料同一版式的另一份有效草稿也不能替代原始发布命令。
+    """
+    svc, doc, request, _, review = scoped_delivery
+    spec = ArtifactRequest(revision=1, format="md")
+    draft = svc.draft(doc.material_id, spec, uuid4())
+    other = svc.draft(doc.material_id, spec, uuid4())
+    review.decide(doc, request.report_id, request.proof)
+    formal = svc.publish(draft.id, request, uuid4())
+    if damage == "downgrade":
+        svc.revoke(formal.id, uuid4())
+    with fx.engine.begin() as conn:
+        if damage == "downgrade":
+            conn.execute(text("UPDATE artifact SET formal=false WHERE id=:id"), dict(id=formal.id))
+        elif damage == "format":
+            conn.execute(
+                text("UPDATE artifact_publication SET format='docx' WHERE id=:id"),
+                dict(id=formal.id),
+            )
+        else:
+            conn.execute(
+                text("UPDATE artifact_publication SET draft_id=:draft WHERE id=:id"),
+                dict(id=formal.id, draft=other.id),
+            )
+    with pytest.raises(DomainError) as exc:
+        svc.download(formal.id)
+    assert exc.value.code == ErrorCode.RECOVERY_REQUIRED
+    assert "草稿" in svc.download(draft.id)[1].decode()
+
+
 def test_corrupt_file_and_live_access(scoped_delivery, fx):
     """存储层内容不同或失去权限时不泄露字节。
 
