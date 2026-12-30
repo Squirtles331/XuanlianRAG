@@ -1,0 +1,101 @@
+[
+  {
+    "commit": "ea5a48b782a32d38eaee614707390f049a7ce7ed",
+    "time": "2026-12-30T21:07:45.7729346+08:00",
+    "elapsed": 11.0998472,
+    "command": "python.exe -m pytest --tb=short -v tests/contract/test_wp037_http.py tests/security/test_wp037_scanning.py tests/unit/test_wp037_blobs.py tests/unit/test_wp037_policy.py",
+    "exit": 0,
+    "python": "Python 3.14.5",
+    "env": "Windows PowerShell 7.7.0",
+    "output": "wp037.txt",
+    "sha256": "97f4feb82e9abd3dbd8470702241b98bef14b6af956bf9e59705d6116fc4d7ab"
+  },
+  {
+    "commit": "ea5a48b782a32d38eaee614707390f049a7ce7ed",
+    "time": "2026-12-30T21:07:57.0903364+08:00",
+    "elapsed": 5.1464215,
+    "command": "python.exe -m pytest --tb=short -v tests/contract/test_wp038_office.py tests/contract/test_wp038_pdf.py tests/contract/test_wp038_text.py tests/unit/test_wp038_boundary.py",
+    "exit": 0,
+    "python": "Python 3.14.5",
+    "env": "Windows PowerShell 7.7.0",
+    "output": "wp038.txt",
+    "sha256": "1bd4536867039c215dd641814f7acbe8f25dc24982d04c3d9e6887e80573cb10"
+  },
+  {
+    "commit": "ea5a48b782a32d38eaee614707390f049a7ce7ed",
+    "time": "2026-12-30T21:08:02.4002229+08:00",
+    "elapsed": 4.1438988,
+    "command": "python.exe -m pytest --tb=short -v tests/contract/test_wp039_normalize.py tests/contract/test_wp039_structure.py tests/contract/test_wp039_transform.py",
+    "exit": 0,
+    "python": "Python 3.14.5",
+    "env": "Windows PowerShell 7.7.0",
+    "output": "wp039.txt",
+    "sha256": "26f8e9f8f4d94867a1c7b621f668cc38a2067d7b16f1a8c61757330fc21df42d"
+  },
+  {
+    "commit": "ea5a48b782a32d38eaee614707390f049a7ce7ed",
+    "time": "2026-12-30T21:08:06.7071580+08:00",
+    "elapsed": 6.6309356,
+    "command": "python.exe -m pytest --tb=short -v tests/contract/test_wp040_sets.py tests/contract/test_wp040_tables.py tests/contract/test_wp040_text.py",
+    "exit": 0,
+    "python": "Python 3.14.5",
+    "env": "Windows PowerShell 7.7.0",
+    "output": "wp040.txt",
+    "sha256": "1472035e0c788241d8d935497ad326a1905e68937af561cef02485aacef2a44d"
+  },
+  {
+    "commit": "ea5a48b782a32d38eaee614707390f049a7ce7ed",
+    "time": "2026-12-30T21:08:13.4423824+08:00",
+    "elapsed": 0.3636048,
+    "command": "ruff.exe check src tests migrations",
+    "exit": 0,
+    "python": "Python 3.14.5",
+    "env": "Windows PowerShell 7.7.0",
+    "output": "lint.txt",
+    "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+  },
+  {
+    "commit": "ea5a48b782a32d38eaee614707390f049a7ce7ed",
+    "time": "2026-12-30T21:08:13.9200677+08:00",
+    "elapsed": 0.1489786,
+    "command": "ruff.exe format --check src tests migrations",
+    "exit": 0,
+    "python": "Python 3.14.5",
+    "env": "Windows PowerShell 7.7.0",
+    "output": "format.txt",
+    "sha256": "681d35b1cf232b2a72d72fb3f824d62f4e49bddf5e5bc167dc34481caf918c40"
+  },
+  {
+    "commit": "ea5a48b782a32d38eaee614707390f049a7ce7ed",
+    "time": "2026-12-30T21:08:14.1846307+08:00",
+    "elapsed": 2.6597751,
+    "command": "python.exe tools/check_comments.py",
+    "exit": 0,
+    "python": "Python 3.14.5",
+    "env": "Windows PowerShell 7.7.0",
+    "output": "docstrings.txt",
+    "sha256": "fc85c6f55425edabb690f9f6f3802db2f2b06e07f59388427a61968d6bc9ddef"
+  },
+  {
+    "commit": "ea5a48b782a32d38eaee614707390f049a7ce7ed",
+    "time": "2026-12-30T21:08:16.9502772+08:00",
+    "elapsed": 0.8892782,
+    "command": "python.exe tools/check_architecture.py",
+    "exit": 0,
+    "python": "Python 3.14.5",
+    "env": "Windows PowerShell 7.7.0",
+    "output": "architecture.txt",
+    "sha256": "ca77e8cd698c4ba3bfd2dbcec9f6275ee7c3d34a9be3a0cd9f0633d08f3b62df"
+  },
+  {
+    "commit": "ea5a48b782a32d38eaee614707390f049a7ce7ed",
+    "time": "2026-12-30T21:08:17.9275861+08:00",
+    "elapsed": 17.1588035,
+    "command": "python.exe -m mypy",
+    "exit": 0,
+    "python": "Python 3.14.5",
+    "env": "Windows PowerShell 7.7.0",
+    "output": "mypy.txt",
+    "sha256": "453aeb6a1bafc0a5de2120dfa98bae12d7633f5e1aed990f945cd79945f62011"
+  }
+]

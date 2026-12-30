@@ -1,0 +1,16 @@
+time=2026-12-30T21:07:37.1809956+08:00
+commit=ea5a48b782a32d38eaee614707390f049a7ce7ed
+python=Python 3.14.5
+name=upgrade
+command=<workspace>\python\.venv\Scripts\python.exe -m alembic upgrade head
+env=Windows PowerShell 7.7.0
+changes=
+exit=0
+time=2026-12-30T21:07:39.2742778+08:00
+commit=ea5a48b782a32d38eaee614707390f049a7ce7ed
+python=Python 3.14.5
+name=pgtest
+command=<workspace>\python\.venv\Scripts\python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<workspace>\deliverables\python-recovery\catalog\20261230-210734-111/pgtest.xml tests/integration/test_wp037_catalog.py tests/integration/test_wp038_b03.py tests/integration/test_wp038_parser.py tests/integration/test_wp039_cleaning.py tests/integration/test_wp040_chunking.py
+env=Windows PowerShell 7.7.0
+changes=
+exit=0
