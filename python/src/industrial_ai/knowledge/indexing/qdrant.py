@@ -526,7 +526,7 @@ class QdrantProjection:
         _validate_batch(space, points)
         if points[0].payload.generation_id != generation_id:
             raise DomainError(ErrorCode.VERSION_CONFLICT, "清理目标不属于指定代际")
-        for batch in batched(points, _DELETE_BATCH):
+        for batch in batched(points, _DELETE_BATCH, strict=False):
             checkpoint()
             keys = tuple(point.point_id for point in batch)
             existing = self.lookup(space, keys)

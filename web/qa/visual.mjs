@@ -151,7 +151,8 @@ async function inspect(page, blank, screen, viewport, output, problems) {
   const baseline = name === 'design'
   const entry = { id, nodeId, viewport: name, errors: [] }
   try {
-    await page.setViewportSize({ width, height })
+    const size = page.viewportSize()
+    if (size.width !== width || size.height !== height) await page.setViewportSize({ width, height })
     if (page.url().startsWith(origin + '/#/')) {
       await page.evaluate(value => { location.hash = '/' + value }, id)
     } else await page.goto(origin + '/#/' + id, { waitUntil: 'domcontentloaded' })
@@ -205,8 +206,9 @@ async function worker(browser, jobs, output, onResult, dpr) {
         return socket.close()
       }
     })
+    // 先创建独立的 PNG 解码页，让被测页保持前台。后台页的两帧等待会受浏览器节流。
+    const blank = jobs[0]?.viewport === desktop ? await context.newPage() : undefined
     const page = await context.newPage()
-    const blank = await context.newPage()
     page.setDefaultTimeout(10000)
     page.on('pageerror', () => problems.push('page-error'))
     page.on('response', response => {
@@ -229,7 +231,6 @@ async function main() {
     manifest.some(s => !/^[AB]\d\d\.\d\d$/.test(s.id))) throw Error('画框清单无效')
   const screens = manifest.filter(s => !ids.size || ids.has(s.id))
   if (ids.size && ids.size !== screens.length) throw Error('画框编号不存在，请检查清单')
-  const sample = ids.size ? screens : screens.filter(s => s.id.endsWith('.01') || s.id === 'B02.04')
   const target = join(web, 'target')
   await mkdir(target, { recursive: true })
   const started = new Date().toISOString()
@@ -248,19 +249,19 @@ async function main() {
   const meta = {
     started, origin, tolerance, desktop, widths, zoom, node: process.version, browser: browser.version(),
     commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: web, encoding: 'utf8' }).trim(),
-    manifestSha256: digest(bytes), screens: screens.map(s => s.id), responsiveSample: sample.map(s => s.id),
+    manifestSha256: digest(bytes), screens: screens.map(s => s.id), responsiveSample: screens.map(s => s.id),
   }
   try {
     await writeFile(join(output, 'environment.json'), JSON.stringify(meta, null, 2))
     const pool = async (jobs, dpr) => {
-      const count = Math.min(jobs.length, availableParallelism(), 4)
+      // 原图解码会同时持有多张像素缓冲，限制并发。重排检查按视口分组，可复用窗口。
+      const limit = jobs[0].viewport === desktop ? 4 : 8
+      const count = Math.min(jobs.length, availableParallelism(), limit)
       await Promise.all(Array.from({ length: count }, () => worker(browser, jobs, output, onResult, dpr)))
     }
-    await pool([
-      ...screens.map(screen => ({ screen, viewport: desktop })),
-      ...sample.flatMap(screen => widths.map(viewport => ({ screen, viewport }))),
-    ], 1)
-    await pool(sample.map(screen => ({ screen, viewport: zoom })), 2)
+    await pool(screens.map(screen => ({ screen, viewport: desktop })), 1)
+    await pool(widths.flatMap(viewport => screens.map(screen => ({ screen, viewport }))), 1)
+    await pool(screens.map(screen => ({ screen, viewport: zoom })), 2)
   } finally {
     await browser.close()
     await progress
@@ -288,7 +289,10 @@ async function main() {
   }
   console.log(JSON.stringify({ ...summary, failures: summary.failures.length }))
   await writeFile(join(output, 'summary.json'), JSON.stringify(summary, null, 2))
-  if (summary.failures.length || summary.pixels.sizeMismatch) process.exitCode = 1
+  if (summary.failures.length || summary.geometry.passed !== screens.length ||
+      summary.pixels.compared !== screens.length || summary.responsive.passed !== screens.length * (widths.length + 1)) {
+    process.exitCode = 1
+  }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main()

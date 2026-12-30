@@ -15,6 +15,11 @@
 - [DEF-055 至 DEF-057](DEFECTS.md) 均来自源码审阅，待复测。M03 对话路由和目标核验变更，重开 TC-016-POS、NEG、SECURITY-2 和 M03-FUNC、EDGE，G-S02-E 待重新聚合。M06 请求封装、绑定与 M09 输入核验变更，重开 TC-022-POS、NEG、CONTRACT-1、TC-024-POS、NEG 和 M06-FUNC、EDGE，G-S03-E 仍阻塞。原证据仅适用于原提交。M16 交付及回读变更纳入尚未完成的 STEP-086、088。STEP-088 未通过，STEP-089 仅记 IMPLEMENTED。STEP-090 未启动，TC-045-POS、NEG 和 M17-FUNC、EDGE 为 NOT_RUN，TC-045-MODEL-1 缺 IN02 及逐对象批准、限额为 BLOCKED。G-S07-E 未运行。
 - 恢复验证时先从 STEP-031 重审，依次复核 WP-016、017、022、024 受影响入口。可在 `python/` 执行 `uv run --locked pytest tests/unit/test_wp016_verify_gateway.py tests/security/test_wp016_verify_security.py tests/contract/test_wp017_verify_contract.py tests/contract/test_wp022_execution.py tests/integration/test_wp024_agent_runs.py`，专用库及其他门禁见[开发验证](../python/README.md#开发验证)。按下节恢复知识链前置。STEP-090 应覆盖空任务与小窗口、嵌套转义、工具结构、低优先级整条舍弃、冲突同批、超大必需项、父子片变动、撤权、计费预检和画像切换。未经授权不进行真实模型调用。
 
+## 索引与检索 CI 修复
+
+- 基线 `9848602`。代码 `c3fcb4d`、`64ed0ca` 修复 14 处 Ruff 和 4 处 mypy 错误。[复测报告](../evidence/20261230-python-ci-64ed0ca/report.md)及[原始结果](../evidence/20261230-python-ci-64ed0ca/results.json)记录 Windows 组 2,249 项通过，零跳过。未执行远程 CI 或实库迁移。
+- 在 `python/` 复跑 `uv sync --locked`、`uv run --no-sync ruff check --config pyproject.toml src tests tools migrations ../tools`、`uv run --no-sync ruff format --check --config pyproject.toml src tests tools migrations ../tools` 和 `uv run --no-sync mypy`。WP-041 至 WP-044 仍待原定验证，先重审 STEP-073、复验 STEP-074。STEP-048 仍受容器环境阻塞，IN01、IN02、IN03 未提供。
+
 ## STEP-087 重排与父片回填已实施，尚未验收
 
 - 本地 `python` 分支从 `c2ba7dc` 到 `f6064b7`。Windows PowerShell 下从仓库根执行 `python/.venv/Scripts/ruff.exe format --config python/pyproject.toml` 限本次九个源码文件，随后在独立 Git 工作树执行 `git add` 和代码 `git commit`，均退出 0。按用户指示未运行测试、校验门禁、Docker、数据库、远端投影或外部模型，无新增通过证据。
@@ -121,8 +126,35 @@
 - 架构补充覆盖共享资产与独立发布、上下文与记忆边界、事实变更及成果复审。新增 profiles、delivery 两组图。静态校验与本地链接、图源检查通过，未执行产品验收。
 - README 增补工作流编译、多租户授权、记忆、上下文、反馈评测和工业资产六个设计专题及六组 PNG/SVG。核对全部 20 种节点、12 类资产、15 组图和页内链接。复测 .venv\Scripts\python.exe -X utf8 tools/validate_starter.py --self-test，工程进度与 STEP-025 前置条件未变。
 
+## Java 应用管理、任务调度与代码生成（2026-12-30）
+
+- `389ee6e` 在本机管理员「开发与调度」增加应用管理、任务管理、任务日志和代码生成。密钥只在签发时显示，应用可读状态和被授权字典。固定频率和 UTC Cron 驱动三种内置巡检。导入离线表结构可保存字段映射、预览和下载 Java、SQL、Vue 及 TypeScript。
+- [复验记录](../evidence/20261230-java-389ee6e/report.md)含两轮独立的 391 项 Maven 测试、浏览器主流程 82 次请求及重启 40 次请求。两次下载内容一致，真实 ZIP 经过编译和虚构设备样例复验。失败及整改见 DEF-JAVA-009 至 012。未改 Python 执行图及台账。
+- 从 `java/` 运行 `mvn -B -ntp clean verify` 和 `pwsh -NoProfile -File ./scripts/Start-KbSystem.ps1`，按[操作说明](../java/kb-system/README.md#开发与调度)试用。更改权限、快照、调度或模板后应重跑双用户流程、重启及生成物测试。下一步可在独立开发宿主验证行级权限和业务校验。企业身份、外部网关、分布式调度及生产部署均未接入。
+
+## Java 管理台基础功能补齐（2026-12-30）
+
+- `f69d1b3` 延续下文第一批系统管理功能。新增工作台、个人中心、定向和定时公告、消息中心、私有文件及回收站、存储配置、登录安全、在线会话与系统日志。补充用户及部门导入导出、批量角色分配、字典颜色、站点图标和主题。新接口先 `POST /api/v1/system/login`，后续同时携带 Bearer 和 `X-System-Session`。已有管理快照首次成功写入时升级。
+- [复验记录](../evidence/20261230-java-57d172e/report.md)含 345 项 Maven 测试、双用户浏览器 54 次请求、重启 21 次请求和原知识库接口 20 次联调。`57d172e` 复用本机登记检查进程，保留逐请求身份与文件权限复核。首次构建及退出 503 记录在 DEF-JAVA-008。仓库内其他工作包及 Python 台账独立维护。
+- 从 `java/` 运行 `mvn -B -ntp clean verify`，使用 `pwsh -NoProfile -File ./scripts/Start-KbSystem.ps1` 试用。修改管理接口、权限、持久化或页面后按[操作说明](../java/kb-system/README.md)在独立实例执行两轮浏览器检查，再单独运行 `pwsh -NoProfile -File ./scripts/Test-KbLocal.ps1`。下一项可独立验证 Windows 持续负载下的并发容量。企业身份、外发和生产存储仍待独立授权与验证。
+
+## Java 操作日志、分页与系统管理（2026-12-30）
+
+- 本机 Java 分支独立于 Python 工作包。分页 `2a561a6`、离线看板 `d4e384d`、Windows 日志编码 `bde7f02` 及双用户脚本 `813aa43` 的[复验记录](../evidence/20261230-java-bde7f02/report.md)包含 251 项串行测试与 20 次本机业务请求。
+- 系统管理 `7b251cc` 增加用户、角色、菜单、部门、字典及站点参数，见[功能对照和接口](../java/kb-system/README.md)。[管理台复验](../evidence/20261230-java-7b251cc/report.md)记录独立构建 284 项全通过，工作区定向重建 55 项全通过，两个 JAR 摘要一致。默认不开启，独立验证采用本机虚构主体，未调整八项知识库接口或 Python 台账。
+- 从 `java/` 运行 `mvn -B -ntp clean verify`，随后运行 `pwsh -NoProfile -File ./scripts/Start-KbSystem.ps1`。使用终端提示的私有凭据在 `/system/` 验证，退出后可单独执行 `pwsh -NoProfile -File ./scripts/Test-KbLocal.ps1`。避免 IDE 与 Maven 同时写 target。重改权限、存储或接口后需复跑 SystemServiceTest、LocalSystemStoreTest、SystemHttpTest、KbExposedSurfaceTest 与浏览器双用户流程。
+- 可继续补本机站内公告和个人中心。企业身份仍缺 IN01，不将本机管理角色映射为正式权限。未触发外发、收费、远程 CI 或生产部署。
+
 ## 知识库 Java 与 Web 工程重构（独立于 Python 阶段）
 
 - 原始基线 `97d412a`。已拆分三个 Maven 模块及 Vue 工程目录，保留六页界面、八项 API 和原启动地址。源码树、失败与复测见[工程报告](../evidence/kb-continew-97d412a.md)。
 - 在 Windows 上从 `services/java` 执行 `mvn -B -ntp clean verify`。在 `web` 使用 Node 22.23.4 执行 `npm ci`、`npm run lint`、`npm test`、`npm run build`。Java 27 项、Web 270 项通过。后续若调整布局或授权链路，重新运行浏览器对比和本机三端联调。
 - 本次未推进 Python 执行图。接续前以实时 LEDGER 和并行工作区为准。企业身份与真实外部输入仍按原规则核验，远程 CI 和正式验收未执行。
+
+## 玄链知库首页文档
+
+- 基于 `45ad61c` 整理[中文首页](../README.md)及[英文首页](../README_EN.md)，页首可双向切换语言，原有架构专题保留在[平台架构与业务设计](../docs/architecture/platform-design.md)。[五张预览图](../docs/previews/)取自虚构设计场景 B02.04、B04.03、B05.03、B14.03、B08.05，两版保留相同的中文界面。架构总览、检索、协作和三幅功能示意图各有中英文版本。冻结清单只更新 README.md 的摘要。
+- 首页采用用户选定的「玄链知库（XuanLink）」名称与蓝色旋纹，提供[横版 SVG](../docs/brand/xuanlink.svg)、[独立图标](../docs/brand/mark.svg)和[透明 PNG](../docs/previews/brand.png)。两份 SVG 和[架构总览](../docs/diagrams/platform-overview.svg)均适配浅色、深色背景。五张截图在隔离的预览页面替换标志及名称后采集，保留应用源码和设计验收基准。
+- 首页以企业级知识库、智能体和可视化工作流介绍平台。第二部分「UI 展示」仅放置五张可打开原图的截图，第三部分「功能概览」按领域概述设计要点，另表列出组件与格式。第四部分「架构设计」先展示总览图，检索与协作细节可展开查看。第五部分「主要功能展示」用虚构资料配合[问答引用](../docs/diagrams/feature-knowledge-qa.svg)、[多智能体协作](../docs/diagrams/feature-agent-team.svg)、[可视化工作流](../docs/diagrams/feature-workflow.svg)三张示意图说明设计。第六部分「技术栈」独立列出组件、技术选型和主要用途。检索示例 `HR-001 年假` 已用 `lexical_terms` 核对。本次调整仅涉及文档，业务规格和验收范围不变。
+- 本机问答与 RAG 设计分开说明。中文与编号混合检索示例经 [lexical_terms](../python/src/industrial_ai/kb_slice/corpus.py) 核对。在 `python/` 运行 `.\.venv\Scripts\python.exe -X utf8 -m pytest -q tests/unit/kb_slice/test_kb_state.py::test_lexical_sources_limits_and_no_match tests/contract/kb_slice/test_kb_http.py::test_eight_operations_extract_history_and_topk`，2 项通过。产线、指标和引用之间的关联按事实核对设计描述。
+- 本地核对相对路径、图片原图和 320、390、1024 像素宽度的 Markdown 渲染。根目录复查命令为 `.\.venv\Scripts\python.exe -X utf8 tools/validate_starter.py --self-test` 和 `.\.venv\Scripts\python.exe -X utf8 tools/check_evidence.py`。本次文档变更不影响业务用例，未更改台账。同步 `9848602` 后，STEP-048 仍受容器环境阻塞。独立工作按台账和 STEP-087 的交接记录从 STEP-073 重审、STEP-074 复验接续，IN01、IN02、IN03 的限制不变。

@@ -1,0 +1,402 @@
+{
+  "baseline": "9848602f1ac44ca33ac83987e67d35e08d7795ea",
+  "ruff_revision": "c3fcb4d00edd0076991bf0e94cb9466a6cedc961",
+  "revision": "64ed0ca2821d62a77ddf10eb0af61db10e8af6a9",
+  "os": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.5",
+  "tools": {
+    "ruff": "0.17.8",
+    "mypy": "2.5.0",
+    "pytest": "9.2.0",
+    "pydantic": "2.14.4"
+  },
+  "cwd": "python",
+  "environment": {
+    "UV_OFFLINE": "1",
+    "PYTHONUTF8": "1"
+  },
+  "manifest_sha256": "7db5bc543c01f0918fdaefdc5987d91cb4c635eb4e561e680bc23d4ed103081a",
+  "lock_sha256": "ad4bc765213f4ce1632484e5870ab3037f63c8ab69a720af0a1a4636cfd25503",
+  "source_sha256": {
+    "python/migrations/versions/0015_index_generation.py": "664432e33649fca18f85044372591d6c2b438f9a87dcebfb08bc9aa6fecbf528",
+    "python/migrations/versions/0017_index_repair.py": "f1d29e5464abb7fc3f55266f8136a146d673afe4b9f915d89e7cee8eabb8b762",
+    "python/src/industrial_ai/bootstrap/retrieval.py": "46876ca9970b967856098f2263d9c3d7d9b1e78dc8740cf6209b1372cf0dc62a",
+    "python/src/industrial_ai/knowledge/chunking/evidence.py": "fd6c979192c9043a29311189c4cd25dd9abcb2de49e5d5e4ad7e7fa83101689f",
+    "python/src/industrial_ai/knowledge/indexing/qdrant.py": "f9c6f0333848472d911ce1ae34a619d4a9736d7f41caca581f1b1527948a1a05",
+    "python/src/industrial_ai/knowledge/indexing/recall.py": "e44af5a2df3744e2902707cdc33ea0a099e2a0ec0cefbd983d1d63319b319f0b",
+    "python/src/industrial_ai/knowledge/indexing/repair_store.py": "2af4d168740fb49ae86a4130b9d495a6daa83806bf738f60c11627ad3fdd638d",
+    "python/src/industrial_ai/knowledge/indexing/repository.py": "0c16c7c7a6d0e7337b4df989ab11fc011f2b694a283994c6af3247644d8271c6",
+    "python/src/industrial_ai/knowledge/rag/contracts.py": "bb2f6afed1bca819434f3f145b7eb907ddb0477966a2e52d79cfaefab1aec44b",
+    "python/src/industrial_ai/knowledge/rag/evidence.py": "c1a5f7ae3ba5291f5d3c83374b7ead1e7ee06f505c86712b27ec4ce1bdd72de6"
+  },
+  "windows_tests": {
+    "tests": 2249,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0,
+    "sha256": "9f32994514a67b6ded1b078d6452407598c93b67c3399f84321d58be67ee226c",
+    "quality_gate_tests": 32
+  },
+  "commands": [
+    {
+      "label": "before0",
+      "duration_ms": 448,
+      "exit": 0,
+      "start": "2026-12-30T15:32:55.2592802+08:00",
+      "cmd": "uv --version",
+      "code": "9848602",
+      "output": "uv 0.11.20 (9252ba6b5 2026-06-10 x86_64-pc-windows-msvc)"
+    },
+    {
+      "label": "before1",
+      "duration_ms": 1286375,
+      "exit": 0,
+      "start": "2026-12-30T15:32:55.9349921+08:00",
+      "cmd": "uv run --no-sync python --version",
+      "code": "9848602",
+      "output": "Python 3.14.5"
+    },
+    {
+      "label": "before2",
+      "duration_ms": 5998,
+      "exit": 0,
+      "start": "2026-12-30T15:54:22.4195079+08:00",
+      "cmd": "uv run --no-sync ruff --version",
+      "code": "9848602",
+      "output": "ruff 0.17.8"
+    },
+    {
+      "label": "before3",
+      "duration_ms": 871,
+      "exit": 0,
+      "start": "2026-12-30T15:54:28.4684598+08:00",
+      "cmd": "git rev-parse HEAD",
+      "code": "9848602",
+      "output": "9848602f1ac44ca33ac83987e67d35e08d7795ea"
+    },
+    {
+      "label": "before4",
+      "duration_ms": 1690,
+      "exit": 0,
+      "start": "2026-12-30T15:54:29.4263199+08:00",
+      "cmd": "uv lock --check",
+      "code": "9848602",
+      "output": "Resolved 97 packages in 18ms"
+    },
+    {
+      "label": "before5",
+      "duration_ms": 3723,
+      "exit": 0,
+      "start": "2026-12-30T15:54:31.1351734+08:00",
+      "cmd": "uv run --no-sync python ../tools/validate_starter.py --self-test",
+      "code": "9848602",
+      "output": "Negative fixture checks: 4\nStatic package PASS | modules=27 | phases=13 | work_packages=78 | steps=156 | requirements=150 | cases=368 | gates=17\n仅规格静态校验通过；未执行产品代码、真实模型、真实业务和生产验收。"
+    },
+    {
+      "label": "before6",
+      "duration_ms": 25451,
+      "exit": 0,
+      "start": "2026-12-30T15:54:34.8698910+08:00",
+      "cmd": "uv run --no-sync python ../tools/check_evidence.py",
+      "code": "9848602",
+      "output": "台账证据核查通过，核对 48 份归档"
+    },
+    {
+      "label": "before7",
+      "duration_ms": 1253,
+      "exit": 1,
+      "start": "2026-12-30T15:55:00.3238143+08:00",
+      "cmd": "uv run --no-sync ruff check --config pyproject.toml src tests tools migrations ../tools",
+      "code": "9848602",
+      "output": "E501 Line too long (101 > 100)\n   --> migrations\\versions\\0015_index_generation.py:111:101\n    |\n109 |             FOREIGN KEY(generation_id,chunk_set_id) REFERENCES index_generation(id,chunk_set_id),\n110 |             FOREIGN KEY(chunk_set_id,chunk_id,kind) REFERENCES chunk(chunk_set_id,chunk_id,kind),\n111 |             FOREIGN KEY(reused_from,chunk_id) REFERENCES projection_delivery(generation_id,chunk_id),\n    |                                                                                                     ^\n112 |             CHECK(reused_from IS NULL OR reused_from<>generation_id),\n113 |             CHECK((state='REQUESTED' AND vector IS NULL AND vector_hash IS NULL\n    |\n\nE501 Line too long (101 > 100)\n   --> migrations\\versions\\0017_index_repair.py:103:101\n    |\n101 |                         (OLD.phase='SOURCE' AND NEW.phase IN ('SOURCE','TARGET')\n102 |                             AND NEW.cycle=OLD.cycle AND NEW.source_after>OLD.source_after)\n103 |                         OR (OLD.phase='TARGET' AND NEW.phase IN ('TARGET','PENDING','DONE','BLOCKED')\n    |                                                                                                     ^\n104 |                             AND NEW.cycle=OLD.cycle AND NEW.target_pages=OLD.target_pages+1)\n105 |                         OR (OLD.phase='PENDING' AND NEW.phase='SOURCE' AND NEW.cycle=1)\n    |\n\nE501 Line too long (101 > 100)\n   --> migrations\\versions\\0017_index_repair.py:112:101\n    |\n110 |                 IF TG_OP='INSERT' THEN\n111 |                     IF NEW.completed_at IS NOT NULL OR NEW.sampled OR NEW.failed OR NOT EXISTS (\n112 |                         SELECT 1 FROM reconcile_cursor r WHERE r.id=NEW.scan_id AND r.cycle=NEW.cycle\n    |                                                                                                     ^\n113 |                           AND ((r.phase='SOURCE' AND NEW.action='MISSING'\n114 |                                     AND r.tombstone_id IS NULL AND NEW.source_hash IS NOT NULL)\n    |\n\nE501 Line too long (102 > 100)\n   --> migrations\\versions\\0017_index_repair.py:117:101\n    |\n115 |                             OR (r.phase='SOURCE' AND NEW.action='ABSENT'\n116 |                                     AND r.tombstone_id IS NOT NULL AND NEW.source_hash IS NULL)\n117 |                             OR (r.phase='TARGET' AND NEW.action='ORPHAN' AND NEW.source_hash IS NULL))\n    |                                                                                                     ^^\n118 |                         FOR SHARE\n119 |                     ) THEN\n    |\n\nE501 Line too long (102 > 100)\n   --> migrations\\versions\\0017_index_repair.py:134:101\n    |\n132 |                                     AND phase='TARGET' AND cycle=NEW.cycle))\n133 |                         OR (NEW.completed_at IS NOT NULL AND\n134 |                             (OLD.observed_hash,OLD.action,OLD.sampled,OLD.failed) IS NOT DISTINCT FROM\n    |                                                                                                     ^^\n135 |                             (NEW.observed_hash,NEW.action,NEW.sampled,NEW.failed)\n136 |                             AND EXISTS(SELECT 1 FROM reconcile_cursor\n    |\n\nRUF021 [*] Parenthesize `a and b` expressions when chaining `and` and `or` together, to make the precedence clear\n   --> src\\industrial_ai\\bootstrap\\retrieval.py:247:20\n    |\n245 |                   current.space_id != profile.space_id\n246 |                   or b.space_id != current.space_id\n247 |                   or space is not None\n    |  ____________________^\n248 | |                 and current != space\n    | |____________________________________^\n249 |               ):\n250 |                   raise DomainError(ErrorCode.EMBED_SPACE_MISMATCH, \"固定检索空间已改变\")\n    |\nhelp: Parenthesize the `and` subexpression\n    |\n246 |                 or b.space_id != current.space_id\n    -                 or space is not None\n    -                 and current != space\n247 +                 or (space is not None\n248 +                 and current != space)\n249 |             ):\n    |\n\nB911 `itertools.batched()` without an explicit `strict` parameter\n   --> src\\industrial_ai\\bootstrap\\retrieval.py:401:26\n    |\n399 |             start = monotonic_ns()\n400 |             rows: list[tuple[VectorPoint, float]] = []\n401 |             for group in batched(generations, 64):\n    |                          ^^^^^^^^^^^^^^^^^^^^^^^^\n402 |                 worker.check()\n403 |                 try:\n    |\nhelp: Add an explicit `strict` parameter\n\nB911 `itertools.batched()` without an explicit `strict` parameter\n   --> src\\industrial_ai\\knowledge\\indexing\\qdrant.py:529:22\n    |\n527 |         if points[0].payload.generation_id != generation_id:\n528 |             raise DomainError(ErrorCode.VERSION_CONFLICT, \"清理目标不属于指定代际\")\n529 |         for batch in batched(points, _DELETE_BATCH):\n    |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n530 |             checkpoint()\n531 |             keys = tuple(point.point_id for point in batch)\n    |\nhelp: Add an explicit `strict` parameter\n\nB911 `itertools.batched()` without an explicit `strict` parameter\n   --> src\\industrial_ai\\knowledge\\indexing\\recall.py:255:22\n    |\n253 |             raise DomainError(ErrorCode.RECOVERY_REQUIRED, \"同一向量出现冲突结果\")\n254 |     for key, entries in grouped.items():\n255 |         for group in batched(entries.values(), min(40, 1048576 // space.dimensions)):\n    |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n256 |             keys = {p.point_id: p.payload.chunk_id for p in group}\n257 |             truth = originals(conn, allowed[key], space, keys, False)\n    |\nhelp: Add an explicit `strict` parameter\n\nE501 Line too long (105 > 100)\n   --> src\\industrial_ai\\knowledge\\indexing\\repair_store.py:206:101\n    |\n204 |             count(*) FILTER(WHERE action IN ('DRIFT','REMOVE')) AS drift,\n205 |             count(*) FILTER(WHERE sampled) AS probes,count(*) FILTER(WHERE failed) AS failed,\n206 |             (SELECT greatest(0,floor(extract(epoch FROM clock_timestamp()-pass_started_at)*1000))::bigint\n    |                                                                                                     ^^^^^\n207 |                 FROM reconcile_cursor WHERE id=:scan) AS elapsed\n208 |         FROM reconcile_item WHERE scan_id=:scan AND cycle=:cycle\n    |\n\nE501 Line too long (103 > 100)\n   --> src\\industrial_ai\\knowledge\\indexing\\repair_store.py:347:101\n    |\n345 |         SELECT r.*,g.chunk_set_id,g.classification,g.knowledge_space_id,\n346 |                e.payload_hash,false AS due,0 AS completed_count\n347 |         FROM outbox_event e JOIN outbox_delivery d ON d.tenant_id=e.tenant_id AND d.event_id=e.event_id\n    |                                                                                                     ^^^\n348 |         JOIN reconcile_cursor r ON r.id=e.aggregate_id AND r.tenant_id=e.tenant_id\n349 |         JOIN index_generation g ON g.id=r.generation_id\n    |\n\nE501 Line too long (102 > 100)\n   --> src\\industrial_ai\\knowledge\\indexing\\repair_store.py:398:101\n    |\n396 |     changed = conn.scalars(\n397 |         text(\"\"\"\n398 |         UPDATE reconcile_item SET completed_at=clock_timestamp(),approval_id=:approval,trace_id=:trace\n    |                                                                                                     ^^\n399 |         WHERE scan_id=:scan AND cycle=0 AND point_id=ANY(:points) AND completed_at IS NULL\n400 |         RETURNING point_id\n    |\n\nRUF021 [*] Parenthesize `a and b` expressions when chaining `and` and `or` together, to make the precedence clear\n  --> src\\industrial_ai\\knowledge\\indexing\\repository.py:85:23\n   |\n83 |         .first()\n84 |     )\n85 |     if row is None or isinstance(scope, IndexOrigin) and row[\"chunk_set_id\"] != scope.chunk_set_id:\n   |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n86 |         raise DomainError(ErrorCode.INDEX_NOT_READY, \"无可用的索引代际\")\n87 |     try:\n   |\nhelp: Parenthesize the `and` subexpression\n   |\n84 |     )\n   -     if row is None or isinstance(scope, IndexOrigin) and row[\"chunk_set_id\"] != scope.chunk_set_id:\n85 +     if row is None or (isinstance(scope, IndexOrigin) and row[\"chunk_set_id\"] != scope.chunk_set_id):\n86 |         raise DomainError(ErrorCode.INDEX_NOT_READY, \"无可用的索引代际\")\n   |\n\nRUF021 [*] Parenthesize `a and b` expressions when chaining `and` and `or` together, to make the precedence clear\n   --> src\\industrial_ai\\knowledge\\rag\\contracts.py:459:16\n    |\n457 |                   for rank, h in enumerate(self.items, 1)\n458 |               )\n459 |               or self.source == \"rrf\"\n    |  ________________^\n460 | |             and any(h.rank != h.candidate.rank or h.score != h.candidate.score for h in self.items)\n    | |___________________________________________________________________________________________________^\n461 |           ):\n462 |               raise ValueError(\"重排名次与输入不一致\")\n    |\nhelp: Parenthesize the `and` subexpression\n    |\n458 |             )\n    -             or self.source == \"rrf\"\n    -             and any(h.rank != h.candidate.rank or h.score != h.candidate.score for h in self.items)\n459 +             or (self.source == \"rrf\"\n460 +             and any(h.rank != h.candidate.rank or h.score != h.candidate.score for h in self.items))\n461 |         ):\n    |\n\nFound 14 errors.\n[*] 3 fixable with `--fix`."
+    },
+    {
+      "label": "before8",
+      "duration_ms": 632,
+      "exit": 0,
+      "start": "2026-12-30T15:55:01.5806555+08:00",
+      "cmd": "uv run --no-sync ruff format --check --config pyproject.toml src tests tools migrations ../tools",
+      "code": "9848602",
+      "output": "381 files already formatted"
+    },
+    {
+      "cmd": "uv run --no-sync mypy",
+      "exit": 1,
+      "start": "2026-12-30T17:04:53.4579622+08:00",
+      "duration_ms": 33874,
+      "label": "baseline0",
+      "code": "9848602",
+      "output": "src\\industrial_ai\\knowledge\\rag\\evidence.py:222: error: Incompatible types in assignment (expression has type \"tuple[Piece, ...]\", variable has type \"tuple[tuple[Piece, ...], ...]\")  [assignment]\nsrc\\industrial_ai\\knowledge\\rag\\evidence.py:223: error: Incompatible types in assignment (expression has type \"tuple[Piece, ...]\", variable has type \"Piece\")  [assignment]\nsrc\\industrial_ai\\bootstrap\\evidence.py:100: error: Argument \"classification\" to \"Citation\" has incompatible type \"str\"; expected \"Literal['D1_public', 'D2_internal', 'D3_restricted']\"  [arg-type]\nsrc\\industrial_ai\\bootstrap\\retrieval.py:239: error: Argument \"classification\" to \"IndexOrigin\" has incompatible type \"str\"; expected \"Literal['D1_public', 'D2_internal', 'D3_restricted']\"  [arg-type]\nFound 4 errors in 3 files (checked 162 source files)"
+    },
+    {
+      "cmd": "uv run --no-sync python tools/check_comments.py",
+      "exit": 0,
+      "start": "2026-12-30T17:05:27.3898016+08:00",
+      "duration_ms": 3112,
+      "label": "baseline1",
+      "code": "9848602",
+      "output": "注释规范检查 PASS（模块/公开对象多行中文 Docstring，无伪注释/占位）"
+    },
+    {
+      "cmd": "uv run --no-sync python tools/check_architecture.py",
+      "exit": 0,
+      "start": "2026-12-30T17:05:30.5042799+08:00",
+      "duration_ms": 946,
+      "label": "baseline2",
+      "code": "9848602",
+      "output": "分层架构检查 PASS（domain 纯净/contracts 无ORM/interfaces 不触infra/infrastructure 不触interfaces/全包 PEP649）"
+    },
+    {
+      "cmd": "uv run --no-sync python tools/check_secrets.py",
+      "exit": 0,
+      "start": "2026-12-30T17:05:31.4523034+08:00",
+      "duration_ms": 790,
+      "label": "baseline3",
+      "code": "9848602",
+      "output": "密钥扫描 PASS（未发现硬编码密钥；secret 均经外部注入引用）"
+    },
+    {
+      "duration_ms": 300,
+      "cmd": "uv run --no-sync ruff check --config pyproject.toml src tests tools migrations ../tools",
+      "start": "2026-12-30T17:09:18.6936957+08:00",
+      "label": "ruff0",
+      "exit": 0,
+      "code": "c3fcb4d",
+      "output": "All checks passed!"
+    },
+    {
+      "duration_ms": 199,
+      "cmd": "uv run --no-sync ruff format --check --config pyproject.toml src tests tools migrations ../tools",
+      "start": "2026-12-30T17:09:19.0376913+08:00",
+      "label": "ruff1",
+      "exit": 0,
+      "code": "c3fcb4d",
+      "output": "381 files already formatted"
+    },
+    {
+      "duration_ms": 93,
+      "cmd": "git diff --check",
+      "start": "2026-12-30T17:09:19.2391213+08:00",
+      "label": "ruff2",
+      "exit": 0,
+      "code": "c3fcb4d",
+      "output": ""
+    },
+    {
+      "duration_ms": 96,
+      "cmd": "git diff --stat",
+      "start": "2026-12-30T17:09:19.3338228+08:00",
+      "label": "ruff3",
+      "exit": 0,
+      "code": "c3fcb4d",
+      "output": "python/migrations/versions/0015_index_generation.py         |  3 ++-\n python/migrations/versions/0017_index_repair.py             | 12 ++++++++----\n python/src/industrial_ai/bootstrap/retrieval.py             |  5 ++---\n python/src/industrial_ai/knowledge/indexing/qdrant.py       |  2 +-\n python/src/industrial_ai/knowledge/indexing/recall.py       |  2 +-\n python/src/industrial_ai/knowledge/indexing/repair_store.py |  9 ++++++---\n python/src/industrial_ai/knowledge/indexing/repository.py   |  4 +++-\n python/src/industrial_ai/knowledge/rag/contracts.py         |  8 ++++++--\n 8 files changed, 29 insertions(+), 16 deletions(-)"
+    },
+    {
+      "label": "compare0",
+      "start": "2026-12-30T17:09:33.1144629+08:00",
+      "exit": 0,
+      "cmd": "@'\nimport ast, itertools, re, subprocess, pathlib\npaths = subprocess.check_output([\"git\",\"diff\",\"--relative\",\"--name-only\",\"9848602\",\"--\",\".\"],text=True).splitlines()\nassert len(paths)==8, paths\ncalls=0\nsql=0\nfor path in paths:\n    before=ast.parse(subprocess.check_output([\"git\",\"show\",\"9848602:python/\"+path]))\n    after=ast.parse(pathlib.Path(path).read_bytes())\n    for node in ast.walk(after):\n        if isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id==\"batched\":\n            assert len(node.keywords)==1 and node.keywords[0].arg==\"strict\"\n            assert ast.literal_eval(node.keywords[0].value) is False\n            node.keywords=[]\n            calls+=1\n    for old,new in zip(ast.walk(before),ast.walk(after),strict=True):\n        if isinstance(old,ast.Constant) and old.value!=new.value:\n            assert old.value.strip().startswith((\"CREATE\",\"SELECT\",\"UPDATE\"))\n            pattern=r\"'(?:''|[^'])*'|[\\w]+|[^\\s\\w']\"\n            assert re.findall(pattern,old.value)==re.findall(pattern,new.value)\n            new.value=old.value\n            sql+=1\n    assert ast.compare(before,after),path\n    print(path, \"equivalent\")\nassert calls==3 and sql==5\nprint(\"SQL literals:\",sql,\"batched calls:\",calls)\nfor n in (1, 8, 40, 64):\n    for count in (0, 1, n-1, n, n+1, 2*n+1):\n        assert tuple(itertools.batched(range(count),n))==tuple(itertools.batched(range(count),n,strict=False))\nprint(\"24 batch comparisons passed, including partial final batches\")\n'@ | uv run --no-sync python -",
+      "duration_ms": 1483,
+      "code": "c3fcb4d",
+      "output": "migrations/versions/0015_index_generation.py equivalent\nmigrations/versions/0017_index_repair.py equivalent\nsrc/industrial_ai/bootstrap/retrieval.py equivalent\nsrc/industrial_ai/knowledge/indexing/qdrant.py equivalent\nsrc/industrial_ai/knowledge/indexing/recall.py equivalent\nsrc/industrial_ai/knowledge/indexing/repair_store.py equivalent\nsrc/industrial_ai/knowledge/indexing/repository.py equivalent\nsrc/industrial_ai/knowledge/rag/contracts.py equivalent\nSQL literals: 5 batched calls: 3\n24 batch comparisons passed, including partial final batches"
+    },
+    {
+      "cmd": "uv lock --check",
+      "label": "quality0",
+      "start": "2026-12-30T17:10:29.1661253+08:00",
+      "duration_ms": 146,
+      "exit": 0,
+      "code": "64ed0ca",
+      "output": "Resolved 97 packages in 2ms"
+    },
+    {
+      "cmd": "uv sync --locked",
+      "label": "quality1",
+      "start": "2026-12-30T17:10:29.3708418+08:00",
+      "duration_ms": 208,
+      "exit": 0,
+      "code": "64ed0ca",
+      "output": "Resolved 97 packages in 2ms\nChecked 97 packages in 50ms"
+    },
+    {
+      "cmd": "uv run --no-sync python ../tools/validate_starter.py --self-test",
+      "label": "quality2",
+      "start": "2026-12-30T17:10:29.5813756+08:00",
+      "duration_ms": 698,
+      "exit": 0,
+      "code": "64ed0ca",
+      "output": "Negative fixture checks: 4\nStatic package PASS | modules=27 | phases=13 | work_packages=78 | steps=156 | requirements=150 | cases=368 | gates=17\n仅规格静态校验通过；未执行产品代码、真实模型、真实业务和生产验收。"
+    },
+    {
+      "cmd": "uv run --no-sync python ../tools/check_evidence.py",
+      "label": "quality3",
+      "start": "2026-12-30T17:10:30.2819694+08:00",
+      "duration_ms": 9859,
+      "exit": 0,
+      "code": "64ed0ca",
+      "output": "台账证据核查通过，核对 48 份归档"
+    },
+    {
+      "cmd": "uv run --no-sync ruff check --config pyproject.toml src tests tools migrations ../tools",
+      "label": "quality4",
+      "start": "2026-12-30T17:10:40.1431684+08:00",
+      "duration_ms": 174,
+      "exit": 0,
+      "code": "64ed0ca",
+      "output": "All checks passed!"
+    },
+    {
+      "cmd": "uv run --no-sync ruff format --check --config pyproject.toml src tests tools migrations ../tools",
+      "label": "quality5",
+      "start": "2026-12-30T17:10:40.3194670+08:00",
+      "duration_ms": 162,
+      "exit": 0,
+      "code": "64ed0ca",
+      "output": "381 files already formatted"
+    },
+    {
+      "cmd": "uv run --no-sync mypy",
+      "label": "quality6",
+      "start": "2026-12-30T17:10:40.4850191+08:00",
+      "duration_ms": 9015,
+      "exit": 0,
+      "code": "64ed0ca",
+      "output": "Success: no issues found in 162 source files"
+    },
+    {
+      "cmd": "uv run --no-sync python tools/check_comments.py",
+      "label": "quality7",
+      "start": "2026-12-30T17:10:49.5020858+08:00",
+      "duration_ms": 3185,
+      "exit": 0,
+      "code": "64ed0ca",
+      "output": "注释规范检查 PASS（模块/公开对象多行中文 Docstring，无伪注释/占位）"
+    },
+    {
+      "cmd": "uv run --no-sync python tools/check_architecture.py",
+      "label": "quality8",
+      "start": "2026-12-30T17:10:52.6891725+08:00",
+      "duration_ms": 945,
+      "exit": 0,
+      "code": "64ed0ca",
+      "output": "分层架构检查 PASS（domain 纯净/contracts 无ORM/interfaces 不触infra/infrastructure 不触interfaces/全包 PEP649）"
+    },
+    {
+      "cmd": "uv run --no-sync python tools/check_secrets.py",
+      "label": "quality9",
+      "start": "2026-12-30T17:10:53.6360804+08:00",
+      "duration_ms": 737,
+      "exit": 0,
+      "code": "64ed0ca",
+      "output": "密钥扫描 PASS（未发现硬编码密钥；secret 均经外部注入引用）"
+    },
+    {
+      "cmd": "uv build --wheel",
+      "label": "quality10",
+      "start": "2026-12-30T17:10:54.3749862+08:00",
+      "duration_ms": 1641,
+      "exit": 0,
+      "code": "64ed0ca",
+      "output": "Building wheel...\nSuccessfully built dist\\industrial_ai-0.1.0-py3-none-any.whl"
+    },
+    {
+      "cmd": "git diff --check",
+      "label": "quality11",
+      "start": "2026-12-30T17:10:56.0187002+08:00",
+      "duration_ms": 78,
+      "exit": 0,
+      "code": "64ed0ca",
+      "output": ""
+    },
+    {
+      "start": "2026-12-30T17:11:43.7956094+08:00",
+      "duration_ms": 1325,
+      "exit": 0,
+      "cmd": "@'\nfrom uuid import UUID\nfrom hashlib import sha256\nfrom typing import get_args, get_type_hints\nfrom pydantic import ValidationError\nfrom industrial_ai.platform.security.contracts import DataLevel\nfrom industrial_ai.knowledge.indexing.contracts import IndexOrigin\nfrom industrial_ai.knowledge.chunking.evidence import EvidenceRef\nfrom industrial_ai.knowledge.rag.contracts import (ActiveBinding,Citation,EvidenceBudget,\n    EvidenceCandidate, QuoteSpan, Rank, RankedHit, Ranking, Source)\nfrom industrial_ai.knowledge.rag.evidence import Piece, _select\nfrom industrial_ai.contracts.errors import ErrorCode\n\nbase=dict(tenant_id=UUID(int=1),project_id=UUID(int=2),knowledge_space_id=UUID(int=3),\n    document_id=UUID(int=4),version_id=UUID(int=5),chunk_set_id=UUID(int=6))\nallowed=get_args(get_type_hints(EvidenceRef)[\"classification\"])\nassert set(allowed)=={\"D1_public\",\"D2_internal\",\"D3_restricted\"}\nfor level in [e.value for e in DataLevel]+[\"unknown\",None]:\n    data=dict(**base,classification=level)\n    for ctor in [lambda d: IndexOrigin(**d),IndexOrigin.model_validate]:\n        try:\n            value=ctor(data)\n        except ValidationError as error:\n            assert level not in allowed and error.errors()[0][\"loc\"]==(\"classification\",)\n        else:\n            assert level in allowed and value.classification==level\nprint(\"D1-D3 accepted, D4/unknown/null rejected for both input paths\")\nbinding=ActiveBinding(**{k:v for k,v in base.items() if k not in (\"tenant_id\",\"project_id\")},\n    generation_id=UUID(int=7),space_id=UUID(int=8),document_revision=1,generation_revision=1,approval_id=UUID(int=9))\npieces=[]\nfor i, word in enumerate([\"AB-12\",\"CD-34\"],1):\n    digest=sha256(word.encode()).hexdigest()\n    source=Source(generation_id=binding.generation_id,chunk_set_id=binding.chunk_set_id,\n        chunk_id=UUID(int=10+i),parent_id=UUID(int=20+i),ordinal=i,content_hash=digest)\n    rank=Rank(route=\"exact\",variant=0,variant_rank=i,rank=i,raw_score=1/i)\n    candidate=EvidenceCandidate(binding=binding,source=source,rank=i,score=1/(60+i),contributions=(rank,))\n    hit=RankedHit(candidate=candidate,index=i-1,rank=i,score=candidate.score)\n    span=QuoteSpan(order=i,locator=\"unit\",page=None,bbox=None,line=i,end_line=i,sheet=None,table_id=None,\n        cell=None,row=None,column=None,row_span=None,col_span=None,header=False,header_ref=None,field=\"text\",\n        raw_start=0,raw_end=5,clean_start=0,clean_end=5,start=0,end=5,repeated=False)\n    citation=Citation(evidence_id=UUID(int=30+i),tenant_id=base[\"tenant_id\"],project_id=base[\"project_id\"],\n        binding=binding,profile_id=UUID(int=40),profile_version=\"1\",source_ref=UUID(int=41),\n        parse_id=UUID(int=42),clean_id=UUID(int=43),classification=allowed[i],kind=\"child\",\n        chunk_id=source.chunk_id,ordinal=i,content_hash=digest,headings=(),spans=(span,),warnings=(),matches=(hit,))\n    pieces.append(Piece(word,citation))\na,b=pieces\nchoices=(((),(a,)),((),(b,)))\nassert _select(choices,EvidenceBudget(token_limit=10))==((a,b),())\nassert _select(choices,EvidenceBudget(token_limit=5))==((a,),())\nassert _select(choices,EvidenceBudget(token_limit=5,required_terms=(\"CD-34\",)))==((b,),())\nassert _select(choices,EvidenceBudget(token_limit=4))==((),(\"EVIDENCE_BUDGET_EXCEEDED\",))\nassert _select(choices,EvidenceBudget(token_limit=10,required_terms=(\"EF-56\",)))==((),(\"REQUIRED_TERMS_MISSING\",))\nprint(\"5 evidence selection cases passed\")\nhit=a.citation.matches[0]\ndata=dict(profile_id=UUID(int=40),profile_revision=1,input_count=2,rerank_ms=0,backfill_ms=0,\n    token_limit=10,token_count=0,passages=(),warnings=())\nfallback=dict(source=\"rrf\",failure=ErrorCode.PROVIDER_UNAVAILABLE,fallback_ref=UUID(int=50))\nRanking(**data,**fallback,items=(hit,))\nchanged=hit.model_copy(update={\"score\":0.91})\nRanking(**data,source=\"reranker\",failure=None,fallback_ref=None,items=(changed,))\ntry:\n    Ranking(**data,**fallback,items=(changed,))\nexcept ValidationError:\n    pass\nelse:\n    raise AssertionError(\"RRF score change was accepted\")\nprint(\"3 ranking checks passed, including RRF score mismatch\")\n'@ | uv run --no-sync python -",
+      "label": "probe0",
+      "code": "64ed0ca",
+      "output": "D1-D3 accepted, D4/unknown/null rejected for both input paths\n5 evidence selection cases passed\n3 ranking checks passed, including RRF score mismatch"
+    },
+    {
+      "duration_ms": 130851,
+      "start": "2026-12-30T17:10:20.7373731+08:00",
+      "exit": 0,
+      "cmd": "uv run --no-sync python -m pytest -o \"addopts=-ra --strict-markers\" tests/unit tests/contract tests/security tests/integration/kb_slice tests/wp037 -q --junitxml=windows-tests.xml",
+      "label": "windows0",
+      "code": "64ed0ca",
+      "output": "........................................................................ [  3%]\n........................................................................ [  6%]\n........................................................................ [  9%]\n........................................................................ [ 12%]\n........................................................................ [ 16%]\n........................................................................ [ 19%]\n........................................................................ [ 22%]\n........................................................................ [ 25%]\n........................................................................ [ 28%]\n........................................................................ [ 32%]\n........................................................................ [ 35%]\n........................................................................ [ 38%]\n........................................................................ [ 41%]\n........................................................................ [ 44%]\n........................................................................ [ 48%]\n........................................................................ [ 51%]\n........................................................................ [ 54%]\n........................................................................ [ 57%]\n........................................................................ [ 60%]\n........................................................................ [ 64%]\n........................................................................ [ 67%]\n........................................................................ [ 70%]\n........................................................................ [ 73%]\n........................................................................ [ 76%]\n........................................................................ [ 80%]\n........................................................................ [ 83%]\n........................................................................ [ 86%]\n........................................................................ [ 89%]\n........................................................................ [ 92%]\n........................................................................ [ 96%]\n........................................................................ [ 99%]\n.................                                                        [100%]\n============================== warnings summary ===============================\n.venv\\Lib\\site-packages\\fastapi\\testclient.py:1\n  python\\.venv\\Lib\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n2249 passed, 1 warning in 125.92s (0:02:05)"
+    },
+    {
+      "duration_ms": 618,
+      "start": "2026-12-30T17:12:31.6696132+08:00",
+      "exit": 0,
+      "cmd": "uv run --no-sync python tools/check_ci_reports.py --junit windows-tests.xml",
+      "label": "windows1",
+      "code": "64ed0ca",
+      "output": "JUnit 实际通过 2249 项，无跳过"
+    },
+    {
+      "exit": 0,
+      "start": "2026-12-30T17:15:41.2557461+08:00",
+      "cmd": "uv run --no-sync python ../tools/validate_starter.py --self-test",
+      "label": "final0",
+      "duration_ms": 400,
+      "code": "64ed0ca",
+      "output": "Negative fixture checks: 4\nStatic package PASS | modules=27 | phases=13 | work_packages=78 | steps=156 | requirements=150 | cases=368 | gates=17\n仅规格静态校验通过；未执行产品代码、真实模型、真实业务和生产验收。"
+    },
+    {
+      "exit": 0,
+      "start": "2026-12-30T17:15:41.6909386+08:00",
+      "cmd": "uv run --no-sync python ../tools/check_evidence.py --output evidence-digests.json",
+      "label": "final1",
+      "duration_ms": 6330,
+      "code": "64ed0ca",
+      "output": "台账证据核查通过，核对 48 份归档"
+    },
+    {
+      "exit": 0,
+      "start": "2026-12-30T17:15:48.0240166+08:00",
+      "cmd": "uv run --no-sync ruff check --config pyproject.toml src tests tools migrations ../tools",
+      "label": "final2",
+      "duration_ms": 151,
+      "code": "64ed0ca",
+      "output": "All checks passed!"
+    },
+    {
+      "exit": 0,
+      "start": "2026-12-30T17:15:48.1766879+08:00",
+      "cmd": "uv run --no-sync ruff format --check --config pyproject.toml src tests tools migrations ../tools",
+      "label": "final3",
+      "duration_ms": 145,
+      "code": "64ed0ca",
+      "output": "381 files already formatted"
+    },
+    {
+      "exit": 0,
+      "start": "2026-12-30T17:15:48.3241283+08:00",
+      "cmd": "uv run --no-sync mypy",
+      "label": "final4",
+      "duration_ms": 992,
+      "code": "64ed0ca",
+      "output": "Success: no issues found in 162 source files"
+    },
+    {
+      "exit": 0,
+      "start": "2026-12-30T17:15:49.3180251+08:00",
+      "cmd": "uv run --no-sync pytest -q tests/unit/test_gates.py tests/unit/test_wp011_ci.py",
+      "label": "final5",
+      "duration_ms": 10142,
+      "code": "64ed0ca",
+      "output": "................................                                         [100%]\n32 passed in 9.00s"
+    },
+    {
+      "exit": 0,
+      "start": "2026-12-30T17:15:59.4616123+08:00",
+      "cmd": "git diff --check",
+      "label": "final6",
+      "duration_ms": 55,
+      "code": "64ed0ca",
+      "output": ""
+    }
+  ]
+}

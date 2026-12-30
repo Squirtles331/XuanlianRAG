@@ -29,7 +29,7 @@ class KbDevConfiguration {
         return KbLocalSettings.development(environment);
     }
 
-    @Bean
+    @Bean(destroyMethod = "close")
     DevAccess devAccess(KbLocalSettings settings) {
         try {
             return new DevAccess(settings.runtimeDirectory, settings.registryFile, Clock.systemUTC());

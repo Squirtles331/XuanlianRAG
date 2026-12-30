@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { vi } from 'vitest'
+import { useDrafts } from '@/stores/modules/drafts'
 import { useKnowledgeSpace } from '@/hooks/useKnowledgeSpace'
 import { useWorkspace } from '@/stores/modules/workspace'
 import * as validation from '@/utils/validation'
@@ -67,6 +68,7 @@ function compileClient(relative: string): Record<string, unknown> {
     if (name === 'vue') return vue
     if (name === 'vue-router') return vueRouter
     if (name === '@/stores/modules/workspace') return { useWorkspace }
+    if (name === '@/stores/modules/drafts') return { useDrafts }
     if (name === '@/hooks/useKnowledgeSpace') return { useKnowledgeSpace }
     if (name === '@/utils/validation') return validation
     if (name.startsWith('@/') && name.endsWith('.vue')) return compileClient(name.slice(2))

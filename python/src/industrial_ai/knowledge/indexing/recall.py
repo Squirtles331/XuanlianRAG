@@ -252,7 +252,7 @@ def verify_dense(
         if seen.setdefault(point.point_id, point) != point:
             raise DomainError(ErrorCode.RECOVERY_REQUIRED, "同一向量出现冲突结果")
     for key, entries in grouped.items():
-        for group in batched(entries.values(), min(40, 1048576 // space.dimensions)):
+        for group in batched(entries.values(), min(40, 1048576 // space.dimensions), strict=False):
             keys = {p.point_id: p.payload.chunk_id for p in group}
             truth = originals(conn, allowed[key], space, keys, False)
             for point in group:

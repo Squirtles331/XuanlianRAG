@@ -456,8 +456,12 @@ class Ranking(_Contract):
                 h.rank != rank or h.index >= self.input_count or h.candidate.rank != h.index + 1
                 for rank, h in enumerate(self.items, 1)
             )
-            or self.source == "rrf"
-            and any(h.rank != h.candidate.rank or h.score != h.candidate.score for h in self.items)
+            or (
+                self.source == "rrf"
+                and any(
+                    h.rank != h.candidate.rank or h.score != h.candidate.score for h in self.items
+                )
+            )
         ):
             raise ValueError("重排名次与输入不一致")
         return self

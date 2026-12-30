@@ -20,6 +20,10 @@
             <artifactId>kb-knowledge</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.industrialai</groupId>
+            <artifactId>kb-system</artifactId>
+        </dependency>
+        <dependency>
             <groupId>top.continew.starter</groupId>
             <artifactId>continew-starter-core</artifactId>
         </dependency>

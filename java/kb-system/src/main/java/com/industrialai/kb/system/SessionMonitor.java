@@ -1,0 +1,248 @@
+package com.industrialai.kb.system;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * 只保存本次管理台进程的会话与最近操作。上游登记和管理权限仍须由入口逐请求复核。
+ * 会话密钥仅在创建时交给调用方，后续通过摘要匹配。公开编号只用于选择待下线的会话。
+ */
+final class SessionMonitor {
+
+    record Policy(int idleMinutes, int sessionMinutes, int maxSessions, int failureLimit, int lockSeconds) {
+        static Policy defaults() {
+            return new Policy(30, 480, 5, 5, 60);
+        }
+    }
+
+    record Online(String publicId, String actor, String loginAt, String lastActiveAt, String expiresAt, boolean current) {
+    }
+
+    record Event(long sequence, String time, String actor, String method, String resource, String decision,
+            String traceId, long elapsedMs) {
+    }
+
+    record View(List<Online> sessions, List<Event> logs) {
+    }
+
+    private static final Set<String> METHODS = Set.of("GET", "POST", "PUT", "DELETE");
+    private static final Set<String> RESOURCES = Set.of("login", "logout", "online", "logs", "security", "snapshot",
+            "users", "roles", "departments", "menus", "dictionaries", "settings", "profile", "branding",
+            "storage", "files", "notices", "imports", "inbox", "grants", "options",
+            "applications", "open", "tasks", "generator", "preview", "archive");
+    private static final Set<String> DECISIONS = Set.of("OK", "BAD_REQUEST", "UNAUTHENTICATED", "FORBIDDEN",
+            "NOT_FOUND", "CONFLICT", "REVISION_REQUIRED", "REVISION_CONFLICT", "PARAM_INVALID", "UNAVAILABLE",
+            "SESSION_EXPIRED", "RATE_LIMITED", "CAPACITY_LIMIT", "TOO_LARGE", "INTERNAL_ERROR");
+    private static final int LOG_LIMIT = 500;
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    private final Clock clock;
+    private final List<Session> sessions = new ArrayList<>();
+    private final Deque<Event> logs = new ArrayDeque<>();
+    private final Map<String, String> aliases = new HashMap<>();
+    private Policy policy = Policy.defaults();
+    private Instant lockedUntil;
+    private int consecutiveFailures;
+    private long sequence;
+    private long nextAlias;
+
+    SessionMonitor(Clock clock) {
+        this.clock = clock;
+    }
+
+    static void validate(Policy policy) {
+        if (policy == null || policy.idleMinutes < 1 || policy.idleMinutes > 480
+                || policy.sessionMinutes < 5 || policy.sessionMinutes > 480 || policy.idleMinutes > policy.sessionMinutes
+                || policy.maxSessions < 1 || policy.maxSessions > 10 || policy.failureLimit < 3 || policy.failureLimit > 10
+                || policy.lockSeconds < 10 || policy.lockSeconds > 300) {
+            throw SystemFailure.invalid("请核对登录策略范围，空闲时限不能超过会话总时长");
+        }
+    }
+
+    /** 只接受完整策略。新上限立即作用于已有会话，放宽时限不能恢复此前已过期的会话。 */
+    synchronized void configure(Policy updated) {
+        validate(updated);
+        Instant now = clock.instant();
+        expire(now);
+        if (policy.equals(updated)) {
+            return;
+        }
+        policy = updated;
+        expire(now);
+        Map<String, Integer> counts = new HashMap<>();
+        for (int i = sessions.size() - 1; i >= 0; i--) {
+            Session session = sessions.get(i);
+            if (counts.merge(session.subject, 1, Integer::sum) > policy.maxSessions) {
+                sessions.remove(i);
+            }
+        }
+        if (lockedUntil == null && consecutiveFailures >= policy.failureLimit) {
+            lockedUntil = now.plusSeconds(policy.lockSeconds);
+        }
+    }
+
+    /** 登记核验前尚无可信身份，限制整个本机管理台的新登录，不影响已登录会话和知识库访问。 */
+    synchronized void beforeLogin() {
+        if (lockedUntil != null) {
+            if (clock.instant().isBefore(lockedUntil)) {
+                throw new SystemFailure(429, "RATE_LIMITED", "连续登录失败，请稍后再试");
+            }
+            lockedUntil = null;
+            consecutiveFailures = 0;
+        }
+    }
+
+    synchronized void loginFailed() {
+        // 仅由入口在身份验证失败后调用，限流期间的新请求不能延长已有锁定。
+        if (lockedUntil == null && ++consecutiveFailures >= policy.failureLimit) {
+            lockedUntil = clock.instant().plusSeconds(policy.lockSeconds);
+        }
+    }
+
+    synchronized String login(String subject, String displayName) {
+        beforeLogin();
+        if (subject == null || subject.isBlank()) {
+            throw invalidSession();
+        }
+        Instant now = clock.instant();
+        expire(now);
+        List<Session> existing = sessions.stream().filter(session -> session.subject.equals(subject)).toList();
+        if (existing.size() >= policy.maxSessions) {
+            sessions.remove(existing.get(0));
+        } else if (sessions.size() >= 256) {
+            throw new SystemFailure(429, "CAPACITY_LIMIT", "在线会话已满，请稍后再试");
+        }
+        // 姓名可由用户填写，可能包含敏感内容。在线列表和日志都只使用本轮分配的别名。
+        if (!aliases.containsKey(subject)) {
+            if (aliases.size() >= 256) {
+                aliases.keySet().removeIf(key -> sessions.stream().noneMatch(session -> session.subject.equals(key)));
+            }
+            aliases.put(subject, "用户 " + ++nextAlias);
+        }
+        byte[] random = new byte[32];
+        RANDOM.nextBytes(random);
+        String secret = Base64.getUrlEncoder().withoutPadding().encodeToString(random);
+        sessions.add(new Session(subject, digest(secret), now));
+        consecutiveFailures = 0;
+        return secret;
+    }
+
+    synchronized void require(String subject, String secret) {
+        Instant now = clock.instant();
+        owned(subject, secret, now).lastActive = now;
+    }
+
+    synchronized void logout(String subject, String secret) {
+        sessions.remove(owned(subject, secret, clock.instant()));
+    }
+
+    synchronized void revoke(String subject) {
+        sessions.removeIf(session -> session.subject.equals(subject));
+    }
+
+    synchronized void kick(String publicId, String currentSecret) {
+        Session current = find(currentSecret, clock.instant());
+        if (current.publicId.equals(publicId)) {
+            throw SystemFailure.conflict("当前会话请使用退出按钮");
+        }
+        if (!sessions.removeIf(session -> session.publicId.equals(publicId))) {
+            throw SystemFailure.missing();
+        }
+    }
+
+    /** 每次调用只接受固定词表和服务端生成的追踪号，避免把任意请求字段带入日志或导出。 */
+    synchronized void track(String subject, String method, String resource, String decision, String traceId, long elapsedMs) {
+        String actor = subject == null && "open".equals(resource) && "OK".equals(decision)
+                ? "应用" : aliases.getOrDefault(subject, "未登录");
+        String trace = traceId != null && !traceId.equals(subject)
+                && traceId.matches("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}") ? traceId : "";
+        logs.addFirst(new Event(++sequence, clock.instant().toString(), actor,
+                method != null && METHODS.contains(method) ? method : "UNKNOWN",
+                resource != null && RESOURCES.contains(resource) ? resource : "unknown",
+                decision != null && DECISIONS.contains(decision) ? decision : "UNKNOWN", trace, Math.max(0, elapsedMs)));
+        if (logs.size() > LOG_LIMIT) {
+            logs.removeLast();
+        }
+    }
+
+    /** 入口仅对已认证管理员调用。返回不可变投影，不持有原始会话引用。 */
+    synchronized View view(String currentSecret) {
+        Session current = find(currentSecret, clock.instant());
+        var online = sessions.stream().map(session -> new Online(session.publicId, aliases.get(session.subject),
+                session.started.toString(), session.lastActive.toString(), expiresAt(session).toString(),
+                current == session)).toList();
+        return new View(online, List.copyOf(logs));
+    }
+
+    private Session owned(String subject, String secret, Instant now) {
+        Session session = find(secret, now);
+        if (!session.subject.equals(subject)) {
+            throw invalidSession();
+        }
+        return session;
+    }
+
+    private Session find(String secret, Instant now) {
+        expire(now);
+        if (secret != null && secret.length() == 43) {
+            byte[] proof = digest(secret);
+            for (Session session : sessions) {
+                if (MessageDigest.isEqual(session.proof, proof)) {
+                    return session;
+                }
+            }
+        }
+        throw invalidSession();
+    }
+
+    private static SystemFailure invalidSession() {
+        return new SystemFailure(401, "SESSION_EXPIRED", "会话已失效，请重新登录");
+    }
+
+    private static byte[] digest(String secret) {
+        try {
+            return MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8));
+        } catch (NoSuchAlgorithmException unavailable) {
+            throw new IllegalStateException("会话校验不可用");
+        }
+    }
+
+    private void expire(Instant now) {
+        // 本机时钟回拨时不延长会话。准确到达任一截止时刻就不再接受请求。
+        sessions.removeIf(session -> now.isBefore(session.lastActive) || !now.isBefore(expiresAt(session)));
+    }
+
+    private Instant expiresAt(Session session) {
+        Instant idle = session.lastActive.plusSeconds(policy.idleMinutes * 60L);
+        Instant absolute = session.started.plusSeconds(policy.sessionMinutes * 60L);
+        return idle.isBefore(absolute) ? idle : absolute;
+    }
+
+    private static final class Session {
+        private final String publicId = UUID.randomUUID().toString();
+        private final String subject;
+        private final byte[] proof;
+        private final Instant started;
+        private Instant lastActive;
+
+        Session(String subject, byte[] proof, Instant started) {
+            this.subject = subject;
+            this.proof = proof;
+            this.started = started;
+            this.lastActive = started;
+        }
+    }
+}

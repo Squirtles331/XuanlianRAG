@@ -82,7 +82,9 @@ def fetch(
         .mappings()
         .first()
     )
-    if row is None or isinstance(scope, IndexOrigin) and row["chunk_set_id"] != scope.chunk_set_id:
+    if row is None or (
+        isinstance(scope, IndexOrigin) and row["chunk_set_id"] != scope.chunk_set_id
+    ):
         raise DomainError(ErrorCode.INDEX_NOT_READY, "无可用的索引代际")
     try:
         space = EmbeddingSpace.model_validate(row["config"])

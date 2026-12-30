@@ -1,0 +1,1255 @@
+{
+  "source": "389ee6e1e9321b5aaa58dced534d07434ac88234",
+  "environment": {
+    "os": "Windows 11 NTFS",
+    "java": "17.0.8",
+    "maven": "3.9.11",
+    "powershell": "7.7.0",
+    "node": "v24.9.0",
+    "encoding": "UTF-8"
+  },
+  "commands": [
+    {
+      "id": "ops-module",
+      "directory": "java",
+      "start": "2026-12-30T14:42:56.5435048+08:00",
+      "head": "f03b628efda05e2f2882a7bb8594ed91fbc6ee73",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> -pl kb-system -am clean test",
+      "exit": 0,
+      "elapsedSeconds": 22.6554826,
+      "results": [
+        "[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 96, Failures: 0, Errors: 0, Skipped: 0"
+      ],
+      "logSha256": "C1A3A537D3FF1AC23BAA8300F9E04ECA35192CF13E594560FAB2A63931A97285"
+    },
+    {
+      "id": "ops-full",
+      "directory": "java",
+      "start": "2026-12-30T14:45:15.5709222+08:00",
+      "head": "f03b628efda05e2f2882a7bb8594ed91fbc6ee73",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> clean verify",
+      "exit": 1,
+      "elapsedSeconds": 30.5105497,
+      "results": [
+        "[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 64, Failures: 0, Errors: 0, Skipped: 0"
+      ],
+      "logSha256": "FB0DBBB528D3C4C56263860C68CA964BD2494C56D4FC198BEBBD3E371EF78325"
+    },
+    {
+      "id": "ops-retest",
+      "directory": "java",
+      "start": "2026-12-30T14:46:23.9754996+08:00",
+      "head": "f03b628efda05e2f2882a7bb8594ed91fbc6ee73",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> clean verify",
+      "exit": 0,
+      "elapsedSeconds": 150.1013197,
+      "results": [
+        "[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 64, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 123, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 195, Failures: 0, Errors: 0, Skipped: 0"
+      ],
+      "logSha256": "D949EA4A4EAE9D442477AF312C96FBDCC346B8C19E6A9F0C2A6715681432F98B"
+    },
+    {
+      "id": "verify-local",
+      "directory": "java",
+      "start": "2026-12-30T15:31:33.6004657+08:00",
+      "head": "389ee6e1e9321b5aaa58dced534d07434ac88234",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> clean verify",
+      "exit": 1,
+      "elapsedSeconds": 5619.6489009,
+      "results": [
+        "[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 64, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 123, Failures: 0, Errors: 0, Skipped: 0",
+        "[ERROR] Tests run: 195, Failures: 0, Errors: 2, Skipped: 0"
+      ],
+      "logSha256": "ECD0737E4E674268F4853140B9FD575606EFA936CC33DFC8AD14DB2EAB916A8B"
+    },
+    {
+      "id": "verify-workspace",
+      "directory": "java",
+      "start": "2026-12-30T17:08:08.1583283+08:00",
+      "head": "389ee6e1e9321b5aaa58dced534d07434ac88234",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> clean verify",
+      "exit": 0,
+      "elapsedSeconds": 90.8316599,
+      "results": [
+        "[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 64, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 123, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 195, Failures: 0, Errors: 0, Skipped: 0"
+      ],
+      "logSha256": "ABE5888CFBBD3486E172B0A0BEEE5608C9EA7A987C68B7F229C71747C9D876D6"
+    },
+    {
+      "id": "verify-isolated",
+      "directory": "snapshot/java",
+      "start": "2026-12-30T17:11:16.7459853+08:00",
+      "head": "389ee6e1e9321b5aaa58dced534d07434ac88234",
+      "command": "mvn -B -ntp -o -C -gs <empty-settings> -s <empty-settings> -Dmaven.repo.local=<central-cache> clean verify",
+      "exit": 0,
+      "elapsedSeconds": 88.2349597,
+      "results": [
+        "[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 64, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 123, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] Tests run: 195, Failures: 0, Errors: 0, Skipped: 0"
+      ],
+      "logSha256": "8EC775938F6831F06223A87016CDD61CFD3E09147F20E11E113B327ED739FD51"
+    }
+  ],
+  "static": {
+    "command": "./python/.venv/Scripts/python.exe -X utf8 tools/validate_starter.py --self-test",
+    "exit": 0,
+    "sha256": "A3CEDA3F8F90BDF27964B6E9E5E1AF0EA990620F8960CF6D1FBAAA3DC1846924",
+    "checks": 4
+  },
+  "interruptions": [
+    {
+      "SleepTime": "2026-12-30T07:55:18.3928045Z",
+      "WakeTime": "2026-12-30T09:04:34.2095709Z"
+    },
+    {
+      "SleepTime": "2026-12-30T07:32:57.3082725Z",
+      "WakeTime": "2026-12-30T07:54:21.9752759Z"
+    }
+  ],
+  "tests": {
+    "total": 391.0,
+    "failed": 0.0,
+    "errors": 0.0,
+    "skipped": 0.0
+  },
+  "suites": [
+    {
+      "name": "com.industrialai.kb.common.security.PrivateRegistryTest",
+      "total": 6,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "F7DFD2742D9B47B3658E6BCA5EF455C49C385F15EDC23E5CAFFFB342E2A6755C"
+    },
+    {
+      "name": "com.industrialai.kb.common.util.ProtocolJsonBoundaryTest",
+      "total": 7,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "6016C4FD412B00843DF04717D01B38206FAB0320C1FA2C5C32535571E92D4502"
+    },
+    {
+      "name": "com.industrialai.kb.common.util.ProtocolJsonTest",
+      "total": 2,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "6C6DF0E6F4D5BE0CB73FF027550826E2B541CE47FBD605107CB945D0F20F58BC"
+    },
+    {
+      "name": "com.industrialai.kb.config.KbStartupValidationTest",
+      "total": 23,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "E5FDCEF782D41C276558A55C77A26083740D8D1AABAB228FCBF71A3A282A477D"
+    },
+    {
+      "name": "com.industrialai.kb.KbDefaultsTest",
+      "total": 3,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "C00F67D8F0488B34C0D582372D48BE9ADC715283BB5EE8BA95607F6BB3C9AC03"
+    },
+    {
+      "name": "com.industrialai.kb.KbHttpTest",
+      "total": 101,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "048A1BD9B3A6A3A52DA36A2F725D9C35555AD8D02FAC216AC8D98F61BB4F7B23"
+    },
+    {
+      "name": "com.industrialai.kb.knowledge.client.PythonClientDeadlineTest",
+      "total": 1,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "1E900FDE8563EF48F2B28D147C87181A451327889FAC09FD2836DD5CCADDAD36"
+    },
+    {
+      "name": "com.industrialai.kb.knowledge.client.PythonResponseDecoderTest",
+      "total": 4,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "31E99210733645EFD8E46F568736FBEE79A47BEBB41C7F7A5171764FA2F44747"
+    },
+    {
+      "name": "com.industrialai.kb.knowledge.client.SourceLocatorCompatibilityTest",
+      "total": 12,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "8F6DEC9FE7D307F4C07EBC810CD32BAE9F2B4C84AB984D0C2AD5C0B83CFD7A23"
+    },
+    {
+      "name": "com.industrialai.kb.knowledge.client.SourceRankingOrderTest",
+      "total": 2,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "722D76B74874AAB62C5F5622E3A6FE79F3D082899801B105D57A6092ED79009A"
+    },
+    {
+      "name": "com.industrialai.kb.knowledge.client.UpstreamDataTest",
+      "total": 31,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "ED950C5371D6F365B1A8D95BA78B206FF3FC4E86EC2BB2C616EB995E339CE701"
+    },
+    {
+      "name": "com.industrialai.kb.knowledge.controller.KbAccessLoggingTest",
+      "total": 5,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "ADB2BCF54E80A2771C59C1857986D827A220EFA436BAD515229E4A6D8CAC8856"
+    },
+    {
+      "name": "com.industrialai.kb.knowledge.controller.KbExposedSurfaceTest",
+      "total": 3,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "8CF78A07BFC90808A501004E40F8A2A30DFE10401A3F9D4DA36A17E947094E4E"
+    },
+    {
+      "name": "com.industrialai.kb.knowledge.controller.KbHandlerBindingTest",
+      "total": 8,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "13F426CA28DA80CED31C4CC9567A5A79F0CEED2FDE7E8F1067B26876675AE9C7"
+    },
+    {
+      "name": "com.industrialai.kb.knowledge.controller.KbProfileSurfaceTest",
+      "total": 9,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "DE719C16C2C110FE64C1130143DACA8491E95AE78E1C5FA543EF473AF30DBC8A"
+    },
+    {
+      "name": "com.industrialai.kb.knowledge.controller.KbResponseEnvelopeShapeTest",
+      "total": 12,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "35D4F770B80236472AB4B6CC3A050605D42B0F219DDA849E9A7911279270EE76"
+    },
+    {
+      "name": "com.industrialai.kb.knowledge.controller.KbUpstreamErrorsTest",
+      "total": 14,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "AAA7647D491BCC7B824396B70257B07D00594136EE4335638E3E47583AAC5589"
+    },
+    {
+      "name": "com.industrialai.kb.report.AccessReportCommandTest",
+      "total": 16,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "86588BB6211DDE062320846008AA5A16542A2A8A6A05BA0C3702E72C3FE00C52"
+    },
+    {
+      "name": "com.industrialai.kb.system.ApplicationCenterTest",
+      "total": 5,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "FA1D9A07FE612F3EE8536731ACECF90EBF19FE32DC667C706C0B43E1B4429182"
+    },
+    {
+      "name": "com.industrialai.kb.system.CodeGeneratorTest",
+      "total": 17,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "CA6F465648ECBEE58EE02D0A2BB49F3BF6A7CA2C3AA45B71CD4340D734C7482F"
+    },
+    {
+      "name": "com.industrialai.kb.system.FileCenterTest",
+      "total": 23,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "C03496A453F70848AEE3621439F20A45129FF14759C0BB312CA52F248C86953D"
+    },
+    {
+      "name": "com.industrialai.kb.system.LocalSystemStoreTest",
+      "total": 8,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "6788EE998C083829A2B500A72B3B680ABAC7A6F381F81C7188007023074183CF"
+    },
+    {
+      "name": "com.industrialai.kb.system.NoticeCenterTest",
+      "total": 8,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "90D41B1D7DDA0D43528F1AE54791BD194C784E963913ACBFB1AC3D157FF91AEF"
+    },
+    {
+      "name": "com.industrialai.kb.system.SessionMonitorTest",
+      "total": 18,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "E0EF18CCE1C4CFFDE8A1DB774C8B08854E260F8F04EED74B049DBFCED66B0EEA"
+    },
+    {
+      "name": "com.industrialai.kb.system.SystemExtensionsTest",
+      "total": 11,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "CF4E01AA3513574067CB7E9DE3B7FD095F58954736F3D8BACADB6E0EA01CFCA0"
+    },
+    {
+      "name": "com.industrialai.kb.system.SystemServiceTest",
+      "total": 14,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "E2830E6AB28446742D187DFBCBD1CE4EC8DB3A2E2A7B2C83215F880EC6782237"
+    },
+    {
+      "name": "com.industrialai.kb.system.TaskCenterTest",
+      "total": 19,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "5AC8510FB8255543DBD9909D6B9309ED7A9E2A152C5729704549BF2F8A4B4E36"
+    },
+    {
+      "name": "com.industrialai.kb.SystemHttpTest",
+      "total": 9,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "sha256": "E89ED5CBEE89F9872EF91FB1BBC708C9800F1F8D82F8FEF0100D3EC2CA4826DA"
+    }
+  ],
+  "rebuild": {
+    "archivedFiles": 118,
+    "isolatedJar": "3520164C284EF53075E2462225172CBB14B6A7B44BAEBC4A31CB408D0A070368",
+    "workspaceJar": "3520164C284EF53075E2462225172CBB14B6A7B44BAEBC4A31CB408D0A070368"
+  },
+  "browser": [
+    {
+      "id": 7,
+      "mode": "main",
+      "status": "PASS",
+      "stage": null,
+      "line": null,
+      "checks": [
+        "arguments",
+        "fixture",
+        "admin-login",
+        "organization-and-menu",
+        "role-and-user",
+        "publish-to-member",
+        "member-login",
+        "inbox",
+        "dictionary-grant",
+        "profile",
+        "private-folder",
+        "upload-and-preview",
+        "download-bytes",
+        "rename-and-trash",
+        "restored-bytes",
+        "admin-isolation",
+        "settings-and-logs",
+        "kick-session",
+        "import-and-export",
+        "bulk-grant",
+        "branding-and-limits",
+        "application-keys",
+        "task-dispatch",
+        "synchronize-columns",
+        "preview-and-download",
+        "task-execution",
+        "restrict-sessions",
+        "logout-and-storage"
+      ],
+      "requests": 82,
+      "http": {
+        "200": 79,
+        "401": 2,
+        "403": 1
+      },
+      "external": 0,
+      "errors": 0,
+      "chromium": "145.0.7632.6",
+      "resultSha256": "2B3835AEC98C3B8D7CFAD34BAE7D4B8D478F3DF2152524B6AF8BC480EA2B2BC9",
+      "files": [
+        {
+          "name": "asset_device.zip",
+          "hash": "99D47225187508976B14F55EF3F0B58B6452BB3EFB834D77B0196D6AF21F0325"
+        },
+        {
+          "name": "instance-7-main-admin-files.png",
+          "hash": "D09318CC25CECDCD47352F000CC24DF34DFD961EAD78BDCF220ED12CE12D27EA"
+        },
+        {
+          "name": "instance-7-main-applications-mobile.png",
+          "hash": "AFBB8951FA02ACF99B4CC400A7E1D139B5CC18F70D398127957609FE6D7DC1C3"
+        },
+        {
+          "name": "instance-7-main-applications.png",
+          "hash": "40ECD9EBD51405546E3A5DC649A33676E6366C80368C38474F89E0DDBE31F0CD"
+        },
+        {
+          "name": "instance-7-main-expired.png",
+          "hash": "E884D52C8653CEDD0353009BCD45972608568E78BB78F2149C7695DEE402877D"
+        },
+        {
+          "name": "instance-7-main-field-bindings.png",
+          "hash": "21A44EDA56804DA82516887DCF75C9E4488D88F21FEC861BC705250D6DD0C48F"
+        },
+        {
+          "name": "instance-7-main-files-mobile.png",
+          "hash": "034066F0AA3E7757B34B124EAA1876A72A1E05F62A2782B5F79A26BC7A4D774B"
+        },
+        {
+          "name": "instance-7-main-files.png",
+          "hash": "50B3A9960F37EE31FCDD37CCA5A371DB080D84B414973F76B0959D57101F738D"
+        },
+        {
+          "name": "instance-7-main-generator-mobile.png",
+          "hash": "891AB7CC85B95CDD3ECFA6FE808FF2B0A0A6CC75F29D7FDE8EDDB2AD5578ACC4"
+        },
+        {
+          "name": "instance-7-main-generator.png",
+          "hash": "6967D4DB49EF5D56F03A86EA8179436E4D610C229E9DA0CD904B24AE0DC274B4"
+        },
+        {
+          "name": "instance-7-main-grant.png",
+          "hash": "8F9529B2AA7A56CF0A7B2EE3061720DEA9CEBEE0CB48FFD3D41B189558846067"
+        },
+        {
+          "name": "instance-7-main-log-detail.png",
+          "hash": "FE2AE792E48FB20B6A6EB931736D619B72234D23BE5C051BB131274CB0C60CEF"
+        },
+        {
+          "name": "instance-7-main-login-policy.png",
+          "hash": "B47CB328BC69A61B6AFF23E63BD98D1A5DADD24B956A4E9C9F5CA31E011CBA8E"
+        },
+        {
+          "name": "instance-7-main-login.png",
+          "hash": "58492E34A55D10FEA0B86294278A40A495459159F13EE97D3F219B9BF09162CE"
+        },
+        {
+          "name": "instance-7-main-logs.png",
+          "hash": "647DB13CEEAAA728385DAE3585507CD88F82914217CB8ABD526BF8D4790AAE74"
+        },
+        {
+          "name": "instance-7-main-member-home.png",
+          "hash": "8179432E86E95B82307608A21870B7A0126189BFA9C3003262280AE7A45568E1"
+        },
+        {
+          "name": "instance-7-main-message.png",
+          "hash": "1F7DA6DE7CCE28AA4DFEAFDDBF078A67AAB4C89EDC26C24BAB0302C1050CE30D"
+        },
+        {
+          "name": "instance-7-main-notices.png",
+          "hash": "0D9337342631D2E1048A62179F471C4CED02D7E09E8C89B39D3FFA7C4005DCDC"
+        },
+        {
+          "name": "instance-7-main-online.png",
+          "hash": "5DF73936B0063F51B268D511261119DCC82BC040C024839BBFF48C52CC66C4E8"
+        },
+        {
+          "name": "instance-7-main-preview-sql.png",
+          "hash": "C7F389DBC6EC003227DB6E9ABC543D60726EBB79E7EFFE92AFD89E2D47F06591"
+        },
+        {
+          "name": "instance-7-main-preview.png",
+          "hash": "205CCA4C917AAF5D708FEF776E2210DA06A7AFF11320F3B6B9BC0812E97FC2D6"
+        },
+        {
+          "name": "instance-7-main-profile.png",
+          "hash": "0D7718C0DDE3901B3471D95514F1643F0C761AF0CB778D0496CC590F19CEEEAC"
+        },
+        {
+          "name": "instance-7-main-storage.png",
+          "hash": "9C79DFC09CAEFE0AB325E82FF1A5296DA16C2441B296894467015CC97FDE606C"
+        },
+        {
+          "name": "instance-7-main-task-logs-mobile.png",
+          "hash": "382C752030168D16C63EE9B49B3DE4DE81325F53CF2A72B0F8E3A80DEB88B64D"
+        },
+        {
+          "name": "instance-7-main-task-logs.png",
+          "hash": "6DE55A54A978F93B82222E3E02EE98B0A59F250E9B59BC4CF5AC0505197BA856"
+        },
+        {
+          "name": "instance-7-main-tasks-mobile.png",
+          "hash": "5308BA4A6698719947B12946BCE6A0358BFAFE1B86A01B92A492760B3A5647C5"
+        },
+        {
+          "name": "instance-7-main-tasks.png",
+          "hash": "1A40D10AFA7B2C4EFA82353F053F022F677694810D0B5CFD54642464D732553E"
+        },
+        {
+          "name": "instance-7-main-trash.png",
+          "hash": "DB1B26F978B6AECE2F311CCCC84311A7192B2F9618C430E1628272A52B51913A"
+        },
+        {
+          "name": "instance-7-main-workbench.png",
+          "hash": "44802F5B5CF558CD8D64B5DF42F442AB1F84E20B24B8F32628F1F0D255697235"
+        }
+      ],
+      "registryCleaned": true
+    },
+    {
+      "id": 7,
+      "mode": "reopen",
+      "status": "FAIL",
+      "stage": "task-execution",
+      "line": 144,
+      "checks": [
+        "arguments",
+        "fixture",
+        "admin-login",
+        "persistent-user",
+        "member-login",
+        "inbox",
+        "dictionary-grant",
+        "profile",
+        "private-folder",
+        "restored-bytes",
+        "admin-isolation",
+        "settings-and-logs",
+        "import-and-export",
+        "branding-and-limits",
+        "application-keys",
+        "task-dispatch",
+        "synchronize-columns",
+        "preview-and-download"
+      ],
+      "requests": 29,
+      "http": {
+        "200": 28,
+        "403": 1
+      },
+      "external": 0,
+      "errors": 0,
+      "chromium": "145.0.7632.6",
+      "resultSha256": "294CF3411EBFA7D998978129E200561903693C0216BF5BA07F0F38336EE512E2",
+      "files": [
+        {
+          "name": "asset_device.zip",
+          "hash": "99D47225187508976B14F55EF3F0B58B6452BB3EFB834D77B0196D6AF21F0325"
+        },
+        {
+          "name": "instance-7-reopen-admin-files.png",
+          "hash": "47F110848A76AE9DB8C1C09E59DAA593E3014CA272E55EAC4C7A35C25097FEBA"
+        },
+        {
+          "name": "instance-7-reopen-applications-mobile.png",
+          "hash": "AFBB8951FA02ACF99B4CC400A7E1D139B5CC18F70D398127957609FE6D7DC1C3"
+        },
+        {
+          "name": "instance-7-reopen-applications.png",
+          "hash": "40ECD9EBD51405546E3A5DC649A33676E6366C80368C38474F89E0DDBE31F0CD"
+        },
+        {
+          "name": "instance-7-reopen-files-mobile.png",
+          "hash": "EE8017177FB2284103884EB2A9B7E7FB38B56E52E30A3A34870445D3A4B0AC3B"
+        },
+        {
+          "name": "instance-7-reopen-files.png",
+          "hash": "6ECEF72CB295967FEFEBAB62C57F8CFB9CEB16AD5FE1C0433DEC3AABCDDEDAF1"
+        },
+        {
+          "name": "instance-7-reopen-generator-mobile.png",
+          "hash": "A30919AAC8D2E31B34DB6AF41474171EF5621C94B7FB235199116812EAC900A0"
+        },
+        {
+          "name": "instance-7-reopen-generator.png",
+          "hash": "F763FF51FCDCF84248F3711E0F35A4E16C2E50344F28BC100BFCD6E47C2C0575"
+        },
+        {
+          "name": "instance-7-reopen-log-detail.png",
+          "hash": "A138D5FF3E90071E6DA18982F7FED3FE4C1A09FEF8EB2FF4C01134DB405EF08D"
+        },
+        {
+          "name": "instance-7-reopen-login-policy.png",
+          "hash": "314819E359D4DE58B6E803EB7FB7D85E80227F6AE4CB2C9A8E5687E1A0A4C5B1"
+        },
+        {
+          "name": "instance-7-reopen-logs.png",
+          "hash": "4D8F176103379AC37F036E9DF6408DD725D28A4CC5CBE801B4C67994087B7399"
+        },
+        {
+          "name": "instance-7-reopen-member-home.png",
+          "hash": "FEFB9649A21C761DB0D739FFD72546811BB515AB1753A9106B7A992BB3C3CC2A"
+        },
+        {
+          "name": "instance-7-reopen-preview-sql.png",
+          "hash": "C7F389DBC6EC003227DB6E9ABC543D60726EBB79E7EFFE92AFD89E2D47F06591"
+        },
+        {
+          "name": "instance-7-reopen-profile.png",
+          "hash": "8C0BBDB912386A85CD3D2883C2413FEF06500C8C884BFDF7DE682EA561EAFFAB"
+        },
+        {
+          "name": "instance-7-reopen-storage.png",
+          "hash": "111BE28CD654156F2B8E72FC8DC750FC578E25B2699B17F162F427E96B36F342"
+        },
+        {
+          "name": "instance-7-reopen-tasks-mobile.png",
+          "hash": "DBD3D4707DFA41A611463ADD65C560BAC3D33FFC7D1A16BB62B7F03FEF3B7359"
+        },
+        {
+          "name": "instance-7-reopen-tasks.png",
+          "hash": "4DE0D12C5DA99FB483C5DB5A181BF2654FED855B0CB79C320CB717157DCA0094"
+        },
+        {
+          "name": "instance-7-reopen-workbench.png",
+          "hash": "A6C932F4C973EE8AB1C3FCCA4E5DB47A86E81BD5555100690452E1EE7A8C1D2C"
+        }
+      ],
+      "registryCleaned": true
+    },
+    {
+      "id": 8,
+      "mode": "main",
+      "status": "PASS",
+      "stage": null,
+      "line": null,
+      "checks": [
+        "arguments",
+        "fixture",
+        "admin-login",
+        "organization-and-menu",
+        "role-and-user",
+        "publish-to-member",
+        "member-login",
+        "inbox",
+        "dictionary-grant",
+        "profile",
+        "private-folder",
+        "upload-and-preview",
+        "download-bytes",
+        "rename-and-trash",
+        "restored-bytes",
+        "admin-isolation",
+        "settings-and-logs",
+        "kick-session",
+        "import-and-export",
+        "bulk-grant",
+        "branding-and-limits",
+        "application-keys",
+        "task-dispatch",
+        "synchronize-columns",
+        "preview-and-download",
+        "task-execution",
+        "restrict-sessions",
+        "logout-and-storage"
+      ],
+      "requests": 82,
+      "http": {
+        "200": 79,
+        "401": 2,
+        "403": 1
+      },
+      "external": 0,
+      "errors": 0,
+      "chromium": "145.0.7632.6",
+      "resultSha256": "2B3835AEC98C3B8D7CFAD34BAE7D4B8D478F3DF2152524B6AF8BC480EA2B2BC9",
+      "files": [
+        {
+          "name": "asset_device.zip",
+          "hash": "5BFE98450F4C281D422E6D95ECE46269FEADE71BB0BFACEEB275984E9D92088E"
+        },
+        {
+          "name": "instance-8-main-admin-files.png",
+          "hash": "D09318CC25CECDCD47352F000CC24DF34DFD961EAD78BDCF220ED12CE12D27EA"
+        },
+        {
+          "name": "instance-8-main-applications-mobile.png",
+          "hash": "9677658B88D67AC8D1EA9A720F31152EF08CA60C59C2D9273F83910E2A0764DD"
+        },
+        {
+          "name": "instance-8-main-applications.png",
+          "hash": "45112F9D4385C7C5E2C680D18E9F5F4E8592A22F1B2BF0B65F05309FEE1D73B8"
+        },
+        {
+          "name": "instance-8-main-expired.png",
+          "hash": "E884D52C8653CEDD0353009BCD45972608568E78BB78F2149C7695DEE402877D"
+        },
+        {
+          "name": "instance-8-main-field-bindings.png",
+          "hash": "21A44EDA56804DA82516887DCF75C9E4488D88F21FEC861BC705250D6DD0C48F"
+        },
+        {
+          "name": "instance-8-main-files-mobile.png",
+          "hash": "2C191AF71C6DA80BADC275317CED591CA80C58322A00A4C57FC4D00CA4049CBD"
+        },
+        {
+          "name": "instance-8-main-files.png",
+          "hash": "DAE1928B0CF1564616F1FCF5B484907399E520D670050B80D34635D8B0AB218D"
+        },
+        {
+          "name": "instance-8-main-generator-mobile.png",
+          "hash": "B61F99F58460C5ED0B8DCEF030729E3E888F7FFAB340A6374709EA9194309C04"
+        },
+        {
+          "name": "instance-8-main-generator.png",
+          "hash": "E68C5EF257523B2F2461C5DB2DF8DB2EB9115B77C3CEF464FF38409AB874C5D6"
+        },
+        {
+          "name": "instance-8-main-grant.png",
+          "hash": "8F9529B2AA7A56CF0A7B2EE3061720DEA9CEBEE0CB48FFD3D41B189558846067"
+        },
+        {
+          "name": "instance-8-main-log-detail.png",
+          "hash": "B47441C1FD580D32C7B235CCBC26010D11207F7151E2F31ADCA15255B8A8F82C"
+        },
+        {
+          "name": "instance-8-main-login-policy.png",
+          "hash": "B47CB328BC69A61B6AFF23E63BD98D1A5DADD24B956A4E9C9F5CA31E011CBA8E"
+        },
+        {
+          "name": "instance-8-main-login.png",
+          "hash": "58492E34A55D10FEA0B86294278A40A495459159F13EE97D3F219B9BF09162CE"
+        },
+        {
+          "name": "instance-8-main-logs.png",
+          "hash": "A2D11D0C8EAF1F7A3A6AB9C11C49125E85AE63F945F774EF491D4E99FB3DBD90"
+        },
+        {
+          "name": "instance-8-main-member-home.png",
+          "hash": "8179432E86E95B82307608A21870B7A0126189BFA9C3003262280AE7A45568E1"
+        },
+        {
+          "name": "instance-8-main-message.png",
+          "hash": "A06E816F88302C6E051E6BDA1BA27DC515F04D23489610CE8B95DEDEA14FAAFC"
+        },
+        {
+          "name": "instance-8-main-notices.png",
+          "hash": "CFF2C46BCE1DA8CB5F1C581F6CC8DB109DC1EBA77B28D46387D7F7B1B5199F12"
+        },
+        {
+          "name": "instance-8-main-online.png",
+          "hash": "9A015D011C8001BDCF4F97B149261FD5904248F05CD644C11E9241E0BDF338C9"
+        },
+        {
+          "name": "instance-8-main-preview-sql.png",
+          "hash": "C7F389DBC6EC003227DB6E9ABC543D60726EBB79E7EFFE92AFD89E2D47F06591"
+        },
+        {
+          "name": "instance-8-main-preview.png",
+          "hash": "689DB84A4628597BE3C058F30688AC143F80FE3BDE478563C8B08D37F4884522"
+        },
+        {
+          "name": "instance-8-main-profile.png",
+          "hash": "0D7718C0DDE3901B3471D95514F1643F0C761AF0CB778D0496CC590F19CEEEAC"
+        },
+        {
+          "name": "instance-8-main-storage.png",
+          "hash": "9C79DFC09CAEFE0AB325E82FF1A5296DA16C2441B296894467015CC97FDE606C"
+        },
+        {
+          "name": "instance-8-main-task-logs-mobile.png",
+          "hash": "41B658314CA708F6CF141418452329AB3BAFB0DD54D7451A1C6978347CCE37B5"
+        },
+        {
+          "name": "instance-8-main-task-logs.png",
+          "hash": "BC2BC5C7E31D32C32F85CCC91BE74483C86298B7FB86D4F94F951F9D53488127"
+        },
+        {
+          "name": "instance-8-main-tasks-mobile.png",
+          "hash": "68D5DAB20EA0AC1C954AB8F164EF88427459C8CFAFDDE077F624455493D23672"
+        },
+        {
+          "name": "instance-8-main-tasks.png",
+          "hash": "FA9B224B66498893D19BCB589218EA967892411902A8242AA658B39F94B04AEC"
+        },
+        {
+          "name": "instance-8-main-trash.png",
+          "hash": "FB5F41253888D0F6579976FF0F84FD005ED849A437B00035CC152B01D2F0CB3F"
+        },
+        {
+          "name": "instance-8-main-workbench.png",
+          "hash": "44802F5B5CF558CD8D64B5DF42F442AB1F84E20B24B8F32628F1F0D255697235"
+        }
+      ],
+      "registryCleaned": true
+    },
+    {
+      "id": 8,
+      "mode": "reopen",
+      "status": "PASS",
+      "stage": null,
+      "line": null,
+      "checks": [
+        "arguments",
+        "fixture",
+        "admin-login",
+        "persistent-user",
+        "member-login",
+        "inbox",
+        "dictionary-grant",
+        "profile",
+        "private-folder",
+        "restored-bytes",
+        "admin-isolation",
+        "settings-and-logs",
+        "import-and-export",
+        "branding-and-limits",
+        "application-keys",
+        "task-dispatch",
+        "synchronize-columns",
+        "preview-and-download",
+        "task-execution",
+        "delete-developer-data",
+        "restrict-sessions",
+        "logout-and-storage"
+      ],
+      "requests": 40,
+      "http": {
+        "200": 38,
+        "403": 1,
+        "401": 1
+      },
+      "external": 0,
+      "errors": 0,
+      "chromium": "145.0.7632.6",
+      "resultSha256": "5E34918728048E39FE05220477144773E35A54235577ACC2ACB4AF01C80AB0C4",
+      "files": [
+        {
+          "name": "asset_device.zip",
+          "hash": "5BFE98450F4C281D422E6D95ECE46269FEADE71BB0BFACEEB275984E9D92088E"
+        },
+        {
+          "name": "instance-8-reopen-admin-files.png",
+          "hash": "47F110848A76AE9DB8C1C09E59DAA593E3014CA272E55EAC4C7A35C25097FEBA"
+        },
+        {
+          "name": "instance-8-reopen-applications-mobile.png",
+          "hash": "9677658B88D67AC8D1EA9A720F31152EF08CA60C59C2D9273F83910E2A0764DD"
+        },
+        {
+          "name": "instance-8-reopen-applications.png",
+          "hash": "45112F9D4385C7C5E2C680D18E9F5F4E8592A22F1B2BF0B65F05309FEE1D73B8"
+        },
+        {
+          "name": "instance-8-reopen-files-mobile.png",
+          "hash": "6E9A48E8C6607468CC481CC633F7C9A86DC6B50A1F60F088DC9851E6EA84B145"
+        },
+        {
+          "name": "instance-8-reopen-files.png",
+          "hash": "23F4B8716745FA319404F8D73FA59DEB20F9CBB7C385D368CB0446D6700BB424"
+        },
+        {
+          "name": "instance-8-reopen-generator-mobile.png",
+          "hash": "26A1AEED39FC16397A774D6C630BEEF2FE5BA88C33CA17EDC4832D8A5C9E5AE8"
+        },
+        {
+          "name": "instance-8-reopen-generator.png",
+          "hash": "0E199099306EAA9EDC8EBFA6D3CB39018DC8E2C68B726CB700DA7CB47E59CAF6"
+        },
+        {
+          "name": "instance-8-reopen-log-detail.png",
+          "hash": "5931F02B6B36F71B21FF6ACD394B44FF4A36CC4F468311B9A5F8B59E5E154A70"
+        },
+        {
+          "name": "instance-8-reopen-login-policy.png",
+          "hash": "314819E359D4DE58B6E803EB7FB7D85E80227F6AE4CB2C9A8E5687E1A0A4C5B1"
+        },
+        {
+          "name": "instance-8-reopen-logs.png",
+          "hash": "7BD2BE8D9F2271223688444C0A60E7917625B228FB8E935E418756B478069D46"
+        },
+        {
+          "name": "instance-8-reopen-member-home.png",
+          "hash": "FEFB9649A21C761DB0D739FFD72546811BB515AB1753A9106B7A992BB3C3CC2A"
+        },
+        {
+          "name": "instance-8-reopen-preview-sql.png",
+          "hash": "C7F389DBC6EC003227DB6E9ABC543D60726EBB79E7EFFE92AFD89E2D47F06591"
+        },
+        {
+          "name": "instance-8-reopen-profile.png",
+          "hash": "8C0BBDB912386A85CD3D2883C2413FEF06500C8C884BFDF7DE682EA561EAFFAB"
+        },
+        {
+          "name": "instance-8-reopen-storage.png",
+          "hash": "111BE28CD654156F2B8E72FC8DC750FC578E25B2699B17F162F427E96B36F342"
+        },
+        {
+          "name": "instance-8-reopen-task-logs-mobile.png",
+          "hash": "82A857884E5BDB53779936AF3B12C7F24D707810FE7FFB294FA16D2DCFF031A8"
+        },
+        {
+          "name": "instance-8-reopen-task-logs.png",
+          "hash": "98C1F8C805D1FAE5F1767145052E5817B507D9DE4E68069377E3845C71B50310"
+        },
+        {
+          "name": "instance-8-reopen-tasks-mobile.png",
+          "hash": "085F33BE1F4E867C4FA99A838E51330DAC2CFF10D90D3E5F94E6239222A10F1B"
+        },
+        {
+          "name": "instance-8-reopen-tasks.png",
+          "hash": "876DAEDCC736724FFBD302590307E0DA3136DC033119E3EF5FA5C4F6CC29768E"
+        },
+        {
+          "name": "instance-8-reopen-workbench.png",
+          "hash": "A6C932F4C973EE8AB1C3FCCA4E5DB47A86E81BD5555100690452E1EE7A8C1D2C"
+        }
+      ],
+      "registryCleaned": true
+    }
+  ],
+  "download": {
+    "start": "2026-12-30T17:10:59.9552096+08:00",
+    "zip": "5BFE98450F4C281D422E6D95ECE46269FEADE71BB0BFACEEB275984E9D92088E",
+    "reopen": "5BFE98450F4C281D422E6D95ECE46269FEADE71BB0BFACEEB275984E9D92088E",
+    "entries": {
+      "src/main/java/com/example/asset/Device.java": "A28FB68B8CF4A548009C4A0C405F8DB3077A2FF8E7F90C9826910BB0CFD0027C",
+      "src/main/java/com/example/asset/DeviceController.java": "5923D87ACFDA03F264CBD71BCA6CA55F807C5F4596F17BBD9352AB71C62D95E3",
+      "src/main/java/com/example/asset/DeviceRepository.java": "1683A0052C1DB10416C93D9AED9B55D02AE7582526C50267910CB049E8679817",
+      "sql/asset_device.sql": "73DDACAD84A51C7B96EC159FE2C9891012FCA7BC788D7E31A883A15E0F754848",
+      "client/asset_device.ts": "496C1701D77CCC6F52479B8B35EF0B06C5E98688DB91A0475B1ACCD18F558E4C",
+      "client/DevicePage.vue": "1854D95BC636775AF91CF07ADDEB698D93CAF5131EB5F6DFFF5EED46FA8270DC",
+      "README.md": "4C1D30908F75329F57A4F57F9FF01E139FC63C2ADBCD66409C39129D950DDE71"
+    },
+    "match": true,
+    "javac": "javac 17.0.8",
+    "javaExit": 0,
+    "vue": "3.5.48",
+    "vueTsc": "3.2.4",
+    "ts": "5.9.3",
+    "vueExit": 0,
+    "end": "2026-12-30T17:11:04.4645780+08:00"
+  },
+  "postgresFixture": {
+    "status": "passed",
+    "startedUtc": "2026-12-30T06:49:59.4331528Z",
+    "ddlSource": "fixture",
+    "checks": {
+      "fixtureDdl": true,
+      "privateAcl": true,
+      "portAvailable": true,
+      "privatePostmaster": true,
+      "postgres16": true,
+      "identityAndWidth": true,
+      "insert": true,
+      "select": true,
+      "noValues": true,
+      "metadataOnly": true,
+      "column_id": true,
+      "column_device_name": true,
+      "column_enabled": true,
+      "column_checked_at": true,
+      "column_note": true,
+      "update": true,
+      "delete": true,
+      "unsupportedMarked": true,
+      "compositeExcluded": true,
+      "manualIdExcluded": true
+    },
+    "stopped": true,
+    "cleaned": true,
+    "scriptSha256": "C0A73495EC63A54C53C67A83484DC772BF75BB214F329F4AE5B497F10E1EB88A",
+    "exportSha256": "278DF229DB26893DFF2961CA8CAD5FB0E066FD70595AD258A84BE08FA0A8A31D",
+    "ddlSha256": "61AFAD5CB977CAC63E05AA1138EF904CB8196B32B11151B3D585916619EFB0DE",
+    "versionNumber": 160014,
+    "structure": "pg-20261230T064959433Z-136f3e0d-structure.json",
+    "finishedUtc": "2026-12-30T06:51:25.2983265Z",
+    "elapsedMs": 85869
+  },
+  "smoke": {
+    "startedUtc": "2026-12-30T09:12:49.3068796Z",
+    "status": "PASS",
+    "stage": "complete",
+    "probes": 3,
+    "requests": 20,
+    "http": {
+      "404": 2,
+      "201": 7,
+      "422": 3,
+      "200": 8
+    },
+    "checks": {
+      "spaces": {
+        "uniqueItems": 3,
+        "pages": 2,
+        "ordered": true,
+        "leadingZeroRejected": true
+      },
+      "sessions": {
+        "uniqueItems": 3,
+        "pages": 2,
+        "ordered": true,
+        "leadingZeroRejected": true
+      },
+      "sameKeyReplay": true,
+      "messages": {
+        "uniqueItems": 3,
+        "pages": 2,
+        "ordered": true,
+        "leadingZeroRejected": true
+      },
+      "otherUserIsolated": true,
+      "revokedHistoryAndReplayHidden": true,
+      "logSummary": {
+        "total": 20,
+        "success": 15,
+        "clientErrors": 5,
+        "serverErrors": 0,
+        "p95Ms": 31,
+        "maxMs": 177
+      }
+    },
+    "cleanup": {
+      "processesStopped": true,
+      "privateDirectoryRemoved": true
+    },
+    "jarSha256": "3520164C284EF53075E2462225172CBB14B6A7B44BAEBC4A31CB408D0A070368",
+    "exitCode": 0,
+    "finishedUtc": "2026-12-30T09:13:10.9195364Z"
+  },
+  "component": [
+    {
+      "scope": "Vue component only, synthetic in-memory host, no live API or database",
+      "started": "2026-12-30T09:11:15.278Z",
+      "checks": [
+        "read-artifacts",
+        "vue-tsc",
+        "compiler-sfc"
+      ],
+      "artifacts": {
+        "DevicePage.vue": "1854d95bc636775af91cf07addeb698d93caf5131eb5f6dfff5eed46fa8270dc",
+        "asset_device.ts": "496c1701d77ccc6f52479b8b35ef0b06c5e98688db91a0475b1accd18f558e4c"
+      },
+      "errors": 0,
+      "network": 0,
+      "vueTsc": 0,
+      "vue": "3.5.48",
+      "typescript": "5.9.3",
+      "status": "FAIL",
+      "stage": "offline-mount",
+      "line": 137,
+      "ended": "2026-12-30T09:11:17.680Z"
+    },
+    {
+      "scope": "Vue component only, synthetic in-memory host, no live API or database",
+      "started": "2026-12-30T09:11:30.421Z",
+      "checks": [
+        "read-artifacts",
+        "vue-tsc",
+        "compiler-sfc",
+        "offline-mount",
+        "initial-ten-rows",
+        "create-typed-nullable-input",
+        "bigint-cursor-and-literal-text",
+        "edit-conflict-and-retry",
+        "load-failure-and-recovery",
+        "delete-cancel-confirm-and-back",
+        "no-network-or-script-errors"
+      ],
+      "artifacts": {
+        "DevicePage.vue": "1854d95bc636775af91cf07addeb698d93caf5131eb5f6dfff5eed46fa8270dc",
+        "asset_device.ts": "496c1701d77ccc6f52479b8b35ef0b06c5e98688db91a0475b1accd18f558e4c"
+      },
+      "errors": 0,
+      "network": 0,
+      "vueTsc": 0,
+      "vue": "3.5.48",
+      "typescript": "5.9.3",
+      "browser": "145.0.7632.6",
+      "methods": [
+        "GET",
+        "POST",
+        "GET",
+        "GET",
+        "GET",
+        "GET",
+        "GET",
+        "PUT",
+        "PUT",
+        "GET",
+        "GET",
+        "GET",
+        "DELETE",
+        "GET"
+      ],
+      "status": "PASS",
+      "ended": "2026-12-30T09:11:35.919Z"
+    }
+  ],
+  "jdbc": [
+    {
+      "status": "failed",
+      "startedUtc": "2026-12-30T09:11:59.8442116Z",
+      "ddlSource": "fixture-zip",
+      "checks": {
+        "fixtureDdl": true,
+        "privateAcl": true
+      },
+      "stopped": true,
+      "cleaned": true,
+      "scriptSha256": "55DD1B7AE7CD9881D1CEAE8B08E147BCC1E8DC8A1DDA3FCBF234FEAF2CCCA469",
+      "exportSha256": "278DF229DB26893DFF2961CA8CAD5FB0E066FD70595AD258A84BE08FA0A8A31D",
+      "zipSha256": "5BFE98450F4C281D422E6D95ECE46269FEADE71BB0BFACEEB275984E9D92088E",
+      "ddlSha256": "73DDACAD84A51C7B96EC159FE2C9891012FCA7BC788D7E31A883A15E0F754848",
+      "failedAt": "cachedDependencies",
+      "reason": "validation",
+      "line": 285,
+      "finishedUtc": "2026-12-30T09:12:00.6547485Z",
+      "elapsedMs": 813
+    },
+    {
+      "status": "failed",
+      "startedUtc": "2026-12-30T09:12:18.0291447Z",
+      "ddlSource": "fixture-zip",
+      "checks": {
+        "fixtureDdl": true,
+        "privateAcl": true,
+        "cachedMavenCentral": true,
+        "cachedDriverDigest": true,
+        "zipMatchesTemplateAndSources": true,
+        "generatedClassFilesMatch": true,
+        "portAvailable": true,
+        "privatePostmaster": true,
+        "postgres16": true,
+        "identityAndWidth": true,
+        "insert": true,
+        "select": true,
+        "noValues": true,
+        "metadataOnly": true,
+        "column_id": true,
+        "column_device_name": true,
+        "column_enabled": true,
+        "column_checked_at": true,
+        "column_note": true,
+        "update": true,
+        "delete": true,
+        "unsupportedMarked": true,
+        "compositeExcluded": true,
+        "manualIdExcluded": true
+      },
+      "stopped": true,
+      "cleaned": true,
+      "scriptSha256": "4337DD7D841F101060329919C11339043E2F8740BE507B58BD80F36D7721B343",
+      "exportSha256": "278DF229DB26893DFF2961CA8CAD5FB0E066FD70595AD258A84BE08FA0A8A31D",
+      "zipSha256": "5BFE98450F4C281D422E6D95ECE46269FEADE71BB0BFACEEB275984E9D92088E",
+      "ddlSha256": "73DDACAD84A51C7B96EC159FE2C9891012FCA7BC788D7E31A883A15E0F754848",
+      "driverSha256": "73914527305A40CCE504B0D3D90B23CAF565136912D607AE8AE7C5895512332C",
+      "driverVersion": "42.7.14",
+      "compiledSha256": {
+        "Device.class": "F44885204F5C48B000AD9A6C3AFCBBC9A481F57AA6172A69AD292BD03F8FD70E",
+        "Device$Input.class": "2B6443C89091ED5504583A15D8D4FD0D3A04FA34AF2081B8DC18CC6F11C23BA5",
+        "DeviceRepository.class": "21ECB5F5401998B74783196BD3C32E3127C579D7FD1943DA1BEA7ED7EA1E7593",
+        "DeviceController.class": "34EEFC1772BCB5775C3A3DB8154FA93104F577DA0FEC21A8956BF87D2620A253",
+        "DeviceController$Permission.class": "FB10083F2B19BCFE82AF9D50356C4937AC970F42A4B91AD48B3840F67963A20B"
+      },
+      "versionNumber": 160014,
+      "failedAt": "jdbc",
+      "reason": "java-exit-40",
+      "line": 478,
+      "finishedUtc": "2026-12-30T09:13:24.6319427Z",
+      "elapsedMs": 66606
+    },
+    {
+      "status": "passed",
+      "startedUtc": "2026-12-30T09:13:44.6421414Z",
+      "ddlSource": "fixture-zip",
+      "checks": {
+        "fixtureDdl": true,
+        "privateAcl": true,
+        "cachedMavenCentral": true,
+        "cachedDriverDigest": true,
+        "zipMatchesTemplateAndSources": true,
+        "generatedClassFilesMatch": true,
+        "portAvailable": true,
+        "privatePostmaster": true,
+        "postgres16": true,
+        "identityAndWidth": true,
+        "insert": true,
+        "select": true,
+        "noValues": true,
+        "metadataOnly": true,
+        "column_id": true,
+        "column_device_name": true,
+        "column_enabled": true,
+        "column_checked_at": true,
+        "column_note": true,
+        "update": true,
+        "delete": true,
+        "unsupportedMarked": true,
+        "compositeExcluded": true,
+        "manualIdExcluded": true,
+        "jdbcIsolatedConnection": true,
+        "repositoryCrud": true,
+        "unicodeAndMicroseconds": true,
+        "nullableRoundTrip": true,
+        "mvcCreate201": true,
+        "bigintStringSerialization": true,
+        "customPropertyBinding": true,
+        "mvcDeniedAllFiveRoutes403": true,
+        "deniedWithoutMutation": true,
+        "mvcReadAndCursor": true,
+        "mvcBoundaries400": true,
+        "readOnlyCannotDelete": true,
+        "mvcInputValidation400": true,
+        "mvcUpdate200": true,
+        "mvcDelete204": true,
+        "mvcMissing404": true,
+        "jdbcTableEmpty": true
+      },
+      "stopped": true,
+      "cleaned": true,
+      "scriptSha256": "73ED5DFF5794D94F8F75ACEA67905933BD4292063B5F7D2D320B7F7B6A19F909",
+      "exportSha256": "278DF229DB26893DFF2961CA8CAD5FB0E066FD70595AD258A84BE08FA0A8A31D",
+      "zipSha256": "5BFE98450F4C281D422E6D95ECE46269FEADE71BB0BFACEEB275984E9D92088E",
+      "ddlSha256": "73DDACAD84A51C7B96EC159FE2C9891012FCA7BC788D7E31A883A15E0F754848",
+      "driverSha256": "73914527305A40CCE504B0D3D90B23CAF565136912D607AE8AE7C5895512332C",
+      "driverVersion": "42.7.14",
+      "compiledSha256": {
+        "Device.class": "F44885204F5C48B000AD9A6C3AFCBBC9A481F57AA6172A69AD292BD03F8FD70E",
+        "Device$Input.class": "2B6443C89091ED5504583A15D8D4FD0D3A04FA34AF2081B8DC18CC6F11C23BA5",
+        "DeviceRepository.class": "21ECB5F5401998B74783196BD3C32E3127C579D7FD1943DA1BEA7ED7EA1E7593",
+        "DeviceController.class": "34EEFC1772BCB5775C3A3DB8154FA93104F577DA0FEC21A8956BF87D2620A253",
+        "DeviceController$Permission.class": "FB10083F2B19BCFE82AF9D50356C4937AC970F42A4B91AD48B3840F67963A20B"
+      },
+      "versionNumber": 160014,
+      "structure": "pg-jdbc-20261230T091344642Z-ef331dff-structure.json",
+      "finishedUtc": "2026-12-30T09:15:09.6499086Z",
+      "elapsedMs": 85010
+    }
+  ],
+  "scriptHashes": {
+    "Export-KbTable.sql": "278DF229DB26893DFF2961CA8CAD5FB0E066FD70595AD258A84BE08FA0A8A31D",
+    "Test-KbSystem.cjs": "3B719DFF35374D484E46BAD6EB566C61671179CEDDBEA763D2F664818489E1BD",
+    "Test-KbOperations.cjs": "0A1C62DBDB59EA874C56C87B5F68FC7247BD5BE04A002F2FF57D8C3A22FEFBEE",
+    "Test-KbLocal.ps1": "7FAF0F6A1A358262821090284DB5869E345C514C4266002B9F4E96E51A72D42D",
+    "verify-download.ps1": "69E0611B15CF2E83924ED94274395FAAB1533F435CE8CBBD73EF4D4562344D1B",
+    "verify-client.cjs": "5557119CCD6B7FF41726BBB14DFDE1CA6BA38E997A757129F90B42B613000BC0",
+    "verify-postgres-jdbc.ps1": "73ED5DFF5794D94F8F75ACEA67905933BD4292063B5F7D2D320B7F7B6A19F909"
+  }
+}

@@ -9,6 +9,7 @@ import re
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass
+from typing import Literal
 from uuid import UUID
 
 from sqlalchemy import Connection, text
@@ -39,7 +40,7 @@ class EvidenceRef:
     knowledge_space_id: UUID
     document_id: UUID
     version_id: UUID
-    classification: str
+    classification: Literal["D1_public", "D2_internal", "D3_restricted"]
     chunk_set_id: UUID
     chunk_id: UUID
     parent_id: UUID

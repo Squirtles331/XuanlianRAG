@@ -18,9 +18,11 @@ import java.nio.file.attribute.AclFileAttributeView;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -35,16 +37,54 @@ class PrivateRegistryTest {
     @TempDir
     Path temporary;
 
+    private final List<PrivateRegistry> instances = new ArrayList<>();
+
+    private PrivateRegistry openRegistry(Path directory, Path file) {
+        var registry = new PrivateRegistry(directory, file);
+        instances.add(registry);
+        return registry;
+    }
+
+    @AfterEach
+    void releaseWorkers() {
+        instances.forEach(PrivateRegistry::close);
+    }
+
+    @Test
+    void rechecksFullLengthAndReplacedFilesAcrossSimultaneousReaders() throws Exception {
+        Path directory = privateDirectory(temporary, "private");
+        Path file = Files.writeString(directory.resolve("synthetic.json"), "before");
+        var registry = openRegistry(directory, file);
+        assertThat(registry.read()).isEqualTo("before".getBytes(StandardCharsets.UTF_8));
+        var readers = Executors.newFixedThreadPool(4);
+        try {
+            for (int size : new int[] { PrivateRegistry.LIMIT, 1, 5000, 9 }) {
+                byte[] current = new byte[size];
+                Arrays.fill(current, (byte) size);
+                Path update = Files.write(directory.resolve("pending"), current);
+                Files.move(update, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                var checks = IntStream.range(0, 4).mapToObj(index -> readers.submit(registry::read)).toList();
+                for (var check : checks) {
+                    assertThat(Arrays.equals(current, check.get(4, TimeUnit.SECONDS))).isTrue();
+                }
+            }
+        } finally {
+            readers.shutdownNow();
+            registry.close();
+        }
+        assertThatThrownBy(registry::read).isInstanceOf(IOException.class);
+    }
+
     @Test
     void rejectsNetworkOutsideAndNonCanonicalPathsBeforeMetadataAccess() throws IOException {
         Path privateDir = privateDirectory(temporary, "private");
         Path outside = temporary.resolve("outside.json");
-        assertThatThrownBy(() -> new PrivateRegistry(privateDir, outside))
+        assertThatThrownBy(() -> openRegistry(privateDir, outside))
                 .isInstanceOf(IllegalArgumentException.class);
         Path share = Path.of("\\\\no-such-test-host.invalid\\credentials");
-        assertThatThrownBy(() -> new PrivateRegistry(share, share.resolve("synthetic.json")))
+        assertThatThrownBy(() -> openRegistry(share, share.resolve("synthetic.json")))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new PrivateRegistry(privateDir, privateDir.resolve("..\\outside.json")))
+        assertThatThrownBy(() -> openRegistry(privateDir, privateDir.resolve("..\\outside.json")))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -54,7 +94,7 @@ class PrivateRegistryTest {
         String absent = IntStream.rangeClosed('D', 'Z').mapToObj(drive -> (char) drive + ":\\")
                 .filter(drive -> roots.stream().noneMatch(drive::equalsIgnoreCase)).findFirst().orElseThrow();
         Path invalid = Path.of(absent).resolve("synthetic");
-        var registry = new PrivateRegistry(invalid, invalid.resolve("synthetic.json"));
+        var registry = openRegistry(invalid, invalid.resolve("synthetic.json"));
         assertThatThrownBy(registry::read).isInstanceOf(IOException.class).hasMessageEndingWith("64");
     }
 
@@ -63,7 +103,7 @@ class PrivateRegistryTest {
         Path privateDir = privateDirectory(temporary, "private");
         Path file = privateDir.resolve("synthetic.json");
         Files.writeString(file, "before");
-        var registry = new PrivateRegistry(privateDir, file);
+        var registry = openRegistry(privateDir, file);
         assertThat(new String(registry.read(), StandardCharsets.UTF_8)).isEqualTo("before");
         Path replacement = Files.writeString(privateDir.resolve("pending"), "after");
         Files.move(replacement, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
@@ -74,7 +114,7 @@ class PrivateRegistryTest {
     void rejectsBroaderAclOnRuntimeDirectoryAndOnEachReplacement() throws IOException {
         Path privateDir = privateDirectory(temporary, "private");
         Path file = Files.writeString(privateDir.resolve("synthetic.json"), "private");
-        var registry = new PrivateRegistry(privateDir, file);
+        var registry = openRegistry(privateDir, file);
         assertThat(new String(registry.read(), StandardCharsets.UTF_8)).isEqualTo("private");
         Path replacement = Files.createFile(privateDir.resolve("pending"));
         grantOtherReader(replacement);
@@ -99,7 +139,7 @@ class PrivateRegistryTest {
         try {
             assertThat(link.waitFor(5, TimeUnit.SECONDS)).isTrue();
             assertThat(link.exitValue()).isZero();
-            PrivateRegistry redirected = new PrivateRegistry(junction, junction.resolve("synthetic.json"));
+            PrivateRegistry redirected = openRegistry(junction, junction.resolve("synthetic.json"));
             assertThatThrownBy(redirected::read).isInstanceOf(IOException.class).hasMessageEndingWith("65");
         } finally {
             if (link.isAlive()) {
@@ -109,7 +149,7 @@ class PrivateRegistryTest {
         }
         Path privateDir = privateDirectory(temporary, "private");
         Path alias = Files.createLink(privateDir.resolve("synthetic.json"), target);
-        PrivateRegistry hardLinked = new PrivateRegistry(privateDir, alias);
+        PrivateRegistry hardLinked = openRegistry(privateDir, alias);
         assertThatThrownBy(hardLinked::read).isInstanceOf(IOException.class).hasMessageEndingWith("65");
     }
 

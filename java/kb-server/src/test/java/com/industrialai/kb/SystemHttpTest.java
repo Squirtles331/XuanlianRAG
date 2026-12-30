@@ -1,0 +1,500 @@
+package com.industrialai.kb;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.industrialai.kb.common.util.ProtocolJson;
+import com.industrialai.kb.support.RegistryFixture;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.CleanupMode;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+/**
+ * 通过真实环回 HTTP 验证本机管理台的授权、版本控制和停用。
+ *
+ * <p>两名虚构主体使用独立临时凭据，全部状态仅存在本次测试的 Windows 私有目录中。
+ * 修改授权或新增开发配置的用例使用独立实例，按真实操作顺序检查同一凭据的权限变化。
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("dev")
+@DirtiesContext
+@Execution(ExecutionMode.SAME_THREAD)
+class SystemHttpTest {
+
+    private static final String API = "/api/v1/system";
+    private static final String SESSION = "X-System-Session";
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final HttpClient CLIENT = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
+    private static final UUID ADMIN = UUID.randomUUID();
+    private static final UUID EDITOR = UUID.randomUUID();
+    private static final String ADMIN_TOKEN = token();
+    private static final String EDITOR_TOKEN = token();
+    private static final String ADMIN_DELEGATION = token();
+    private static final String EDITOR_DELEGATION = token();
+    private static final String ROLE = """
+            {"id":"editor","name":"字典维护","menuIds":["dictionaries"],"writeMenuIds":["dictionaries"],"enabled":true}
+            """;
+    private static final String DICTIONARY = """
+            {"id":"status","name":"状态","enabled":true,
+             "items":[{"label":"已启用","value":"enabled","sort":10,"enabled":true,"color":"blue"},
+                      {"label":"撤下","value":"unused","sort":1,"enabled":false,"color":"blue"},
+                      {"label":"待确认","value":"pending","sort":5,"enabled":true,"color":"blue"}]}
+            """;
+
+    // 容器关闭时先释放 system-state.lock，再由 JUnit 一并清理私有登记和快照。
+    @TempDir(cleanup = CleanupMode.ALWAYS)
+    static Path temporary;
+
+    @LocalServerPort
+    private int port;
+
+    private final Map<String, String> sessions = new HashMap<>();
+
+    @DynamicPropertySource
+    static void registerIdentities(DynamicPropertyRegistry properties) throws IOException {
+        Path directory = RegistryFixture.privateDirectory(temporary, "system-" + UUID.randomUUID());
+        Path registry = directory.resolve("registry.json");
+        Instant now = Instant.now();
+        JSON.writeValue(registry.toFile(), Map.of("users", List.of(
+                identity(ADMIN, ADMIN_TOKEN, ADMIN_DELEGATION, now), identity(EDITOR, EDITOR_TOKEN, EDITOR_DELEGATION, now))));
+        properties.add("KB_DEV_ENABLED", () -> "true");
+        properties.add("KB_JAVA_RUNTIME_DIR", directory::toString);
+        properties.add("KB_JAVA_REGISTRY_FILE", registry::toString);
+        properties.add("KB_SYSTEM_ADMIN", ADMIN::toString);
+    }
+
+    @Test
+    void servesLoginAndItsLocalResourcesWithoutCredentials() throws Exception {
+        var login = send(request("/system/"), 200);
+        assertThat(login.headers().firstValue("Content-Type").orElseThrow()).startsWith("text/html");
+        assertThat(login.body()).contains("console.css", "console.js").containsPattern("(?i)type=[\"']password[\"']");
+        var styles = send(request("/system/console.css"), 200);
+        assertThat(styles.headers().firstValue("Content-Type").orElseThrow()).startsWith("text/css");
+        assertThat(styles.body()).isNotBlank();
+        var script = send(request("/system/console.js"), 200);
+        assertThat(script.headers().firstValue("Content-Type").orElseThrow()).contains("javascript");
+        assertThat(script.body()).contains(API);
+        for (String module : List.of("notices", "files", "monitor", "workbench", "applications", "tasks", "generator")) {
+            for (String suffix : List.of(".js", ".css")) {
+                String asset = "/system/" + module + suffix;
+                assertThat(login.body()).contains(asset);
+                assertThat(send(request(asset), 200).body()).isNotBlank();
+            }
+        }
+    }
+
+    @Test
+    void rejectsMissingCredentialsForeignOriginAndForgedRoles() throws Exception {
+        api(request(API), 401);
+        api(authenticated("", ADMIN_TOKEN), 401);
+        login(ADMIN_TOKEN);
+        String otherOrigin = "http://127.0.0.1:" + (port == 5173 ? 5174 : 5173);
+        api(authenticated("", ADMIN_TOKEN).header("Origin", otherOrigin), 403);
+        api(authenticated("", ADMIN_TOKEN).header("X-Role", "admin"), 400);
+    }
+
+    @Test
+    void requiresOneStrongRevisionAndStrictRequestShape() throws Exception {
+        login(ADMIN_TOKEN);
+        api(authenticated("/settings", ADMIN_TOKEN).DELETE(), 428);
+        for (String invalid : List.of("*", "1", "W/\"1\"", "\"01\"", "\"2147483648\"")) {
+            api(authenticated("/settings", ADMIN_TOKEN).header("If-Match", invalid).DELETE(), 400);
+        }
+        api(authenticated("/settings", ADMIN_TOKEN).header("If-Match", "\"1\"").header("If-Match", "\"1\"")
+                .DELETE(), 400);
+        api(authenticated("?admin=true", ADMIN_TOKEN), 400);
+        api(authenticated("", ADMIN_TOKEN).header("X-KB-Expected-Subject", EDITOR.toString()), 400);
+        api(authenticated("", ADMIN_TOKEN).header("Sec-Fetch-Site", "cross-site"), 403);
+        api(authenticated("/settings", ADMIN_TOKEN).header("If-Match", "\"1\"")
+                .header("Content-Type", "text/plain").PUT(HttpRequest.BodyPublishers.ofString("{}")), 400);
+    }
+
+    @Test
+    void uniqueSessionsSupportKickAndLogoutWithoutChangingTheConfigurationRevision() throws Exception {
+        var first = login(ADMIN_TOKEN);
+        String firstId = currentId(first);
+        String firstSecret = sessions.get(ADMIN_TOKEN);
+        var second = login(ADMIN_TOKEN);
+        String secondId = currentId(second);
+        String secondSecret = sessions.get(ADMIN_TOKEN);
+        assertThat(firstSecret.equals(secondSecret)).isFalse();
+        assertThat(firstId).isNotEqualTo(secondId);
+        assertThat(second.toString().contains(firstSecret)).isFalse();
+        assertThat(second.at("/monitor/sessions")).extracting(row -> row.path("publicId").textValue())
+                .contains(firstId, secondId);
+        api(authenticated("", ADMIN_TOKEN).header(SESSION, secondSecret), 401);
+        api(authenticated("", ADMIN_TOKEN).setHeader(SESSION, firstId), 401);
+        api(loginRequest(ADMIN_TOKEN).header(SESSION, secondSecret), 400);
+        api(authenticated("/online/" + secondId, ADMIN_TOKEN).DELETE(), 409);
+        var afterKick = api(authenticated("/online/" + firstId, ADMIN_TOKEN).DELETE(), 200);
+        assertThat(afterKick.path("revision")).isEqualTo(first.path("revision"));
+        assertThat(afterKick.at("/monitor/sessions")).extracting(row -> row.path("publicId").textValue())
+                .contains(secondId).doesNotContain(firstId);
+        api(authenticated("", ADMIN_TOKEN).setHeader(SESSION, firstSecret), 401);
+        var current = api(authenticated("", ADMIN_TOKEN), 200);
+        assertThat(currentId(current)).isEqualTo(secondId);
+        assertThat(current.at("/monitor/logs")).extracting(row -> row.path("resource").textValue())
+                .contains("login", "online");
+        var logout = api(authenticated("/logout", ADMIN_TOKEN).DELETE(), 200);
+        assertThat(logout.path("signedOut").booleanValue()).isTrue();
+        api(authenticated("", ADMIN_TOKEN), 401);
+    }
+
+    @Test
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
+    void acknowledgesCommittedPolicyEvenWhenTheWriterSessionIsRevoked() throws Exception {
+        var first = login(ADMIN_TOKEN);
+        String older = sessions.get(ADMIN_TOKEN);
+        var second = login(ADMIN_TOKEN);
+        String newer = sessions.put(ADMIN_TOKEN, older);
+        ObjectNode policy = first.path("security").deepCopy();
+        policy.put("maxSessions", 1);
+        int revision = first.path("revision").intValue();
+        var result = write(ADMIN_TOKEN, "PUT", "/security", revision, policy.toString(), 200);
+        assertThat(result.path("signedOut").booleanValue()).isTrue();
+        assertThat(result.size()).isEqualTo(2);
+        api(authenticated("", ADMIN_TOKEN), 401);
+        sessions.put(ADMIN_TOKEN, newer);
+        var current = api(authenticated("", ADMIN_TOKEN), 200);
+        assertThat(current.path("security")).isEqualTo(policy);
+        assertThat(currentId(current)).isEqualTo(currentId(second));
+        assertThat(current.path("revision").intValue()).isEqualTo(revision + 1);
+    }
+
+    @Test
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
+    void failedLoginProtectionLeavesActiveSessionsUsable() throws Exception {
+        // 此测试结束时销毁管理实例，其他测试不会继承失败计数、冷却期或配置版本。
+        var initial = login(ADMIN_TOKEN);
+        int limit = initial.at("/security/failureLimit").intValue();
+        assertThat(limit).isEqualTo(5);
+        for (int i = 0; i < limit; i++) {
+            api(loginRequest(null), 401);
+        }
+        api(loginRequest(ADMIN_TOKEN), 429);
+        var active = api(authenticated("", ADMIN_TOKEN), 200);
+        assertThat(active.at("/monitor/logs/0/decision").textValue()).isEqualTo("RATE_LIMITED");
+        assertThat(currentId(active)).isEqualTo(currentId(initial));
+    }
+
+    @Test
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
+    void appKeysAreOneTimeOnlyAndRestrictedToNamedReadOnlyData() throws Exception {
+        int revision = login(ADMIN_TOKEN).path("revision").intValue();
+        String dictionary = DICTIONARY.replace("\"status\"", "\"app_state\"").replace("状态", "应用状态");
+        write(ADMIN_TOKEN, "POST", "/dictionaries", revision++, dictionary, 200);
+        String form = """
+                {"name":"车间看板","enabled":true,"expiresAt":"%s",
+                 "scopes":["status","dictionaries"],"dictionaryIds":["app_state"]}
+                """.formatted(Instant.now().plusSeconds(1800));
+        var saved = write(ADMIN_TOKEN, "POST", "/applications", revision++, form, 200);
+        String key = saved.at("/issued/accessKey").textValue();
+        String secret = saved.at("/issued/secretKey").textValue();
+        String id = saved.at("/applications/items/0/id").textValue();
+        assertThat(key != null && key.length() == 24 && secret != null && secret.length() == 43).isTrue();
+        assertThat(saved.toString().contains("secretDigest")).isFalse();
+        String path = "/applications/" + id;
+        var status = api(application("/status", key, secret), 200);
+        assertThat(status).isEqualTo(JSON.readTree("{\"status\":\"UP\"}"));
+        var items = api(application("/dictionaries/app_state/options", key, secret), 200);
+        assertThat(items.path("items").size()).isEqualTo(2);
+        assertThat(items.size()).isEqualTo(1);
+        api(application("/dictionaries/other/options", key, secret), 403);
+        api(application("/status", key, secret).header("X-App-Key", key), 401);
+        api(application("/status", key, secret).header("X-App-Secret", secret), 401);
+        api(application("/status", key, secret).header("Origin", "https://outside.invalid"), 403);
+        api(application("/status", key, secret).header("Authorization", "Bearer " + ADMIN_TOKEN), 400);
+        api(application("/status", key, secret).header(SESSION, sessions.get(ADMIN_TOKEN)), 400);
+        api(application("/status?extra=1", key, secret), 400);
+        api(request(API).header("X-App-Key", key).header("X-App-Secret", secret), 400);
+        api(request(API + "/open/status"), 401);
+        write(ADMIN_TOKEN, "DELETE", "/dictionaries/app_state", revision, null, 409);
+        write(ADMIN_TOKEN, "PUT", path, revision - 1, "{\"action\":\"rotate\"}", 412);
+        api(application("/status", key, secret), 200);
+        var rotated = write(ADMIN_TOKEN, "PUT", path, revision++, "{\"action\":\"rotate\"}", 200);
+        String replacement = rotated.at("/issued/secretKey").textValue();
+        assertThat(replacement != null && !replacement.equals(secret)).isTrue();
+        api(application("/status", key, secret), 401);
+        api(application("/status", key, replacement), 200);
+        var current = api(authenticated("", ADMIN_TOKEN), 200);
+        assertThat(current.has("issued")).isFalse();
+        String serialized = current.toString();
+        assertThat(serialized.contains(secret) || serialized.contains(replacement)
+                || serialized.contains("secretDigest")).isFalse();
+        var disabled = write(ADMIN_TOKEN, "PUT", path, revision++, form.replace("true", "false"), 200);
+        assertThat(disabled.has("issued")).isFalse();
+        api(application("/status", key, replacement), 401);
+        write(ADMIN_TOKEN, "DELETE", path, revision++, null, 200);
+        api(application("/status", key, replacement), 401);
+        write(ADMIN_TOKEN, "DELETE", "/dictionaries/app_state", revision, null, 200);
+    }
+
+    private HttpRequest.Builder application(String path, String key, String secret) {
+        return request(API + "/open" + path).header("X-App-Key", key).header("X-App-Secret", secret);
+    }
+
+    @Test
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
+    void generatorReturnsTheSavedCodeAndTaskActionsAreVersioned() throws Exception {
+        int revision = login(ADMIN_TOKEN).path("revision").intValue();
+        String form = """
+                {"name":"设备记录","table":"asset_device","packageName":"com.example.asset",
+                 "className":"Device","client":true,"columns":[
+                  {"name":"id","property":"id","type":"BIGINT","nullable":false},
+                  {"name":"device_name","property":"deviceName","type":"VARCHAR","nullable":false}]}
+                """;
+        var saved = write(ADMIN_TOKEN, "POST", "/generator", revision++, form, 200);
+        var path = "/generator/" + saved.at("/generator/plans/0/id").textValue();
+        var preview = api(authenticated(path + "/preview", ADMIN_TOKEN), 200);
+        assertThat(preview.path("files").size()).isEqualTo(7);
+        assertThat(preview.at("/files/5/path").textValue()).isEqualTo("client/DevicePage.vue");
+        assertThat(preview.at("/files/0/content").textValue()).contains("record Device", "deviceName");
+        var archive = api(authenticated(path + "/archive", ADMIN_TOKEN), 200);
+        assertThat(archive.path("name").textValue()).isEqualTo("asset_device.zip");
+        assertThat(Base64.getDecoder().decode(archive.path("content").textValue())).startsWith((byte) 'P', (byte) 'K');
+        write(ADMIN_TOKEN, "DELETE", path, revision++, null, 200);
+        api(authenticated(path + "/preview", ADMIN_TOKEN), 404);
+        api(authenticated(path + "/archive", ADMIN_TOKEN), 404);
+        var task = write(ADMIN_TOKEN, "POST", "/tasks", revision++, """
+                {"name":"巡检","handler":"inventory","schedule":"fixed","expression":"3600","enabled":true}
+                """, 200);
+        String job = "/tasks/" + task.at("/tasks/jobs/0/id").textValue();
+        var queued = write(ADMIN_TOKEN, "PUT", job, revision++, "{\"action\":\"run\"}", 200);
+        String stop = "{\"action\":\"stop\",\"logId\":\"" + queued.at("/tasks/logs/0/id").textValue() + "\"}";
+        write(ADMIN_TOKEN, "PUT", job, revision - 1, stop, 412);
+        var stopped = write(ADMIN_TOKEN, "PUT", job, revision++, stop, 200);
+        assertThat(stopped.at("/tasks/logs/0/status").textValue()).isEqualTo("STOPPED");
+        var retry = write(ADMIN_TOKEN, "PUT", job, revision++, stop.replace("stop", "retry"), 200);
+        assertThat(retry.at("/tasks/logs/0/trigger").textValue()).isEqualTo("RETRY");
+        write(ADMIN_TOKEN, "DELETE", job, revision, null, 200);
+    }
+
+    @Test
+    void grantsDictionaryAccessOnlyAndRevokesItImmediatelyWhenDisabled() throws Exception {
+        login(ADMIN_TOKEN);
+        var initial = api(authenticated("", ADMIN_TOKEN).header("Origin", origin()), 200);
+        assertThat(initial.path("admin").booleanValue()).isTrue();
+        assertThat(initial.path("displayName").textValue()).isEqualTo("本机管理员");
+        assertThat(initial.path("revision").intValue()).isOne();
+        assertThat(initial.path("writable")).extracting(JsonNode::textValue)
+                .containsExactlyInAnyOrder("users", "roles", "departments", "menus", "dictionaries", "settings");
+        assertThat(initial.at("/settings/pageSize").intValue()).isEqualTo(10);
+        assertThat(initial.at("/settings/title").textValue()).isEqualTo("工业知识库");
+        assertThat(initial.at("/settings/copyright").textValue()).isEmpty();
+        assertThat(initial.path("menus")).extracting(menu -> menu.path("id").textValue()).contains("dictionaries");
+        for (String collection : List.of("users", "roles", "departments", "dictionaries")) {
+            assertThat(initial.path(collection)).isEqualTo(JSON.createArrayNode());
+        }
+        api(authenticated("", EDITOR_TOKEN), 403);
+        api(loginRequest(EDITOR_TOKEN), 403);
+
+        // 重复键和旧版本均不得产生写入，下一次合法提交仍消费原版本。
+        String repeatedKey = ROLE.replace("{", "{\"id\":\"unexpected\",");
+        write(ADMIN_TOKEN, "POST", "/roles", 1, repeatedKey, 400);
+        var roleSaved = write(ADMIN_TOKEN, "POST", "/roles", 1, ROLE, 200);
+        assertThat(roleSaved.path("roles")).containsExactly(JSON.readTree(ROLE));
+        write(ADMIN_TOKEN, "POST", "/users", 1, editor(true), 412);
+        api(authenticated("", EDITOR_TOKEN), 403);
+        var granted = write(ADMIN_TOKEN, "POST", "/users", 2, editor(true), 200);
+        assertThat(granted.path("users").equals(JSON.createArrayNode().add(JSON.readTree(editor(true))))).isTrue();
+
+        // 用户列表在读取及写入回执中都必须隐藏。即使目标是本人，也不能自行改写系统用户。
+        var editorLogin = login(EDITOR_TOKEN);
+        assertThat(editorLogin.path("monitor").isNull()).isTrue();
+        assertThat(editorLogin.path("security").isNull()).isTrue();
+        for (String section : List.of("applications", "generator", "tasks")) {
+            assertThat(editorLogin.path(section).isNull()).isTrue();
+            write(EDITOR_TOKEN, "POST", "/" + section, 3, "{}", 403);
+        }
+        api(authenticated("/generator/unknown/preview", EDITOR_TOKEN), 403);
+        api(authenticated("/generator/unknown/archive", EDITOR_TOKEN), 403);
+        api(authenticated("", EDITOR_TOKEN).setHeader(SESSION, sessions.get(ADMIN_TOKEN)), 401);
+        api(authenticated("", ADMIN_TOKEN).setHeader(SESSION, sessions.get(EDITOR_TOKEN)), 401);
+        api(authenticated("/online/" + currentId(initial), EDITOR_TOKEN).DELETE(), 403);
+        write(EDITOR_TOKEN, "PUT", "/security", 3, initial.path("security").toString(), 403);
+        write(EDITOR_TOKEN, "DELETE", "/security", 3, null, 403);
+        var view = api(authenticated("", EDITOR_TOKEN), 200);
+        assertThat(view.path("monitor").isNull()).isTrue();
+        assertThat(view.path("admin")).isEqualTo(JSON.getNodeFactory().booleanNode(false));
+        assertThat(view.path("displayName").textValue()).isEqualTo("字典编辑员");
+        assertThat(view.path("writable")).extracting(JsonNode::textValue).containsExactly("dictionaries");
+        assertThat(view.path("menus")).extracting(menu -> menu.path("target").textValue()).containsExactly("dictionaries");
+        assertThat(view.path("users")).isEqualTo(JSON.createArrayNode());
+        assertThat(view.path("roles")).isEqualTo(JSON.createArrayNode());
+        write(EDITOR_TOKEN, "PUT", "/users/" + EDITOR, 3, editor(false), 403);
+        var saved = write(EDITOR_TOKEN, "POST", "/dictionaries", 3, DICTIONARY, 200);
+        assertThat(saved.path("monitor").isNull()).isTrue();
+        assertThat(saved.path("users")).isEqualTo(JSON.createArrayNode());
+        assertThat(saved.path("dictionaries")).containsExactly(JSON.readTree(DICTIONARY));
+        var readBack = api(authenticated("", EDITOR_TOKEN), 200);
+        assertThat(readBack.path("dictionaries")).containsExactly(JSON.readTree(DICTIONARY));
+        var options = api(authenticated("/dictionaries/status/options", EDITOR_TOKEN), 200);
+        assertThat(options.path("items")).isEqualTo(JSON.readTree("""
+                [{"label":"待确认","value":"pending"},{"label":"已启用","value":"enabled"}]
+                """));
+
+        var disabled = write(ADMIN_TOKEN, "PUT", "/users/" + EDITOR, 4, editor(false), 200);
+        assertThat(disabled.path("users").equals(JSON.createArrayNode().add(JSON.readTree(editor(false))))).isTrue();
+        api(authenticated("", EDITOR_TOKEN), 403);
+        api(authenticated("/dictionaries/status/options", EDITOR_TOKEN), 403);
+        write(EDITOR_TOKEN, "DELETE", "/dictionaries/status", 5, null, 403);
+        var finalView = api(authenticated("", ADMIN_TOKEN), 200);
+        assertThat(finalView.path("revision").intValue()).isEqualTo(5);
+        assertThat(finalView.path("dictionaries")).containsExactly(JSON.readTree(DICTIONARY));
+    }
+
+    private String origin() {
+        return "http://127.0.0.1:" + port;
+    }
+
+    private HttpRequest.Builder request(String path) {
+        return HttpRequest.newBuilder(URI.create(origin() + path)).timeout(Duration.ofSeconds(10));
+    }
+
+    private HttpRequest.Builder authenticated(String suffix, String token) {
+        var builder = request(API + suffix).header("Authorization", "Bearer " + token);
+        if (sessions.containsKey(token)) {
+            builder.header(SESSION, sessions.get(token));
+        }
+        return builder;
+    }
+
+    private HttpRequest.Builder loginRequest(String token) {
+        var builder = request(API + "/login").header("Origin", origin()).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{}"));
+        if (token != null) {
+            builder.header("Authorization", "Bearer " + token);
+        }
+        return builder;
+    }
+
+    private JsonNode login(String token) throws IOException, InterruptedException {
+        var response = send(loginRequest(token), 200);
+        assertThat(response.headers().allValues(SESSION).size()).isOne();
+        String secret = response.headers().firstValue(SESSION).orElseThrow();
+        assertThat(secret.matches("[A-Za-z0-9_-]{43}")).isTrue();
+        assertThat(response.body().contains(secret)).isFalse();
+        sessions.put(token, secret);
+        return payload(response, 200);
+    }
+
+    private static String currentId(JsonNode view) {
+        var online = view.at("/monitor/sessions");
+        assertThat(online).filteredOn(row -> row.path("current").booleanValue()).hasSize(1);
+        for (JsonNode row : online) {
+            if (row.path("current").booleanValue()) {
+                return ProtocolJson.uuid(row.path("publicId").textValue()).toString();
+            }
+        }
+        throw new AssertionError("缺少本次登录的在线记录");
+    }
+
+    private JsonNode write(String token, String method, String path, int revision, String body, int status)
+            throws IOException, InterruptedException {
+        var builder = authenticated(path, token).header("Origin", origin()).header("If-Match", "\"" + revision + "\"");
+        if (body != null) {
+            builder.header("Content-Type", "application/json");
+        }
+        builder.method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
+        var data = api(builder, status);
+        if (status == 200) {
+            assertThat(data.path("revision").intValue()).isEqualTo(revision + 1);
+        }
+        return data;
+    }
+
+    private static JsonNode api(HttpRequest.Builder request, int status) throws IOException, InterruptedException {
+        var response = send(request, status);
+        assertThat(response.headers().allValues(SESSION).isEmpty()).isTrue();
+        return payload(response, status);
+    }
+
+    private static JsonNode payload(HttpResponse<String> response, int status) throws IOException {
+        assertThat(response.headers().firstValue("Cache-Control")).contains("no-store");
+        var envelope = JSON.readTree(response.body());
+        assertThat(ProtocolJson.uuid(envelope.path("traceId").textValue())).isNotNull();
+        if (status == 200) {
+            assertThat(envelope.path("code").textValue()).isEqualTo("OK");
+            assertThat(envelope.path("data").isObject()).isTrue();
+        } else {
+            assertThat(envelope.path("code").textValue()).isNotBlank().isNotEqualTo("OK");
+            assertThat(envelope.path("data").isNull()).isTrue();
+        }
+        return envelope.path("data");
+    }
+
+    private static HttpResponse<String> send(HttpRequest.Builder request, int status) throws IOException, InterruptedException {
+        HttpRequest outgoing = request.build();
+        var response = CLIENT.send(outgoing, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        assertThat(response.statusCode()).isEqualTo(status);
+        assertThat(response.headers().firstValue("Authorization").isEmpty()).isTrue();
+        assertThat(response.headers().firstValue("Set-Cookie").isEmpty()).isTrue();
+        // 凭据比较只断言布尔结果，避免失败消息打印临时凭据。
+        for (String credential : List.of(ADMIN_TOKEN, EDITOR_TOKEN, ADMIN_DELEGATION, EDITOR_DELEGATION)) {
+            checkNotEchoed(response, credential);
+        }
+        for (String secret : outgoing.headers().allValues(SESSION)) {
+            checkNotEchoed(response, secret);
+        }
+        for (String name : List.of("X-App-Key", "X-App-Secret")) {
+            for (String value : outgoing.headers().allValues(name)) {
+                checkNotEchoed(response, value);
+            }
+        }
+        return response;
+    }
+
+    private static void checkNotEchoed(HttpResponse<String> response, String credential) {
+        assertThat(response.body().contains(credential)).isFalse();
+        assertThat(response.headers().map().values().stream().flatMap(List::stream)
+                .anyMatch(value -> value.contains(credential))).isFalse();
+    }
+
+    private static String editor(boolean enabled) {
+        return """
+                {"id":"%s","name":"字典编辑员","departmentId":"","roleIds":["editor"],"enabled":%s}
+                """.formatted(EDITOR, enabled);
+    }
+
+    private static Map<String, ?> identity(UUID subject, String browserToken, String delegation, Instant now) {
+        return Map.of("subject", subject, "browser", credential(browserToken, "kb-bff", now),
+                "delegation", credential(delegation, "kb-python", now));
+    }
+
+    private static Map<String, ?> credential(String token, String audience, Instant now) {
+        return Map.of("token", token, "audience", audience, "active", true, "purpose", "kb-local-development",
+                "notBefore", now.minusSeconds(60).toString(), "expiresAt", now.plusSeconds(1800).toString());
+    }
+
+    private static String token() {
+        byte[] bytes = new byte[32];
+        new SecureRandom().nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+}

@@ -882,9 +882,15 @@
     },
     "STEP-081": {
       "state": "IMPLEMENTED",
-      "evidence": [],
+      "evidence": [
+        "evidence/20261230-python-ci-64ed0ca/report.md",
+        "evidence/20261230-python-ci-64ed0ca/results.json"
+      ],
+      "defect_refs": [
+        "DEF-CI-001"
+      ],
       "commit": "ce21c9ad0330b11dd798ee460dfc54e5d146e8ff",
-      "notes": "按用户指示在重构后的 python/ 仅作代码实施。索引、授权复用、双向对账和发布见 knowledge/indexing、bootstrap/indexing.py、bootstrap/index_embeddings.py、interfaces/knowledge.py 及迁移 0015。未运行测试、迁移、Docker 或外部模型。STEP-074 需复验，STEP-080 未执行，工程前置未通过。未进入 STEP-082。操作、影响和恢复顺序见 HANDOFF.md。"
+      "notes": "按用户指示在重构后的 python/ 仅作代码实施。索引、授权复用、双向对账和发布见 knowledge/indexing、bootstrap/indexing.py、bootstrap/index_embeddings.py、interfaces/knowledge.py 及迁移 0015。未运行测试、迁移、Docker 或外部模型。STEP-074 需复验，STEP-080 未执行，工程前置未通过。未进入 STEP-082。操作、影响和恢复顺序见 HANDOFF.md。 后续 CI 修复见 64ed0ca 的复测报告，仅补充质量检查及 Windows 回归，业务验收仍待执行。"
     },
     "STEP-082": {
       "state": "NOT_STARTED",
@@ -894,13 +900,17 @@
     },
     "STEP-083": {
       "state": "IMPLEMENTED",
-      "evidence": [],
+      "evidence": [
+        "evidence/20261230-python-ci-64ed0ca/report.md",
+        "evidence/20261230-python-ci-64ed0ca/results.json"
+      ],
       "commit": "6671d33580e844f4283a12af194666b62cc2d142",
-      "notes": "按用户指示仅实施代码。python/ 下的 knowledge/indexing、knowledge/catalog、bootstrap/indexing.py、infrastructure/outbox.py 与迁移 0016、0017 实现对账续扫、幂等修复、墓碑及受控对象清理。STEP-082 未验收，未进入 STEP-084。未运行测试、门禁、迁移、Docker 或实际清理。源码审阅问题待复测，环境与恢复次序见 HANDOFF.md。",
+      "notes": "按用户指示仅实施代码。python/ 下的 knowledge/indexing、knowledge/catalog、bootstrap/indexing.py、infrastructure/outbox.py 与迁移 0016、0017 实现对账续扫、幂等修复、墓碑及受控对象清理。STEP-082 未验收，未进入 STEP-084。未运行测试、门禁、迁移、Docker 或实际清理。源码审阅问题待复测，环境与恢复次序见 HANDOFF.md。 后续 CI 修复见 64ed0ca 的复测报告，仅补充质量检查及 Windows 回归，业务验收仍待执行。",
       "defect_refs": [
         "DEF-045",
         "DEF-046",
-        "DEF-047"
+        "DEF-047",
+        "DEF-CI-001"
       ]
     },
     "STEP-084": {
@@ -911,13 +921,18 @@
     },
     "STEP-085": {
       "state": "IMPLEMENTED",
-      "evidence": [],
+      "evidence": [
+        "evidence/20261230-python-ci-64ed0ca/report.md",
+        "evidence/20261230-python-ci-64ed0ca/results.json"
+      ],
       "commit": "711da20da061a5911da9e6a6314d28e826b29de5",
-      "notes": "按用户指示在 python/ 下仅实施混合检索。knowledge/rag、knowledge/indexing/recall.py、qdrant.py、knowledge/catalog/service.py、platform/releases/governed.py 及 bootstrap/retrieval.py、index_embeddings.py 实现查询保护、实时授权、受限分路召回、RRF 与交付前复核。STEP-084 未通过，未进入 STEP-086。未执行测试、门禁、Docker、数据库或模型调用。源码审阅问题待复测，命令与影响见 HANDOFF.md。",
+      "notes": "按用户指示在 python/ 下仅实施混合检索。knowledge/rag、knowledge/indexing/recall.py、qdrant.py、knowledge/catalog/service.py、platform/releases/governed.py 及 bootstrap/retrieval.py、index_embeddings.py 实现查询保护、实时授权、受限分路召回、RRF 与交付前复核。STEP-084 未通过，未进入 STEP-086。未执行测试、门禁、Docker、数据库或模型调用。源码审阅问题待复测，命令与影响见 HANDOFF.md。 后续 CI 修复见 64ed0ca 的复测报告，仅补充质量检查及 Windows 回归，业务验收仍待执行。",
       "defect_refs": [
         "DEF-048",
         "DEF-049",
-        "DEF-050"
+        "DEF-050",
+        "DEF-CI-001",
+        "DEF-CI-002"
       ]
     },
     "STEP-086": {
@@ -928,14 +943,19 @@
     },
     "STEP-087": {
       "state": "IMPLEMENTED",
-      "evidence": [],
+      "evidence": [
+        "evidence/20261230-python-ci-64ed0ca/report.md",
+        "evidence/20261230-python-ci-64ed0ca/results.json"
+      ],
       "commit": "f6064b729c888bfacc5ba7afef6dd0ea60f0b28b",
-      "notes": "按用户要求仅实施 Python 代码。knowledge/rag、knowledge/chunking/evidence.py 与 bootstrap/retrieval.py、evidence.py、reranking.py 实现固定画像外部重排、逐片鉴权、同版父片回填、预算选片及受批 RRF 降级。旧画像的分支轨迹也要求子片读权。前置 STEP-086 未通过，未进入 STEP-088。未运行测试、门禁、Docker、数据库或外部服务。源码审阅问题待复测，影响、命令及后续顺序见 HANDOFF.md。",
+      "notes": "按用户要求仅实施 Python 代码。knowledge/rag、knowledge/chunking/evidence.py 与 bootstrap/retrieval.py、evidence.py、reranking.py 实现固定画像外部重排、逐片鉴权、同版父片回填、预算选片及受批 RRF 降级。旧画像的分支轨迹也要求子片读权。前置 STEP-086 未通过，未进入 STEP-088。未运行测试、门禁、Docker、数据库或外部服务。源码审阅问题待复测，影响、命令及后续顺序见 HANDOFF.md。 后续 CI 修复见 64ed0ca 的复测报告，仅补充质量检查及 Windows 回归，业务验收仍待执行。",
       "defect_refs": [
         "DEF-051",
         "DEF-052",
         "DEF-053",
-        "DEF-054"
+        "DEF-054",
+        "DEF-CI-001",
+        "DEF-CI-002"
       ]
     },
     "STEP-088": {
