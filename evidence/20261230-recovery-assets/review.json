@@ -1,0 +1,11 @@
+{
+  "052": {
+    "reviewed": true,
+    "summary": "M21 资产分类与目录，PG 实测租户隔离、发布撤回、固定依赖、审批与白名单变更，应用入口项目和对象 ACL 分权。",
+    "passed": [
+      "TC-052-POS",
+      "TC-052-NEG",
+      "TC-052-INTEGRATION-1"
+    ]
+  }
+}

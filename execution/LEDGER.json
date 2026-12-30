@@ -1166,16 +1166,24 @@
       "notes": ""
     },
     "STEP-103": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261230-recovery-assets/report.md",
+        "evidence/20261230-recovery-assets/results.json",
+        "evidence/20261230-recovery-assets/review.json"
+      ],
+      "commit": "0ff32d895510242f2162e673942bb1c1e1fa717f",
+      "notes": "0ff32d8 M21 资产分类与目录，PG 实测租户隔离、发布撤回、固定依赖、审批与白名单变更，应用入口项目和对象 ACL 分权。"
     },
     "STEP-104": {
-      "state": "NOT_STARTED",
-      "evidence": [],
-      "commit": null,
-      "notes": ""
+      "state": "ENGINEERING_PASS",
+      "evidence": [
+        "evidence/20261230-recovery-assets/report.md",
+        "evidence/20261230-recovery-assets/results.json",
+        "evidence/20261230-recovery-assets/review.json"
+      ],
+      "commit": "0ff32d895510242f2162e673942bb1c1e1fa717f",
+      "notes": "0ff32d8 M21 资产分类与目录，PG 实测租户隔离、发布撤回、固定依赖、审批与白名单变更，应用入口项目和对象 ACL 分权。 工程必需用例 3 项。"
     },
     "STEP-105": {
       "state": "NOT_STARTED",
@@ -3380,25 +3388,40 @@
       "defect_refs": []
     },
     "TC-052-POS": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-assets/report.md",
+        "evidence/20261230-recovery-assets/results.json",
+        "evidence/20261230-recovery-assets/review.json"
+      ],
+      "commit": "0ff32d895510242f2162e673942bb1c1e1fa717f",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "0ff32d8 M21 资产分类与目录，PG 实测租户隔离、发布撤回、固定依赖、审批与白名单变更，应用入口项目和对象 ACL 分权。"
     },
     "TC-052-NEG": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-assets/report.md",
+        "evidence/20261230-recovery-assets/results.json",
+        "evidence/20261230-recovery-assets/review.json"
+      ],
+      "commit": "0ff32d895510242f2162e673942bb1c1e1fa717f",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "0ff32d8 M21 资产分类与目录，PG 实测租户隔离、发布撤回、固定依赖、审批与白名单变更，应用入口项目和对象 ACL 分权。"
     },
     "TC-052-INTEGRATION-1": {
-      "state": "NOT_RUN",
-      "evidence": [],
-      "commit": null,
+      "state": "PASS",
+      "evidence": [
+        "evidence/20261230-recovery-assets/report.md",
+        "evidence/20261230-recovery-assets/results.json",
+        "evidence/20261230-recovery-assets/review.json"
+      ],
+      "commit": "0ff32d895510242f2162e673942bb1c1e1fa717f",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "0ff32d8 M21 资产分类与目录，PG 实测租户隔离、发布撤回、固定依赖、审批与白名单变更，应用入口项目和对象 ACL 分权。"
     },
     "TC-053-POS": {
       "state": "NOT_RUN",

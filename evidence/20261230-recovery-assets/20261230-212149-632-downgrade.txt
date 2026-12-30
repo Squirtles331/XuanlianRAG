@@ -1,0 +1,7 @@
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running downgrade 0024 -> 0023, M21 资产定义、固定修订和显式依赖。
+INFO  [alembic.runtime.migration] Running downgrade 0023 -> 0020, M20 工具发起记录，一次性关联至 M09 的动作回执。
+INFO  [alembic.runtime.migration] Running downgrade 0020 -> 0019, 为技能登记与修订建立持久化约束。
+INFO  [alembic.runtime.migration] Running downgrade 0019 -> 0018, 为工具登记与准入建立持久化约束。
+INFO  [alembic.runtime.migration] Running downgrade 0018 -> 0017, 为记忆候选与版本建立持久化约束。
