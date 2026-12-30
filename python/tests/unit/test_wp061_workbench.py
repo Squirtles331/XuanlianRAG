@@ -3,16 +3,24 @@
 只用虚构的联合发布与主体，不接入模型。
 """
 
+from contextlib import nullcontext
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 from pydantic import ValidationError
 from tests.unit.test_wp019_models import _revision
 
-from industrial_ai.contracts.errors import DomainError
+from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.contracts.qa import answer_schema
 from industrial_ai.interfaces.workbench import workbench_router
-from industrial_ai.runtime.agent_runtime.workbench import Entry, Feedback, Shortcut, eligible
+from industrial_ai.runtime.agent_runtime.workbench import (
+    Entry,
+    Feedback,
+    Shortcut,
+    Workbench,
+    eligible,
+)
 
 
 def test_entry() -> None:
@@ -78,3 +86,75 @@ def test_routing_and_limits() -> None:
         )
     with pytest.raises(ValidationError):
         Shortcut(kind="pending", ref=uuid4(), revision=1)
+
+
+@pytest.mark.parametrize("limit", [True, 1.5, 0, 51])
+def test_dashboard_rejects_non_integral_window(limit) -> None:
+    """非法窗口必须在读取前拒绝。
+
+    浮点上限会绕过基于相等判断的停止条件。
+    """
+    work = Workbench(
+        SimpleNamespace(project_id=uuid4()),
+        lambda *_: nullcontext(),
+        (),
+        None,
+        lambda *_: (),
+        None,
+        None,
+        None,
+    )
+    with pytest.raises(DomainError) as exc:
+        work.view(limit)
+    assert exc.value.code == ErrorCode.PLAN_LIMIT
+
+
+def test_dashboard_rechecks_visible_items_after_scanning() -> None:
+    """第二条快捷方式的检查期间，第一条授权可能被撤回。
+
+    输出不得包含失效对象，也不得继续无界扫描被拒绝的候选。
+    """
+    items = tuple(Shortcut(kind="document", ref=uuid4(), revision=1) for _ in range(2))
+    allowed = {x.ref for x in items}
+
+    def inspect(conn, access, item):
+        """模拟同一事务内后续授权检查触发策略升级。
+
+        第一项在第二项被选中之前可读。
+        """
+        if item == items[1]:
+            allowed.discard(items[0].ref)
+        return item.ref in allowed
+
+    work = Workbench(
+        SimpleNamespace(project_id=uuid4()),
+        lambda *_: nullcontext(),
+        (),
+        None,
+        lambda *_: items,
+        inspect,
+        None,
+        None,
+    )
+    assert work.view(2).items == (items[1],)
+
+
+def test_dashboard_source_cannot_expand_scan_limit() -> None:
+    """异常端口忽略 limit 时也有固定扫描上限。
+
+    未通过检查的对象仍占用本次读取预算。
+    """
+    checked = []
+    items = tuple(Shortcut(kind="document", ref=uuid4(), revision=1) for _ in range(10))
+    work = Workbench(
+        SimpleNamespace(project_id=uuid4()),
+        lambda *_: nullcontext(),
+        (),
+        None,
+        lambda *_: iter(items),
+        lambda c, a, item: checked.append(item),
+        None,
+        None,
+    )
+    assert work.view(2).items == ()
+    assert checked == list(items[:2])

@@ -8,6 +8,7 @@ from collections.abc import Callable, Iterable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from hashlib import sha256
+from itertools import islice
 from typing import TYPE_CHECKING, Any, Literal, Self
 from uuid import UUID, uuid4
 
@@ -170,7 +171,7 @@ class Workbench:
 
         不向请求者披露被过滤对象的计数或名称。
         """
-        if not 1 <= limit <= 50 or len(self.entries) > 128:
+        if type(limit) is not int or not 1 <= limit <= 50 or len(self.entries) > 128:
             raise DomainError(ErrorCode.PLAN_LIMIT, "工作台窗口超限")
         with self.transaction("workbench.view", self.project, Action.READ) as conn:
             visible = []
@@ -187,12 +188,17 @@ class Workbench:
                     continue
                 visible.append(entry)
             items = []
-            for item in self.recent(conn, self.access, limit):
+            # 端口返回可迭代对象，不保证会自己停止。限制实际读取量，
+            # 防止无权项目占满窗口时继续扫描未请求的历史。
+            for item in islice(self.recent(conn, self.access, limit), limit):
                 item = Shortcut.model_validate(item)
                 if self.inspect(conn, self.access, item) is True:
                     items.append(item)
-                if len(items) == limit:
-                    break
+            # 逐项读取期间可能已出现更新的策略版本。交付时只允许缩小范围，
+            # 不用缓存授权，也不在撤权后补读更多历史。
+            items = [item for item in items if self.inspect(conn, self.access, item) is True]
+            for entry in visible:
+                self._check(conn, entry)
             return Dashboard(project_id=self.project, entries=tuple(visible), items=tuple(items))
 
     def summarize(self, session: UUID, data: CreateTask, key: str) -> dict[str, Any]:
@@ -219,6 +225,7 @@ class Workbench:
 
         同键不同载荷返回冲突，重放前对目标与纠错建议重新授权。
         """
+        data = Feedback.model_validate(data)
         if not 1 <= len(key) <= 128 or any(not 33 <= ord(ch) <= 126 for ch in key):
             raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "幂等键无效")
         subject = self.access.principal
