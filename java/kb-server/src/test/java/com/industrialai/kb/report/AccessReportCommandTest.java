@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -33,6 +34,22 @@ class AccessReportCommandTest {
 
     @TempDir
     Path directory;
+
+    @Test
+    void windowsGbkStartupLinesDoNotDiscardAsciiEvents() throws IOException {
+        String corrupted = ASK.replace("nio-8080-exec-1", "非默认线程名");
+        Files.writeString(input(), "服务启动测试\r\n" + corrupted + "\r\n" + ASK, Charset.forName("GBK"));
+        var report = report();
+        assertThat(report.required("ignoredLines").intValue()).isEqualTo(2);
+        assertThat(report.required("items")).hasSize(1);
+        assertThat(report.requiredAt("/items/0/traceId").textValue()).isEqualTo(TRACE);
+    }
+
+    @Test
+    void keepsFirstEventWhenPowerShellWritesUtf8WithBom() throws IOException {
+        Files.writeString(input(), "\uFEFF" + ASK + "\r\n");
+        assertThat(report().required("validEntries").intValue()).isOne();
+    }
 
     @Test
     void groupsDecisionsAndSortsDifferentOffsetsByInstant() throws IOException {

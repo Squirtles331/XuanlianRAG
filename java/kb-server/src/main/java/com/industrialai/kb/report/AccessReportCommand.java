@@ -1,6 +1,7 @@
 package com.industrialai.kb.report;
 
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
@@ -28,7 +29,7 @@ public final class AccessReportCommand {
     private static final String USAGE = """
             用法：java -jar kb-bff-1.0.0.jar access-report <日志文件> <新文件.html|新文件.json>
                   [--operation=ASK_QUESTION] [--decision=OK] [--trace-id=UUID] [--min-ms=1000]
-            筛选条件取交集，最多输出 20000 条。仅接受本机 BFF 的 UTF-8 无色日志。
+            筛选条件取交集，最多输出 20000 条。支持本机 BFF 的无色 UTF-8 日志和 GBK 日志中的 ASCII 操作行。
             """;
 
     private AccessReportCommand() {
@@ -55,7 +56,9 @@ public final class AccessReportCommand {
             Path output = Path.of(args[1]);
             Predicate<AccessReport.Entry> matches = filters(Arrays.copyOfRange(args, 2, args.length));
             AccessReport report;
-            try (var reader = Files.newBufferedReader(input, StandardCharsets.UTF_8)) {
+            // Windows 默认 GBK 文件可能含中文启动信息。解码失败只标记对应行，
+            // 不让无关内容中断后续 ASCII 事件，也不猜测或转换业务字段。
+            try (var reader = new InputStreamReader(Files.newInputStream(input), StandardCharsets.UTF_8)) {
                 report = AccessReport.read(reader, matches);
             }
             String json = new ObjectMapper().writeValueAsString(report);
@@ -73,7 +76,7 @@ public final class AccessReportCommand {
             err.println(invalid.getMessage());
             return 1;
         } catch (IOException | SecurityException failed) {
-            err.println("报告生成失败，请检查文件路径、读写权限和 UTF-8 编码。");
+            err.println("报告生成失败，请检查文件路径和读写权限。");
             return 1;
         }
     }

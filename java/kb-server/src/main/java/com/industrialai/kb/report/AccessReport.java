@@ -35,7 +35,7 @@ record AccessReport(String service, long validEntries, long ignoredLines, Summar
     // 只识别本项目 Spring Boot 默认文件和无颜色控制台的完整事件。禁止在任意正文中搜索字段拼装报告。
     private static final Pattern EVENT = Pattern.compile(
             "(?<time>\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}(?:Z|[+-]\\d{2}:\\d{2}))"
-            + " +(?:INFO|ERROR) +[0-9]+ +--- +(?:\\[[^\\]]{1,80}\\] +){1,3}"
+            + " +(?:INFO|ERROR) +[0-9]+ +--- +(?:\\[[a-zA-Z0-9_. :/-]{1,80}\\] +){1,3}"
             + "(?:com\\.industrialai|c\\.i)\\.kb\\.knowledge\\.controller\\.KbAccessLog +: "
             + "service=kb-bff operation=(?<operation>[A-Z_]+) decision=(?<decision>[A-Z_]+) "
             + "traceId=(?<trace>[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}) "
@@ -86,17 +86,17 @@ record AccessReport(String service, long validEntries, long ignoredLines, Summar
         long valid = 0;
         long ignored = 0;
         var line = new StringBuilder();
-        int ch;
-        do {
-            ch = reader.read();
+        int first = reader.read();
+        // 仅文件起始位置允许 PowerShell 写入的 UTF-8 BOM。
+        if (first == '\uFEFF') {
+            first = reader.read();
+        }
+        for (int ch = first; ch != -1 || !line.isEmpty(); ch = reader.read()) {
             if (ch != '\n' && ch != -1) {
                 if (line.length() <= MAX_LINE) {
                     line.append((char) ch);
                 }
                 continue;
-            }
-            if (ch == -1 && line.isEmpty()) {
-                break;
             }
             if (!line.isEmpty() && line.charAt(line.length() - 1) == '\r') {
                 line.setLength(line.length() - 1);
@@ -114,7 +114,7 @@ record AccessReport(String service, long validEntries, long ignoredLines, Summar
                 }
                 items.add(entry);
             }
-        } while (ch != -1);
+        }
         if (valid == 0) {
             throw new InvalidLog("未识别到操作记录，请检查是否使用了本机 BFF 默认的无色日志格式。");
         }
