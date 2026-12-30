@@ -1,5 +1,13 @@
 # Python 开发交接（2026-12-30）
 
+## STEP-081 向量索引与对账已实施，尚未验收
+
+- 在本地 `python` 分支的 `e55961f` 基线上提交代码 `ce21c9a`，共 17 个文件。共享目录仍由并行工作使用，未切换分支。Windows PowerShell 下在独立工作树执行 Git 暂存和提交，改动的 Python 文件使用 `python/.venv/Scripts/ruff.exe format --config python/pyproject.toml` 排版，退出码均为 0。按本轮要求未运行测试、门禁、数据库迁移、容器或外部模型，没有新的验收证据。
+- [装配与调用说明](../python/README.md#向量索引与代际切换)和[索引服务](../python/src/industrial_ai/knowledge/indexing/)已覆盖受权消费切片事件、精确版本建代、同空间授权复用、主库词法查询、向量回执、双向分页差异和检索抽查。发布接口只接受指定候选。切换前重新核验投影和审批，文档修订、绑定及事件同事务提交。未确认的模型调用保留意图，核清外部回执和费用前不得自动重发。
+- [0015](../python/migrations/versions/0015_index_generation.py) 新增四张表并调整目录版本触发器。上线前需评估目录写锁与旧外部绑定，迁移不会回填审批。回退要求新增表全部为空。需要受信工作票据、审批与授权策略、远端 Qdrant 及已批准的外部模型和预算。默认应用不会自行启用这些端口。供应商未明示修订时依赖固定画像，词法使用 PostgreSQL simple 和原样子串。跨任务修复、墓碑及清理在 STEP-083，本轮未执行。
+- [台账](LEDGER.json)登记 STEP-081 为 `IMPLEMENTED`。目录发布状态机、路由和访问复核改变，STEP-073 需重审，STEP-074 的 TC-037-POS、TC-037-NEG、TC-037-SECURITY-1、TC-037-INTEGRATION-2、M11-FUNC、M11-EDGE 及 STEP-076 的 B03-E2E 重开，旧证据仅适用于旧提交。解析与清洗算法未变，STEP-075 至 STEP-078 的工程状态待前置恢复。STEP-080、STEP-082 未启动，G-S06-E 未通过。TC-041-POS、TC-041-NEG 未运行，TC-041-INTEGRATION-1 因暂缓 Docker 阻塞，TC-041-MODEL-2 缺 IN02。未替代旧版结果或登记新通过。
+- 恢复验证后先审查目录和迁移，再按前置顺序复核资料、解析、清洗和父子切片。由 `python/` 运行 `uv run --locked pytest tests/wp037 tests/contract/test_wp037_http.py`。仅在[专用隔离环境](../python/README.md#开发验证)执行 `uv run --locked pytest -o "addopts=-ra --strict-markers" tests/integration/test_wp037_catalog.py tests/integration/test_wp038_b03.py tests/integration/test_wp038_parser.py tests/integration/test_wp039_cleaning.py`。切片恢复步骤见下节。满足前置后再审查 STEP-081 并为 STEP-082 补齐用例，重点覆盖维度与空间变更、撤权、未知费用、错页、投影漂移、迟到代际、审批失效及并发切换。
+
 ## STEP-079 父子切片已实施，待工程审查和验证
 
 - 基线 `45ad61c`，本地 `python` 分支代码 `a58b7a7`。共享目录有并行开发，使用独立 Git 工作树从最新目录基线快进 Python 分支，仅提交 Python 源码、[使用说明](../python/README.md#父子切片与原文定位)和执行记录。Windows PowerShell 下执行 `git merge --ff-only 45ad61c`、`python/.venv/Scripts/ruff.exe format --config python/pyproject.toml`（限七个改动的 Python 文件）及代码提交，退出码均为 0。按本轮指示未运行测试、门禁、迁移或 Docker，无新增通过证据。
