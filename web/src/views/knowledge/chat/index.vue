@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from 'vue-router'
+import { useDrafts } from '@/stores/modules/drafts'
 import { useKnowledgeSpace } from '@/hooks/useKnowledgeSpace'
 import { codePoints } from '@/utils/validation'
 import AnswerRecord from './components/AnswerRecord.vue'
@@ -11,9 +12,18 @@ import ReadRetryButton from '@/components/ReadRetryButton/index.vue'
 
 defineOptions({ name: 'WorkspaceView' })
 
+const drafts = useDrafts()
 const store = useKnowledgeSpace({
   includeSession: true,
-  onReady(space) { if (space.sessionId) void space.loadMessages() },
+  onReady(space) {
+    if (space.sessionId) void space.loadMessages()
+    const transfer = drafts.handoff
+    drafts.handoff = undefined
+    // 重新取得目标库的提问权后才接收一次性输入。不能通过链接填入问题或自动创建会话。
+    if (transfer && transfer.kb === space.kbId && !space.sessionId && space.canCreateSession) {
+      preview.value = transfer.question
+    }
+  },
 })
 const router = useRouter()
 const selectedMessageId = ref('')
@@ -94,7 +104,7 @@ async function newSession() {
   const { kbId, sessionId } = store
   await router.push(`/spaces/${kbId}/chat?sessionId=${sessionId}`)
   await nextTick()
-  // 仅带入用户点选的固定示例，不在地址中传递草稿，也不自动提交问题。
+  // 仅带入当前用户确认的问题，不在地址中传递草稿，也不自动提交。
   if (example && store.authenticated && !store.accessBlocked && !store.question && store.kbId === kbId && store.sessionId === sessionId) {
     store.question = example
   }

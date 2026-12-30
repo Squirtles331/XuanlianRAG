@@ -47,6 +47,7 @@ __pycache__/
 # 4. AI 研发规范及项目文档
 # ==================================================
 !/README.md
+!/README_EN.md
 !/AGENTS.md
 !/CODEBUDDY.md
 !/CODEX_START.md
