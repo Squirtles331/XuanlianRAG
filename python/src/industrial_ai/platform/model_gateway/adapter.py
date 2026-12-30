@@ -44,6 +44,7 @@ from industrial_ai.platform.model_gateway.egress_control import OutboundGuard
 from industrial_ai.platform.model_gateway.embedding_rerank import (
     resolve_endpoint_path,
 )
+from industrial_ai.platform.model_gateway.schema_validation import unique_object
 
 
 class SecretProvider:
@@ -282,15 +283,15 @@ class HttpxProviderAdapter:
                 )
             # 2xx：校验响应为合法 JSON，非法格式可诊断且禁重试。
             try:
-                return resp.json()
-            except (json.JSONDecodeError, httpx.DecodingError, UnicodeDecodeError) as exc:
+                return resp.json(object_pairs_hook=unique_object)
+            except (ValueError, httpx.DecodingError, RecursionError, OverflowError):
                 raise GatewayError(
                     ErrorCode.MODEL_SCHEMA_INVALID,
                     "提供商响应格式非法",
                     correlation_id,
                     details=[ErrorDetail(type="malformed_response", message="json")],
                     retryable=False,
-                ) from exc
+                ) from None
 
     def stream(
         self,
@@ -354,6 +355,9 @@ class HttpxProviderAdapter:
                     event = self._parse_sse_line(raw_line, correlation_id)
                     if event is not None:
                         yield event
+                        if event["event"] == "done":
+                            # 协议结束帧之后的内容不得再改变正文、用量或结束原因。
+                            return
         except httpx.ReadTimeout as exc:
             # 流中/建立阶段读超时：断流语义（网关产出 partial 标识）。
             raise StreamInterrupted("timeout") from exc
@@ -467,15 +471,17 @@ class HttpxProviderAdapter:
             if data == "[DONE]":
                 return {"event": "done", "data": {}}
             try:
-                parsed = json.loads(data)
-            except json.JSONDecodeError as exc:
+                parsed = json.loads(data, object_pairs_hook=unique_object)
+                if not isinstance(parsed, dict):
+                    raise ValueError("流式响应必须为对象")
+            except (ValueError, RecursionError, OverflowError):
                 raise GatewayError(
                     ErrorCode.MODEL_SCHEMA_INVALID,
                     "流式响应格式非法",
                     correlation_id,
                     details=[ErrorDetail(type="malformed_sse", message="data_json")],
                     retryable=False,
-                ) from exc
+                ) from None
             return {"event": "delta", "data": parsed}
         # 其余 SSE 字段行（event:/id:/retry:）由外层协议处理，本层忽略。
         return None

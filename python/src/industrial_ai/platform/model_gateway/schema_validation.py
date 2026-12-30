@@ -39,6 +39,19 @@ _UNBOUNDED_COUNT = re.compile(r"[+*]|\{\s*\d*\s*,\s*\}|\{\s*,\s*\}")
 _RefResolver = Callable[[str], Any]
 
 
+def unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """在协议外层、流式帧和内层结构化答案使用同一重复键检查。
+
+    先比较已解码的键名，再合并对象。报错中不附带键名或提供商原始数据。
+    """
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("响应字段重复")
+        result[key] = value
+    return result
+
+
 class SchemaValidationError(Exception):
     """Schema 校验失败异常：携带违规路径与规则名（不含值）。
 
