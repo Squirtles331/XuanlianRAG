@@ -1,0 +1,217 @@
+[
+  {
+    "source": "deliverables/python-continue/mm/20261230-222709-663/before109.log",
+    "hash": "77631c348aec9018fb081ae75ebac6e4b3027174f248deaa3a500185b3e97624",
+    "failed": [
+      "tests/unit/test_wp055_facts.py::test_registered_slice_must_cover_the_measurement[1-]",
+      "tests/unit/test_wp055_facts.py::test_registered_slice_must_cover_the_measurement[--]",
+      "tests/unit/test_wp055_facts.py::test_registered_slice_must_cover_the_measurement[-/h]",
+      "tests/unit/test_wp055_facts.py::test_registered_slice_must_cover_the_measurement[-\\xb2]"
+    ],
+    "summary": "4 failed, 11 passed in 0.63s",
+    "exit": "1",
+    "command": "<workspace>/python/.venv/Scripts/python.exe -m pytest -p no:cacheprovider -q --tb=short --junitxml <workspace>/deliverables/python-continue/mm/20261230-222709-663/records.xml tests/unit/test_wp055_facts.py",
+    "before": "4f8a76760df87de07a2ec95abf1f358cff2ee378"
+  },
+  {
+    "source": "deliverables/python-continue/mm/20261230-222732-723/before111.log",
+    "hash": "d17b26944313dccf399a411a9a304993b468ad4108102abcacef90a6f38f8984",
+    "failed": [
+      "tests/unit/test_wp056_metrics.py::test_metric_requires_exact_value_or_reason[NaN-None]",
+      "tests/unit/test_wp056_metrics.py::test_metric_requires_exact_value_or_reason[Infinity-None]",
+      "tests/unit/test_wp056_metrics.py::test_metric_requires_exact_value_or_reason[1e3-None]",
+      "tests/unit/test_wp056_metrics.py::test_metric_requires_exact_value_or_reason[0-unknown]",
+      "tests/unit/test_wp056_metrics.py::test_metric_requires_exact_value_or_reason[None-None]",
+      "tests/unit/test_wp056_metrics.py::test_metric_requires_exact_value_or_reason[0.1234567890123456789-None]"
+    ],
+    "summary": "6 failed, 6 passed in 0.84s",
+    "exit": "1",
+    "command": "<workspace>/python/.venv/Scripts/python.exe -m pytest -p no:cacheprovider -q --tb=short --junitxml <workspace>/deliverables/python-continue/mm/20261230-222732-723/records.xml tests/unit/test_wp056_metrics.py",
+    "before": "2d8d08ac034eea4c50a42e74b5630d2039a4bd79"
+  },
+  {
+    "source": "deliverables/python-continue/mm/20261230-222820-126/before113.log",
+    "hash": "58dfa7c87d42bc3a24f29ac89adcdde5efd87ff8e7185207b56b0c83a0284dc6",
+    "failed": [
+      "tests/unit/test_wp057_writing.py::test_review_checks_sources_before_and_after_read[before]"
+    ],
+    "summary": "1 failed, 9 passed in 1.64s",
+    "exit": "1",
+    "command": "<workspace>/python/.venv/Scripts/python.exe -m pytest -p no:cacheprovider -q --tb=short --junitxml <workspace>/deliverables/python-continue/mm/20261230-222820-126/records.xml tests/unit/test_wp057_writing.py",
+    "before": "29713d6e792d9f48210bd4af2392c9ab66644212"
+  },
+  {
+    "source": "deliverables/python-continue/mm/20261230-222858-064/before115.log",
+    "hash": "dd8f04de31161411f3343c39ab1692373f1ea802412946a87e55acdaf5b65497",
+    "failed": [
+      "tests/unit/test_wp058_editing.py::test_preview_cannot_repair_an_unverified_base"
+    ],
+    "summary": "1 failed, 2 passed in 1.53s",
+    "exit": "1",
+    "command": "<workspace>/python/.venv/Scripts/python.exe -m pytest -p no:cacheprovider -q --tb=short --junitxml <workspace>/deliverables/python-continue/mm/20261230-222858-064/records.xml tests/unit/test_wp058_editing.py",
+    "before": "6dc88d1f825184a6749d68e53ed4e4a248730d85"
+  },
+  {
+    "source": "deliverables/python-continue/mm/20261230-222939-972/before117.log",
+    "hash": "f833493b9220fcddfb67bc648f09f66dae22d6ca88908b0cf0734e9ec330a763",
+    "failed": [
+      "tests/unit/test_wp059_review.py::test_semantic_paragraph_has_no_implicit_conversion[True]",
+      "tests/unit/test_wp059_review.py::test_semantic_paragraph_has_no_implicit_conversion[0]",
+      "tests/unit/test_wp059_review.py::test_semantic_paragraph_has_no_implicit_conversion[1.0]"
+    ],
+    "summary": "3 failed, 14 passed in 1.22s",
+    "exit": "1",
+    "command": "<workspace>/python/.venv/Scripts/python.exe -m pytest -p no:cacheprovider -q --tb=short --junitxml <workspace>/deliverables/python-continue/mm/20261230-222939-972/records.xml tests/unit/test_wp059_review.py",
+    "before": "6e14d15d4fa39554c3666454352ba07b630b73ec"
+  },
+  {
+    "source": "deliverables/python-continue/mm/20261230-223039-270/before119.log",
+    "hash": "d2b508ea52409edfce231d644efbdad659adc786387714435254434d49c35137",
+    "failed": [
+      "tests/unit/test_wp060_artifact.py::test_render_requires_explicit_status[None]",
+      "tests/unit/test_wp060_artifact.py::test_render_requires_explicit_status[0]",
+      "tests/unit/test_wp060_artifact.py::test_render_requires_explicit_status[false]"
+    ],
+    "summary": "3 failed, 10 passed in 1.64s",
+    "exit": "1",
+    "command": "<workspace>/python/.venv/Scripts/python.exe -m pytest -p no:cacheprovider -q --tb=short --junitxml <workspace>/deliverables/python-continue/mm/20261230-223039-270/records.xml tests/unit/test_wp060_artifact.py",
+    "before": "fc88d501f07afe2b3b23ed74d79149ac2b1d4523"
+  },
+  {
+    "source": "deliverables/python-continue/ma/20261230-222805-557/pgtest.log",
+    "hash": "e9a0de4c34b1050ed840c73ebe8813753cc96acfeefd59c37a5ce54389e5e31c",
+    "failed": [
+      "tests/integration/test_wp054_strategy.py::test_subscription[binding_version]",
+      "tests/integration/test_wp066_experience.py::test_experience_atomicity[receipt_state]",
+      "tests/integration/test_wp066_experience.py::test_experience_atomicity[receipt_digest]",
+      "tests/integration/test_wp066_experience.py::test_experience_atomicity[receipt_candidate]"
+    ],
+    "summary": "4 failed, 9 deselected, 1 warning in 3.55s",
+    "exit": "1",
+    "command": "<workspace>\\python\\.venv\\Scripts\\python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<workspace>\\deliverables\\python-continue\\ma\\20261230-222805-557/pgtest.xml tests/integration/test_wp054_strategy.py tests/integration/test_wp066_experience.py -k binding_version or receipt_",
+    "before": "4f8a76760df87de07a2ec95abf1f358cff2ee378"
+  },
+  {
+    "source": "deliverables/python-continue/ma/before-20261230-222857-994/asset.log",
+    "hash": "0571c92657ede30c7aaef3266445caa4d5d28816515d6fd7a93ae50c62bdd9b0",
+    "failed": [
+      "tests/unit/test_wp048_recall.py::test_version_collision_precedes_ranking_cutoff[\\u4ea4\\u4ed8\\u66f4\\u6539]",
+      "tests/unit/test_wp048_recall.py::test_version_collision_precedes_ranking_cutoff[\\u65e0\\u5173\\u5185\\u5bb9]",
+      "tests/unit/test_wp048_recall.py::test_bad_embedding_never_counts_as_fallback[invalid0]",
+      "tests/unit/test_wp048_recall.py::test_bad_embedding_never_counts_as_fallback[invalid1]",
+      "tests/unit/test_wp048_recall.py::test_bad_embedding_never_counts_as_fallback[invalid2]",
+      "tests/unit/test_wp054_strategy.py::test_strategy_read_requires_exact_positive_version[True]",
+      "tests/unit/test_wp054_strategy.py::test_strategy_read_requires_exact_positive_version[1.0]",
+      "tests/unit/test_wp054_strategy.py::test_strategy_read_requires_exact_positive_version[0]",
+      "tests/unit/test_wp054_strategy.py::test_strategy_read_requires_exact_positive_version[9223372036854775808]",
+      "tests/unit/test_wp061_workbench.py::test_entry_rejects_inconsistent_registry_binding[mismatch0]",
+      "tests/unit/test_wp061_workbench.py::test_entry_rejects_inconsistent_registry_binding[mismatch1]",
+      "tests/unit/test_wp061_workbench.py::test_entry_rejects_inconsistent_registry_binding[mismatch2]",
+      "tests/unit/test_wp062_analysis.py::test_selected_evidence_and_decision_link_rechecked_at_write[claim]",
+      "tests/unit/test_wp062_analysis.py::test_selected_evidence_and_decision_link_rechecked_at_write[evidence]",
+      "tests/unit/test_wp062_analysis.py::test_selected_evidence_and_decision_link_rechecked_at_write[grant]",
+      "tests/unit/test_wp063_diagnosis.py::test_revalidation_cannot_outlive_signature[revoked]",
+      "tests/unit/test_wp063_diagnosis.py::test_revalidation_cannot_outlive_signature[reassigned]",
+      "tests/unit/test_wp064_planning.py::test_review_is_bound_to_current_material[permission]",
+      "tests/unit/test_wp064_planning.py::test_review_is_bound_to_current_material[late_edit]",
+      "tests/unit/test_wp066_experience.py::test_corrupt_evaluation_is_not_a_candidate[malformed0]",
+      "tests/unit/test_wp066_experience.py::test_corrupt_evaluation_is_not_a_candidate[malformed1]",
+      "tests/unit/test_wp066_experience.py::test_corrupt_evaluation_is_not_a_candidate[malformed2]"
+    ],
+    "summary": "22 failed, 58 passed, 1 warning in 3.40s",
+    "exit": 1,
+    "command": "python.exe -m pytest -p no:cacheprovider --tb=short -v tests/unit/test_wp048_recall.py tests/unit/test_wp054_strategy.py tests/unit/test_wp061_workbench.py tests/unit/test_wp062_analysis.py tests/unit/test_wp063_diagnosis.py tests/unit/test_wp064_planning.py tests/unit/test_wp066_experience.py",
+    "before": "4f8a76760df87de07a2ec95abf1f358cff2ee378"
+  },
+  {
+    "source": "deliverables/python-continue/mw/20261230-222851-480-before/offline.log",
+    "hash": "b72c559dcddd1fa9b4b2265a738d8904a17387a399fad22c1f0d69d6eddd1209",
+    "failed": [
+      "tests/unit/test_wp025_workflows.py::test_sync_registry_refuses_async_or_lazy_handlers",
+      "tests/unit/test_wp026_compiler.py::test_merge_cannot_replace_branch_source[nodes.b.output.value]",
+      "tests/unit/test_wp026_compiler.py::test_merge_cannot_replace_branch_source[vars.b]",
+      "tests/unit/test_wp026_compiler.py::test_empty_workflow_identity_is_not_a_recursion_proof",
+      "tests/unit/test_wp027_decisions.py::test_selected_branch_and_skipped_sibling[ALL_TERMINAL]",
+      "tests/unit/test_wp027_decisions.py::test_parallel_joins[FIRST_VALID]",
+      "tests/unit/test_wp028_calls.py::test_missing_call_identity_denied_before_authorization[tenant_id]",
+      "tests/unit/test_wp028_calls.py::test_missing_call_identity_denied_before_authorization[principal_id]",
+      "tests/unit/test_wp028_calls.py::test_missing_call_identity_denied_before_authorization[root_run_id]",
+      "tests/unit/test_wp028_calls.py::test_missing_call_identity_denied_before_authorization[payload]",
+      "tests/unit/test_wp028_calls.py::test_missing_call_identity_denied_before_authorization[intent_ref]",
+      "tests/unit/test_wp029_release.py::test_manifest_pins_exact_artifact",
+      "tests/unit/test_wp030_driver.py::test_parallel_reservations_share_one_parent_scope[tenant_id]",
+      "tests/unit/test_wp030_driver.py::test_parallel_reservations_share_one_parent_scope[principal_id]",
+      "tests/unit/test_wp030_driver.py::test_parallel_reservations_share_one_parent_scope[root_run_id]",
+      "tests/unit/test_wp030_driver.py::test_parallel_reservations_share_one_parent_scope[intent_ref]",
+      "tests/unit/test_wp030_driver.py::test_parallel_reservations_share_one_parent_scope[input_ref]"
+    ],
+    "summary": "17 failed, 147 passed in 4.18s",
+    "exit": "1",
+    "command": "<workspace>/python/.venv/Scripts/python.exe -m pytest -p no:cacheprovider -q --tb=short -o addopts=-ra --strict-markers --junitxml=<workspace>\\deliverables\\python-continue\\mw\\20261230-222851-480-before/offline.xml tests/unit/test_compat_workflow.py tests/unit/test_wp025_workflows.py tests/unit/test_wp026_compiler.py tests/unit/test_wp027_decisions.py tests/unit/test_wp028_calls.py tests/unit/test_wp029_release.py tests/unit/test_wp030_driver.py tests/unit/test_wp031_plans.py tests/unit/test_wp032_delegate.py tests/unit/test_wp033_board.py tests/unit/test_wp034_replan.py tests/unit/test_wp035_node.py tests/unit/test_wp036_isolation.py tests/unit/test_wp065_delivery.py",
+    "before": "4f8a76760df87de07a2ec95abf1f358cff2ee378"
+  },
+  {
+    "source": "deliverables/python-continue/mw/20261230-223152-477-before-036-065/offline.log",
+    "hash": "bf724b3941835bce8b6809dac7d9119c5c5eaa1261c03b3b84dcf710df219259",
+    "failed": [
+      "tests/unit/test_wp031_plans.py::test_compiler_must_return_exact_authorized_subgraph[input]",
+      "tests/unit/test_wp031_plans.py::test_compiler_must_return_exact_authorized_subgraph[output]",
+      "tests/unit/test_wp031_plans.py::test_compiler_must_return_exact_authorized_subgraph[approval]",
+      "tests/unit/test_wp032_delegate.py::test_recheck_path_and_budget_on_actual_grant[ancestor]",
+      "tests/unit/test_wp032_delegate.py::test_recheck_path_and_budget_on_actual_grant[depth]",
+      "tests/unit/test_wp032_delegate.py::test_recheck_path_and_budget_on_actual_grant[negative]",
+      "tests/unit/test_wp032_delegate.py::test_recheck_path_and_budget_on_actual_grant[boolean]",
+      "tests/unit/test_wp033_board.py::test_reject_untraceable_outcomes[child_run]",
+      "tests/unit/test_wp033_board.py::test_reject_untraceable_outcomes[result_ref]",
+      "tests/unit/test_wp033_board.py::test_reject_untraceable_outcomes[fact_id]",
+      "tests/unit/test_wp033_board.py::test_reject_untraceable_outcomes[evidence]",
+      "tests/unit/test_wp033_board.py::test_reject_untraceable_outcomes[duplicate]",
+      "tests/unit/test_wp033_board.py::test_reject_untraceable_outcomes[empty]",
+      "tests/unit/test_wp034_replan.py::test_settled_deadlines_do_not_block_unstarted_suffix",
+      "tests/unit/test_wp035_node.py::test_waiting_assignments_cannot_alias_each_other[child]",
+      "tests/unit/test_wp035_node.py::test_waiting_assignments_cannot_alias_each_other[parent]",
+      "tests/unit/test_wp035_node.py::test_waiting_assignments_cannot_alias_each_other[budget]",
+      "tests/unit/test_wp035_node.py::test_waiting_assignments_cannot_alias_each_other[root_budget]",
+      "tests/unit/test_wp035_node.py::test_waiting_assignments_cannot_alias_each_other[effect]",
+      "tests/unit/test_wp035_node.py::test_waiting_assignments_cannot_alias_each_other[scope]",
+      "tests/unit/test_wp036_isolation.py::test_isolation_never_falls_back_to_default_namespace[policy_ref]",
+      "tests/unit/test_wp036_isolation.py::test_isolation_never_falls_back_to_default_namespace[memory_profile]",
+      "tests/unit/test_wp036_isolation.py::test_isolation_never_falls_back_to_default_namespace[debug_namespace]",
+      "tests/unit/test_wp036_isolation.py::test_isolation_never_falls_back_to_default_namespace[policy_hash]",
+      "tests/unit/test_wp065_delivery.py::test_gate_precedes_publication"
+    ],
+    "summary": "25 failed, 163 passed in 10.78s",
+    "exit": "1",
+    "command": "<workspace>/python/.venv/Scripts/python.exe -m pytest -p no:cacheprovider -q --tb=short -o addopts=-ra --strict-markers --junitxml=<workspace>\\deliverables\\python-continue\\mw\\20261230-223152-477-before-036-065/offline.xml tests/unit/test_compat_workflow.py tests/unit/test_wp025_workflows.py tests/unit/test_wp026_compiler.py tests/unit/test_wp027_decisions.py tests/unit/test_wp028_calls.py tests/unit/test_wp029_release.py tests/unit/test_wp030_driver.py tests/unit/test_wp031_plans.py tests/unit/test_wp032_delegate.py tests/unit/test_wp033_board.py tests/unit/test_wp034_replan.py tests/unit/test_wp035_node.py tests/unit/test_wp036_isolation.py tests/unit/test_wp065_delivery.py",
+    "before": "48770dd1323df32793d355bc53cf45e815ee76e8"
+  },
+  {
+    "source": "deliverables/python-continue/mw/20261230-223449-847-before-rows/offline.log",
+    "hash": "1d837a2b5e1469127671e78a45b8c69991472da1e5299215cd0a0cc7880bc624",
+    "failed": [
+      "tests/unit/test_wp032_delegate.py::test_persisted_assignment_must_match_indexed_columns[item_id]",
+      "tests/unit/test_wp032_delegate.py::test_persisted_assignment_must_match_indexed_columns[child_run]",
+      "tests/unit/test_wp032_delegate.py::test_persisted_assignment_must_match_indexed_columns[effect]",
+      "tests/unit/test_wp032_delegate.py::test_persisted_assignment_must_match_indexed_columns[release_id]",
+      "tests/unit/test_wp032_delegate.py::test_persisted_assignment_must_match_indexed_columns[budget_ref]",
+      "tests/unit/test_wp032_delegate.py::test_persisted_assignment_must_match_indexed_columns[budget]"
+    ],
+    "summary": "6 failed, 188 passed in 3.67s",
+    "exit": "1",
+    "command": "<workspace>/python/.venv/Scripts/python.exe -m pytest -p no:cacheprovider -q --tb=short -o addopts=-ra --strict-markers --junitxml=<workspace>\\deliverables\\python-continue\\mw\\20261230-223449-847-before-rows/offline.xml tests/unit/test_compat_workflow.py tests/unit/test_wp025_workflows.py tests/unit/test_wp026_compiler.py tests/unit/test_wp027_decisions.py tests/unit/test_wp028_calls.py tests/unit/test_wp029_release.py tests/unit/test_wp030_driver.py tests/unit/test_wp031_plans.py tests/unit/test_wp032_delegate.py tests/unit/test_wp033_board.py tests/unit/test_wp034_replan.py tests/unit/test_wp035_node.py tests/unit/test_wp036_isolation.py tests/unit/test_wp065_delivery.py",
+    "before": "a022ea5ae2eba304d3c1d97c13325e8199870a40"
+  },
+  {
+    "source": "deliverables/python-continue/mc/20261230-222833-259/offline.log",
+    "hash": "053c965ac911502f42f2c7ff2dbe81494fcca3c0d786e55b49ccff5dfe903e1d",
+    "failed": [
+      "tests/contract/test_compat_app.py::test_openapi_has_one_route_per_operation",
+      "tests/unit/test_compat_migrations.py::test_no_other_gate_required[0035-expected0]",
+      "tests/unit/test_compat_migrations.py::test_release_unifies_both_paths"
+    ],
+    "summary": "3 failed, 24 passed, 1 warning in 9.84s",
+    "exit": "1",
+    "command": "<workspace>\\python\\.venv\\Scripts\\python.exe -m pytest -q --tb=short --junitxml=<workspace>\\deliverables\\python-continue\\mc\\20261230-222833-259/offline.xml tests/contract/test_compat_app.py tests/unit/test_compat_migrations.py tests/unit/test_wp064_planning.py",
+    "before": "4f8a76760df87de07a2ec95abf1f358cff2ee378"
+  }
+]

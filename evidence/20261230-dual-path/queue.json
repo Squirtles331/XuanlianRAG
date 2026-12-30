@@ -1,0 +1,1022 @@
+{
+  "base": "a466a569a4679dd211706c6b4d45e09d24640d62",
+  "head": "4b6369302c9fd8210538ce1e24193f22ef07660a",
+  "groups": {
+    "knowledge2": [
+      {
+        "step": "095",
+        "title": "Memory召回及回归",
+        "requires": [
+          "STEP-094",
+          "STEP-084",
+          "STEP-090"
+        ],
+        "blocked_by": [
+          "STEP-082"
+        ],
+        "paths": [
+          "python/migrations/versions/0021_memory_projection.py",
+          "python/src/industrial_ai/capabilities/memory/README.md",
+          "python/src/industrial_ai/capabilities/memory/ranking.py",
+          "python/src/industrial_ai/capabilities/memory/retrieval.py",
+          "python/src/industrial_ai/capabilities/memory/service.py",
+          "python/tests/integration/test_wp048_recall.py",
+          "python/tests/unit/test_wp048_recall.py"
+        ],
+        "independent_commit": "4437265a5d7549d7fc1ad49e25c9926dac9dc5fe",
+        "ordered_commit": "8d52e4c454e9a67dfbbdbbc0e6e5af74cae141e4"
+      },
+      {
+        "step": "107",
+        "title": "独立优化及共享验收",
+        "requires": [
+          "STEP-106",
+          "STEP-102",
+          "STEP-096"
+        ],
+        "blocked_by": [
+          "STEP-082"
+        ],
+        "paths": [
+          "python/migrations/versions/0027_strategy_binding.py",
+          "python/src/industrial_ai/industry/assets/README.md",
+          "python/src/industrial_ai/industry/assets/strategy.py",
+          "python/tests/integration/test_wp054_strategy.py",
+          "python/tests/unit/test_wp054_strategy.py"
+        ],
+        "independent_commit": "1144ca2ddc04884b0a0c74d410fdc532b15eeac6",
+        "ordered_commit": "f6f8b8665af5fc7cf1b03d7a2af4aa9bc98dfec5"
+      },
+      {
+        "step": "109",
+        "title": "事实候选和证据",
+        "requires": [
+          "STEP-106",
+          "STEP-092",
+          "STEP-032"
+        ],
+        "blocked_by": [
+          "STEP-082"
+        ],
+        "paths": [
+          "python/migrations/versions/0025_facts.py",
+          "python/src/industrial_ai/engines/fact/README.md",
+          "python/src/industrial_ai/engines/fact/STEP-109-20261230.md",
+          "python/src/industrial_ai/engines/fact/__init__.py",
+          "python/src/industrial_ai/engines/fact/contracts.py",
+          "python/src/industrial_ai/engines/fact/service.py",
+          "python/src/industrial_ai/interfaces/facts.py",
+          "python/tests/integration/test_wp055_facts.py",
+          "python/tests/unit/test_wp055_facts.py"
+        ],
+        "independent_commit": "416c9f413fc2778e020b6fb971d11a481908dd55",
+        "ordered_commit": "8bd43b1737ee6cfb662cd6283a94efedad129712"
+      },
+      {
+        "step": "111",
+        "title": "指标与事实快照",
+        "requires": [
+          "STEP-110",
+          "STEP-106",
+          "STEP-046"
+        ],
+        "blocked_by": [
+          "STEP-082"
+        ],
+        "paths": [
+          "python/migrations/versions/0026_fact_snapshot.py",
+          "python/src/industrial_ai/engines/fact/STEP-111-20261230.md",
+          "python/src/industrial_ai/engines/fact/metrics.py",
+          "python/src/industrial_ai/engines/fact/snapshots.py",
+          "python/src/industrial_ai/interfaces/snapshots.py",
+          "python/tests/integration/test_wp056_snapshots.py",
+          "python/tests/unit/test_wp056_metrics.py"
+        ],
+        "independent_commit": "7b4ba383a2c04b0d551ef0704cb7c5967a615ace",
+        "ordered_commit": "a65a4389429a2e425990ddba5fd1ebc69d879f1b"
+      },
+      {
+        "step": "113",
+        "title": "材料提纲及生成",
+        "requires": [
+          "STEP-112",
+          "STEP-090",
+          "STEP-106"
+        ],
+        "blocked_by": [
+          "STEP-082"
+        ],
+        "paths": [
+          "python/migrations/versions/0028_material.py",
+          "python/src/industrial_ai/engines/writing/README.md",
+          "python/src/industrial_ai/engines/writing/STEP-113-20261230.md",
+          "python/src/industrial_ai/engines/writing/__init__.py",
+          "python/src/industrial_ai/engines/writing/jobs.py",
+          "python/src/industrial_ai/engines/writing/material.py",
+          "python/src/industrial_ai/engines/writing/snapshots.py",
+          "python/src/industrial_ai/engines/writing/store.py",
+          "python/tests/integration/test_wp057_material.py",
+          "python/tests/unit/test_wp057_writing.py"
+        ],
+        "independent_commit": "d4646d50c34e96bc6f621f002ff0f64eae1a3b3c",
+        "ordered_commit": "6265236285f251e5eb3302e6557849f0ed0c6ef7"
+      },
+      {
+        "step": "115",
+        "title": "编辑与候选补丁",
+        "requires": [
+          "STEP-114",
+          "STEP-042"
+        ],
+        "blocked_by": [
+          "STEP-082"
+        ],
+        "paths": [
+          "python/src/industrial_ai/engines/writing/STEP-115-20261230.md",
+          "python/src/industrial_ai/engines/writing/editing.py",
+          "python/tests/integration/test_wp058_editing.py",
+          "python/tests/unit/test_wp058_editing.py"
+        ],
+        "independent_commit": "557ae8f1b49bfe5f647fb37ee72b4c746972eafb",
+        "ordered_commit": "6141e82c5a012d6230e793282b2efde3aff1693c"
+      },
+      {
+        "step": "117",
+        "title": "审核规则及独立确认",
+        "requires": [
+          "STEP-116",
+          "STEP-112",
+          "STEP-106"
+        ],
+        "blocked_by": [
+          "STEP-082"
+        ],
+        "paths": [
+          "python/migrations/versions/0029_review.py",
+          "python/src/industrial_ai/engines/review/STEP-117-20261230.md",
+          "python/src/industrial_ai/engines/review/__init__.py",
+          "python/src/industrial_ai/engines/review/gate.py",
+          "python/tests/integration/test_wp059_review.py",
+          "python/tests/unit/test_wp059_review.py"
+        ],
+        "independent_commit": "81304e243026d9805203b91977dd8827d9ca88ad",
+        "ordered_commit": "fb2d291b731fd7f749c1c417675c7329732689a2"
+      },
+      {
+        "step": "121",
+        "title": "智能工厂工作台及问答",
+        "requires": [
+          "STEP-092",
+          "STEP-096",
+          "STEP-108"
+        ],
+        "blocked_by": [
+          "STEP-082"
+        ],
+        "paths": [
+          "python/migrations/versions/0036_qa_feedback.py",
+          "python/src/industrial_ai/interfaces/workbench.py",
+          "python/src/industrial_ai/runtime/agent_runtime/WORKBENCH.md",
+          "python/src/industrial_ai/runtime/agent_runtime/workbench.py",
+          "python/tests/integration/test_wp061_workbench.py",
+          "python/tests/unit/test_wp061_workbench.py"
+        ],
+        "independent_commit": "935b1af2d4a137d5aa5535b75d883c113cb3fb2a",
+        "ordered_commit": "976181d2cc92f2dc19cd16bdf97c25afd26064c2"
+      },
+      {
+        "step": "123",
+        "title": "资料分析与事实确认",
+        "requires": [
+          "STEP-110",
+          "STEP-112",
+          "STEP-076",
+          "STEP-122"
+        ],
+        "blocked_by": [
+          "STEP-082"
+        ],
+        "paths": [
+          "python/src/industrial_ai/knowledge/parser/ANALYSIS.md",
+          "python/src/industrial_ai/knowledge/parser/analysis.py",
+          "python/tests/unit/test_wp062_analysis.py"
+        ],
+        "independent_commit": "9a38d9abfd5e41a0f2f82fcb39401674a9eac7eb",
+        "ordered_commit": "8666829d68b6e70900bb51c743e15ca8bee38423"
+      }
+    ],
+    "flow2": [
+      {
+        "step": "049",
+        "title": "工作流定义及节点",
+        "requires": [
+          "STEP-038",
+          "STEP-036",
+          "STEP-048"
+        ],
+        "blocked_by": [
+          "STEP-048"
+        ],
+        "paths": [
+          "python/migrations/versions/0022_workflows.py",
+          "python/src/industrial_ai/interfaces/workflows.py",
+          "python/src/industrial_ai/runtime/workflow_definition/README.md",
+          "python/src/industrial_ai/runtime/workflow_definition/STEP-049-review.md",
+          "python/src/industrial_ai/runtime/workflow_definition/__init__.py",
+          "python/src/industrial_ai/runtime/workflow_definition/catalog.py",
+          "python/src/industrial_ai/runtime/workflow_definition/contracts.py",
+          "python/src/industrial_ai/runtime/workflow_definition/service.py",
+          "python/tests/integration/test_wp025_workflows.py",
+          "python/tests/unit/test_wp025_workflows.py"
+        ],
+        "independent_commit": "00834210464f6ade1461695fbd59c1cc3c33cbb0",
+        "ordered_commit": "3ca5335098839d9b5974da31fde6754c2b710809"
+      },
+      {
+        "step": "051",
+        "title": "变量和编译校验",
+        "requires": [
+          "STEP-050"
+        ],
+        "blocked_by": [
+          "STEP-048"
+        ],
+        "paths": [
+          "python/src/industrial_ai/runtime/workflow_definition/STEP-051-review.md",
+          "python/src/industrial_ai/runtime/workflow_definition/compiler.py",
+          "python/src/industrial_ai/runtime/workflow_definition/expressions.py",
+          "python/tests/unit/test_wp026_compiler.py"
+        ],
+        "independent_commit": "72be6920a756313002e30ba53d0c57f516411e22",
+        "ordered_commit": "a9b7da8ca89444dbddea81349a20462f9bffd525"
+      },
+      {
+        "step": "053",
+        "title": "图执行与分支",
+        "requires": [
+          "STEP-052",
+          "STEP-042"
+        ],
+        "blocked_by": [
+          "STEP-048"
+        ],
+        "paths": [
+          "python/src/industrial_ai/runtime/workflow_engine/README.md",
+          "python/src/industrial_ai/runtime/workflow_engine/STEP-053-review.md",
+          "python/src/industrial_ai/runtime/workflow_engine/__init__.py",
+          "python/src/industrial_ai/runtime/workflow_engine/contracts.py",
+          "python/src/industrial_ai/runtime/workflow_engine/decisions.py",
+          "python/tests/unit/test_wp027_decisions.py"
+        ],
+        "independent_commit": "4d227f3eeec50dbb5f59453490a4c3b23b851738",
+        "ordered_commit": "0bf704afd7295f3fe1f696307c724ba85a475aed"
+      },
+      {
+        "step": "055",
+        "title": "子流程与节点调用",
+        "requires": [
+          "STEP-054",
+          "STEP-044",
+          "STEP-046"
+        ],
+        "blocked_by": [
+          "STEP-048"
+        ],
+        "paths": [
+          "python/src/industrial_ai/runtime/workflow_engine/STEP-055-review.md",
+          "python/src/industrial_ai/runtime/workflow_engine/calls.py",
+          "python/tests/unit/test_wp028_calls.py"
+        ],
+        "independent_commit": "bfe22880c3cbee9409f18daa4d3450754bb4d100",
+        "ordered_commit": "6691d32eb19ce4f859ec775a6b0102077430ec93"
+      },
+      {
+        "step": "057",
+        "title": "调试和发布",
+        "requires": [
+          "STEP-052",
+          "STEP-056",
+          "STEP-036"
+        ],
+        "blocked_by": [
+          "STEP-048"
+        ],
+        "paths": [
+          "python/migrations/versions/0030_workflow_release.py",
+          "python/src/industrial_ai/interfaces/workflow_releases.py",
+          "python/src/industrial_ai/runtime/workflow_definition/STEP-057-review.md",
+          "python/src/industrial_ai/runtime/workflow_definition/release.py",
+          "python/tests/integration/test_wp029_release.py",
+          "python/tests/unit/test_wp029_release.py"
+        ],
+        "independent_commit": "c40c23754710d86385c4fdb2aaafe80571ebe37b",
+        "ordered_commit": "8c7235636142d372d5ad633a357d409693909116"
+      },
+      {
+        "step": "059",
+        "title": "工作流端到端",
+        "requires": [
+          "STEP-058"
+        ],
+        "blocked_by": [
+          "STEP-048"
+        ],
+        "paths": [
+          "python/src/industrial_ai/runtime/workflow_engine/STEP-059-review.md",
+          "python/src/industrial_ai/runtime/workflow_engine/driver.py",
+          "python/tests/unit/test_wp030_driver.py"
+        ],
+        "independent_commit": "5c78d5cfc16f7fc167b18a998835519a977f6bcd",
+        "ordered_commit": "6f29a98ca2ef723a843539f32061cc1e4a016640"
+      },
+      {
+        "step": "061",
+        "title": "协同计划协议",
+        "requires": [
+          "STEP-052",
+          "STEP-060",
+          "STEP-044"
+        ],
+        "blocked_by": [
+          "STEP-048"
+        ],
+        "paths": [
+          "python/migrations/versions/0033_collab_061.py",
+          "python/src/industrial_ai/runtime/collaboration/README.md",
+          "python/src/industrial_ai/runtime/collaboration/__init__.py",
+          "python/src/industrial_ai/runtime/collaboration/plans.py",
+          "python/src/industrial_ai/runtime/collaboration/records/wp031.md",
+          "python/src/industrial_ai/runtime/collaboration/store.py",
+          "python/tests/unit/test_wp031_plans.py"
+        ],
+        "independent_commit": "fe299ec9d14d812f254148527ca00c67bad1c44a",
+        "ordered_commit": "4ac007c33fe31665dc7967ed9c0d676dd4714ee0"
+      },
+      {
+        "step": "063",
+        "title": "委派与预算",
+        "requires": [
+          "STEP-062",
+          "STEP-042",
+          "STEP-030"
+        ],
+        "blocked_by": [
+          "STEP-048"
+        ],
+        "paths": [
+          "python/migrations/versions/0034_collab_063.py",
+          "python/src/industrial_ai/runtime/collaboration/delegation.py",
+          "python/src/industrial_ai/runtime/collaboration/records/wp032.md",
+          "python/tests/unit/test_wp032_delegate.py"
+        ],
+        "independent_commit": "f6b3d5fcf6b38b6ae164c7b6d58230a6a7154a53",
+        "ordered_commit": "4a157cc9d2e013580347179fe38d1254c03b3902"
+      },
+      {
+        "step": "065",
+        "title": "黑板及结果汇总",
+        "requires": [
+          "STEP-062",
+          "STEP-026",
+          "STEP-018"
+        ],
+        "blocked_by": [
+          "STEP-048"
+        ],
+        "paths": [
+          "python/migrations/versions/0035_collab_065.py",
+          "python/src/industrial_ai/runtime/collaboration/aggregate.py",
+          "python/src/industrial_ai/runtime/collaboration/board.py",
+          "python/src/industrial_ai/runtime/collaboration/records/wp033.md",
+          "python/tests/integration/test_wp033_collaboration.py",
+          "python/tests/unit/test_wp033_board.py"
+        ],
+        "independent_commit": "8e0a71f3dedca9f0183d5690dfb37b5beca31325",
+        "ordered_commit": "73d0c0caa36e9e44efb82347d01f9405d78e1208"
+      },
+      {
+        "step": "067",
+        "title": "重规划及异常",
+        "requires": [
+          "STEP-064",
+          "STEP-066"
+        ],
+        "blocked_by": [
+          "STEP-048"
+        ],
+        "paths": [
+          "python/src/industrial_ai/runtime/collaboration/records/wp034.md",
+          "python/src/industrial_ai/runtime/collaboration/replan.py",
+          "python/tests/integration/test_wp034_replan.py",
+          "python/tests/unit/test_wp034_replan.py"
+        ],
+        "independent_commit": "719b292c3bef5b587eed40c83704a78d56ba3c62",
+        "ordered_commit": "baa82071d81020a676bfeb635626981320678ce0"
+      },
+      {
+        "step": "069",
+        "title": "协同节点及调试",
+        "requires": [
+          "STEP-068",
+          "STEP-058"
+        ],
+        "blocked_by": [
+          "STEP-048"
+        ],
+        "paths": [
+          "python/src/industrial_ai/runtime/collaboration/node.py",
+          "python/src/industrial_ai/runtime/collaboration/records/wp035.md",
+          "python/src/industrial_ai/runtime/workflow_engine/collaboration.py",
+          "python/tests/integration/test_wp035_node.py",
+          "python/tests/unit/test_wp035_node.py"
+        ],
+        "independent_commit": "c124efb6239805a53d3304c2611e4e32ef532081",
+        "ordered_commit": "73939568275bf374ef274353346d81f21bd70780"
+      },
+      {
+        "step": "071",
+        "title": "多Agent隔离验收",
+        "requires": [
+          "STEP-070"
+        ],
+        "blocked_by": [
+          "STEP-048"
+        ],
+        "paths": [
+          "python/src/industrial_ai/runtime/collaboration/isolation.py",
+          "python/src/industrial_ai/runtime/collaboration/records/wp036.md",
+          "python/tests/integration/test_wp036_isolation.py",
+          "python/tests/unit/test_wp036_isolation.py"
+        ],
+        "independent_commit": "d268b79e189bfb176d93ffdef4148b046e22755a",
+        "ordered_commit": "9284f07c4965ca743ded35429a149258a14fa7ea"
+      }
+    ],
+    "ready2": [
+      {
+        "step": "119",
+        "title": "成果与正式发布",
+        "requires": [
+          "STEP-118",
+          "STEP-074",
+          "STEP-056"
+        ],
+        "blocked_by": [
+          "STEP-048",
+          "STEP-082"
+        ],
+        "paths": [
+          "python/migrations/versions/0039_artifact.py",
+          "python/src/industrial_ai/engines/artifact/README.md",
+          "python/src/industrial_ai/engines/artifact/STEP-119-20261230.md",
+          "python/src/industrial_ai/engines/artifact/__init__.py",
+          "python/src/industrial_ai/engines/artifact/delivery.py",
+          "python/src/industrial_ai/engines/artifact/render.py",
+          "python/src/industrial_ai/engines/writing/COMPAT-109-119.md",
+          "python/src/industrial_ai/interfaces/delivery.py",
+          "python/src/industrial_ai/interfaces/http.py",
+          "python/tests/integration/test_compat_material_chain.py",
+          "python/tests/integration/test_wp060_artifact.py",
+          "python/tests/unit/test_compat_material.py",
+          "python/tests/unit/test_wp060_artifact.py"
+        ],
+        "ordered_commit": "f8844ebdfddefb5d9e6dc2ccea365e8d0ece1aab"
+      },
+      {
+        "step": "125",
+        "title": "数字化诊断",
+        "requires": [
+          "STEP-124",
+          "STEP-072",
+          "STEP-106"
+        ],
+        "blocked_by": [
+          "STEP-048",
+          "STEP-082"
+        ],
+        "paths": [
+          "python/src/industrial_ai/industry/assets/diagnosis.py",
+          "python/tests/integration/test_compat_asset_permissions.py",
+          "python/tests/unit/test_wp063_diagnosis.py"
+        ],
+        "ordered_commit": "e0c4b0ae6f4d37baf4c5dbf57614ee726f2b4538"
+      },
+      {
+        "step": "127",
+        "title": "建设规划及材料",
+        "requires": [
+          "STEP-126",
+          "STEP-114",
+          "STEP-116",
+          "STEP-118"
+        ],
+        "blocked_by": [
+          "STEP-048",
+          "STEP-082"
+        ],
+        "paths": [
+          "python/src/industrial_ai/industry/assets/planning.py",
+          "python/src/industrial_ai/interfaces/industrial_runs.py",
+          "python/tests/unit/test_compat_asset_contracts.py",
+          "python/tests/unit/test_wp064_planning.py"
+        ],
+        "ordered_commit": "8eb28267497e6eb66bb979ea3f5a14f7fb78d6d2"
+      },
+      {
+        "step": "129",
+        "title": "协同工作流与交付",
+        "requires": [
+          "STEP-128",
+          "STEP-120",
+          "STEP-072",
+          "STEP-060",
+          "STEP-102"
+        ],
+        "blocked_by": [
+          "STEP-048",
+          "STEP-082"
+        ],
+        "paths": [
+          "python/src/industrial_ai/runtime/workflow_engine/COMPATIBILITY.md",
+          "python/src/industrial_ai/runtime/workflow_engine/delivery.py",
+          "python/tests/integration/test_compat_workflow_collaboration.py",
+          "python/tests/unit/test_compat_workflow.py",
+          "python/tests/unit/test_wp065_delivery.py"
+        ],
+        "ordered_commit": "e49eb1eda785346bc7b5bd9ce6a603880593d7db"
+      },
+      {
+        "step": "131",
+        "title": "经验沉淀与跨域联调",
+        "requires": [
+          "STEP-130",
+          "STEP-096",
+          "STEP-108"
+        ],
+        "blocked_by": [
+          "STEP-048",
+          "STEP-082"
+        ],
+        "paths": [
+          "python/migrations/versions/0031_experience.py",
+          "python/src/industrial_ai/bootstrap/agents.py",
+          "python/src/industrial_ai/bootstrap/app.py",
+          "python/src/industrial_ai/bootstrap/industrial.py",
+          "python/src/industrial_ai/industry/assets/COMPATIBILITY-20261230.md",
+          "python/src/industrial_ai/industry/assets/EXPERIENCE.md",
+          "python/src/industrial_ai/industry/assets/experience.py",
+          "python/src/industrial_ai/interfaces/experience.py",
+          "python/tests/contract/test_compat_app.py",
+          "python/tests/integration/test_compat_asset_experience.py",
+          "python/tests/integration/test_compat_migrations.py",
+          "python/tests/integration/test_compat_registry.py",
+          "python/tests/integration/test_wp066_experience.py",
+          "python/tests/unit/test_compat_migrations.py",
+          "python/tests/unit/test_wp066_experience.py"
+        ],
+        "ordered_commit": "55844f1a33f9ed6ea9122cd2361b15554ee89c7f"
+      }
+    ]
+  },
+  "ready": "55844f1a33f9ed6ea9122cd2361b15554ee89c7f",
+  "next_engineering_steps": [
+    "STEP-048",
+    "STEP-082"
+  ],
+  "code_tree": "a0f941b8151928fef22cb7ec4c3b64921284c617",
+  "baseline": "4f8a76760df87de07a2ec95abf1f358cff2ee378",
+  "verified_roots": {
+    "flow2": {
+      "commit": "d268b79e189bfb176d93ffdef4148b046e22755a",
+      "runs": [
+        {
+          "name": "upgrade",
+          "commit": "d268b79e189bfb176d93ffdef4148b046e22755a",
+          "command": "python.exe -m alembic upgrade head",
+          "exit": 0,
+          "time": "2026-12-30T22:35:41.7414214+08:00",
+          "environment": "Windows PowerShell 7.7.0",
+          "python": "Python 3.14.5",
+          "sha256": "4f442319c7523c2c2b420f4fed7ba233dc29e19c01f0fb165fe450c6d3a79fa1",
+          "original_sha256": "a33d3ff9fd23dc830ba67fcbbc22559ae39b757c12190161059e7ce677fa92c5",
+          "log": "evidence/20261230-dual-path/20261230-223538-354-upgrade.txt"
+        },
+        {
+          "name": "downgrade",
+          "commit": "d268b79e189bfb176d93ffdef4148b046e22755a",
+          "command": "python.exe -m alembic downgrade 0024",
+          "exit": 0,
+          "time": "2026-12-30T22:35:44.4755885+08:00",
+          "environment": "Windows PowerShell 7.7.0",
+          "python": "Python 3.14.5",
+          "sha256": "cd8f8428f997175547e80fe45bc2c8849b37def2c3b2a52b6bf0d09bbea65a7e",
+          "original_sha256": "b4bb6cb56d90ed014a483da0945397828f45e4344baabd7eb8a2816a8efa38d3",
+          "log": "evidence/20261230-dual-path/20261230-223538-354-downgrade.txt"
+        },
+        {
+          "name": "recreate",
+          "commit": "d268b79e189bfb176d93ffdef4148b046e22755a",
+          "command": "python.exe -m alembic upgrade head",
+          "exit": 0,
+          "time": "2026-12-30T22:35:46.6612245+08:00",
+          "environment": "Windows PowerShell 7.7.0",
+          "python": "Python 3.14.5",
+          "sha256": "01c6941e6a2b37353ceae7c93c736844f4f9b3705cd953424d9e10cf43581cea",
+          "original_sha256": "534290b3a9df2cfe81197186b3a4926269a7eb4cba865e8adc7bd04652c70937",
+          "log": "evidence/20261230-dual-path/20261230-223538-354-recreate.txt"
+        },
+        {
+          "name": "pgtest",
+          "commit": "d268b79e189bfb176d93ffdef4148b046e22755a",
+          "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/pgtest.xml ./tests/integration/test_wp025_workflows.py ./tests/integration/test_wp029_release.py ./tests/integration/test_wp033_collaboration.py ./tests/integration/test_wp034_replan.py ./tests/integration/test_wp035_node.py ./tests/integration/test_wp036_isolation.py ./tests/unit/test_wp025_workflows.py ./tests/unit/test_wp026_compiler.py ./tests/unit/test_wp027_decisions.py ./tests/unit/test_wp028_calls.py ./tests/unit/test_wp029_release.py ./tests/unit/test_wp030_driver.py ./tests/unit/test_wp031_plans.py ./tests/unit/test_wp032_delegate.py ./tests/unit/test_wp033_board.py ./tests/unit/test_wp034_replan.py ./tests/unit/test_wp035_node.py ./tests/unit/test_wp036_isolation.py",
+          "exit": 0,
+          "time": "2026-12-30T22:35:48.8248982+08:00",
+          "environment": "Windows PowerShell 7.7.0",
+          "python": "Python 3.14.5",
+          "sha256": "d297df1066cdf47cf201387ae883e37aca44ee8d31aefcfc78cbe74c35acc735",
+          "original_sha256": "758c0fd139ad672681826e94e838f20904274ba9fe1c9ee25c053e6050b135be",
+          "log": "evidence/20261230-dual-path/20261230-223538-354-pgtest.txt",
+          "junit_sha256": "7f4f617b46ffe4fdbfe52a850ae8e4b79392b65ce90f70b44e2275d83710dd2b",
+          "nodes": [
+            "tests.integration.test_wp025_workflows::test_immutable_cas_layout_acl",
+            "tests.integration.test_wp029_release::test_binding_and_revoke",
+            "tests.integration.test_wp033_collaboration::test_issued_once_and_rechecked",
+            "tests.integration.test_wp033_collaboration::test_replay_refuses_inconsistent_assignment_without_new_charge[child_run]",
+            "tests.integration.test_wp033_collaboration::test_replay_refuses_inconsistent_assignment_without_new_charge[budget_ref]",
+            "tests.integration.test_wp033_collaboration::test_replay_refuses_inconsistent_assignment_without_new_charge[budget]",
+            "tests.integration.test_wp033_collaboration::test_conflict_preserved_and_read_isolated",
+            "tests.integration.test_wp034_replan::test_replan_cas_and_replay",
+            "tests.integration.test_wp034_replan::test_decision_from_first_revision_cannot_approve_third",
+            "tests.integration.test_wp035_node::test_schedule_resume_and_map",
+            "tests.integration.test_wp036_isolation::test_concurrent_assignment_dedup",
+            "tests.integration.test_wp036_isolation::test_invalid_assignment_rolls_back_before_publication[revoked]",
+            "tests.integration.test_wp036_isolation::test_invalid_assignment_rolls_back_before_publication[root]",
+            "tests.integration.test_wp036_isolation::test_invalid_assignment_rolls_back_before_publication[budget]",
+            "tests.unit.test_wp025_workflows::test_directory_and_positions",
+            "tests.unit.test_wp025_workflows::test_invalid_or_unregistered[unknown-1-config0]",
+            "tests.unit.test_wp025_workflows::test_invalid_or_unregistered[start-2-config1]",
+            "tests.unit.test_wp025_workflows::test_invalid_or_unregistered[tool-1-config2]",
+            "tests.unit.test_wp025_workflows::test_invalid_or_unregistered[start-1-config3]",
+            "tests.unit.test_wp025_workflows::test_invalid_or_unregistered[tool-1-config4]",
+            "tests.unit.test_wp025_workflows::test_disabled_and_registration",
+            "tests.unit.test_wp025_workflows::test_sync_registry_refuses_async_or_lazy_handlers",
+            "tests.unit.test_wp025_workflows::test_reject_ambiguity_and_no_executor_registration_api",
+            "tests.unit.test_wp025_workflows::test_handler_revalidates_copied_node[changes0]",
+            "tests.unit.test_wp025_workflows::test_handler_revalidates_copied_node[changes1]",
+            "tests.unit.test_wp025_workflows::test_handler_revalidates_copied_node[changes2]",
+            "tests.unit.test_wp025_workflows::test_draft_keeps_unconnected_nodes_but_rejects_invalid_references[orphan]",
+            "tests.unit.test_wp025_workflows::test_draft_keeps_unconnected_nodes_but_rejects_invalid_references[nil_budget]",
+            "tests.unit.test_wp025_workflows::test_draft_keeps_unconnected_nodes_but_rejects_invalid_references[unicode_version]",
+            "tests.unit.test_wp026_compiler::test_deterministic_ir_and_default",
+            "tests.unit.test_wp026_compiler::test_missing_reference[vars.a]",
+            "tests.unit.test_wp026_compiler::test_missing_reference[vars.missing]",
+            "tests.unit.test_wp026_compiler::test_missing_reference[nodes.b.output.value]",
+            "tests.unit.test_wp026_compiler::test_missing_reference[input.unknown]",
+            "tests.unit.test_wp026_compiler::test_missing_reference[input.q[1000]]",
+            "tests.unit.test_wp026_compiler::test_cycle_invalid_port_unreachable_and_default",
+            "tests.unit.test_wp026_compiler::test_invalid_expression[tree0]",
+            "tests.unit.test_wp026_compiler::test_invalid_expression[tree1]",
+            "tests.unit.test_wp026_compiler::test_invalid_expression[tree2]",
+            "tests.unit.test_wp026_compiler::test_invalid_expression[tree3]",
+            "tests.unit.test_wp026_compiler::test_invalid_expression[tree4]",
+            "tests.unit.test_wp026_compiler::test_invalid_expression[tree5]",
+            "tests.unit.test_wp026_compiler::test_permissions_child_paths_and_disabled",
+            "tests.unit.test_wp026_compiler::test_merge_cannot_replace_branch_source[nodes.b.output.value]",
+            "tests.unit.test_wp026_compiler::test_merge_cannot_replace_branch_source[vars.b]",
+            "tests.unit.test_wp026_compiler::test_empty_workflow_identity_is_not_a_recursion_proof",
+            "tests.unit.test_wp026_compiler::test_expression_distinguishes_null_and_missing",
+            "tests.unit.test_wp026_compiler::test_fixed_ports_cannot_be_extended_by_a_permission[inputs]",
+            "tests.unit.test_wp026_compiler::test_fixed_ports_cannot_be_extended_by_a_permission[outputs]",
+            "tests.unit.test_wp027_decisions::test_selected_branch_and_skipped_sibling[ALL_REQUIRED_SUCCESS]",
+            "tests.unit.test_wp027_decisions::test_selected_branch_and_skipped_sibling[ALL_TERMINAL]",
+            "tests.unit.test_wp027_decisions::test_parallel_joins[ALL_REQUIRED_SUCCESS]",
+            "tests.unit.test_wp027_decisions::test_parallel_joins[ALL_TERMINAL]",
+            "tests.unit.test_wp027_decisions::test_parallel_joins[OPTIONAL_PARTIAL]",
+            "tests.unit.test_wp027_decisions::test_parallel_joins[FIRST_VALID]",
+            "tests.unit.test_wp027_decisions::test_recovery_and_digest",
+            "tests.unit.test_wp027_decisions::test_recovery_requires_the_committed_projection[assignment]",
+            "tests.unit.test_wp027_decisions::test_recovery_requires_the_committed_projection[merge]",
+            "tests.unit.test_wp027_decisions::test_recovery_requires_the_committed_projection[end]",
+            "tests.unit.test_wp028_calls::test_replay_wait_and_link_binding[agent]",
+            "tests.unit.test_wp028_calls::test_replay_wait_and_link_binding[subworkflow]",
+            "tests.unit.test_wp028_calls::test_replay_wait_and_link_binding[human_confirm]",
+            "tests.unit.test_wp028_calls::test_replay_wait_and_link_binding[llm]",
+            "tests.unit.test_wp028_calls::test_recursive_target_and_missing_authority",
+            "tests.unit.test_wp028_calls::test_wrong_wait_kind_never_opens_another_channel[agent]",
+            "tests.unit.test_wp028_calls::test_wrong_wait_kind_never_opens_another_channel[subworkflow]",
+            "tests.unit.test_wp028_calls::test_wrong_wait_kind_never_opens_another_channel[llm]",
+            "tests.unit.test_wp028_calls::test_wrong_wait_kind_never_opens_another_channel[human_confirm]",
+            "tests.unit.test_wp028_calls::test_zero_receipt_never_resumes_llm[budget_receipt_id]",
+            "tests.unit.test_wp028_calls::test_zero_receipt_never_resumes_llm[receipt]",
+            "tests.unit.test_wp028_calls::test_missing_call_identity_denied_before_authorization[tenant_id]",
+            "tests.unit.test_wp028_calls::test_missing_call_identity_denied_before_authorization[principal_id]",
+            "tests.unit.test_wp028_calls::test_missing_call_identity_denied_before_authorization[root_run_id]",
+            "tests.unit.test_wp028_calls::test_missing_call_identity_denied_before_authorization[payload]",
+            "tests.unit.test_wp028_calls::test_missing_call_identity_denied_before_authorization[intent_ref]",
+            "tests.unit.test_wp028_calls::test_expired_during_authorization",
+            "tests.unit.test_wp029_release::test_validation_is_static",
+            "tests.unit.test_wp029_release::test_debug_isolated[real_debug]",
+            "tests.unit.test_wp029_release::test_debug_isolated[mock]",
+            "tests.unit.test_wp029_release::test_manifest_pins_exact_artifact",
+            "tests.unit.test_wp029_release::test_debug_rejects_missing_authority_and_modified_ir[budget_id]",
+            "tests.unit.test_wp029_release::test_debug_rejects_missing_authority_and_modified_ir[egress_id]",
+            "tests.unit.test_wp029_release::test_debug_rejects_missing_authority_and_modified_ir[fixture_id]",
+            "tests.unit.test_wp029_release::test_debug_rejects_missing_authority_and_modified_ir[semantic]",
+            "tests.unit.test_wp029_release::test_debug_rejects_missing_authority_and_modified_ir[protocol]",
+            "tests.unit.test_wp030_driver::test_rebuild_each_turn[True]",
+            "tests.unit.test_wp030_driver::test_rebuild_each_turn[False]",
+            "tests.unit.test_wp030_driver::test_resume_authoritative_link[subworkflow]",
+            "tests.unit.test_wp030_driver::test_resume_authoritative_link[human_confirm]",
+            "tests.unit.test_wp030_driver::test_parallel_reservations_share_one_parent_scope[ok]",
+            "tests.unit.test_wp030_driver::test_parallel_reservations_share_one_parent_scope[tenant_id]",
+            "tests.unit.test_wp030_driver::test_parallel_reservations_share_one_parent_scope[principal_id]",
+            "tests.unit.test_wp030_driver::test_parallel_reservations_share_one_parent_scope[root_run_id]",
+            "tests.unit.test_wp030_driver::test_parallel_reservations_share_one_parent_scope[intent_ref]",
+            "tests.unit.test_wp030_driver::test_parallel_reservations_share_one_parent_scope[input_ref]",
+            "tests.unit.test_wp030_driver::test_stale_commit_and_pin",
+            "tests.unit.test_wp030_driver::test_late_wake_cannot_consume_stale_or_unbound_work[paused]",
+            "tests.unit.test_wp030_driver::test_late_wake_cannot_consume_stale_or_unbound_work[terminal]",
+            "tests.unit.test_wp030_driver::test_late_wake_cannot_consume_stale_or_unbound_work[wrong_channel]",
+            "tests.unit.test_wp030_driver::test_late_wake_cannot_consume_stale_or_unbound_work[unknown]",
+            "tests.unit.test_wp030_driver::test_late_wake_cannot_consume_stale_or_unbound_work[digest]",
+            "tests.unit.test_wp030_driver::test_late_wake_cannot_consume_stale_or_unbound_work[missing_parent]",
+            "tests.unit.test_wp030_driver::test_late_wake_cannot_consume_stale_or_unbound_work[wrong_slot]",
+            "tests.unit.test_wp031_plans::test_compilation_is_bounded_and_ordered",
+            "tests.unit.test_wp031_plans::test_compiler_must_return_exact_authorized_subgraph[input]",
+            "tests.unit.test_wp031_plans::test_compiler_must_return_exact_authorized_subgraph[output]",
+            "tests.unit.test_wp031_plans::test_compiler_must_return_exact_authorized_subgraph[approval]",
+            "tests.unit.test_wp031_plans::test_recursion_unknown_agent_cycle_and_instruction_are_blocked",
+            "tests.unit.test_wp031_plans::test_untrusted_wave_cannot_omit_or_reorder_dependencies[missing]",
+            "tests.unit.test_wp031_plans::test_untrusted_wave_cannot_omit_or_reorder_dependencies[duplicate]",
+            "tests.unit.test_wp031_plans::test_untrusted_wave_cannot_omit_or_reorder_dependencies[unknown]",
+            "tests.unit.test_wp031_plans::test_untrusted_wave_cannot_omit_or_reorder_dependencies[early]",
+            "tests.unit.test_wp031_plans::test_untrusted_wave_cannot_omit_or_reorder_dependencies[same]",
+            "tests.unit.test_wp031_plans::test_untrusted_wave_cannot_omit_or_reorder_dependencies[empty]",
+            "tests.unit.test_wp031_plans::test_nested_copy_cannot_relax_plan_hard_limits[change0]",
+            "tests.unit.test_wp031_plans::test_nested_copy_cannot_relax_plan_hard_limits[change1]",
+            "tests.unit.test_wp031_plans::test_nested_copy_cannot_relax_plan_hard_limits[change2]",
+            "tests.unit.test_wp032_delegate::test_persisted_assignment_must_match_indexed_columns[item_id]",
+            "tests.unit.test_wp032_delegate::test_persisted_assignment_must_match_indexed_columns[child_run]",
+            "tests.unit.test_wp032_delegate::test_persisted_assignment_must_match_indexed_columns[effect]",
+            "tests.unit.test_wp032_delegate::test_persisted_assignment_must_match_indexed_columns[release_id]",
+            "tests.unit.test_wp032_delegate::test_persisted_assignment_must_match_indexed_columns[budget_ref]",
+            "tests.unit.test_wp032_delegate::test_persisted_assignment_must_match_indexed_columns[budget]",
+            "tests.unit.test_wp032_delegate::test_scope_intersection",
+            "tests.unit.test_wp032_delegate::test_recheck_path_and_budget_on_actual_grant[ancestor]",
+            "tests.unit.test_wp032_delegate::test_recheck_path_and_budget_on_actual_grant[depth]",
+            "tests.unit.test_wp032_delegate::test_recheck_path_and_budget_on_actual_grant[negative]",
+            "tests.unit.test_wp032_delegate::test_recheck_path_and_budget_on_actual_grant[boolean]",
+            "tests.unit.test_wp032_delegate::test_revoke_deadline_and_budget",
+            "tests.unit.test_wp032_delegate::test_assign_checks_subaccount_and_commit_boundary[parent_budget]",
+            "tests.unit.test_wp032_delegate::test_assign_checks_subaccount_and_commit_boundary[root]",
+            "tests.unit.test_wp032_delegate::test_assign_checks_subaccount_and_commit_boundary[parent]",
+            "tests.unit.test_wp032_delegate::test_assign_checks_subaccount_and_commit_boundary[sibling_budget]",
+            "tests.unit.test_wp032_delegate::test_assign_checks_subaccount_and_commit_boundary[sibling_run]",
+            "tests.unit.test_wp032_delegate::test_assign_checks_subaccount_and_commit_boundary[revoked]",
+            "tests.unit.test_wp032_delegate::test_assign_checks_subaccount_and_commit_boundary[expired]",
+            "tests.unit.test_wp033_board::test_keep_all_conflicting_evidence",
+            "tests.unit.test_wp033_board::test_reject_untraceable_outcomes[child_run]",
+            "tests.unit.test_wp033_board::test_reject_untraceable_outcomes[result_ref]",
+            "tests.unit.test_wp033_board::test_reject_untraceable_outcomes[fact_id]",
+            "tests.unit.test_wp033_board::test_reject_untraceable_outcomes[evidence]",
+            "tests.unit.test_wp033_board::test_reject_untraceable_outcomes[duplicate]",
+            "tests.unit.test_wp033_board::test_reject_untraceable_outcomes[empty]",
+            "tests.unit.test_wp033_board::test_reject_private_prompt",
+            "tests.unit.test_wp033_board::test_blackboard_write_rechecks_expiry_and_existing_grant[expiry]",
+            "tests.unit.test_wp033_board::test_blackboard_write_rechecks_expiry_and_existing_grant[private]",
+            "tests.unit.test_wp033_board::test_blackboard_write_rechecks_expiry_and_existing_grant[evidence]",
+            "tests.unit.test_wp033_board::test_blackboard_write_rechecks_expiry_and_existing_grant[revoked_prior]",
+            "tests.unit.test_wp034_replan::test_replan_suffix_and_transitive_dependencies",
+            "tests.unit.test_wp034_replan::test_settled_deadlines_do_not_block_unstarted_suffix",
+            "tests.unit.test_wp034_replan::test_limited_recovery",
+            "tests.unit.test_wp034_replan::test_recovery_does_not_recommend_forbidden_candidate[ancestor]",
+            "tests.unit.test_wp034_replan::test_recovery_does_not_recommend_forbidden_candidate[recursive]",
+            "tests.unit.test_wp034_replan::test_recovery_does_not_recommend_forbidden_candidate[deep]",
+            "tests.unit.test_wp034_replan::test_recovery_rejects_invalid_runtime_counters[True-30]",
+            "tests.unit.test_wp034_replan::test_recovery_rejects_invalid_runtime_counters[1.5-30]",
+            "tests.unit.test_wp034_replan::test_recovery_rejects_invalid_runtime_counters[1-31]",
+            "tests.unit.test_wp034_replan::test_recovery_rejects_invalid_runtime_counters[1-10.5]",
+            "tests.unit.test_wp034_replan::test_recovery_rejects_invalid_runtime_counters[1--1]",
+            "tests.unit.test_wp034_replan::test_final_replan_cannot_reset_plan_or_cost_limit",
+            "tests.unit.test_wp035_node::test_waiting_assignments_cannot_alias_each_other[child]",
+            "tests.unit.test_wp035_node::test_waiting_assignments_cannot_alias_each_other[parent]",
+            "tests.unit.test_wp035_node::test_waiting_assignments_cannot_alias_each_other[budget]",
+            "tests.unit.test_wp035_node::test_waiting_assignments_cannot_alias_each_other[root_budget]",
+            "tests.unit.test_wp035_node::test_waiting_assignments_cannot_alias_each_other[effect]",
+            "tests.unit.test_wp035_node::test_waiting_assignments_cannot_alias_each_other[scope]",
+            "tests.unit.test_wp035_node::test_parallel_and_output",
+            "tests.unit.test_wp035_node::test_pin_debug_rejects_reusing_live_budget",
+            "tests.unit.test_wp035_node::test_cancellation_dominates_parallel_failure[failed-cancelled]",
+            "tests.unit.test_wp035_node::test_cancellation_dominates_parallel_failure[cancelled-failed]",
+            "tests.unit.test_wp035_node::test_pin_drift_before_dispatch[outer_release]",
+            "tests.unit.test_wp035_node::test_pin_drift_before_dispatch[outer_ir]",
+            "tests.unit.test_wp035_node::test_pin_drift_before_dispatch[production_budget]",
+            "tests.unit.test_wp036_isolation::test_select_all_routes",
+            "tests.unit.test_wp036_isolation::test_parallel_isolation_and_revoke",
+            "tests.unit.test_wp036_isolation::test_revoked_scope_cannot_read_old_cache[customers]",
+            "tests.unit.test_wp036_isolation::test_revoked_scope_cannot_read_old_cache[tools]",
+            "tests.unit.test_wp036_isolation::test_corrupt_child_receipt_is_denied[root]",
+            "tests.unit.test_wp036_isolation::test_corrupt_child_receipt_is_denied[parent]",
+            "tests.unit.test_wp036_isolation::test_corrupt_child_receipt_is_denied[negative]",
+            "tests.unit.test_wp036_isolation::test_corrupt_child_receipt_is_denied[boolean]",
+            "tests.unit.test_wp036_isolation::test_corrupt_child_receipt_is_denied[active]",
+            "tests.unit.test_wp036_isolation::test_isolation_never_falls_back_to_default_namespace[policy_ref]",
+            "tests.unit.test_wp036_isolation::test_isolation_never_falls_back_to_default_namespace[memory_profile]",
+            "tests.unit.test_wp036_isolation::test_isolation_never_falls_back_to_default_namespace[debug_namespace]",
+            "tests.unit.test_wp036_isolation::test_isolation_never_falls_back_to_default_namespace[policy_hash]",
+            "tests.unit.test_wp036_isolation::test_debug_does_not_inject_production_memory"
+          ],
+          "passed": 187
+        }
+      ],
+      "passed": 187
+    },
+    "knowledge2": {
+      "commit": "9a38d9abfd5e41a0f2f82fcb39401674a9eac7eb",
+      "runs": [
+        {
+          "name": "upgrade",
+          "commit": "9a38d9abfd5e41a0f2f82fcb39401674a9eac7eb",
+          "command": "python.exe -m alembic upgrade head",
+          "exit": 0,
+          "time": "2026-12-30T22:33:33.1241994+08:00",
+          "environment": "Windows PowerShell 7.7.0",
+          "python": "Python 3.14.5",
+          "sha256": "62e42ef64dbdfb6f7f76d607bc128231531f534efb6f64909f0be31b7f22a3d6",
+          "original_sha256": "0627e3af4afc4ac1f5f94376062e847563734074e8f64f6a0142e0b561f1e457",
+          "log": "evidence/20261230-dual-path/20261230-223330-042-upgrade.txt"
+        },
+        {
+          "name": "downgrade",
+          "commit": "9a38d9abfd5e41a0f2f82fcb39401674a9eac7eb",
+          "command": "python.exe -m alembic downgrade 0024",
+          "exit": 0,
+          "time": "2026-12-30T22:33:36.5913311+08:00",
+          "environment": "Windows PowerShell 7.7.0",
+          "python": "Python 3.14.5",
+          "sha256": "e6494bb781bbc5c06607c65f29e97a76fd1b9113d5f606eedc0fb75653e7d586",
+          "original_sha256": "876be988cd9eda8727372acc140a90c7a3078700288ed8696ebe24aa1add74bf",
+          "log": "evidence/20261230-dual-path/20261230-223330-042-downgrade.txt"
+        },
+        {
+          "name": "recreate",
+          "commit": "9a38d9abfd5e41a0f2f82fcb39401674a9eac7eb",
+          "command": "python.exe -m alembic upgrade head",
+          "exit": 0,
+          "time": "2026-12-30T22:33:39.7492027+08:00",
+          "environment": "Windows PowerShell 7.7.0",
+          "python": "Python 3.14.5",
+          "sha256": "fb9d7b34ea467549079bd017279d928a7cc91f526adf10ae4d1a39a670f66b0a",
+          "original_sha256": "b440d7561f84a36c3ff3f6aca8883adc1d2482f0401433b94854e8906625c09a",
+          "log": "evidence/20261230-dual-path/20261230-223330-042-recreate.txt"
+        },
+        {
+          "name": "pgtest",
+          "commit": "9a38d9abfd5e41a0f2f82fcb39401674a9eac7eb",
+          "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/pgtest.xml ./tests/integration/test_wp048_recall.py ./tests/integration/test_wp054_strategy.py ./tests/integration/test_wp055_facts.py ./tests/integration/test_wp056_snapshots.py ./tests/integration/test_wp057_material.py ./tests/integration/test_wp058_editing.py ./tests/integration/test_wp059_review.py ./tests/integration/test_wp061_workbench.py ./tests/unit/test_wp048_recall.py ./tests/unit/test_wp054_strategy.py ./tests/unit/test_wp055_facts.py ./tests/unit/test_wp056_metrics.py ./tests/unit/test_wp057_writing.py ./tests/unit/test_wp058_editing.py ./tests/unit/test_wp059_review.py ./tests/unit/test_wp061_workbench.py ./tests/unit/test_wp062_analysis.py",
+          "exit": 0,
+          "time": "2026-12-30T22:33:41.8007971+08:00",
+          "environment": "Windows PowerShell 7.7.0",
+          "python": "Python 3.14.5",
+          "sha256": "ee5fcde377650e90fbe41856a23a7bc938fcf4808e50fab986aa99c3819bb5c7",
+          "original_sha256": "69e04b0942f1fa3098556896717635d0396aab260eee0572986d1f1b9e7993a7",
+          "log": "evidence/20261230-dual-path/20261230-223330-042-pgtest.txt",
+          "junit_sha256": "0d1844b79a0172b845e8c234f80d0ee98d49aafc4488d1abe385bc9bb426b770",
+          "nodes": [
+            "tests.integration.test_wp048_recall::test_semantic_scope_revoke_and_delete_without_waiting_for_projection",
+            "tests.integration.test_wp048_recall::test_unseen_event_after_delete_and_bad_checksum",
+            "tests.integration.test_wp048_recall::test_checkpoint_reconciliation_across_pages_and_delayed_orphans",
+            "tests.integration.test_wp048_recall::test_authority_changes_during_memory_io[profile-recall]",
+            "tests.integration.test_wp048_recall::test_authority_changes_during_memory_io[profile-projection]",
+            "tests.integration.test_wp048_recall::test_authority_changes_during_memory_io[source-recall]",
+            "tests.integration.test_wp048_recall::test_authority_changes_during_memory_io[source-projection]",
+            "tests.integration.test_wp048_recall::test_authority_changes_during_memory_io[value-recall]",
+            "tests.integration.test_wp048_recall::test_authority_changes_during_memory_io[value-projection]",
+            "tests.integration.test_wp048_recall::test_authority_changes_during_memory_io[project-recall]",
+            "tests.integration.test_wp048_recall::test_authority_changes_during_memory_io[project-projection]",
+            "tests.integration.test_wp054_strategy::test_subscription[owner]",
+            "tests.integration.test_wp054_strategy::test_subscription[peer_replay]",
+            "tests.integration.test_wp054_strategy::test_subscription[peer_read]",
+            "tests.integration.test_wp054_strategy::test_subscription[new_subscriber]",
+            "tests.integration.test_wp054_strategy::test_subscription[binding_version]",
+            "tests.integration.test_wp055_facts::test_same_key_does_not_hide_conflict",
+            "tests.integration.test_wp055_facts::test_recheck_source_before_delivery",
+            "tests.integration.test_wp056_snapshots::test_signature_withdrawn_while_resolving_formula",
+            "tests.integration.test_wp056_snapshots::test_snapshot_invalidated[revoke]",
+            "tests.integration.test_wp056_snapshots::test_snapshot_invalidated[evidence]",
+            "tests.integration.test_wp057_material::test_material_is_versioned_and_reauthorized",
+            "tests.integration.test_wp058_editing::test_chapter_save_cas",
+            "tests.integration.test_wp058_editing::test_edit_rechecks_after_candidate_read[base_revoked]",
+            "tests.integration.test_wp058_editing::test_edit_rechecks_after_candidate_read[cancelled]",
+            "tests.integration.test_wp058_editing::test_edit_rechecks_after_candidate_read[write_revoked]",
+            "tests.integration.test_wp059_review::test_signature_record_fields_must_match_live_proof[reviewer]",
+            "tests.integration.test_wp059_review::test_signature_record_fields_must_match_live_proof[action]",
+            "tests.integration.test_wp059_review::test_signature_record_fields_must_match_live_proof[proof]",
+            "tests.integration.test_wp059_review::test_author_cannot_publish_by_removing_review_node",
+            "tests.integration.test_wp059_review::test_dependency_expires_during_signature_lookup",
+            "tests.integration.test_wp061_workbench::test_feedback",
+            "tests.unit.test_wp048_recall::test_scope_and_space_are_mandatory",
+            "tests.unit.test_wp048_recall::test_memory_whole_slot_budget_and_stable_order",
+            "tests.unit.test_wp048_recall::test_hybrid_fuses_semantics_and_lexical_fallback",
+            "tests.unit.test_wp048_recall::test_invalid_text_and_changed_payload_cannot_be_reused",
+            "tests.unit.test_wp048_recall::test_version_collision_precedes_ranking_cutoff[\\u4ea4\\u4ed8\\u66f4\\u6539]",
+            "tests.unit.test_wp048_recall::test_version_collision_precedes_ranking_cutoff[\\u65e0\\u5173\\u5185\\u5bb9]",
+            "tests.unit.test_wp048_recall::test_bad_embedding_never_counts_as_fallback[invalid0]",
+            "tests.unit.test_wp048_recall::test_bad_embedding_never_counts_as_fallback[invalid1]",
+            "tests.unit.test_wp048_recall::test_bad_embedding_never_counts_as_fallback[invalid2]",
+            "tests.unit.test_wp054_strategy::test_isolation",
+            "tests.unit.test_wp054_strategy::test_registration",
+            "tests.unit.test_wp054_strategy::test_strategy_read_requires_exact_positive_version[True]",
+            "tests.unit.test_wp054_strategy::test_strategy_read_requires_exact_positive_version[1.0]",
+            "tests.unit.test_wp054_strategy::test_strategy_read_requires_exact_positive_version[0]",
+            "tests.unit.test_wp054_strategy::test_strategy_read_requires_exact_positive_version[9223372036854775808]",
+            "tests.unit.test_wp055_facts::test_values_and_key_distinctions",
+            "tests.unit.test_wp055_facts::test_location_digest_precision_and_source",
+            "tests.unit.test_wp055_facts::test_decision_must_cover_entire_conflict",
+            "tests.unit.test_wp055_facts::test_complete_measurement_only[12.50kg/h]",
+            "tests.unit.test_wp055_facts::test_complete_measurement_only[12.50kg\\xb7m]",
+            "tests.unit.test_wp055_facts::test_complete_measurement_only[12.50kg\\xb2]",
+            "tests.unit.test_wp055_facts::test_complete_measurement_only[12.50kg\\uff0f\\u65f6]",
+            "tests.unit.test_wp055_facts::test_reject_partial_number[112.5-1,112.5kg]",
+            "tests.unit.test_wp055_facts::test_reject_partial_number[2-1e2kg]",
+            "tests.unit.test_wp055_facts::test_complete_calendar_day[12025-01-01]",
+            "tests.unit.test_wp055_facts::test_complete_calendar_day[2025-01-011]",
+            "tests.unit.test_wp055_facts::test_registered_slice_must_cover_the_measurement[1-]",
+            "tests.unit.test_wp055_facts::test_registered_slice_must_cover_the_measurement[--]",
+            "tests.unit.test_wp055_facts::test_registered_slice_must_cover_the_measurement[-/h]",
+            "tests.unit.test_wp055_facts::test_registered_slice_must_cover_the_measurement[-\\xb2]",
+            "tests.unit.test_wp056_metrics::test_decimal_product_precision",
+            "tests.unit.test_wp056_metrics::test_unknown_and_zero_denominator_are_not_zero",
+            "tests.unit.test_wp056_metrics::test_approved_denominator_policy",
+            "tests.unit.test_wp056_metrics::test_snapshot_cannot_alias_one_fact_as_two_operands",
+            "tests.unit.test_wp056_metrics::test_estimate_and_inconsistent_period",
+            "tests.unit.test_wp056_metrics::test_metric_requires_exact_value_or_reason[NaN-None]",
+            "tests.unit.test_wp056_metrics::test_metric_requires_exact_value_or_reason[Infinity-None]",
+            "tests.unit.test_wp056_metrics::test_metric_requires_exact_value_or_reason[1e3-None]",
+            "tests.unit.test_wp056_metrics::test_metric_requires_exact_value_or_reason[0-unknown]",
+            "tests.unit.test_wp056_metrics::test_metric_requires_exact_value_or_reason[None-None]",
+            "tests.unit.test_wp056_metrics::test_metric_requires_exact_value_or_reason[0.1234567890123456789-None]",
+            "tests.unit.test_wp056_metrics::test_ratio_ties_round_half_even_once",
+            "tests.unit.test_wp057_writing::test_review_checks_sources_before_and_after_read[before]",
+            "tests.unit.test_wp057_writing::test_review_checks_sources_before_and_after_read[during]",
+            "tests.unit.test_wp057_writing::test_review_checks_sources_before_and_after_read[permitted]",
+            "tests.unit.test_wp057_writing::test_outline_unknowns",
+            "tests.unit.test_wp057_writing::test_unsupported_revision[unit]",
+            "tests.unit.test_wp057_writing::test_unsupported_revision[invent]",
+            "tests.unit.test_wp057_writing::test_unsupported_revision[remove]",
+            "tests.unit.test_wp057_writing::test_unsupported_revision[foreign]",
+            "tests.unit.test_wp057_writing::test_one_evidence_version_per_document",
+            "tests.unit.test_wp057_writing::test_jobs_revalidate_bound_material",
+            "tests.unit.test_wp058_editing::test_preview_cannot_repair_an_unverified_base",
+            "tests.unit.test_wp058_editing::test_lock_and_preview",
+            "tests.unit.test_wp058_editing::test_unlock_only_selected_paragraph",
+            "tests.unit.test_wp059_review::test_gate[author]",
+            "tests.unit.test_wp059_review::test_gate[expired]",
+            "tests.unit.test_wp059_review::test_gate[changed]",
+            "tests.unit.test_wp059_review::test_gate[missing]",
+            "tests.unit.test_wp059_review::test_gate[forbidden]",
+            "tests.unit.test_wp059_review::test_gate[absent]",
+            "tests.unit.test_wp059_review::test_gate[rejected]",
+            "tests.unit.test_wp059_review::test_gate[ok]",
+            "tests.unit.test_wp059_review::test_semantic_findings_must_target_current_paragraph[2]",
+            "tests.unit.test_wp059_review::test_semantic_findings_must_target_current_paragraph[99]",
+            "tests.unit.test_wp059_review::test_semantic_paragraph_has_no_implicit_conversion[True]",
+            "tests.unit.test_wp059_review::test_semantic_paragraph_has_no_implicit_conversion[0]",
+            "tests.unit.test_wp059_review::test_semantic_paragraph_has_no_implicit_conversion[1.0]",
+            "tests.unit.test_wp059_review::test_placeholder_is_not_reviewed_prose[ \\u5f85\\u7f16\\u5199 ]",
+            "tests.unit.test_wp059_review::test_placeholder_is_not_reviewed_prose[\\u5f85\\u8865\\u5145]",
+            "tests.unit.test_wp059_review::test_missing_reviewer_cannot_count_as_independent",
+            "tests.unit.test_wp059_review::test_forbidden_term_in_exported_key",
+            "tests.unit.test_wp061_workbench::test_entry",
+            "tests.unit.test_wp061_workbench::test_routing_and_limits",
+            "tests.unit.test_wp061_workbench::test_entry_rejects_inconsistent_registry_binding[mismatch0]",
+            "tests.unit.test_wp061_workbench::test_entry_rejects_inconsistent_registry_binding[mismatch1]",
+            "tests.unit.test_wp061_workbench::test_entry_rejects_inconsistent_registry_binding[mismatch2]",
+            "tests.unit.test_wp061_workbench::test_entry_rejects_inconsistent_registry_binding[mismatch3]",
+            "tests.unit.test_wp061_workbench::test_dashboard_rejects_non_integral_window[True]",
+            "tests.unit.test_wp061_workbench::test_dashboard_rejects_non_integral_window[1.5]",
+            "tests.unit.test_wp061_workbench::test_dashboard_rejects_non_integral_window[0]",
+            "tests.unit.test_wp061_workbench::test_dashboard_rejects_non_integral_window[51]",
+            "tests.unit.test_wp061_workbench::test_dashboard_rechecks_visible_items_after_scanning",
+            "tests.unit.test_wp061_workbench::test_dashboard_source_cannot_expand_scan_limit",
+            "tests.unit.test_wp062_analysis::test_trace",
+            "tests.unit.test_wp062_analysis::test_wrong_version",
+            "tests.unit.test_wp062_analysis::test_selected_evidence_and_decision_link_rechecked_at_write[claim]",
+            "tests.unit.test_wp062_analysis::test_selected_evidence_and_decision_link_rechecked_at_write[evidence]",
+            "tests.unit.test_wp062_analysis::test_selected_evidence_and_decision_link_rechecked_at_write[grant]",
+            "tests.unit.test_wp062_analysis::test_changed_source_blocks_write[output_digest-candidate]",
+            "tests.unit.test_wp062_analysis::test_changed_source_blocks_write[output_digest-decision]",
+            "tests.unit.test_wp062_analysis::test_changed_source_blocks_write[dictionary_revision-candidate]",
+            "tests.unit.test_wp062_analysis::test_changed_source_blocks_write[dictionary_revision-decision]",
+            "tests.unit.test_wp062_analysis::test_changed_source_blocks_write[evidence_ids-candidate]",
+            "tests.unit.test_wp062_analysis::test_changed_source_blocks_write[evidence_ids-decision]",
+            "tests.unit.test_wp062_analysis::test_changed_source_blocks_write[revoked-candidate]",
+            "tests.unit.test_wp062_analysis::test_changed_source_blocks_write[revoked-decision]"
+          ],
+          "passed": 129
+        }
+      ],
+      "passed": 129
+    }
+  }
+}

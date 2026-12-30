@@ -102,3 +102,10 @@
 |DEF-082|高|STEP-095、107、125|整页召回和资产消费时撤权仍可通过|后续回调能改变较早授权|3b1ab39 memory/retrieval.py、assets/strategy.py、diagnosis.py|返回前复查整页和消费依据|[七个反例](../evidence/20261230-compatibility/failures.json)与[组合回归](../evidence/20261230-compatibility/ordered.json)|隔离复测通过，待正式集成|
 |DEF-083|高|STEP-123、127|替换分类、空间、来源或材料模板未拒绝|原件与提纲绑定字段不全|07e30e4 parser/analysis.py、assets/planning.py|核对真实证据和草稿结构|[五个反例](../evidence/20261230-compatibility/failures.json)与[组合回归](../evidence/20261230-compatibility/ordered.json)|隔离复测通过，待正式集成|
 |DEF-084|高|STEP-069、129|非法目标引用和空发布标识进入派发|外层任务与协同决策衔接缺少检查|4c0fb5f runtime/workflow_engine、collaboration/node.py|复核目标、固定发布、输入摘要与权限|[四个反例](../evidence/20261230-compatibility/failures.json)与[组合回归](../evidence/20261230-compatibility/ordered.json)|隔离复测通过，待正式集成|
+|DEF-085|中|STEP-049/119|工作流从正式 0024 升级时夹带知识与材料表|单链误将两个工程门禁串联|5a93ac6 migrations/versions/0022、0039|分别从 0024 开始，由 0039 汇合|[双向次序、存量数据、回退](../evidence/20261230-dual-path/results.json)|隔离复测通过，待准入|
+|DEF-086|高|STEP-049 至 059|跳过分支丢失、跨分支输出混用或重复意图|汇合及派发未逐项复核数据归属|48770dd runtime/workflow_definition、workflow_engine|重验选择与归属、同序事件及同步执行器|[工作流专项](../evidence/20261230-dual-path/queue.json)|隔离复测通过，待准入|
+|DEF-087|高|STEP-061 至 071、129|回放委派时任务及预算字段与权威列不一致，交付身份不完整|仅依赖结构化快照，缺少跨列复核|76f4d10、9d754b1、a022ea5 runtime/collaboration、workflow_engine|复核权限、运行、预算及签核，拒绝不一致回放|[委派与交付回归](../evidence/20261230-dual-path/results.json)|隔离复测通过，待准入|
+|DEF-088|高|STEP-095、107|截断后未发现同源版本冲突，订阅读取沿用旧权限版本|冲突和权限校验时机不符|7b8a679、a5e76b3 memory、assets|候选筛选前核对版本，按实际修订重新核权|[知识专项](../evidence/20261230-dual-path/queue.json)|隔离复测通过，待准入|
+|DEF-089|高|STEP-109、111|数字与量纲可截断，公式读取后签核已失效|证据切片前后及计算前缺少复核|2d8d08a、29713d6 engines/fact|按原文边界校验，复核精度与签核|[事实与指标回归](../evidence/20261230-dual-path/results.json)|隔离复测通过，待准入|
+|DEF-090|高|STEP-113 至 119|底稿授权、签核和发布标记失配后仍可能交付|回调及持锁时未重核，缺少登记指纹比较|6dc88d1、6e14d15、fc88d50、da28574 engines|重读快照和写权，逐项比对独立签核与发布记录|[材料交付回归](../evidence/20261230-dual-path/results.json)|隔离复测通过，待准入|
+|DEF-091|高|STEP-121、123、125、127、131|固定入口、证据、送审材料或回放候选与授权对象不一致|回读及重放未核对完整绑定|37b146f、f155c56、d1eb198、22aa5bf、169b324 workbench、parser、assets|校验清单及项目、决定关联、撤签与当前版本|[跨域回归](../evidence/20261230-dual-path/results.json)|隔离复测通过，待准入|

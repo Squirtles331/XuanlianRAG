@@ -1,5 +1,13 @@
 # Python 开发交接（2026-12-30）
 
+## 双路径独立装配与增量回归
+
+正式 Python 代码仍为 c8577e7，本轮仅登记隔离分支证据，未改工程状态。基线 a466a56。D 盘已清理 103 个已停机的临时测试库和 659 个缓存目录，核验 1278 份相邻证据哈希一致。新增或加严 26 项基础功能的测试，完整候选 55844f1 实测 3346 项通过，较 4f8a767 净增 113 项。见[复验及恢复命令](../evidence/20261230-dual-path/report.md)、[26 步提交和分路测试](../evidence/20261230-dual-path/queue.json)、[完整实测](../evidence/20261230-dual-path/results.json)与[初测失败](../evidence/20261230-dual-path/failures.json)。
+
+当前正式前置仍为 048、082。先执行 `python tools/validate_starter.py --self-test`。048 双智能体容器验证通过后按图从 049 开始，独立分支 rehearsal/python-flow2 停在 d268b79。082 需要容器 Qdrant 与授权 Embedding，随后还需复验 083 起的知识链。095 前置满足后可从 rehearsal/python-knowledge2 的 9a38d9a 按步骤取用。两者都具备条件后，再核对 rehearsal/python-ready2 后续 5 项的逐项前置。候选的两个父版本已调整，原 4f8a767 单链历史只供追溯。正式已发布迁移未改。不得用旧演练库直接升级或用分支回归替代工程门禁。
+
+以下交接记录保留历史版本和命令。
+
 ## 分支兼容复核与发布死锁修复
 
 本地 python 代码基线 c8577e7 已修复 DEF-080，2447 项离线和 439 项集成测试通过。工作流、知识应用、事实与材料在独立树并行修复，rehearsal/python-ordered 的 4f8a767 已按依赖拆为 26 个提交，共 3233 项通过。两套结果有重叠。本轮增加 53 项跨包和 2 项并发测试。参见[完整报告和复现说明](../evidence/20261230-compatibility/report.md)、[失败记录](../evidence/20261230-compatibility/failures.json)、[分支与逐步验证](../evidence/20261230-compatibility/queue.json)和[修复后的组合测试](../evidence/20261230-compatibility/ordered.json)。
