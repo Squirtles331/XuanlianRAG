@@ -6,12 +6,12 @@
 from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from tests.unit.test_wp019_models import _revision
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
@@ -245,7 +245,22 @@ def test_outline(kind) -> None:
         WritingRequest.model_validate(req.model_copy(update={"snapshot_digest": "f" * 64}))
 
 
-@pytest.mark.parametrize("change", ["same", "human_edit", "same_revision", "boolean"])
+class _ReviewDraft(BaseModel):
+    """送审端读取的精简材料视图。
+
+    保留实际提纲、章节及人工锁字段来观察同版内容变化。
+    """
+
+    material_id: UUID
+    revision: int
+    outline: Blueprint
+    text: str
+    locked: bool = False
+
+
+@pytest.mark.parametrize(
+    "change", ["same", "human_edit", "same_revision", "boolean", "locked", "template"]
+)
 def test_review_is_bound_to_current_material(change) -> None:
     """依赖检查期间人工修改章节或换版，旧内容不能进入审核。
 
@@ -262,9 +277,9 @@ def test_review_is_bound_to_current_material(change) -> None:
         snapshot_digest="b" * 64,
         requested_format="md",
     )
-    document = SimpleNamespace(material_id=request.material_id, revision=1, text="原文")
-    document.model_dump = lambda: dict(
-        material_id=document.material_id, revision=document.revision, text=document.text
+    chapter = Blueprint(key="overview", title="现状", required=("sample",))
+    document = _ReviewDraft(
+        material_id=request.material_id, revision=1, text="原文", outline=chapter
     )
     recorded = []
 
@@ -277,11 +292,18 @@ def test_review_is_bound_to_current_material(change) -> None:
             document.text = "修改"
         if change == "human_edit":
             document.revision = 2
+        if change == "locked":
+            document.locked = True
         return True
 
     service = Materials(
-        SimpleNamespace(plan=lambda _: {}),
-        lambda _: SimpleNamespace(model_dump=lambda: None),
+        SimpleNamespace(
+            plan=lambda _: {
+                **chapter.model_dump(),
+                "title": "新版" if change == "template" else "现状",
+            }
+        ),
+        Blueprint.model_validate,
         None,
         None,
         None,
