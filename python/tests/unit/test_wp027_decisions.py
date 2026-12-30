@@ -30,13 +30,16 @@ def done(output: dict, edge: str | None = None, order: int | None = None) -> Ste
     )
 
 
-def test_selected_branch_and_skipped_sibling() -> None:
+@pytest.mark.parametrize("policy", ["ALL_REQUIRED_SUCCESS", "ALL_TERMINAL"])
+def test_selected_branch_and_skipped_sibling(policy: str) -> None:
     """X-MERGE-SKIP 未选边单独提出跳过，汇合等待所有选中分支完成。
 
     重复读取同一检查点不能覆盖赋值回执。
     """
     catalog = NodeCatalog(control_nodes())
-    ir = Compiler(catalog).compile(uuid4(), WorkflowRevision.model_validate(branch()))
+    raw = branch()
+    raw["nodes"][3]["config"]["strategy"] = policy
+    ir = Compiler(catalog).compile(uuid4(), WorkflowRevision.model_validate(raw))
     view = Snapshot(
         run_id=uuid4(),
         revision=1,
@@ -62,7 +65,11 @@ def test_selected_branch_and_skipped_sibling() -> None:
     view.steps["b"] = StepView(status=StepStatus.SKIPPED)
     merged = decide(ir, view, check=validate_payload)
     assert merged.ready[0].node_id == "join"
-    assert [v["branch"] for v in merged.ready[0].values["results"]] == ["a"]
+    rows = merged.ready[0].values["results"]
+    if policy == "ALL_TERMINAL":
+        assert rows[1:] == [{"branch": "b", "status": StepStatus.SKIPPED.value}]
+    else:
+        assert [v["branch"] for v in rows] == ["a"]
     view.steps["join"] = done(merged.ready[0].values)
     output = decide(ir, view, check=validate_payload)
     assert output.ready[0].values == {"q": "yes"}
@@ -110,6 +117,10 @@ def test_parallel_joins(policy: str) -> None:
     pending = decide(ir, snapshot, check=validate_payload)
     if policy == "FIRST_VALID":
         assert pending.cancel == ("a",)
+        snapshot.steps["a"] = done({"value": "a"}, order=3)
+        with pytest.raises(DomainError) as collision:
+            decide(ir, snapshot, check=validate_payload)
+        assert collision.value.code == ErrorCode.RECOVERY_REQUIRED
     else:
         assert pending.action == "wait"
     snapshot.steps["a"] = done({"value": "a"}, order=4)

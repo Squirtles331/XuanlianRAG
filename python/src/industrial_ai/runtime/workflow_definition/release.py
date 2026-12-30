@@ -213,7 +213,11 @@ def check_manifest(artifact: Artifact, manifest: ReleaseManifest, tenant: UUID) 
     start, end = manifest.approved_at, manifest.approval_expires_at
     # M04 受控审批入口要求明确到期时间。拒绝无时区或缺少任一时间的旧记录。
     if (
-        manifest.tenant_id != tenant
+        not tenant.int
+        or not manifest.manifest_id.int
+        or not artifact.workflow_id.int
+        or not artifact.revision_id.int
+        or manifest.tenant_id != tenant
         or manifest.state != ReleaseState.PUBLISHED
         or not isinstance(manifest.approved_by, UUID)
         or not manifest.approved_by.int

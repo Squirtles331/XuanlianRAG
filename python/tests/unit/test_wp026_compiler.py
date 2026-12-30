@@ -4,7 +4,7 @@
 """
 
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from tests.unit.test_wp025_workflows import example
@@ -210,6 +210,30 @@ def test_permissions_child_paths_and_disabled() -> None:
                     child_paths=((ref,),),
                 ),
             ).compile(workflow, graph)
+
+
+@pytest.mark.parametrize("ref", ["nodes.b.output.value", "vars.b"])
+def test_merge_cannot_replace_branch_source(ref: str) -> None:
+    """不能在一条分支的结果名下提交其同级分支的数据。
+
+    可选绑定允许分支缺失，但不允许调换来源。
+    """
+    raw = branch()
+    binding = {"ref": ref, "optional": True}
+    raw["nodes"][3]["input_bindings"] = {"a": binding}
+    with pytest.raises(InvalidFlow):
+        Compiler(enabled()).compile(uuid4(), WorkflowRevision.model_validate(raw))
+    binding["ref"] = ref.replace(".b", ".a")
+    Compiler(enabled()).compile(uuid4(), WorkflowRevision.model_validate(raw))
+
+
+def test_empty_workflow_identity_is_not_a_recursion_proof() -> None:
+    """根图的身份必须明确，防止回放和递归检查共享空标识。
+
+    合法图的语义本身并不能证明资源身份。
+    """
+    with pytest.raises(InvalidFlow):
+        Compiler(enabled()).compile(UUID(int=0), WorkflowRevision.model_validate(branch()))
 
 
 def test_expression_distinguishes_null_and_missing() -> None:
