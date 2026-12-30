@@ -1,5 +1,13 @@
 # Python 开发交接（2026-12-30）
 
+## STEP-087 重排与父片回填已实施，尚未验收
+
+- 本地 `python` 分支从 `c2ba7dc` 到 `f6064b7`。Windows PowerShell 下从仓库根执行 `python/.venv/Scripts/ruff.exe format --config python/pyproject.toml` 限本次九个源码文件，随后在独立 Git 工作树执行 `git add` 和代码 `git commit`，均退出 0。按用户指示未运行测试、校验门禁、Docker、数据库、远端投影或外部模型，无新增通过证据。
+- [接入说明](../python/README.md#重排与父片回填)和[工作进程装配](../python/src/industrial_ai/bootstrap/retrieval.py)沿用同一次检索的固定问题和授权快照。通过 `RetrievalProfile.to_manifest()` 生成清单顶层字段。已启用的画像须装配 `EvidenceBindings` 和本次正文额度。M09 提供稳定的 `rerank` 意图及一次性授权票据，M03 只外发原问和至多 40 个受权子片，结果未知须先按 M02 对账。非关键任务只在独立评测和降级审批有效时使用 RRF。
+- **权限变化**　所有画像均需 M01 按切片号和集合版本授予子片读权，包含未进入最终候选的分支命中。只有文档授权的旧配置会被拒绝。重排选出的至多 10 项另查父片读权，拒绝的父片不取正文。预算按 UTF-8 字节保守计量，保留原版、清洗版和片内范围，必要字面或额度不足显式返回 `NO_EVIDENCE`。后续只能引用 `ranking.passages` 中的证据，原问和证据不得写入日志。
+- [DEF-051 至 DEF-054](DEFECTS.md) 来自源码审阅，均待复测。未改 M03 核心、既有切片写入、数据库结构和公开接口。WP-017 的既往证据不覆盖本次多原版外发适配器。WP-040 需复核单片读取与定位，WP-043 需复核旧画像及原始排名轨迹的逐片权限。STEP-086 未验收，本步仅记 IMPLEMENTED。STEP-088 未启动，TC-044-POS、NEG、SECURITY-2 和 X-PARENT-ACL 均为 NOT_RUN，TC-044-MODEL-1 缺 IN02 为 BLOCKED，G-S07-E 未运行。
+- 恢复验证后先按下节从 STEP-073 重审、STEP-074 复验恢复至 STEP-086。可在 `python/` 执行 `uv run --locked pytest tests/unit/test_wp017_embedding_rerank.py tests/security/test_wp017_verify_security.py tests/contract/test_wp040_sets.py tests/integration/test_wp040_chunking.py`，专用库准备见[开发验证](../python/README.md#开发验证)。前置满足后重审 STEP-087，再于 STEP-088 补齐并执行越界及重复下标、停用供应商、未知费用、父片越权、等待中撤销、表格和公式定位、多来源去重、预算不足、关键业务禁止降级等场景。真实重排另需 IN02、逐对象批准与额度。STEP-089 上下文槽位及预算尚未实施。
+
 ## STEP-085 混合检索已实施，尚未验收
 
 - 本地 `python` 分支从 `cdabf2f` 到 `711da20`。在 Windows PowerShell 的独立 Git 工作树提交 Python 改动。`python/.venv/Scripts/ruff.exe format --config python/pyproject.toml` 限本步 11 个源码文件，随后对调整的两个索引文件再次排版。两次格式化、`git add`、代码 `git commit` 均退出 0。按用户要求未运行测试、校验门禁、Docker、数据库、向量服务或外部模型，没有新增验收证据。

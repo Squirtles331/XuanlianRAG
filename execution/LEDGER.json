@@ -927,10 +927,16 @@
       "notes": ""
     },
     "STEP-087": {
-      "state": "NOT_STARTED",
+      "state": "IMPLEMENTED",
       "evidence": [],
-      "commit": null,
-      "notes": ""
+      "commit": "f6064b729c888bfacc5ba7afef6dd0ea60f0b28b",
+      "notes": "按用户要求仅实施 Python 代码。knowledge/rag、knowledge/chunking/evidence.py 与 bootstrap/retrieval.py、evidence.py、reranking.py 实现固定画像外部重排、逐片鉴权、同版父片回填、预算选片及受批 RRF 降级。旧画像的分支轨迹也要求子片读权。前置 STEP-086 未通过，未进入 STEP-088。未运行测试、门禁、Docker、数据库或外部服务。源码审阅问题待复测，影响、命令及后续顺序见 HANDOFF.md。",
+      "defect_refs": [
+        "DEF-051",
+        "DEF-052",
+        "DEF-053",
+        "DEF-054"
+      ]
     },
     "STEP-088": {
       "state": "NOT_STARTED",
@@ -2848,11 +2854,12 @@
       "defect_refs": []
     },
     "TC-044-MODEL-1": {
-      "state": "NOT_RUN",
+      "state": "BLOCKED",
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "缺 IN02 批准的重排模型、逐对象用途外发许可和限额，未发出请求。"
     },
     "TC-044-SECURITY-2": {
       "state": "NOT_RUN",
