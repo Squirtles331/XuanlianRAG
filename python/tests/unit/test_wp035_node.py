@@ -3,16 +3,19 @@
 使用真实节点合同和编译结果，合成 M09 投影。
 """
 
+from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import Connection
 from tests.unit.test_wp031_plans import fixture
 
-from industrial_ai.contracts.errors import DomainError
+from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.runtime.collaboration.aggregate import Outcome
-from industrial_ai.runtime.collaboration.delegation import Assignment
-from industrial_ai.runtime.collaboration.node import NodePin, decide, verify_node
+from industrial_ai.runtime.collaboration.delegation import Assignment, Delegator
+from industrial_ai.runtime.collaboration.node import CollaborationNode, NodePin, decide, verify_node
 from industrial_ai.runtime.collaboration.plans import compile_plan
+from industrial_ai.runtime.collaboration.store import Plans
 from industrial_ai.runtime.workflow_definition.contracts import Node, digest
 
 
@@ -92,3 +95,52 @@ def test_pin_debug_rejects_reusing_live_budget():
     for update in ({"node_digest": "0" * 64}, {"occurrence_id": uuid4()}):
         with pytest.raises(DomainError):
             verify_node(debug, rev, node, inputs, safe.model_copy(update=update))
+
+
+@pytest.mark.parametrize("first,last", [("failed", "cancelled"), ("cancelled", "failed")])
+def test_cancellation_dominates_parallel_failure(first, last):
+    """并行组同时出现失败与取消时，结果不能依赖任务编号排序。
+
+    取消分支不允许继续授权调度和输出。
+    """
+    now, auth, plan, compiler = fixture()
+    rev = compile_plan(plan, auth, now, compiler)
+    a, b = rev.waves[0]
+    assignments = {
+        i.item_id: Assignment(
+            item=i,
+            child_run=uuid4(),
+            authorized_scope=auth.scope,
+            budget_ref=uuid4(),
+            effect="c" * 64,
+        )
+        for i in plan.items[:2]
+    }
+    decision = decide(auth, rev, now, assignments, {a: first, b: last})
+    assert decision.action == "cancel" and not decision.ready
+    with pytest.raises(DomainError):
+        decision.outputs()
+
+
+@pytest.mark.parametrize("kind", ["outer_release", "outer_ir", "production_budget"])
+def test_pin_drift_before_dispatch(kind):
+    """首次加载与派发之间，固定发布或控制图被替换就必须停止。
+
+    同一发生号和相同的节点摘要不能代替外层发布及编译版本。
+    """
+    now, auth, plan, compiler = fixture()
+    rev = compile_plan(plan, auth, now, compiler)
+    node, pin = binding(auth)
+    changed = pin.model_copy(update={kind: "c" * 64 if kind == "outer_ir" else uuid4()})
+    conn = Mock(spec=Connection)
+    clock = Mock()
+    clock.scalar_one.return_value = now
+    conn.execute.side_effect = [Mock(), [], clock]
+    delegate = Mock(spec=Delegator)
+    delegate.plans = Mock(spec=Plans)
+    delegate.plans.head.return_value = {}
+    executor = CollaborationNode(delegate, Mock(side_effect=[pin, changed]), Mock())
+    with pytest.raises(DomainError) as exc:
+        executor.advance(conn, auth, rev, node, {"goal": str(plan.goal_ref)})
+    assert exc.value.code == ErrorCode.VERSION_CONFLICT
+    delegate.assign.assert_not_called()
