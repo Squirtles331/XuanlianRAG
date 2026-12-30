@@ -1,0 +1,99 @@
+[
+  {
+    "start": "2026-12-30T21:12:24.0602413+08:00",
+    "branch": "feature/python-step-gateway",
+    "head": "53f7113767aa80944daa825d78a7cc0b1a5f2171",
+    "changes": "",
+    "python": "Python 3.14.5",
+    "env": "PowerShell 7.7.0",
+    "command": "python.exe tools/check_architecture.py",
+    "exit": "0",
+    "end": "2026-12-30T21:12:25.0775655+08:00",
+    "sha256": "2C80A7DA112B6E092994D388D5A371EA119E167D45F215FA4AA3CA6CCAB15A41",
+    "result": "分层架构检查 PASS（domain 纯净/contracts 无ORM/interfaces 不触infra/infrastructure 不触interfaces/全包 PEP649）"
+  },
+  {
+    "start": "2026-12-30T21:12:21.3802251+08:00",
+    "branch": "feature/python-step-gateway",
+    "head": "53f7113767aa80944daa825d78a7cc0b1a5f2171",
+    "changes": "",
+    "python": "Python 3.14.5",
+    "env": "PowerShell 7.7.0",
+    "command": "python.exe tools/check_comments.py",
+    "exit": "0",
+    "end": "2026-12-30T21:12:24.0555734+08:00",
+    "sha256": "07CB8CEE5225DA67D95B26B62B5537EC29DF3BDF03695330F3C8A0CD5C77B22C",
+    "result": "注释规范检查 PASS（模块/公开对象多行中文 Docstring，无伪注释/占位）"
+  },
+  {
+    "start": "2026-12-30T21:12:11.1630600+08:00",
+    "branch": "feature/python-step-gateway",
+    "head": "53f7113767aa80944daa825d78a7cc0b1a5f2171",
+    "changes": "",
+    "python": "Python 3.14.5",
+    "env": "PowerShell 7.7.0",
+    "command": "ruff.exe format --check src/industrial_ai/platform/model_gateway/adapter.py src/industrial_ai/platform/model_gateway/gateway.py src/industrial_ai/platform/model_gateway/schema_validation.py src/industrial_ai/platform/releases/governed.py src/industrial_ai/platform/releases/service.py tests/integration/test_wp016_verify_integration.py tests/integration/test_wp018_governance_pg.py tests/unit/test_wp016_stream.py tests/unit/test_wp016_verify_gateway.py tests/unit/test_wp018_release_core.py",
+    "exit": "0",
+    "end": "2026-12-30T21:12:11.4035755+08:00",
+    "sha256": "A69837E5076EF12241581591171DE529FD26D5157FC32761175F83B0501CD41D",
+    "result": "10 files already formatted"
+  },
+  {
+    "start": "2026-12-30T21:12:11.4230030+08:00",
+    "branch": "feature/python-step-gateway",
+    "head": "53f7113767aa80944daa825d78a7cc0b1a5f2171",
+    "changes": "",
+    "python": "Python 3.14.5",
+    "env": "PowerShell 7.7.0",
+    "command": "ruff.exe check src/industrial_ai/platform/model_gateway/adapter.py src/industrial_ai/platform/model_gateway/gateway.py src/industrial_ai/platform/model_gateway/schema_validation.py src/industrial_ai/platform/releases/governed.py src/industrial_ai/platform/releases/service.py tests/integration/test_wp016_verify_integration.py tests/integration/test_wp018_governance_pg.py tests/unit/test_wp016_stream.py tests/unit/test_wp016_verify_gateway.py tests/unit/test_wp018_release_core.py",
+    "exit": "0",
+    "end": "2026-12-30T21:12:11.6503954+08:00",
+    "sha256": "A4443AFDCFB6D7363ADB285762515CCF7CF50473B1A05C20C1A50F6BED4D26B0",
+    "result": "All checks passed!"
+  },
+  {
+    "start": "2026-12-30T21:12:26.6615223+08:00",
+    "branch": "feature/python-step-gateway",
+    "head": "53f7113767aa80944daa825d78a7cc0b1a5f2171",
+    "changes": "",
+    "python": "Python 3.14.5",
+    "env": "PowerShell 7.7.0",
+    "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers tests/integration/test_wp016_verify_integration.py tests/integration/test_wp016_integration.py --junitxml <workspace>/deliverables/python-gateway-20261230/20261230-211210-999/http.xml",
+    "exit": "0",
+    "end": "2026-12-30T21:12:33.4438598+08:00",
+    "sha256": "6C79C90BEAD4F18FD52026F0C5B29AFAA7FCAF16B75B1C87E431600CFACAAC74",
+    "result": [
+      ".............                                                            [100%]",
+      "13 passed in 5.37s"
+    ]
+  },
+  {
+    "start": "2026-12-30T21:12:11.7480620+08:00",
+    "branch": "feature/python-step-gateway",
+    "head": "53f7113767aa80944daa825d78a7cc0b1a5f2171",
+    "changes": "",
+    "python": "Python 3.14.5",
+    "env": "PowerShell 7.7.0",
+    "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml <workspace>/deliverables/python-gateway-20261230/20261230-211210-999/records.xml .\\tests\\unit\\test_wp016_adapter.py .\\tests\\unit\\test_wp016_egress.py .\\tests\\unit\\test_wp016_governance.py .\\tests\\unit\\test_wp016_routing.py .\\tests\\unit\\test_wp016_schema.py .\\tests\\unit\\test_wp016_stream.py .\\tests\\unit\\test_wp016_verify_adapter.py .\\tests\\unit\\test_wp016_verify_gateway.py .\\tests\\unit\\test_wp016_verify_m02_merged.py .\\tests\\unit\\test_wp017_embedding_rerank.py .\\tests\\unit\\test_wp017_remediation_price_revision.py .\\tests\\unit\\test_wp017_remediation_quota.py .\\tests\\unit\\test_wp017_verify_core.py .\\tests\\unit\\test_wp018_r1_remediation.py .\\tests\\unit\\test_wp018_r2_remediation.py .\\tests\\unit\\test_wp018_r3_remediation.py .\\tests\\unit\\test_wp018_release_core.py .\\tests\\unit\\test_wp018_rollout.py .\\tests\\unit\\test_wp018_verify_core.py .\\tests\\unit\\test_wp018_verify_r1.py .\\tests\\unit\\test_wp018_verify_r2.py .\\tests\\unit\\test_wp018_verify_r3.py .\\tests\\security\\test_wp016_security.py .\\tests\\security\\test_wp016_verify_security.py .\\tests\\security\\test_wp017_security.py .\\tests\\security\\test_wp017_verify_security.py .\\tests\\security\\test_wp018_nullable_quantifiers.py .\\tests\\security\\test_wp018_r2_security.py .\\tests\\security\\test_wp018_r3_security.py .\\tests\\security\\test_wp018_release_security.py .\\tests\\security\\test_wp018_verify_security.py .\\tests\\contract\\test_wp016_contract.py .\\tests\\contract\\test_wp016_verify_contract.py .\\tests\\contract\\test_wp017_contract.py .\\tests\\contract\\test_wp017_verify_contract.py .\\tests\\contract\\test_wp018_release_contract.py .\\tests\\contract\\test_wp018_verify_contract.py",
+    "exit": "0",
+    "end": "2026-12-30T21:12:21.3768221+08:00",
+    "sha256": "09EA094FA45FFD92D49251B2D6BFBB70849C1C2F9B38C1AA1E552BEB6B272EC0",
+    "result": [
+      ".........................................................                [100%]",
+      "633 passed in 8.24s"
+    ]
+  },
+  {
+    "start": "2026-12-30T21:12:25.0799705+08:00",
+    "branch": "feature/python-step-gateway",
+    "head": "53f7113767aa80944daa825d78a7cc0b1a5f2171",
+    "changes": "",
+    "python": "Python 3.14.5",
+    "env": "PowerShell 7.7.0",
+    "command": "python.exe -m mypy --no-error-summary",
+    "exit": "0",
+    "end": "2026-12-30T21:12:26.6586513+08:00",
+    "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855",
+    "result": null
+  }
+]
