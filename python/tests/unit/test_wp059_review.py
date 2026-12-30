@@ -115,6 +115,24 @@ def test_semantic_findings_must_target_current_paragraph(paragraph: int) -> None
     assert exc.value.code == ErrorCode.REVIEW_BLOCKED
 
 
+@pytest.mark.parametrize("location", [True, "0", 1.0])
+def test_semantic_paragraph_has_no_implicit_conversion(location) -> None:
+    """语义结果必须指向确切段落，不能将布尔等值静默转成位置。
+
+    跨端口的复制对象即使携带正确的报告摘要也必须复验。
+    """
+    actor = uuid4()
+    doc = approved_input(actor)
+    rule = ReviewRule(revision=doc.outline.template)
+    finding = ReviewFinding(
+        severity="warning", reason="semantic", chapter="summary", paragraph=0, owner=actor
+    ).model_copy(update={"paragraph": location})
+    assessment = assessment_for(doc, rule).model_copy(update={"findings": (finding,)})
+    with pytest.raises(DomainError) as exc:
+        evaluate(doc, rule, assessment, uuid4())
+    assert exc.value.code == ErrorCode.REVIEW_BLOCKED
+
+
 @pytest.mark.parametrize("text", [" 待编写 ", "待补充"])
 def test_placeholder_is_not_reviewed_prose(text: str) -> None:
     """无论段落类型如何，未完成占位都要阻断签核。
