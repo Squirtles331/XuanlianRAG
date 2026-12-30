@@ -6,6 +6,7 @@
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import text
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.engines.writing.editing import MaterialEditor, preview
@@ -55,7 +56,7 @@ def test_chapter_save_cas(fx):
     assert editor.current(doc.material_id) == a.result
 
 
-@pytest.mark.parametrize("cause", ["base_revoked", "cancelled"])
+@pytest.mark.parametrize("cause", ["base_revoked", "cancelled", "write_revoked"])
 def test_edit_rechecks_after_candidate_read(fx, cause):
     """跨对象读取期间撤权或取消，最终版本必须保持不变。
 
@@ -85,22 +86,36 @@ def test_edit_rechecks_after_candidate_read(fx, cause):
         assert ref == target
         if cause == "base_revoked":
             fx.remove(base.ref)
-        else:
+        elif cause == "cancelled":
             cancelled.add(replacement.run_id)
         return view.result
+
+    checked = []
 
     def check(conn, access, current, action):
         """在写入时读取受信任务端口的最新状态。
 
         不允许已取消的任务再提交章节。
         """
+        if current.revision == 2 and action == Action.WRITE:
+            checked.append(current.revision)
+        if cause == "write_revoked" and checked and current.revision == 1:
+            # 底稿复核时降为只读，先前已检查的候选写权限不能继续使用。
+            conn.execute(
+                text("""
+                UPDATE resource_acl SET actions=CAST(:actions AS json)
+                WHERE tenant_id=:t AND subject_id=:a AND resource_id=:m
+                """),
+                dict(actions='["read"]', t=fx.tenant, a=fx.actor, m=current.material_id),
+            )
+            checked.clear()
         return action != Action.WRITE or all(c.run_id not in cancelled for c in current.chapters)
 
     editor = MaterialEditor(fx.engine, fx.access, check, read)
     editor.create(base, uuid4())
     with pytest.raises(DomainError) as exc:
         editor.apply(base, target, patch, view.digest(), uuid4())
-    expected = ErrorCode.ACL_DENIED if cause == "base_revoked" else ErrorCode.EVIDENCE_REVOKED
+    expected = ErrorCode.EVIDENCE_REVOKED if cause == "cancelled" else ErrorCode.ACL_DENIED
     assert exc.value.code == expected
     if cause == "base_revoked":
         fx.grant(base.ref)

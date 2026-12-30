@@ -55,11 +55,21 @@ class MaterialStore:
 
         依赖失效时连同衍生的材料版本一起阻断。
         """
+        self._permissions(conn, doc, ref, action)
+        if self.check(conn, self.access, doc, action) is not True:
+            raise DomainError(ErrorCode.EVIDENCE_REVOKED, "材料来源未获批准或已经撤销")
+        self._permissions(conn, doc, ref, action)
+
+    def _permissions(
+        self, conn: Connection, doc: MaterialIR, ref: Reference, action: Action
+    ) -> None:
+        """重新读取项目、材料和受控对象的动作授权。
+
+        来源检查、锁等待及版本比较期间都可能出现新的权限策略。
+        """
         self.access.authorize(conn, self.project, action, "1")
         self.access.authorize(conn, doc.material_id, action, str(doc.revision))
         self.access.authorize(conn, ref.ref, Action.READ, ref.digest_hex)
-        if self.check(conn, self.access, doc, action) is not True:
-            raise DomainError(ErrorCode.EVIDENCE_REVOKED, "材料来源未获批准或已经撤销")
 
     def current(self, material_id: UUID) -> MaterialIR:
         """从当前指针恢复受控正文，拒绝并发换版。
@@ -166,6 +176,9 @@ class MaterialStore:
                     raise DomainError(ErrorCode.VERSION_CONFLICT, "底稿登记已变化")
                 base = Reference(ref=source.content_ref, digest_hex=source.content_hash)
                 self._authorize(conn, prior, base, Action.READ)
+            # 已有底稿的读权不能代替候选提交的写权。持有版本锁后重新
+            # 核验当前动作，同键重放同样不能在撤权后取得成功响应。
+            self._permissions(conn, doc, ref, Action.WRITE)
             old = conn.execute(
                 text("""
                 SELECT actor_id,revision,content_ref,content_hash FROM material_revision
