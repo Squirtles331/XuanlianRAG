@@ -1,0 +1,85 @@
+{
+  "log_directory": "deliverables/20261230-runtime/20261230-211056-822",
+  "metadata": [
+    "time=2026-12-30T21:10:56.9242273+08:00",
+    "commit=870354a7b1b308d8cec03c8cc3ee034f3301e96c",
+    "python=Python 3.14.5",
+    "name=ruff",
+    "command=ruff.exe check src tests migrations",
+    "env=Windows PowerShell 7.7.0",
+    "changes=",
+    "exit=0",
+    "time=2026-12-30T21:10:57.2489148+08:00",
+    "commit=870354a7b1b308d8cec03c8cc3ee034f3301e96c",
+    "python=Python 3.14.5",
+    "name=format",
+    "command=ruff.exe format --check src tests migrations",
+    "env=Windows PowerShell 7.7.0",
+    "changes=",
+    "exit=0",
+    "time=2026-12-30T21:10:57.5673369+08:00",
+    "commit=870354a7b1b308d8cec03c8cc3ee034f3301e96c",
+    "python=Python 3.14.5",
+    "name=comments",
+    "command=python.exe tools/check_comments.py",
+    "env=Windows PowerShell 7.7.0",
+    "changes=",
+    "exit=0",
+    "time=2026-12-30T21:11:00.4456847+08:00",
+    "commit=870354a7b1b308d8cec03c8cc3ee034f3301e96c",
+    "python=Python 3.14.5",
+    "name=architecture",
+    "command=python.exe tools/check_architecture.py",
+    "env=Windows PowerShell 7.7.0",
+    "changes=",
+    "exit=0",
+    "time=2026-12-30T21:11:01.6472165+08:00",
+    "commit=870354a7b1b308d8cec03c8cc3ee034f3301e96c",
+    "python=Python 3.14.5",
+    "name=offline",
+    "command=python.exe -m pytest -vv --tb=short tests/contract/test_wp019_http.py tests/contract/test_wp019_models_contract.py tests/contract/test_wp020_contracts.py tests/contract/test_wp020_http.py tests/contract/test_wp022_contracts.py tests/contract/test_wp022_execution.py tests/contract/test_wp023_human_http.py tests/contract/test_wp023_sse_http.py tests/contract/test_wp024_http.py tests/security/test_wp019_models_security.py tests/security/test_wp021_security.py tests/security/test_wp023_human_scope.py tests/unit/test_wp019_models.py tests/unit/test_wp020_states.py tests/unit/test_wp021_leases.py tests/unit/test_wp022_schema.py tests/unit/test_wp023_human_policy.py tests/unit/test_wp023_sse_cursor.py",
+    "env=Windows PowerShell 7.7.0",
+    "changes=",
+    "exit=0",
+    "time=2026-12-30T21:11:22.0895135+08:00",
+    "commit=870354a7b1b308d8cec03c8cc3ee034f3301e96c",
+    "python=Python 3.14.5",
+    "name=mypy",
+    "command=python.exe -m mypy",
+    "env=Windows PowerShell 7.7.0",
+    "changes=",
+    "exit=0"
+  ],
+  "results": [
+    {
+      "name": "architecture.log",
+      "sha256": "2C80A7DA112B6E092994D388D5A371EA119E167D45F215FA4AA3CA6CCAB15A41",
+      "last": "分层架构检查 PASS（domain 纯净/contracts 无ORM/interfaces 不触infra/infrastructure 不触interfaces/全包 PEP649）"
+    },
+    {
+      "name": "comments.log",
+      "sha256": "07CB8CEE5225DA67D95B26B62B5537EC29DF3BDF03695330F3C8A0CD5C77B22C",
+      "last": "注释规范检查 PASS（模块/公开对象多行中文 Docstring，无伪注释/占位）"
+    },
+    {
+      "name": "format.log",
+      "sha256": "EA30B335D151944C205D51D52986D57610FFD883838A4BB83ED825FC3B3ABBB9",
+      "last": "384 files already formatted"
+    },
+    {
+      "name": "mypy.log",
+      "sha256": "C89928FF34570C3FA0EA53BE8FE56EE39E54CCCD4A9F717A918CC37623D1E967",
+      "last": "Success: no issues found in 176 source files"
+    },
+    {
+      "name": "offline.log",
+      "sha256": "41170A37D6105D710BD76FA8C095624E8A4A605D9A6A0D29041BF411A83DD153",
+      "last": "======================= 436 passed, 1 warning in 18.27s ======================="
+    },
+    {
+      "name": "ruff.log",
+      "sha256": "A4443AFDCFB6D7363ADB285762515CCF7CF50473B1A05C20C1A50F6BED4D26B0",
+      "last": "All checks passed!"
+    }
+  ]
+}
