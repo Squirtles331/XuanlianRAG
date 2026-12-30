@@ -6,6 +6,7 @@
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import text
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.industry.assets.contracts import BindBundle, BundleSpec
@@ -17,7 +18,9 @@ from tests.integration.test_wp052_assets import publish
 pytestmark = pytest.mark.integration
 
 
-@pytest.mark.parametrize("revocation", ["owner", "peer_replay", "peer_read", "new_subscriber"])
+@pytest.mark.parametrize(
+    "revocation", ["owner", "peer_replay", "peer_read", "new_subscriber", "binding_version"]
+)
 def test_subscription(fx, revocation: str) -> None:
     """A 升级不能改变 B，未完成全量回归前不能升级。
 
@@ -75,6 +78,25 @@ def test_subscription(fx, revocation: str) -> None:
     with fx.engine.begin() as conn:
         assert service.resolve(conn, members[1], 1).selection.proposal.bundle_id != bundle.bundle_id
         assert service.resolve(conn, members[0], 2).selection.proposal.bundle_id == bundle.bundle_id
+    if revocation == "binding_version":
+        # v2 的写入以前置 v1 为 CAS 条件，读取必须按实际请求的 v2 授权。
+        # 在同一资源上先限制到第一版，再明确切换至第二版。
+        for allowed, denied in ((1, 2), (2, 1)):
+            with fx.engine.begin() as conn:
+                conn.execute(
+                    text("""
+                    UPDATE resource_acl SET required_object_version=:version
+                    WHERE tenant_id=:tenant AND project_id=:project AND resource_id=:agent
+                """),
+                    dict(
+                        version=str(allowed), tenant=fx.tenant, project=fx.project, agent=members[0]
+                    ),
+                )
+                assert service.resolve(conn, members[0], allowed).revision == allowed
+            with pytest.raises(DomainError) as exc, fx.engine.begin() as conn:
+                service.resolve(conn, members[0], denied)
+            assert exc.value.code == ErrorCode.ACL_DENIED
+        return
     if revocation == "new_subscriber":
         # 后续增加的消费者不在原有矩阵内，不能反向要求补签旧版本。
         members.append(uuid4())
