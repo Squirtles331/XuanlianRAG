@@ -75,6 +75,9 @@ def test_pinned_release_and_revocation(fx: _RegistryFixture) -> None:
     request = BindRelease(expected_revision=revision.row_version, version=1, manifest_id=manifest)
     linked = service.bind(info.tool_id, request, "publish")
     assert service.bind(info.tool_id, request, "publish") == linked
+    with fx.engine.begin() as conn:
+        approved = fx.m04.resolve_published(manifest, conn=conn)
+        service.require_description(conn, approved)
     agent_release = fx.manifest(
         {
             "resource_kind": "agent",
@@ -112,5 +115,8 @@ def test_pinned_release_and_revocation(fx: _RegistryFixture) -> None:
     with pytest.raises(DomainError) as revoked:
         authorized.admit(invocation)
     assert revoked.value.code == ErrorCode.REVOKED
+    with fx.engine.begin() as conn, pytest.raises(DomainError) as hidden:
+        service.require_description(conn, fx.m04.resolve_published(manifest, conn=conn))
+    assert hidden.value.code == ErrorCode.REVOKED
     with pytest.raises(DomainError):
         service.bind(info.tool_id, request, "publish")
