@@ -5,6 +5,7 @@
 """
 
 from collections.abc import Callable, Mapping
+from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any, Protocol
 from uuid import UUID
@@ -171,7 +172,7 @@ class Analysis[C: BaseModel, E: Evidence, P, D, R]:
         ):
             raise DomainError(ErrorCode.VERSION_CONFLICT, "事实字典版本不符")
         allowed = set(source.evidence_ids)
-        refs = result.references
+        refs = tuple(result.references)
         if not 1 <= len(refs) <= 16 or len(set(refs)) != len(refs):
             raise DomainError(ErrorCode.CITATION_INVALID, "候选缺失或重复证据")
         for ref in refs:
@@ -184,8 +185,19 @@ class Analysis[C: BaseModel, E: Evidence, P, D, R]:
                 or item.version_id != source.version_id
             ):
                 raise DomainError(ErrorCode.CITATION_INVALID, "候选来源越界")
-        proposal = self.extract(result.claim, refs, {ref: result.registered[ref] for ref in refs})
+        # 仅保留本次选中的证据快照。提取端和登记端可能共用对象，
+        # 保存对象引用无法识别提取期间发生的原地改绑。
+        selected = {ref: result.registered[ref] for ref in refs}
+        snapshot = deepcopy(selected)
+        proposal = self.extract(result.claim, refs, selected)
         self._require_current(source, document)
+        latest = self.selected(source, index)
+        if (
+            latest.claim.model_dump() != fields
+            or latest.references != refs
+            or any(latest.registered.get(ref) != snapshot[ref] for ref in refs)
+        ):
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "提取建议或登记证据已变化")
         return self.propose(proposal, key)
 
     def review(self, run_id: UUID, candidate_id: UUID, decision: D, key: str) -> R:
@@ -197,6 +209,9 @@ class Analysis[C: BaseModel, E: Evidence, P, D, R]:
         if self.linked(source, candidate_id, decision) is not True:
             raise DomainError(ErrorCode.ACL_DENIED, "候选不属于本次资料分析")
         self._require_current(source, document)
+        # 复核原件时候选可能已撤回，拒绝沿用上一次的决策权限。
+        if self.linked(source, candidate_id, decision) is not True:
+            raise DomainError(ErrorCode.ACL_DENIED, "候选关联已失效")
         return self.decide(candidate_id, decision, key)
 
 

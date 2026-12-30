@@ -92,6 +92,54 @@ def test_wrong_version() -> None:
     assert [node[0] for node in nodes] == ["retrieval", "fact_extract"]
 
 
+@pytest.mark.parametrize("change", ["claim", "evidence", "grant"])
+def test_selected_evidence_and_decision_link_rechecked_at_write(change):
+    """同一运行及输出摘要下，引用的片段和实际候选仍不得发生漂移。
+
+    重新读取已发布原件期间失去决策关联时不能继续写入人工决定。
+    """
+    app, source, item = service()
+    current = [app.selected(source, 0)]
+    writes = []
+    visible = [True]
+    reads = []
+
+    def published(run):
+        """第二次获取发布状态时模拟候选换绑。
+
+        原件和许可列表仍不变，定位或授权已经被撤回。
+        """
+        reads.append(run)
+        if len(reads) == 2:
+            if change == "evidence":
+                item.version_id = uuid4()
+            elif change == "claim":
+                current[0] = replace(
+                    current[0], claim=source.model_copy(update={"dictionary_id": uuid4()})
+                )
+            else:
+                visible[0] = False
+        return app.published(run)
+
+    guarded = replace(
+        app,
+        published=published,
+        selected=lambda *_: current[0],
+        linked=lambda *_: visible[0],
+        propose=lambda *args: writes.append(args),
+        decide=lambda *args: writes.append(args),
+    )
+    with pytest.raises(DomainError) as exc:
+        if change == "grant":
+            guarded.review(source.run_id, uuid4(), None, "review")
+        else:
+            guarded.candidate(source.run_id, 0, "one")
+    assert exc.value.code == (
+        ErrorCode.ACL_DENIED if change == "grant" else ErrorCode.VERSION_CONFLICT
+    )
+    assert not writes
+
+
 @pytest.mark.parametrize("operation", ["candidate", "decision"])
 @pytest.mark.parametrize(
     "change", ["output_digest", "dictionary_revision", "evidence_ids", "revoked"]
