@@ -4,7 +4,7 @@
 """
 
 from typing import Literal, cast
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import Connection
@@ -157,6 +157,27 @@ def test_gate_precedes_publication() -> None:
         ),
     )
     assert receipt.command_digest == digest([cmd.model_dump(mode="json"), "3" * 64])
+    for field in ("proof_id", "material_id", "run_id", "step_id", "report_id"):
+        with pytest.raises(DomainError) as invalid:
+            deliver(
+                conn,
+                cmd.model_copy(update={field: UUID(int=0)}),
+                authorize=lambda *_: pytest.fail("缺失身份不得申请交付授权"),
+                require=lambda *_: pytest.fail(),
+                register=lambda *_: pytest.fail(),
+            )
+        assert invalid.value.code == ErrorCode.ACL_DENIED
+    for field in ("publication_id", "artifact_id"):
+        damaged = receipt.model_copy(update={field: UUID(int=0)})
+        with pytest.raises(DomainError) as missing:
+            deliver(
+                conn,
+                cmd,
+                authorize=lambda *_: ir,
+                require=lambda *_: "3" * 64,
+                register=lambda *_, damaged=damaged: damaged,
+            )
+        assert missing.value.code == ErrorCode.RECOVERY_REQUIRED
     with pytest.raises(DomainError) as err:
         deliver(
             conn,
