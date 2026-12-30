@@ -124,13 +124,16 @@ class Recall:
     warnings: tuple[str, ...]
 
 
+_WIDTH = {code: code - 0xFEE0 for code in range(0xFF01, 0xFF5F)} | {0x3000: 0x20}
+
+
 def _terms(text: str) -> set[str]:
     """保留完整拉丁词、型号和连续中文双字词，不将整句当作一个词。
 
     单个汉字单独查询时使用原文包含关系。
     """
     terms: set[str] = set()
-    for token in re.findall(r"[一-鿿]+|[a-z0-9]+(?:[-._/][a-z0-9]+)*", text.casefold()):
+    for token in re.findall(r"[一-鿿]+|[a-z0-9]+(?:[-._/][a-z0-9]+)*", text):
         if "一" <= token[0] <= "鿿" and len(token) > 1:
             terms.update(token[i : i + 2] for i in range(len(token) - 1))
         else:
@@ -175,7 +178,11 @@ def rank(
             raise DomainError(ErrorCode.INDEX_NOT_READY, "记忆投影未就绪")
         semantic = False
         warnings.append("MEMORY_LEXICAL_FALLBACK")
-    terms = _terms(query)
+    # 仅为词法比较统一输入法宽度。原始文本、向量输入摘要和预算保持不变，
+    # 不使用会合并上下标单位或其他兼容字符的全局 Unicode 归一化。
+    phrase = query.strip().translate(_WIDTH).casefold()
+    terms = _terms(phrase)
+    code_query = phrase in terms and any(char.isdigit() for char in phrase)
     lexical: dict[UUID, int] = {}
     dense: dict[UUID, float] = {}
     slots: dict[UUID, ContextSlot] = {}
@@ -193,8 +200,9 @@ def rank(
         # 在过滤、排序和预算截断之前检查所有来源，防止低分候选隐藏版本冲突。
         by_source[slot.slot_id] = slot
         slots[item.memory_id] = slot
-        overlap = len(terms & _terms(slot.text))
-        if query.strip().casefold() in slot.text.casefold():
+        normalized = slot.text.translate(_WIDTH).casefold()
+        overlap = len(terms & _terms(normalized))
+        if phrase in normalized and (overlap or not code_query):
             overlap += len(terms) + 1
         if overlap:
             lexical[item.memory_id] = overlap

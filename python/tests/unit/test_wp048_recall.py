@@ -103,6 +103,20 @@ def test_hybrid_fuses_semantics_and_lexical_fallback() -> None:
     assert b.slot not in result.slots
 
 
+@pytest.mark.parametrize("query", ["km-20", "ＫＭ－２０", "Km-20"])
+def test_equipment_code_matches_across_keyboard_widths(query):
+    """设备编号兼容中英文输入法宽度，保留原文和完整型号边界。
+
+    输入短型号不能直接召回另一型号或附带版本后缀的偏好。
+    """
+    profile = _profile(token_budget=160)
+    expected = _match(1, "优先选择ＫＭ－２０号机")
+    other = (_match(2, "可选 KM-200"), _match(3, "备用 KM-20-A"), _match(4, "型号 XKM-20"))
+    result = rank(profile, query, None, (*other, expected))
+    assert result.slots == (expected.slot,)
+    assert result.reserved == len(expected.slot.text.encode())
+
+
 def test_invalid_text_and_changed_payload_cannot_be_reused() -> None:
     """空问题和同一对象的变更内容不得通过。
 
