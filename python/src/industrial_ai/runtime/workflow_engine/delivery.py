@@ -299,6 +299,12 @@ def deliver(
         or any(c not in "0123456789abcdef" for c in signature)
     ):
         raise DomainError(ErrorCode.REVIEW_BLOCKED, "缺少有效独立签核")
+    # 签核复核与图授权都可能读取耗时的外部依据。登记前按原摘要再次
+    # 核对两项，任何变化都要求重新申请。登记端仍需在同一事务锁定凭证。
+    if authorize(conn, request).fingerprint() != request.ir_digest:
+        raise DomainError(ErrorCode.ACL_DENIED, "交付图或执行授权已变化")
+    if require(conn, request) != signature:
+        raise DomainError(ErrorCode.REVIEW_BLOCKED, "交付签核已变化")
     key = digest([request.model_dump(mode="json"), signature])
     receipt = Handover.model_validate(register(conn, request, signature, key))
     if receipt.command_digest != key or receipt.decision_digest != signature:

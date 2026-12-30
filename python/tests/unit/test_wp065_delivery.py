@@ -166,3 +166,80 @@ def test_gate_precedes_publication() -> None:
             register=lambda *_: receipt,
         )
     assert err.value.code == ErrorCode.RECOVERY_REQUIRED
+
+
+@pytest.mark.parametrize("change", ["revoked", "graph", "decision", "same"])
+def test_release_and_signature_still_valid_at_registration(change: str) -> None:
+    """长时间审核后必须继续持有执行权及有效签核。
+
+    不得把已失效声明与其他图的出件流程合并为正式成果。
+    """
+    ir = prepare_delivery(
+        uuid4(),
+        define("hybrid"),
+        Compiler(enabled(), resolve=lambda _, n: grant(n)),
+        lambda _: True,
+    )
+    cmd = Delivery(
+        tenant_id=uuid4(),
+        project_id=uuid4(),
+        run_id=uuid4(),
+        step_id=uuid4(),
+        node_id="deliver",
+        ir_digest=ir.fingerprint(),
+        material_id=uuid4(),
+        material_digest="1" * 64,
+        proof_id=uuid4(),
+        proof_digest="2" * 64,
+        report_id=uuid4(),
+        format="docx",
+    )
+    signatures = []
+    published = []
+
+    def authorize(*_):
+        """读取执行授权。
+
+        返回首次读取后更新的图，或报告撤权。
+        """
+        if signatures and change == "revoked":
+            raise DomainError(ErrorCode.ACL_DENIED, "已撤权")
+        if signatures and change == "graph":
+            return ir.model_copy(update={"workflow_id": uuid4()})
+        return ir
+
+    def require(*_):
+        """复核当前审核结论。
+
+        同一材料只有固定审批摘要可以用于本次命令。
+        """
+        signatures.append(1)
+        return ("4" if len(signatures) > 1 and change == "decision" else "3") * 64
+
+    def register(conn, request, sig, key):
+        """仅合成结果引用。
+
+        检查被拒绝时根本没有进入登记端口。
+        """
+        published.append(key)
+        return Handover(
+            command_digest=key,
+            decision_digest=sig,
+            publication_id=uuid4(),
+            artifact_id=uuid4(),
+            file_digest="4" * 64,
+            mode="formal",
+        )
+
+    ports = dict(authorize=authorize, require=require, register=register)
+    conn = cast(Connection, object())
+    if change == "same":
+        assert deliver(conn, cmd, **ports).mode == "formal"
+        assert len(published) == 1
+    else:
+        with pytest.raises(DomainError) as err:
+            deliver(conn, cmd, **ports)
+        assert err.value.code == (
+            ErrorCode.REVIEW_BLOCKED if change == "decision" else ErrorCode.ACL_DENIED
+        )
+        assert not published
