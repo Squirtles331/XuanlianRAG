@@ -26,7 +26,7 @@ import java.nio.file.attribute.UserPrincipal;
  */
 public final class LocalSystemStore implements AutoCloseable {
 
-    static final int LIMIT = 2 * 1024 * 1024;
+    static final int LIMIT = 4 * 1024 * 1024;
     private final Path directory;
     private final Path registry;
     private final Path state;

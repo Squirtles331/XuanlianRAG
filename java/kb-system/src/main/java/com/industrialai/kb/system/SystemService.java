@@ -2,6 +2,7 @@ package com.industrialai.kb.system;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.time.Clock;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
@@ -10,11 +11,11 @@ import java.util.UUID;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.industrialai.kb.common.util.ProtocolJson;
 import com.industrialai.kb.system.SystemPolicy.View;
 import com.industrialai.kb.system.SystemState.Item;
+import com.industrialai.kb.system.SystemState.User;
 
 /**
  * 单实例本机管理事务。序列化读写权限判断、版本比较和磁盘提交。
@@ -32,6 +33,7 @@ public final class SystemService {
     private SystemState state;
     private SystemPolicy policy;
     private byte[] persisted;
+    private final SessionMonitor monitor = new SessionMonitor(Clock.systemUTC());
 
     public SystemService(LocalSystemStore store, UUID administrator) {
         this.store = store;
@@ -44,12 +46,30 @@ public final class SystemService {
                 persisted = JSON.writeValueAsBytes(state);
                 store.write(persisted);
             } else {
-                state = decode(ProtocolJson.read(new ByteArrayInputStream(persisted), persisted.length));
+                JsonNode input = ProtocolJson.readWithFileContent(new ByteArrayInputStream(persisted), persisted.length);
+                state = parse(SystemChanges.upgrade(input, owner), SystemState.class);
                 policy = new SystemPolicy(state, owner);
             }
+            monitor.configure(state.security());
         } catch (IOException | RuntimeException invalid) {
             throw new IllegalStateException("本机管理数据无法初始化，请核对文件、权限和管理主体");
         }
+    }
+
+    SessionMonitor monitor() {
+        return monitor;
+    }
+
+    synchronized boolean accessible(UUID subject) {
+        return policy.accessible(subject.toString());
+    }
+
+    synchronized FileCenter.Download download(UUID subject, String id) {
+        checkStorage();
+        if (!accessible(subject)) {
+            throw SystemFailure.denied();
+        }
+        return FileCenter.download(state.files(), subject.toString(), id);
     }
 
     synchronized View read(UUID subject) {
@@ -80,28 +100,13 @@ public final class SystemService {
         checkStorage();
         String actor = subject.toString();
         View current = policy.view(actor);
-        if (!SystemState.SECTIONS.contains(section)) {
-            throw SystemFailure.missing();
-        }
-        if (!current.writable().contains(section)) {
-            throw SystemFailure.denied();
-        }
+        SystemChanges.authorize(current, section);
         if (current.revision() != expected) {
             throw new SystemFailure(412, "REVISION_CONFLICT", "数据已更新，请刷新后重新核对");
         }
 
-        // 复制当前快照，只修改被授权的集合。所有关系校验和响应投影均成功后才允许持久化。
-        ObjectNode candidate = JSON.valueToTree(state);
-        if (section.equals("settings")) {
-            if (id != null || !(method.equals("PUT") || method.equals("DELETE"))) {
-                throw SystemFailure.missing();
-            }
-            candidate.set("settings", method.equals("DELETE") ? JSON.valueToTree(SystemState.DEFAULTS) : input);
-        } else {
-            edit((ArrayNode) candidate.get(section), method, id, input);
-        }
-        candidate.put("revision", Math.incrementExact(expected));
-        SystemState next = decode(candidate);
+        ObjectNode candidate = SystemChanges.apply(state, actor, method, section, id, input);
+        SystemState next = parse(candidate, SystemState.class);
         SystemPolicy checked = new SystemPolicy(next, owner);
         policy.checkTargets(next);
         View view = checked.view(actor);
@@ -112,9 +117,16 @@ public final class SystemService {
             throw new IllegalStateException("管理数据序列化失败");
         }
         if (bytes.length > LocalSystemStore.LIMIT) {
-            throw SystemFailure.invalid("本机管理数据超过 2 MiB 容量上限");
+            throw SystemFailure.invalid("本机管理数据超过 4 MiB 容量上限");
         }
         store.write(bytes);
+        // 落盘成功后再收回会话。若先收回再遇到写入失败，现有账号会被错误挤下线。
+        monitor.configure(next.security());
+        for (User user : state.users()) {
+            if (!checked.accessible(user.id())) {
+                monitor.revoke(user.id());
+            }
+        }
         state = next;
         policy = checked;
         persisted = bytes;
@@ -127,33 +139,10 @@ public final class SystemService {
         }
     }
 
-    private static void edit(ArrayNode rows, String method, String id, JsonNode input) {
-        if (method.equals("POST") && id == null) {
-            rows.add(input);
-            return;
-        }
-        if (id == null || !(method.equals("PUT") || method.equals("DELETE"))) {
-            throw SystemFailure.missing();
-        }
-        for (int index = 0; index < rows.size(); index++) {
-            if (id.equals(rows.get(index).get("id").textValue())) {
-                if (method.equals("DELETE")) {
-                    rows.remove(index);
-                } else if (id.equals(input.path("id").textValue())) {
-                    rows.set(index, input);
-                } else {
-                    throw SystemFailure.invalid("不能修改已有标识");
-                }
-                return;
-            }
-        }
-        throw SystemFailure.missing();
-    }
-
     /** 用类型化结果回比原始树，拒绝 Jackson 的字符串转数值、浮点截断和默认值补齐。 */
-    private static SystemState decode(JsonNode tree) {
+    static <T> T parse(JsonNode tree, Class<T> type) {
         try {
-            SystemState result = JSON.treeToValue(tree, SystemState.class);
+            T result = JSON.treeToValue(tree, type);
             if (result != null && tree.equals(JSON.valueToTree(result))) {
                 return result;
             }

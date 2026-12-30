@@ -1,17 +1,23 @@
 package com.industrialai.kb.system;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 将本机系统数据与外部登记主体绑定。快照不包含任何登录或委派凭据。
  * 用户 ID 仅作为已认证主体的匹配条件，创建本地资料不能签发身份。
  */
 record SystemState(int schema, String owner, int revision, Settings settings, List<User> users,
-        List<Role> roles, List<Department> departments, List<Menu> menus, List<Dictionary> dictionaries) {
+        List<Role> roles, List<Department> departments, List<Menu> menus, List<Dictionary> dictionaries,
+        Map<String, Profile> profiles, Branding branding, Storage storage, SessionMonitor.Policy security,
+        NoticeCenter.State notices, FileCenter.State files) {
 
     static final List<String> SECTIONS =
             List.of("users", "roles", "departments", "menus", "dictionaries", "settings");
     static final Settings DEFAULTS = new Settings("工业知识库", "", 10);
+    static final Branding DEFAULT_BRANDING = new Branding("layers", "blue");
+    static final Storage DEFAULT_STORAGE = new Storage(true, 320, 512);
+    static final Profile EMPTY_PROFILE = new Profile("", "", "", "blue");
 
     SystemState {
         users = List.copyOf(users);
@@ -19,16 +25,19 @@ record SystemState(int schema, String owner, int revision, Settings settings, Li
         departments = List.copyOf(departments);
         menus = List.copyOf(menus);
         dictionaries = List.copyOf(dictionaries);
+        profiles = Map.copyOf(profiles);
     }
 
     static SystemState initial(String owner) {
-        return new SystemState(1, owner, 1, DEFAULTS, List.of(), List.of(), List.of(), List.of(
+        return new SystemState(2, owner, 1, DEFAULTS, List.of(), List.of(), List.of(), List.of(
                 new Menu("users", "用户管理", "", 10, true, "users"),
                 new Menu("roles", "角色管理", "", 20, true, "roles"),
                 new Menu("departments", "部门管理", "", 30, true, "departments"),
                 new Menu("menus", "菜单管理", "", 40, true, "menus"),
                 new Menu("dictionaries", "字典管理", "", 50, true, "dictionaries"),
-                new Menu("settings", "系统配置", "", 60, true, "settings")), List.of());
+                new Menu("settings", "系统配置", "", 60, true, "settings")), List.of(), Map.of(),
+                DEFAULT_BRANDING, DEFAULT_STORAGE, SessionMonitor.Policy.defaults(),
+                NoticeCenter.initial(), FileCenter.initial());
     }
 
     interface Entry {
@@ -69,7 +78,16 @@ record SystemState(int schema, String owner, int revision, Settings settings, Li
         }
     }
 
-    record Item(String label, String value, int sort, boolean enabled) {
+    record Item(String label, String value, int sort, boolean enabled, String color) {
+    }
+
+    record Profile(String nickname, String email, String phone, String avatar) {
+    }
+
+    record Branding(String logo, String theme) {
+    }
+
+    record Storage(boolean uploadEnabled, int maxFileKiB, int quotaKiB) {
     }
 
     record Settings(String title, String copyright, int pageSize) {

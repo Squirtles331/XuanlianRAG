@@ -31,7 +31,7 @@ import org.junit.jupiter.params.provider.ValueSource;
  */
 class LocalSystemStoreTest {
 
-    private static final int LIMIT = 2 * 1024 * 1024;
+    private static final int LIMIT = 4 * 1024 * 1024;
     private static final String PRIVATE = "synthetic-private-marker";
 
     @TempDir

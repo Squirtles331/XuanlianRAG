@@ -13,12 +13,14 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.industrialai.kb.common.util.ProtocolJson;
 import com.industrialai.kb.support.RegistryFixture;
 import org.junit.jupiter.api.Test;
@@ -46,6 +48,7 @@ import org.springframework.test.context.DynamicPropertySource;
 class SystemHttpTest {
 
     private static final String API = "/api/v1/system";
+    private static final String SESSION = "X-System-Session";
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final HttpClient CLIENT = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
     private static final UUID ADMIN = UUID.randomUUID();
@@ -59,9 +62,9 @@ class SystemHttpTest {
             """;
     private static final String DICTIONARY = """
             {"id":"status","name":"状态","enabled":true,
-             "items":[{"label":"已启用","value":"enabled","sort":10,"enabled":true},
-                      {"label":"撤下","value":"unused","sort":1,"enabled":false},
-                      {"label":"待确认","value":"pending","sort":5,"enabled":true}]}
+             "items":[{"label":"已启用","value":"enabled","sort":10,"enabled":true,"color":"blue"},
+                      {"label":"撤下","value":"unused","sort":1,"enabled":false,"color":"blue"},
+                      {"label":"待确认","value":"pending","sort":5,"enabled":true,"color":"blue"}]}
             """;
 
     // 容器关闭时先释放 system-state.lock，再由 JUnit 一并清理私有登记和快照。
@@ -71,9 +74,11 @@ class SystemHttpTest {
     @LocalServerPort
     private int port;
 
+    private final Map<String, String> sessions = new HashMap<>();
+
     @DynamicPropertySource
     static void registerIdentities(DynamicPropertyRegistry properties) throws IOException {
-        Path directory = RegistryFixture.privateDirectory(temporary, "system");
+        Path directory = RegistryFixture.privateDirectory(temporary, "system-" + UUID.randomUUID());
         Path registry = directory.resolve("registry.json");
         Instant now = Instant.now();
         JSON.writeValue(registry.toFile(), Map.of("users", List.of(
@@ -95,11 +100,20 @@ class SystemHttpTest {
         var script = send(request("/system/console.js"), 200);
         assertThat(script.headers().firstValue("Content-Type").orElseThrow()).contains("javascript");
         assertThat(script.body()).contains(API);
+        for (String module : List.of("notices", "files", "monitor", "workbench")) {
+            for (String suffix : List.of(".js", ".css")) {
+                String asset = "/system/" + module + suffix;
+                assertThat(login.body()).contains(asset);
+                assertThat(send(request(asset), 200).body()).isNotBlank();
+            }
+        }
     }
 
     @Test
     void rejectsMissingCredentialsForeignOriginAndForgedRoles() throws Exception {
         api(request(API), 401);
+        api(authenticated("", ADMIN_TOKEN), 401);
+        login(ADMIN_TOKEN);
         String otherOrigin = "http://127.0.0.1:" + (port == 5173 ? 5174 : 5173);
         api(authenticated("", ADMIN_TOKEN).header("Origin", otherOrigin), 403);
         api(authenticated("", ADMIN_TOKEN).header("X-Role", "admin"), 400);
@@ -107,6 +121,7 @@ class SystemHttpTest {
 
     @Test
     void requiresOneStrongRevisionAndStrictRequestShape() throws Exception {
+        login(ADMIN_TOKEN);
         api(authenticated("/settings", ADMIN_TOKEN).DELETE(), 428);
         for (String invalid : List.of("*", "1", "W/\"1\"", "\"01\"", "\"2147483648\"")) {
             api(authenticated("/settings", ADMIN_TOKEN).header("If-Match", invalid).DELETE(), 400);
@@ -121,7 +136,76 @@ class SystemHttpTest {
     }
 
     @Test
+    void uniqueSessionsSupportKickAndLogoutWithoutChangingTheConfigurationRevision() throws Exception {
+        var first = login(ADMIN_TOKEN);
+        String firstId = currentId(first);
+        String firstSecret = sessions.get(ADMIN_TOKEN);
+        var second = login(ADMIN_TOKEN);
+        String secondId = currentId(second);
+        String secondSecret = sessions.get(ADMIN_TOKEN);
+        assertThat(firstSecret.equals(secondSecret)).isFalse();
+        assertThat(firstId).isNotEqualTo(secondId);
+        assertThat(second.toString().contains(firstSecret)).isFalse();
+        assertThat(second.at("/monitor/sessions")).extracting(row -> row.path("publicId").textValue())
+                .contains(firstId, secondId);
+        api(authenticated("", ADMIN_TOKEN).header(SESSION, secondSecret), 401);
+        api(authenticated("", ADMIN_TOKEN).setHeader(SESSION, firstId), 401);
+        api(loginRequest(ADMIN_TOKEN).header(SESSION, secondSecret), 400);
+        api(authenticated("/online/" + secondId, ADMIN_TOKEN).DELETE(), 409);
+        var afterKick = api(authenticated("/online/" + firstId, ADMIN_TOKEN).DELETE(), 200);
+        assertThat(afterKick.path("revision")).isEqualTo(first.path("revision"));
+        assertThat(afterKick.at("/monitor/sessions")).extracting(row -> row.path("publicId").textValue())
+                .contains(secondId).doesNotContain(firstId);
+        api(authenticated("", ADMIN_TOKEN).setHeader(SESSION, firstSecret), 401);
+        var current = api(authenticated("", ADMIN_TOKEN), 200);
+        assertThat(currentId(current)).isEqualTo(secondId);
+        assertThat(current.at("/monitor/logs")).extracting(row -> row.path("resource").textValue())
+                .contains("login", "online");
+        var logout = api(authenticated("/logout", ADMIN_TOKEN).DELETE(), 200);
+        assertThat(logout.path("signedOut").booleanValue()).isTrue();
+        api(authenticated("", ADMIN_TOKEN), 401);
+    }
+
+    @Test
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
+    void acknowledgesCommittedPolicyEvenWhenTheWriterSessionIsRevoked() throws Exception {
+        var first = login(ADMIN_TOKEN);
+        String older = sessions.get(ADMIN_TOKEN);
+        var second = login(ADMIN_TOKEN);
+        String newer = sessions.put(ADMIN_TOKEN, older);
+        ObjectNode policy = first.path("security").deepCopy();
+        policy.put("maxSessions", 1);
+        int revision = first.path("revision").intValue();
+        var result = write(ADMIN_TOKEN, "PUT", "/security", revision, policy.toString(), 200);
+        assertThat(result.path("signedOut").booleanValue()).isTrue();
+        assertThat(result.size()).isEqualTo(2);
+        api(authenticated("", ADMIN_TOKEN), 401);
+        sessions.put(ADMIN_TOKEN, newer);
+        var current = api(authenticated("", ADMIN_TOKEN), 200);
+        assertThat(current.path("security")).isEqualTo(policy);
+        assertThat(currentId(current)).isEqualTo(currentId(second));
+        assertThat(current.path("revision").intValue()).isEqualTo(revision + 1);
+    }
+
+    @Test
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
+    void failedLoginProtectionLeavesActiveSessionsUsable() throws Exception {
+        // 此测试结束时销毁管理实例，其他测试不会继承失败计数、冷却期或配置版本。
+        var initial = login(ADMIN_TOKEN);
+        int limit = initial.at("/security/failureLimit").intValue();
+        assertThat(limit).isEqualTo(5);
+        for (int i = 0; i < limit; i++) {
+            api(loginRequest(null), 401);
+        }
+        api(loginRequest(ADMIN_TOKEN), 429);
+        var active = api(authenticated("", ADMIN_TOKEN), 200);
+        assertThat(active.at("/monitor/logs/0/decision").textValue()).isEqualTo("RATE_LIMITED");
+        assertThat(currentId(active)).isEqualTo(currentId(initial));
+    }
+
+    @Test
     void grantsDictionaryAccessOnlyAndRevokesItImmediatelyWhenDisabled() throws Exception {
+        login(ADMIN_TOKEN);
         var initial = api(authenticated("", ADMIN_TOKEN).header("Origin", origin()), 200);
         assertThat(initial.path("admin").booleanValue()).isTrue();
         assertThat(initial.path("displayName").textValue()).isEqualTo("本机管理员");
@@ -136,6 +220,7 @@ class SystemHttpTest {
             assertThat(initial.path(collection)).isEqualTo(JSON.createArrayNode());
         }
         api(authenticated("", EDITOR_TOKEN), 403);
+        api(loginRequest(EDITOR_TOKEN), 403);
 
         // 重复键和旧版本均不得产生写入，下一次合法提交仍消费原版本。
         String repeatedKey = ROLE.replace("{", "{\"id\":\"unexpected\",");
@@ -148,7 +233,16 @@ class SystemHttpTest {
         assertThat(granted.path("users").equals(JSON.createArrayNode().add(JSON.readTree(editor(true))))).isTrue();
 
         // 用户列表在读取及写入回执中都必须隐藏。即使目标是本人，也不能自行改写系统用户。
+        var editorLogin = login(EDITOR_TOKEN);
+        assertThat(editorLogin.path("monitor").isNull()).isTrue();
+        assertThat(editorLogin.path("security").isNull()).isTrue();
+        api(authenticated("", EDITOR_TOKEN).setHeader(SESSION, sessions.get(ADMIN_TOKEN)), 401);
+        api(authenticated("", ADMIN_TOKEN).setHeader(SESSION, sessions.get(EDITOR_TOKEN)), 401);
+        api(authenticated("/online/" + currentId(initial), EDITOR_TOKEN).DELETE(), 403);
+        write(EDITOR_TOKEN, "PUT", "/security", 3, initial.path("security").toString(), 403);
+        write(EDITOR_TOKEN, "DELETE", "/security", 3, null, 403);
         var view = api(authenticated("", EDITOR_TOKEN), 200);
+        assertThat(view.path("monitor").isNull()).isTrue();
         assertThat(view.path("admin")).isEqualTo(JSON.getNodeFactory().booleanNode(false));
         assertThat(view.path("displayName").textValue()).isEqualTo("字典编辑员");
         assertThat(view.path("writable")).extracting(JsonNode::textValue).containsExactly("dictionaries");
@@ -157,6 +251,7 @@ class SystemHttpTest {
         assertThat(view.path("roles")).isEqualTo(JSON.createArrayNode());
         write(EDITOR_TOKEN, "PUT", "/users/" + EDITOR, 3, editor(false), 403);
         var saved = write(EDITOR_TOKEN, "POST", "/dictionaries", 3, DICTIONARY, 200);
+        assertThat(saved.path("monitor").isNull()).isTrue();
         assertThat(saved.path("users")).isEqualTo(JSON.createArrayNode());
         assertThat(saved.path("dictionaries")).containsExactly(JSON.readTree(DICTIONARY));
         var readBack = api(authenticated("", EDITOR_TOKEN), 200);
@@ -185,7 +280,41 @@ class SystemHttpTest {
     }
 
     private HttpRequest.Builder authenticated(String suffix, String token) {
-        return request(API + suffix).header("Authorization", "Bearer " + token);
+        var builder = request(API + suffix).header("Authorization", "Bearer " + token);
+        if (sessions.containsKey(token)) {
+            builder.header(SESSION, sessions.get(token));
+        }
+        return builder;
+    }
+
+    private HttpRequest.Builder loginRequest(String token) {
+        var builder = request(API + "/login").header("Origin", origin()).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{}"));
+        if (token != null) {
+            builder.header("Authorization", "Bearer " + token);
+        }
+        return builder;
+    }
+
+    private JsonNode login(String token) throws IOException, InterruptedException {
+        var response = send(loginRequest(token), 200);
+        assertThat(response.headers().allValues(SESSION).size()).isOne();
+        String secret = response.headers().firstValue(SESSION).orElseThrow();
+        assertThat(secret.matches("[A-Za-z0-9_-]{43}")).isTrue();
+        assertThat(response.body().contains(secret)).isFalse();
+        sessions.put(token, secret);
+        return payload(response, 200);
+    }
+
+    private static String currentId(JsonNode view) {
+        var online = view.at("/monitor/sessions");
+        assertThat(online).filteredOn(row -> row.path("current").booleanValue()).hasSize(1);
+        for (JsonNode row : online) {
+            if (row.path("current").booleanValue()) {
+                return ProtocolJson.uuid(row.path("publicId").textValue()).toString();
+            }
+        }
+        throw new AssertionError("缺少本次登录的在线记录");
     }
 
     private JsonNode write(String token, String method, String path, int revision, String body, int status)
@@ -204,6 +333,11 @@ class SystemHttpTest {
 
     private static JsonNode api(HttpRequest.Builder request, int status) throws IOException, InterruptedException {
         var response = send(request, status);
+        assertThat(response.headers().allValues(SESSION).isEmpty()).isTrue();
+        return payload(response, status);
+    }
+
+    private static JsonNode payload(HttpResponse<String> response, int status) throws IOException {
         assertThat(response.headers().firstValue("Cache-Control")).contains("no-store");
         var envelope = JSON.readTree(response.body());
         assertThat(ProtocolJson.uuid(envelope.path("traceId").textValue())).isNotNull();
@@ -218,13 +352,25 @@ class SystemHttpTest {
     }
 
     private static HttpResponse<String> send(HttpRequest.Builder request, int status) throws IOException, InterruptedException {
-        var response = CLIENT.send(request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        HttpRequest outgoing = request.build();
+        var response = CLIENT.send(outgoing, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         assertThat(response.statusCode()).isEqualTo(status);
+        assertThat(response.headers().firstValue("Authorization").isEmpty()).isTrue();
+        assertThat(response.headers().firstValue("Set-Cookie").isEmpty()).isTrue();
         // 凭据比较只断言布尔结果，避免失败消息打印临时凭据。
         for (String credential : List.of(ADMIN_TOKEN, EDITOR_TOKEN, ADMIN_DELEGATION, EDITOR_DELEGATION)) {
-            assertThat(response.body().contains(credential)).isFalse();
+            checkNotEchoed(response, credential);
+        }
+        for (String secret : outgoing.headers().allValues(SESSION)) {
+            checkNotEchoed(response, secret);
         }
         return response;
+    }
+
+    private static void checkNotEchoed(HttpResponse<String> response, String credential) {
+        assertThat(response.body().contains(credential)).isFalse();
+        assertThat(response.headers().map().values().stream().flatMap(List::stream)
+                .anyMatch(value -> value.contains(credential))).isFalse();
     }
 
     private static String editor(boolean enabled) {

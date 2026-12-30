@@ -10,6 +10,18 @@
     dictionaries: ['字典管理', '字典', '维护选项的名称、编码和顺序。'],
     settings: ['系统配置', '配置', '设置系统名称、版权信息和默认分页。'],
   };
+  const pages = {
+    ...sections,
+    home: ['工作台', '', '查看最新消息、常用入口和本机运行情况。'],
+    inbox: ['消息中心', '', '查看发给你的站内通知和公告。'],
+    files: ['文件管理', '', '管理本机个人文件和回收站。'],
+    profile: ['个人中心', '', '维护个人资料，查看部门、角色与授权。'],
+    notices: ['通知公告', '', '编辑公告，选择接收人和发布时间。'],
+    online: ['在线用户', '', '查看活动会话，可结束其他会话。'],
+    logs: ['系统日志', '', '检索本次运行期间的登录和管理操作。'],
+    security: ['登录安全', '', '配置会话时限、并发登录和失败保护。'],
+    storage: ['存储配置', '', '设置本机文件上传上限与个人配额。'],
+  };
   const keyPattern = '[a-z][a-z0-9_\\-]{0,31}';
   const userPattern = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
   const keyTip = '以小写字母开头，可用小写字母、数字、短横线和下划线，最多 32 位。';
@@ -17,7 +29,7 @@
   const $ = id => document.getElementById(id);
   const dialog = $('editor');
   const mobile = matchMedia('(max-width: 820px)');
-  let bearer = '';
+  let bearer = '', session = '';
   let pending = null;
   let view = null;
   let active = '';
@@ -98,8 +110,12 @@
   function signOut(reason = '') {
     pending?.abort();
     pending = null;
-    bearer = '';
+    bearer = session = '';
     view = null;
+    KbFiles.reset();
+    KbMonitor.reset();
+    KbWorkbench.brand(null);
+    $('avatar').className = '';
     active = activeMenu = '';
     stale = false;
     resetFilters();
@@ -125,6 +141,7 @@
     $('workspace').inert = busy;
     $('workspace').setAttribute('aria-busy', String(busy));
     $('navigation').inert = busy;
+    $('account').disabled = busy;
     $('fields').disabled = busy;
     $('cancel-editor').disabled = busy;
     $('close-editor').disabled = busy;
@@ -149,56 +166,73 @@
   }
 
   // 一次只允许一个请求。退出会取消请求并使其回执失效，写入超时或版本冲突后禁止盲重发。
-  async function request(path = '', method = 'GET', body, success = '') {
-    if (pending || !bearer) return;
-    const writing = method !== 'GET';
-    if (writing && stale) return;
+  async function request(path = '', method = 'GET', body, success = '', destination = null, content = false) {
+    if (pending || !bearer) return null;
+    const login = path === '/login';
+    const writing = method !== 'GET' && !login && !path.startsWith('/online/');
+    if (writing && stale) return null;
     const owner = new AbortController();
+    let showPopup = false;
     pending = owner;
-    const timeout = setTimeout(() => owner.abort(), 12000);
+    const timeout = setTimeout(() => owner.abort(), 15000);
     setBusy(true);
     $('login-error').textContent = '';
     $('editor-error').replaceChildren();
     $('notice').replaceChildren();
     try {
       const headers = { Authorization: 'Bearer ' + bearer };
+      if (!login) headers['X-System-Session'] = session;
       if (writing) headers['If-Match'] = '"' + view.revision + '"';
       if (body !== undefined) headers['Content-Type'] = 'application/json';
       const response = await fetch(api + path, {
-        method, headers, body: JSON.stringify(body), signal: owner.signal,
+        method, headers, body: typeof body === 'string' ? body : JSON.stringify(body), signal: owner.signal,
         redirect: 'error', cache: 'no-store', credentials: 'omit', mode: 'same-origin',
       });
       const result = await response.json().catch(() => null);
-      if (owner !== pending) return;
+      if (owner !== pending) return null;
       if (response.status === 401 || response.status === 403) {
         signOut(result?.message || '访问凭据无效或没有管理权限，请重新登录。');
-        return;
+        return null;
       }
       if (!response.ok || result?.code !== 'OK') {
         if (!view) {
           signOut(result?.message || '登录失败，请检查服务状态。');
-          return;
+          return null;
         }
         stale = stale || response.status === 412 || (writing && (response.status >= 500 || !result?.code));
-        const message = result?.message || '操作未完成，请检查服务状态。';
-        reportError(message, stale || !writing);
-        return;
+        reportError(result?.message || '操作未完成，请检查服务状态。', stale || !writing);
+        return null;
       }
+      if (content) return result.data;
       const data = result.data;
+      if (writing && data?.signedOut && data.revision === view.revision + 1) {
+        signOut('修改已保存，当前会话已结束，请重新登录。');
+        return null;
+      }
+      if (login) {
+        session = response.headers.get('X-System-Session');
+        if (!session) throw new Error();
+      }
       if (!data?.settings || !Array.isArray(data.writable) || !Number.isSafeInteger(data.revision)
           || (writing && data.revision !== view.revision + 1)) throw new Error();
-      const reset = !view || data.settings.pageSize !== view.settings.pageSize || method === 'POST';
+      const reset = !view || destination || data.settings.pageSize !== view.settings.pageSize || method === 'POST';
       view = data;
       stale = false;
       clearDialog();
       $('login').hidden = true;
       $('shell').hidden = false;
+      if (destination) {
+        active = destination.key;
+        activeMenu = destination.id;
+      }
       if (reset) resetFilters();
       render();
+      if (destination) window.scrollTo(0, 0);
       if (success) notify(success);
+      showPopup = login;
     } catch {
-      if (owner !== pending) return;
-      if (!view) signOut('无法连接本机管理服务，请稍后重试。');
+      if (owner !== pending) return null;
+      if (!view || login) signOut('无法连接本机管理服务，请稍后重试。');
       else {
         if (writing) stale = true;
         reportError(writing ? '无法确认写入结果，请先刷新核对。' : '读取失败，请检查服务后重试。', true);
@@ -208,8 +242,21 @@
       if (owner === pending) {
         pending = null;
         setBusy(false);
+        if (showPopup) KbNotices.onLogin(context());
       }
     }
+    return null;
+  }
+
+  function logout() {
+    if (session && bearer) {
+      // 退出时立即丢弃页面数据。若网络中断，服务端仍按登录策略到期清理。
+      fetch(api + '/logout', {
+        method: 'DELETE', headers: { Authorization: 'Bearer ' + bearer, 'X-System-Session': session },
+        credentials: 'omit', redirect: 'error', cache: 'no-store', mode: 'same-origin', keepalive: true,
+      }).catch(() => {});
+    }
+    signOut();
   }
 
   function refresh() {
@@ -227,41 +274,58 @@
     return tree;
   }
 
+  function navigate(key, id = '@' + key) {
+    if (pending || !view) return;
+    setDrawer(false);
+    // 切页重新获取授权快照。角色已收回时，render 会自动回到一个仍有权的入口。
+    request('', 'GET', undefined, '', { key, id });
+  }
+
+  function context() {
+    return {
+      active, view, panel: $('panel'), heading: $('heading'), el, button, field, select, labeled, check,
+      dialogStart, openDialog, clearDialog, request, refresh, notify, stale, empty, icon, navigate,
+      load: path => request(path, 'GET', undefined, '', null, true),
+    };
+  }
+
   function render() {
     const { settings, displayName, admin } = view;
     document.title = '系统管理 · ' + settings.title;
     $('brand-title').textContent = settings.title;
     $('brand-title').title = settings.title;
-    $('display-name').textContent = displayName;
-    $('avatar').textContent = Array.from(displayName)[0];
+    $('display-name').textContent = view.profile.nickname || displayName;
+    $('avatar').textContent = Array.from(view.profile.nickname || displayName)[0];
+    $('avatar').className = 'tone-' + view.profile.avatar;
     $('copyright').textContent = settings.copyright;
+    KbWorkbench.brand(view.branding);
     const links = [];
     const nav = $('navigation');
+    const scrollTop = nav.scrollTop;
     nav.replaceChildren();
 
-    function addPage(container, key, label, id) {
-      if (!Object.hasOwn(sections, key)) return;
-      const link = button(label, () => {
-        if (pending) return;
-        active = key;
-        activeMenu = id;
-        resetFilters();
-        setDrawer(false);
-        $('notice').replaceChildren();
-        render();
-        $('workspace').focus();
-      }, '', key);
+    function addPage(container, key, label, id = '@' + key) {
+      if (!Object.hasOwn(pages, key)) return;
+      const link = button(label, () => navigate(key, id), '', key);
+      if (key === 'inbox' && view.notices.unread) {
+        const badge = el('span', 'nav-count', view.notices.unread);
+        badge.setAttribute('aria-hidden', 'true');
+        link.append(badge);
+      }
       links.push({ key, id, link, label });
       container.append(link);
     }
+    for (const key of ['home', 'inbox', 'files', 'profile']) addPage(nav, key, pages[key][0]);
     if (admin) {
-      for (const [key, [label]] of Object.entries(sections)) {
-        if (key === 'users') nav.append(el('div', 'nav-title', '组织与权限'));
-        if (key === 'dictionaries') nav.append(el('div', 'nav-title', '系统维护'));
-        addPage(nav, key, label, key);
-      }
+      nav.append(el('div', 'nav-title', '组织与权限'));
+      for (const key of ['users', 'roles', 'departments', 'menus']) addPage(nav, key, pages[key][0]);
+      nav.append(el('div', 'nav-title', '内容与配置'));
+      for (const key of ['notices', 'dictionaries', 'settings', 'storage']) addPage(nav, key, pages[key][0]);
+      nav.append(el('div', 'nav-title', '安全与监控'));
+      for (const key of ['security', 'online', 'logs']) addPage(nav, key, pages[key][0]);
     } else {
       const tree = byParent(view.menus);
+      if (view.menus.length) nav.append(el('div', 'nav-title', '已授权菜单'));
       function addGroup(container, parent) {
         for (const menu of tree.get(parent) || []) {
           if (!menu.enabled) continue;
@@ -283,23 +347,27 @@
     const panel = $('panel');
     heading.replaceChildren();
     panel.replaceChildren();
-    if (!current) {
-      active = activeMenu = '';
-      panel.append(empty('暂无可访问的页面', '请联系管理员为你的角色分配菜单。', refresh, '重新读取'));
-      return;
-    }
     if (current.key !== active) resetFilters();
     active = current.key;
     activeMenu = current.id;
+    panel.dataset.page = active;
     current.link.setAttribute('aria-current', 'page');
+    nav.scrollTop = scrollTop;
     const title = el('div');
-    title.append(el('h1', '', current.label), el('p', '', sections[active][2]));
+    title.append(el('h1', '', current.label), el('p', '', pages[active][2]));
     heading.append(title);
+    if (stale) reportError('数据已变更，请重新读取后再操作。', true);
+    if (active === 'files') return KbFiles.render(context());
+    if (['notices', 'inbox'].includes(active)) return KbNotices.render(context());
+    if (['security', 'online', 'logs'].includes(active)) return KbMonitor.render(context());
+    if (['home', 'profile', 'storage'].includes(active)) return KbWorkbench.render(context());
+
     const writable = view.writable.includes(active);
     if (!writable) heading.append(el('span', 'status', '只读'));
-    if (stale) reportError('数据已变更，请重新读取后再操作。', true);
-    if (active === 'settings') renderSettings(panel, writable);
-    else renderList(panel, writable);
+    if (active === 'settings') {
+      renderSettings(panel, writable);
+      KbWorkbench.appearance(context(), writable);
+    } else renderList(panel, writable);
   }
 
   function empty(title, detail, action, label) {
@@ -345,6 +413,7 @@
       update();
     });
     if (tree) toolbar.append(toggle);
+    if (view.admin && ['users', 'departments', 'roles'].includes(active)) KbWorkbench.batch(context(), toolbar);
     toolbar.append(refreshButton);
     const list = el('div');
     panel.append(toolbar, list);
@@ -414,7 +483,13 @@
         for (const [label, value] of Object.entries(columns(item))) {
           const td = row.insertCell();
           td.dataset.label = label;
-          td.append(el('span', '', String(value)));
+          if (active === 'dictionaries' && label === '选项' && item.items.length) {
+            for (const entry of [...item.items].sort((a, b) => a.sort - b.sort)) {
+              const tag = el('span', 'tag tone-' + (entry.enabled ? entry.color : 'gray'),
+                entry.label + ' · ' + entry.value + (entry.enabled ? '' : '（停用）'));
+              td.append(tag);
+            }
+          } else td.append(el('span', '', String(value)));
         }
         const state = row.insertCell();
         state.dataset.label = '状态';
@@ -497,6 +572,9 @@
     const fields = dialogStart(title, item ? '确认删除' : '确认恢复', true);
     fields.append(el('p', 'confirm', item ? '要删除“' + item.name + '”吗？删除后无法恢复。'
       : '系统名称、版权信息和每页条数都将恢复为默认值，当前修改会丢失。'));
+    if (item && active === 'users') {
+      fields.append(el('p', 'hint', '个人资料、全部私有文件（含回收站）和消息记录会一并清除。临时限制访问请改用停用。'));
+    }
     const path = item ? '/' + active + '/' + encodeURIComponent(item.id) : '/settings';
     openDialog(() => request(path, 'DELETE', undefined, item ? '已删除' + sections[active][1] + '。' : '已恢复默认配置。'));
   }
@@ -597,6 +675,7 @@
       const grid = el('div', 'group');
       const label = field(grid, '选项名称', entry?.label);
       const value = field(grid, '选项编码', entry?.value, { pattern: keyPattern, title: keyTip, maxLength: 32 });
+      const color = labeled(grid, '标签颜色', select(KbWorkbench.colors, entry?.color ?? 'blue', '标签颜色'));
       const sort = numberField(grid, entry?.sort ?? (readers.size + 1) * 10);
       const actions = el('div', 'actions');
       const enabled = check(actions, '启用选项', entry?.enabled ?? true);
@@ -606,7 +685,7 @@
         add.disabled = false;
       }, 'link remove'));
       box.append(grid, actions);
-      readers.set(box, () => ({ label: label.value.trim(), value: value.value, sort: sort.valueAsNumber, enabled: enabled.checked }));
+      readers.set(box, () => ({ label: label.value.trim(), value: value.value, color: color.value, sort: sort.valueAsNumber, enabled: enabled.checked }));
       items.append(box);
       add.disabled = readers.size >= 100;
       if (!entry) label.focus();
@@ -675,9 +754,10 @@
     bearer = $('token').value.trim().replace(/^Bearer\s+/i, '');
     $('token').value = '';
     if (!bearer) signOut('请输入访问凭据。');
-    else request();
+    else request('/login', 'POST', {});
   });
-  $('logout').addEventListener('click', () => signOut());
+  $('logout').addEventListener('click', logout);
+  $('account').addEventListener('click', () => navigate('profile'));
   $('edit-form').addEventListener('submit', event => {
     event.preventDefault();
     if (!pending && !stale && dialog.open) submitAction?.();
@@ -695,5 +775,5 @@
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && $('shell').classList.contains('open')) setDrawer(false);
   });
-  window.addEventListener('pagehide', () => signOut());
+  window.addEventListener('pagehide', logout);
 })();

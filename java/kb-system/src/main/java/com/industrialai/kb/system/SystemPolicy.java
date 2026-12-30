@@ -4,6 +4,7 @@ import static com.industrialai.kb.system.SystemFailure.conflict;
 import static com.industrialai.kb.system.SystemFailure.invalid;
 import static com.industrialai.kb.system.SystemState.SECTIONS;
 
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -31,6 +32,8 @@ final class SystemPolicy {
 
     private static final Pattern KEY = Pattern.compile("[a-z][a-z0-9_-]{0,31}");
     private static final Set<String> DELEGABLE = Set.of("dictionaries", "settings");
+    private static final Set<String> COLORS = Set.of("blue", "green", "purple", "orange", "gray", "red");
+    private static final Pattern MAIL = Pattern.compile("[A-Za-z0-9_+.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,24}");
     private static final Comparator<Branch> ORDER = Comparator.comparingInt(Branch::sort).thenComparing(Branch::id);
 
     private final SystemState state;
@@ -41,7 +44,7 @@ final class SystemPolicy {
 
     SystemPolicy(SystemState state, String administrator) {
         this.state = state;
-        if (state.schema() != 1 || !administrator.equals(state.owner()) || state.revision() < 1) {
+        if (state.schema() != 2 || !administrator.equals(state.owner()) || state.revision() < 1) {
             throw invalid("配置版本或管理主体不匹配");
         }
         Settings settings = state.settings();
@@ -80,6 +83,38 @@ final class SystemPolicy {
         for (Dictionary dictionary : state.dictionaries()) {
             checkItems(dictionary);
         }
+        checkPreferences();
+        SessionMonitor.validate(state.security());
+        NoticeCenter.validate(state.notices(), state);
+        FileCenter.validate(state.files(), state);
+    }
+
+    private void checkPreferences() {
+        var storage = state.storage();
+        if (storage.maxFileKiB() < 1 || storage.maxFileKiB() > 320
+                || storage.quotaKiB() < storage.maxFileKiB() || storage.quotaKiB() > 512) {
+            throw invalid("单文件上限为 1 到 320 KiB，每人配额不得更小且至多 512 KiB");
+        }
+        if (!Set.of("layers", "book", "cube").contains(state.branding().logo())
+                || !Set.of("blue", "green", "purple").contains(state.branding().theme())) {
+            throw invalid("请选择内置标志和主题");
+        }
+        state.profiles().forEach((subject, profile) -> {
+            if (!state.owner().equals(subject) && !users.containsKey(subject)) {
+                throw conflict("个人资料关联的账号不存在");
+            }
+            text(profile.nickname(), 0, 32);
+            if (!COLORS.contains(profile.avatar())) {
+                throw invalid("请选择头像颜色");
+            }
+            if (!profile.email().isEmpty() && (profile.email().length() > 100
+                    || !MAIL.matcher(profile.email()).matches() || profile.email().contains(".."))) {
+                throw invalid("邮箱格式无效");
+            }
+            if (!profile.phone().isEmpty() && !profile.phone().matches("\\+?[0-9]{6,20}")) {
+                throw invalid("电话只允许 6 到 20 位数字及可选的加号前缀");
+            }
+        });
     }
 
     private static <T extends Entry> Map<String, T> index(List<T> rows) {
@@ -156,6 +191,9 @@ final class SystemPolicy {
             text(item.label(), 1, 48);
             key(item.value());
             sort(item.sort());
+            if (!COLORS.contains(item.color())) {
+                throw invalid("请选择字典标签颜色");
+            }
             if (!values.add(item.value())) {
                 throw conflict("同一字典内的选项值不能重复");
             }
@@ -208,6 +246,11 @@ final class SystemPolicy {
      * 关闭上级部门使成员失去管理入口，关闭目录则撤销整条下级路径。
      * 每次访问按当前版本重新计算，角色并集只保留已启用路径上的页面及对应操作。
      */
+    boolean accessible(String subject) {
+        User user = users.get(subject);
+        return state.owner().equals(subject) || user != null && user.enabled() && active(user.departmentId(), departments);
+    }
+
     View view(String subject) {
         boolean admin = state.owner().equals(subject);
         Set<String> visible = new HashSet<>();
@@ -220,7 +263,7 @@ final class SystemPolicy {
             visible.addAll(menus.keySet());
         } else {
             User user = users.get(subject);
-            if (user == null || !user.enabled() || !active(user.departmentId(), departments)) {
+            if (!accessible(subject)) {
                 throw SystemFailure.denied();
             }
             displayName = user.name();
@@ -244,16 +287,27 @@ final class SystemPolicy {
                 }
             }
         }
+        User account = users.get(subject);
+        var profile = state.profiles().getOrDefault(subject, SystemState.EMPTY_PROFILE);
+        String department = admin || account.departmentId().isEmpty()
+                ? "" : departments.get(account.departmentId()).name();
+        List<String> granted = admin ? List.of("本机管理员") : account.roleIds().stream()
+                .map(roles::get).filter(Role::enabled).map(Role::name).toList();
         return new View(state.revision(), admin, displayName, SECTIONS.stream().filter(writable::contains).toList(),
                 state.settings(), readable.contains("users") ? state.users() : List.of(),
                 readable.contains("roles") ? state.roles() : List.of(),
                 readable.contains("departments") ? state.departments().stream().sorted(ORDER).toList() : List.of(),
                 state.menus().stream().filter(menu -> visible.contains(menu.id())).sorted(ORDER).toList(),
-                readable.contains("dictionaries") ? state.dictionaries() : List.of());
+                readable.contains("dictionaries") ? state.dictionaries() : List.of(),
+                profile, department, granted, state.branding(), admin ? state.storage() : null,
+                admin ? state.security() : null, NoticeCenter.view(state.notices(), subject, admin, Instant.now()),
+                FileCenter.view(state.files(), subject, state.storage()));
     }
 
     record View(int revision, boolean admin, String displayName, List<String> writable, Settings settings,
             List<User> users, List<Role> roles, List<Department> departments, List<Menu> menus,
-            List<Dictionary> dictionaries) {
+            List<Dictionary> dictionaries, SystemState.Profile profile, String department, List<String> grantedRoles,
+            SystemState.Branding branding, SystemState.Storage storage, SessionMonitor.Policy security,
+            NoticeCenter.View notices, FileCenter.View files) {
     }
 }

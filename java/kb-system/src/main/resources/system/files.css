@@ -1,0 +1,55 @@
+.fc-summary, .fc-path, .fc-item, .fc-title, .fc-modes, .fc-info-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.fc-summary { flex-wrap: wrap; gap: 14px 24px; padding: 18px 20px; border-bottom: 1px solid var(--border) }
+.fc-summary button { margin-left: auto }
+.fc-quota { display: grid; gap: 6px; width: min(255px, 100%) }
+.fc-quota progress { height: 9px; width: 100%; accent-color: var(--blue) }
+.fc-info { padding: 10px 20px; background: #fff6dd; color: #77420a }
+.fc-modes { gap: 0 }
+.fc-modes button:first-child { border-radius: 7px 0 0 7px }
+.fc-modes button:last-child { border-radius: 0 7px 7px 0; margin-left: -1px }
+.fc button[aria-pressed=true] { color: var(--blue); border-color: var(--blue); background: #eef4ff; position: relative }
+.fc-path { flex-wrap: wrap; gap: 4px; padding: 8px 14px; background: #f6f8fc; color: var(--muted) }
+.fc-path button, .fc-name { white-space: normal; overflow-wrap: anywhere; text-align: left }
+.fc-path .icon { width: 14px }
+.fc-list { margin: 0; padding: 0; list-style: none }
+.fc-item { padding: 14px 20px; border-top: 1px solid var(--border) }
+.fc-item:hover { background: #fafcff }
+.fc-title { flex: 1; gap: 8px; font-weight: 600 }
+.fc-item .fc-name { color: inherit; font-weight: inherit; padding: 4px 2px }
+.fc-info-row { flex: 0 1 235px; flex-wrap: wrap; gap: 2px 12px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere }
+.fc-item .actions { flex-wrap: wrap; min-width: 216px }
+.fc-file, .fc-folder { flex: none; position: relative; width: 1.55em; height: 1.8em; margin: .25em; font-size: 14px }
+.fc-file { background: #e7f0ff; border: 1px solid #8db2ee; border-radius: 3px }
+.fc-file::before { content: ""; position: absolute; inset: 33% 20% 38%; border-block: 2px solid #5d8bda }
+.fc-folder { height: 1.3em; width: 1.9em; margin-inline: .075em; margin-top: .56em; border-radius: 3px; background: #f7bd49 }
+.fc-folder::before { content: ""; position: absolute; top: -.3em; left: 0; width: 50%; height: .4em; background: inherit; border-radius: 3px 3px 0 0 }
+.fc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(235px, 100%), 1fr)); gap: 14px; padding: 18px }
+.fc-grid .fc-item { flex-direction: column; border: 1px solid var(--border); border-radius: 10px; gap: 6px; padding: 16px 9px 10px }
+.fc-grid .fc-title { flex-direction: column; gap: 1px; max-width: 100% }
+.fc-grid .fc-name { text-align: center }
+.fc-grid .fc-file, .fc-grid .fc-folder { font-size: 23px }
+.fc-grid .fc-info-row { flex: none; justify-content: center }
+.fc-grid .actions { min-width: 0; justify-content: center }
+.fc-preview { margin: 0; font: 13px/1.7 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; padding: 14px; border-radius: 7px; background: #f4f6fa }
+.fc-image { max-width: 100%; max-height: 50vh; margin: auto }
+@media (max-width: 940px) {
+  .fc-summary { padding: 14px; gap: 10px }
+  .fc-item { flex-wrap: wrap; gap: 4px 8px; padding: 12px 14px }
+  .fc-info-row { flex: 0 1 150px }
+  .fc-item .actions { min-width: 0 }
+}
+@media (max-width: 720px) {
+  .fc-title, .fc-quota, .fc-info-row { flex: 1 0 100%; width: 100% }
+  .fc-item .actions { width: 100%; flex-wrap: wrap }
+  .fc-grid { padding: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
+  .fc-grid .fc-name { max-width: 100% }
+  .fc-grid .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px }
+  .fc-grid .actions button { white-space: normal; padding: 4px 1px; font-size: 13px }
+  .fc-grid .fc-title { flex: 1 0 auto }
+  .fc-grid .fc-info-row { text-align: center }
+}
