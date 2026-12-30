@@ -11,11 +11,19 @@ from uuid import UUID
 
 from fastapi import FastAPI
 from sqlalchemy import Connection, Engine
+from sqlalchemy.exc import SQLAlchemyError
 
 from industrial_ai.bootstrap.agents import AgentAccess
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.interfaces.knowledge import knowledge_router
-from industrial_ai.knowledge.parser.service import ParseInput, ParserService, recorded_versions
+from industrial_ai.knowledge.cleaning.service import CleaningService
+from industrial_ai.knowledge.parser.service import (
+    ParseInput,
+    ParserService,
+    parsed_event,
+    recorded_versions,
+)
+from industrial_ai.platform.security.contracts import Action
 from industrial_ai.platform.security.pg_access import PgAccess
 
 if TYPE_CHECKING:
@@ -71,6 +79,45 @@ def build_parser(engine: Engine, access: PgAccess, catalog: "Catalog") -> Parser
     )
 
 
+def build_cleaner(engine: Engine, access: PgAccess, catalog: "Catalog") -> CleaningService:
+    """在同一主体下组合目录授权、解析来源与清洗入口。
+
+    不信任队列传入的文档或用户信息。定位失败在事务退出后单独审计。
+    """
+    parser = build_parser(engine, access, catalog)
+
+    def resolve(event_id: UUID) -> tuple[UUID, UUID]:
+        """从实际投递记录还原原版标识。
+
+        当前项目必须仍可访问，读取正文和提交前再逐层复核。
+        """
+        try:
+            with engine.begin() as conn:
+                project = access.project_id
+                if project is None:
+                    raise DomainError(ErrorCode.ACL_DENIED, "缺少项目权限")
+                access.authorize(conn, project, Action.READ, "1")
+                return parsed_event(
+                    conn,
+                    event_id,
+                    access.principal.tenant_id,
+                    project,
+                    access.principal.principal_id,
+                )
+        except DomainError as exc:
+            code = exc.code
+        except SQLAlchemyError:
+            code = ErrorCode.DEPENDENCY_UNAVAILABLE
+        access.reject(engine, "clean.event", event_id, code)
+        raise DomainError(code, "无法定位清洗事件") from None
+
+    return CleaningService(
+        parser.processing_source,
+        resolve,
+        lambda version, code: access.reject(engine, "clean.transform", version, code),
+    )
+
+
 def install_knowledge(
     app: FastAPI,
     engine: Engine,
@@ -100,6 +147,7 @@ def install_knowledge(
         knowledge_router(
             lambda token, trace: _resolve(token, trace)[1],
             lambda token, trace: build_parser(engine, *_resolve(token, trace)),
+            lambda token, trace: build_cleaner(engine, *_resolve(token, trace)),
             lambda token, trace, versions: _resolve(token, trace)[1].progress(
                 versions, recorded_versions
             ),

@@ -26,10 +26,12 @@ from industrial_ai.knowledge.catalog.contracts import (
     Upload,
     VersionCommand,
 )
+from industrial_ai.knowledge.cleaning.contracts import FieldComparison, QualityReport, ReviewCommand
 from industrial_ai.knowledge.parser.contracts import ParseQuality
 
 if TYPE_CHECKING:
     from industrial_ai.knowledge.catalog.service import Catalog
+    from industrial_ai.knowledge.cleaning.service import CleaningService
     from industrial_ai.knowledge.parser.service import ParserService
 
 
@@ -113,6 +115,7 @@ class _KnowledgeRoute(ProtectedRoute):
 def knowledge_router(
     factory: Callable[[str, UUID], "Catalog"],
     parser: Callable[[str, UUID], "ParserService"],
+    cleaner: Callable[[str, UUID], "CleaningService"],
     progress: Callable[[str, UUID, tuple[UUID, ...]], BatchProgress],
 ) -> APIRouter:
     """公开知识目录的同步操作。
@@ -271,6 +274,54 @@ def knowledge_router(
         不解析新文档，不返回正文。未经扫描、原件已撤销或没有结果时明确拒绝。
         """
         return parser(auth.credentials, request.state.http_trace).quality(document_id, version_id)
+
+    @router.get("/documents/{document_id}/cleaning")
+    def cleaning_quality(
+        request: Request,
+        auth: Credential,
+        document_id: UUID,
+        version_id: UUID,
+        offset: Annotated[int, Query(ge=0, le=60000)] = 0,
+        limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    ) -> QualityReport:
+        """查看指定原版的清洗质量与警告页。
+
+        查询不会启动清洗。修订不存在时明确返回无证据，禁止伪造零异常。
+        """
+        return cleaner(auth.credentials, request.state.http_trace).quality(
+            document_id, version_id, offset, limit
+        )
+
+    @router.get("/documents/{document_id}/cleaning/changes/{index}")
+    def cleaning_change(
+        request: Request,
+        auth: Credential,
+        document_id: UUID,
+        version_id: UUID,
+        clean_id: UUID,
+        index: int,
+    ) -> FieldComparison:
+        """按日志序号查看有权限复核的单字段对照。
+
+        序号从一开始。要求对指定修订复核权限，响应禁止缓存。
+        """
+        return cleaner(auth.credentials, request.state.http_trace).compare(
+            document_id, version_id, clean_id, index
+        )
+
+    @router.post("/documents/{document_id}/cleaning/review")
+    def review_cleaning(
+        request: Request,
+        auth: Credential,
+        document_id: UUID,
+        data: ReviewCommand,
+        key: IdempotencyKey,
+    ) -> QualityReport:
+        """记录指定修订的人工已阅或要求更正决定。
+
+        处置不产生发布审批或正式签核，不能消除原始警告。
+        """
+        return cleaner(auth.credentials, request.state.http_trace).review(document_id, data, key)
 
     @router.get("/documents/{document_id}/versions/{version_id}")
     def describe(

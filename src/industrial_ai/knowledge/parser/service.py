@@ -4,8 +4,8 @@
 重试只复用同一份原件和同一解析器修订，读取时依然必须获得当前权限。
 """
 
-from collections.abc import Callable
-from contextlib import AbstractContextManager
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field
 from hashlib import sha256
 from uuid import UUID, uuid4
@@ -15,7 +15,7 @@ from sqlalchemy import Connection, text
 from sqlalchemy.orm import Session
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
-from industrial_ai.infrastructure.outbox import OutboxRelay
+from industrial_ai.infrastructure.outbox import OutboxRelay, payload_hash_of
 from industrial_ai.knowledge.parser.contracts import (
     PARSER_VERSION,
     DocumentIR,
@@ -97,6 +97,35 @@ def _keys(src: ParseInput) -> dict[str, UUID | str]:
         version=src.version_id,
         parser=PARSER_VERSION,
     )
+
+
+def parsed_event(
+    conn: Connection, event_id: UUID, tenant: UUID, project: UUID, actor: UUID
+) -> tuple[UUID, UUID]:
+    """核对解析修订、原始操作主体及真实投递引用。
+
+    事件只能用于定位。取得原版和登记下游结果均需目录另行授权。
+    """
+    row = conn.execute(
+        text("""
+        SELECT p.document_id,p.version_id,p.id,p.result_digest,e.payload_hash
+        FROM parse_revision p JOIN outbox_event e
+            ON e.tenant_id=p.tenant_id AND e.aggregate_id=p.id
+        JOIN outbox_delivery d ON d.event_id=e.event_id AND d.tenant_id=e.tenant_id
+        WHERE p.tenant_id=:tenant AND p.project_id=:project AND p.actor_id=:actor
+            AND e.event_id=:event AND e.operation='knowledge.parsed'
+            AND e.aggregate_type='parse_revision' AND e.aggregate_version=1
+            AND d.target='knowledge' AND p.parser_version=:parser
+    """),
+        dict(
+            tenant=tenant, project=project, actor=actor, event=str(event_id), parser=PARSER_VERSION
+        ),
+    ).first()
+    if row is None or row.payload_hash != payload_hash_of(
+        {"parse_id": str(row.id), "digest": row.result_digest}
+    ):
+        raise DomainError(ErrorCode.ACL_DENIED, "无可访问的解析事件")
+    return row.document_id, row.version_id
 
 
 def recorded_versions(
@@ -269,16 +298,27 @@ class ParserService:
                 checkpoint()
             return result
 
+    @contextmanager
+    def processing_source(
+        self, document_id: UUID, version_id: UUID, operation: str
+    ) -> Iterator[tuple[Connection, DocumentIR, UUID, UUID]]:
+        """向受权下游提供不可变解析修订和同一目录事务。
+
+        actor 与 trace 来自已验证的请求，不能从队列或文档字段指定。
+        """
+        with self._source(document_id, version_id, operation) as (conn, src):
+            src.verify(document_id, version_id)
+            existing = _lookup(conn, src)
+            if existing is None:
+                raise DomainError(ErrorCode.NO_EVIDENCE, "当前原版没有解析修订")
+            yield conn, existing, src.actor_id, src.trace_id
+
     def read(self, document_id: UUID, version_id: UUID) -> DocumentIR:
         """读取当前解析器生成的指定版本。
 
         原件丢失、撤权、过期或被删除时，即使已有解析结果也必须拒绝读取。
         """
-        with self._source(document_id, version_id, "parse.read") as (conn, src):
-            src.verify(document_id, version_id)
-            existing = _lookup(conn, src)
-            if existing is None:
-                raise DomainError(ErrorCode.NO_EVIDENCE, "当前原版没有解析修订")
+        with self.processing_source(document_id, version_id, "parse.read") as (_, existing, _, _):
             return existing
 
     def quality(self, document_id: UUID, version_id: UUID) -> ParseQuality:

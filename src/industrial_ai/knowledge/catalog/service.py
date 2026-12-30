@@ -534,15 +534,27 @@ class Catalog(Spaces):
             "parse.prepare",
             "parse.commit",
             "parse.read",
+            "clean.prepare",
+            "clean.commit",
+            "clean.read",
+            "clean.review",
+            "clean.compare",
         }:
             raise denied()
-        write = operation != "parse.read"
+        # 质量报告只需原件读取权。异常处置与原文对照还要验证项目、空间、
+        # 文档和指定版本的复核权限，不能让清洗执行权隐含签核权。
+        action = {
+            "parse.read": Action.READ,
+            "clean.read": Action.READ,
+            "clean.review": Action.APPROVE,
+            "clean.compare": Action.APPROVE,
+        }.get(operation, Action.WRITE)
         with self._transaction(operation, version_id, Action.READ) as conn:
             row = self._get(conn, document_id, version_id, Action.READ)
             require_readable(State(row["state"]), row["classification"], row["generation_id"], None)
-            if write:
-                self._access.authorize(conn, self._project, Action.WRITE, "1")
-                self._get(conn, document_id, version_id, Action.WRITE)
+            if action != Action.READ:
+                self._access.authorize(conn, self._project, action, "1")
+                self._get(conn, document_id, version_id, action)
             if row["state"] == State.PUBLISHED:
                 self._generation(conn, row)
             data = self._bytes(row)
@@ -550,9 +562,9 @@ class Catalog(Spaces):
             yield conn, self._original(row), _view(row), data
             if row["state"] == State.PUBLISHED:
                 self._generation(conn, row)
-            if write:
-                self._access.authorize(conn, self._project, Action.WRITE, "1")
-                self._get(conn, document_id, version_id, Action.WRITE)
+            if action != Action.READ:
+                self._access.authorize(conn, self._project, action, "1")
+                self._get(conn, document_id, version_id, action)
             self._recheck(conn, document_id, version_id, Action.READ)
 
     def progress(
