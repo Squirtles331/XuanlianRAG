@@ -244,8 +244,7 @@ class _Worker:
             if (
                 current.space_id != profile.space_id
                 or b.space_id != current.space_id
-                or space is not None
-                and current != space
+                or (space is not None and current != space)
             ):
                 raise DomainError(ErrorCode.EMBED_SPACE_MISMATCH, "固定检索空间已改变")
             space = current
@@ -398,7 +397,7 @@ class _Recall:
         for query, vector in zip(queries, vectors, strict=True):
             start = monotonic_ns()
             rows: list[tuple[VectorPoint, float]] = []
-            for group in batched(generations, 64):
+            for group in batched(generations, 64, strict=False):
                 worker.check()
                 try:
                     rows.extend(

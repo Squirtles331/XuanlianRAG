@@ -108,7 +108,8 @@ def _projection_tables() -> None:
             UNIQUE(generation_id,point_id), UNIQUE(generation_id,ordinal),
             FOREIGN KEY(generation_id,chunk_set_id) REFERENCES index_generation(id,chunk_set_id),
             FOREIGN KEY(chunk_set_id,chunk_id,kind) REFERENCES chunk(chunk_set_id,chunk_id,kind),
-            FOREIGN KEY(reused_from,chunk_id) REFERENCES projection_delivery(generation_id,chunk_id),
+            FOREIGN KEY(reused_from,chunk_id)
+                REFERENCES projection_delivery(generation_id,chunk_id),
             CHECK(reused_from IS NULL OR reused_from<>generation_id),
             CHECK((state='REQUESTED' AND vector IS NULL AND vector_hash IS NULL
                     AND reused_from IS NULL)
