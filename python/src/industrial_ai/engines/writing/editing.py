@@ -113,6 +113,8 @@ class MaterialEditor(MaterialStore):
         patch: CandidatePatch,
         confirmed_preview: str,
         command_id: UUID,
+        *,
+        material_id: UUID | None = None,
     ) -> int:
         """核对人工确认的精确预览和候选摘要再尝试提交。
 
@@ -123,6 +125,8 @@ class MaterialEditor(MaterialStore):
             for obj in (base, candidate):
                 self.access.authorize(conn, obj.ref, Action.READ, obj.digest_hex)
         prior = self._load(base)
+        if material_id is not None and prior.material_id != material_id:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "底稿与路径不一致")
         with self.engine.begin() as conn:
             self._authorize(conn, prior, base, Action.READ)
         view = preview(prior, patch, self.actor)

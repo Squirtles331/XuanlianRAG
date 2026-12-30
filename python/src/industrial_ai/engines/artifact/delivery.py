@@ -1,0 +1,376 @@
+"""只经权威登记和实时授权提供成果。
+
+存储端口按租户、项目、请求号和内容摘要不可变写入，重试返回同一引用。
+失败时只可能留下未登记的隔离对象，不能直接向客户端提供存储地址。
+"""
+
+from collections.abc import Callable
+from datetime import datetime
+from hashlib import sha256
+from uuid import UUID
+
+from pydantic import Field
+from sqlalchemy import Connection, RowMapping, text
+
+from industrial_ai.contracts.errors import DomainError, ErrorCode
+from industrial_ai.engines.artifact.render import MIME, Format, render
+from industrial_ai.engines.review.gate import ReviewGate
+from industrial_ai.engines.writing.material import MaterialIR, Reference, Value
+from industrial_ai.engines.writing.store import MaterialStore
+from industrial_ai.platform.security.contracts import Action
+from industrial_ai.platform.security.pg_access import PgAccess
+
+type Upload = Callable[[PgAccess, UUID, bytes, str], UUID]
+type Fetch = Callable[[PgAccess, UUID], bytes]
+
+
+class ArtifactRequest(Value):
+    """生成草稿必须固定材料版本与格式。
+
+    不提供客户端自定义版式、访问路径或跳过审核选项。
+    """
+
+    revision: int = Field(gt=0, strict=True)
+    format: Format
+
+
+class Publication(Value):
+    """发布请求只包含已存在的签核引用。
+
+    不允许客户端决定审批动作、签名者和有效期。
+    """
+
+    report_id: UUID
+    proof: Reference
+
+
+class ArtifactManifest(ArtifactRequest):
+    """对外仅展示经回读核对的文件元信息。
+
+    对象引用和签核凭据仅供服务内部复核。
+    """
+
+    id: UUID
+    material_id: UUID
+    formal: bool
+    mime: str
+    content_hash: str
+    size: int
+    created_at: datetime
+
+
+def _manifest(row: RowMapping) -> ArtifactManifest:
+    """按白名单投影允许查看的元信息。
+
+    内部字段绝不随着表结构变动自动对外暴露。
+    """
+    return ArtifactManifest.model_validate({k: row[k] for k in ArtifactManifest.model_fields})
+
+
+class Delivery:
+    """正式版本每次操作都按当前事实和审批重放门禁。
+
+    代理下载在读取字节前后各做一次检查，避免在等待对象存储时保持数据库锁。
+    """
+
+    def __init__(self, store: MaterialStore, gate: ReviewGate, upload: Upload, fetch: Fetch):
+        """约束各端口共用当前认证上下文和同一主库。
+
+        禁止拼接不同用户的业务权限和审核权限。
+        """
+        if store.engine is not gate.engine or store.access is not gate.access:
+            raise DomainError(ErrorCode.ACL_DENIED, "交付请求上下文不匹配")
+        self.store, self.gate, self.upload, self.fetch = store, gate, upload, fetch
+        self.access, self.engine = store.access, store.engine
+        self.scope = dict(t=self.access.principal.tenant_id, p=store.project)
+
+    def _check(self, conn: Connection, doc: MaterialIR, action: Action) -> None:
+        """在当前事务中锁定活跃版本并重新读取证据权限。
+
+        下载、生成和独立发布分别需要对应权限。
+        """
+        row = conn.execute(
+            text("""
+            SELECT r.content_ref,r.content_hash FROM material m JOIN material_revision r
+            ON m.id=r.material_id AND r.revision=m.revision
+            WHERE m.id=:m AND m.revision=:v AND m.tenant_id=:t AND m.project_id=:p FOR SHARE
+        """),
+            {**self.scope, "m": doc.material_id, "v": doc.revision},
+        ).first()
+        if not row or row.content_hash != doc.digest():
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "材料已变化")
+        self.store._authorize(
+            conn, doc, Reference(ref=row.content_ref, digest_hex=row.content_hash), action
+        )
+        self.access.assert_live(conn)
+
+    def _row(self, conn: Connection, key: UUID) -> RowMapping:
+        """按租户和项目查找，不通过文件地址定位内容。
+
+        正式成果需额外加锁核对发布记录，缺失或已撤销立即拒绝。
+        """
+        row = (
+            conn.execute(
+                text("""
+            SELECT * FROM artifact WHERE tenant_id=:t AND project_id=:p AND id=:id FOR SHARE
+        """),
+                {**self.scope, "id": key},
+            )
+            .mappings()
+            .first()
+        )
+        if not row:
+            raise DomainError(ErrorCode.ACL_DENIED, "成果不可见")
+        self.access.authorize(conn, row["material_id"], Action.READ, str(row["revision"]))
+        return row
+
+    def _active(self, conn: Connection, doc: MaterialIR, key: UUID) -> ArtifactManifest:
+        """下载及命令重放不能绕开当前撤销状态。
+
+        审核依据随事实、正文或签名撤回变化时不继续使用历史发布。
+        """
+        view = _manifest(self._row(conn, key))
+        if (view.material_id, view.revision) != (doc.material_id, doc.revision):
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "成果版本已变化")
+        self._check(conn, doc, Action.READ)
+        if view.formal:
+            record = conn.execute(
+                text("""
+                SELECT * FROM artifact_publication WHERE id=:id AND revoked_at IS NULL FOR SHARE
+            """),
+                dict(id=key),
+            ).first()
+            if not record:
+                raise DomainError(ErrorCode.REVOKED, "成果发布不可用")
+            digest = self.gate.require(
+                conn,
+                doc,
+                record.report_id,
+                Reference(ref=record.proof_ref, digest_hex=record.proof_hash),
+            )
+            if digest != record.decision_hash:
+                raise DomainError(ErrorCode.REVIEW_BLOCKED, "签核已更改")
+        return view
+
+    def inspect(self, key: UUID) -> ArtifactManifest:
+        """取得仍然有效的文件信息。
+
+        读取原稿时仍执行来源复核。
+        """
+        with self.engine.begin() as conn:
+            material_id = self._row(conn, key)["material_id"]
+        doc = self.store.current(material_id)
+        with self.engine.begin() as conn:
+            return self._active(conn, doc, key)
+
+    def draft(self, material_id: UUID, request: ArtifactRequest, command: UUID) -> ArtifactManifest:
+        """生成可识别草稿，拒绝基于陈旧版本导出。
+
+        请求号是幂等标识，提交不同正文不能得到旧文件。
+        """
+        doc = self.store.current(material_id)
+        if request.revision != doc.revision:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "材料版本不匹配")
+        return self._produce(doc, request.format, command, None, None)
+
+    def publish(self, draft_id: UUID, request: Publication, command: UUID) -> ArtifactManifest:
+        """从指定草稿生成新的正式对象，不修改或重新标识原文件。
+
+        发布必须同时具有单独发布权限及绑定到当前版本的有效独立签核。
+        """
+        # 成果以权威材料重新渲染。草稿登记后原对象缺失或损坏时，先阻断并对账。
+        draft, _ = self.download(draft_id)
+        doc = self.store.current(draft.material_id)
+        if draft.formal or draft.revision != doc.revision:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "发布来源已变化")
+        return self._produce(doc, draft.format, command, draft_id, request)
+
+    def _produce(
+        self,
+        doc: MaterialIR,
+        fmt: Format,
+        key: UUID,
+        draft_id: UUID | None,
+        request: Publication | None,
+    ) -> ArtifactManifest:
+        """在事务外渲染、不可变写入并回读，再复核授权及当前版本。
+
+        上传成功但数据库失败时只有同一命令可以重用该候选对象。
+        """
+        formal = request is not None
+        action = Action.APPROVE if formal else Action.WRITE
+        identity = sha256(
+            f"{doc.digest()}|{fmt}|{draft_id}|{request.digest() if request else ''}".encode()
+        ).hexdigest()
+        params = {**self.scope, "id": key, "actor": self.store.actor, "h": identity}
+        with self.engine.begin() as conn:
+            self._check(conn, doc, action)
+            approval = (
+                self.gate.require(conn, doc, request.report_id, request.proof) if request else None
+            )
+            if conn.scalar(text("SELECT 1 FROM artifact WHERE id=:id"), params):
+                return self._replay(conn, doc, key, identity)
+            # 每份报告每种版式只能登记一次。撤销后必须重新审核，换命令号也不能恢复。
+            if request and conn.scalar(
+                text("""
+                SELECT 1 FROM artifact_publication WHERE report_id=:r AND format=:fmt
+            """),
+                dict(r=request.report_id, fmt=fmt),
+            ):
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "该版式已登记，重新发布需要重新审核")
+        data = render(doc, fmt, draft=not formal)
+        digest = sha256(data).hexdigest()
+        try:
+            ref = self.upload(self.access, key, data, digest)
+            if self.fetch(self.access, ref) != data:
+                raise DomainError(ErrorCode.RECOVERY_REQUIRED, "成果回读失败")
+        except OSError:
+            raise DomainError(ErrorCode.EFFECT_UNKNOWN, "上传结果待对账") from None
+        with self.engine.begin() as conn:
+            self._check(conn, doc, action)
+            if (
+                request
+                and self.gate.require(conn, doc, request.report_id, request.proof) != approval
+            ):
+                raise DomainError(ErrorCode.REVIEW_BLOCKED, "审核依据已变化")
+            created = conn.scalar(
+                text("""
+                INSERT INTO artifact(id,tenant_id,project_id,actor,trace_id,material_id,
+                    revision,request_hash,file_ref,content_hash,size,format,mime,formal)
+                VALUES (:id,:t,:p,:actor,:tr,:m,:v,:h,:ref,:digest,:size,:fmt,:mime,:formal)
+                ON CONFLICT(id) DO NOTHING RETURNING id
+            """),
+                dict(
+                    **params,
+                    tr=self.access.trace_id,
+                    m=doc.material_id,
+                    v=doc.revision,
+                    ref=ref,
+                    digest=digest,
+                    size=len(data),
+                    fmt=fmt,
+                    mime=MIME[fmt],
+                    formal=formal,
+                ),
+            )
+            if not created:
+                return self._replay(conn, doc, key, identity)
+            if request:
+                publication = conn.scalar(
+                    text("""
+                    INSERT INTO artifact_publication(id,draft_id,report_id,proof_ref,
+                        proof_hash,decision_hash,format) VALUES (:id,:draft,:r,:proof,:ph,:dh,:fmt)
+                    ON CONFLICT(report_id,format) DO NOTHING RETURNING id
+                """),
+                    dict(
+                        id=key,
+                        draft=draft_id,
+                        r=request.report_id,
+                        proof=request.proof.ref,
+                        ph=request.proof.digest_hex,
+                        dh=approval,
+                        fmt=fmt,
+                    ),
+                )
+                if not publication:
+                    raise DomainError(ErrorCode.VERSION_CONFLICT, "版式发布命令冲突")
+            self.access.audit(
+                conn,
+                "artifact.publish" if formal else "artifact.draft",
+                key,
+                allowed=True,
+                reason="ALLOW",
+                version=digest,
+            )
+            return _manifest(self._row(conn, key))
+
+    def _replay(
+        self, conn: Connection, doc: MaterialIR, key: UUID, identity: str
+    ) -> ArtifactManifest:
+        """核对并发请求或历史重放的对象、调用人和全部输入。
+
+        禁止用已撤销版本重复发布。
+        """
+        row = self._row(conn, key)
+        if row["actor"] != self.store.actor or row["request_hash"] != identity:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "成果请求号冲突")
+        return self._active(conn, doc, key)
+
+    def download(self, key: UUID) -> tuple[ArtifactManifest, bytes]:
+        """保持对象地址私有，校验完整性与实时权限后再返回字节。
+
+        权限变更和文件替换都直接中断响应。
+        """
+        view = self.inspect(key)
+        doc = self.store.current(view.material_id)
+        with self.engine.begin() as conn:
+            ref = self._row(conn, key)["file_ref"]
+            self._active(conn, doc, key)
+        try:
+            data = self.fetch(self.access, ref)
+        except OSError:
+            raise DomainError(ErrorCode.DEPENDENCY_UNAVAILABLE, "成果读取失败") from None
+        if len(data) != view.size or sha256(data).hexdigest() != view.content_hash:
+            raise DomainError(ErrorCode.RECOVERY_REQUIRED, "成果完整性异常")
+        with self.engine.begin() as conn:
+            if self._active(conn, doc, key) != view:
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "成果已经变化")
+            self.access.audit(
+                conn,
+                "artifact.download",
+                key,
+                allowed=True,
+                reason="ALLOW",
+                version=view.content_hash,
+            )
+        return view, data
+
+    def revoke(self, key: UUID, command: UUID, *, expected: int | None = None) -> None:
+        """允许有撤销权的人员在证据失效后继续停止正式交付。
+
+        撤销不依赖已失效的审批证明，始终保留命令与操作人。
+        """
+        with self.engine.begin() as conn:
+            row = self._row(conn, key)
+            if expected is not None and row["revision"] != expected:
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "成果版本不匹配")
+            self.access.authorize(conn, self.store.project, Action.APPROVE, "1")
+            self.access.authorize(conn, row["material_id"], Action.APPROVE, str(row["revision"]))
+            # 按撤销命令串行，避免同一个键并发撤销两件成果时暴露数据库异常。
+            conn.execute(
+                text("SELECT pg_advisory_xact_lock(hashtextextended(:cmd, 0))"),
+                dict(cmd=str(command)),
+            )
+            if conn.scalar(
+                text("""
+                SELECT 1 FROM artifact_publication WHERE revoke_command=:cmd AND id<>:id
+            """),
+                dict(cmd=command, id=key),
+            ):
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "撤销命令已绑定其他成果")
+            changed = conn.scalar(
+                text("""
+                UPDATE artifact_publication SET revoked_at=clock_timestamp(),revoked_by=:a,
+                    revoke_trace=:tr,revoke_command=:cmd WHERE id=:id AND revoked_at IS NULL
+                RETURNING id
+            """),
+                dict(id=key, a=self.store.actor, tr=self.access.trace_id, cmd=command),
+            )
+            if not changed:
+                if not conn.scalar(
+                    text("""
+                    SELECT 1 FROM artifact_publication WHERE id=:id AND revoked_by=:a
+                        AND revoke_command=:cmd
+                """),
+                    dict(id=key, a=self.store.actor, cmd=command),
+                ):
+                    raise DomainError(ErrorCode.VERSION_CONFLICT, "成果不能重复撤销")
+                return
+            self.access.audit(
+                conn,
+                "artifact.revoke",
+                key,
+                allowed=True,
+                reason="REVOKED",
+                version=row["content_hash"],
+            )

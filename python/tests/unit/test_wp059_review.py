@@ -92,3 +92,17 @@ def test_gate(problem):
         return
     with pytest.raises(DomainError):
         require_independent(report, decision, {actor}, now)
+
+
+def test_forbidden_evidence_label():
+    """证据表会显示的键同样参与审核。
+
+    即使敏感内容未在段落或标题重复出现，也不能导出。
+    """
+    doc = approved_input(uuid4())
+    rule = ReviewRule(revision=doc.outline.template, forbidden=("power",))
+    report = evaluate(doc, rule, assessment_for(doc, rule), uuid4())
+    assert {issue.chapter for issue in report.findings if issue.reason == "sensitive"} == {
+        "summary",
+        "detail",
+    }
