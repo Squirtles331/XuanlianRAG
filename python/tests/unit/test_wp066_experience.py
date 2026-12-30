@@ -104,6 +104,19 @@ def test_isolation_and_coverage() -> None:
     assert evaluate(item, command, outcome).summary().state == "evaluated"
 
 
+@pytest.mark.parametrize("malformed", [{"samples": True}, {"samples": -1}, {"synthetic": 0}])
+def test_corrupt_evaluation_is_not_a_candidate(malformed):
+    """绑定正确的评价编号和摘要，也不能接受不符合合同的评价记录。
+
+    内部服务复制更新会绕过严格整数与布尔校验，保存前必须重新验证。
+    """
+    candidate = proposal()
+    outcome = score(candidate).model_copy(update=malformed)
+    command = Evaluate(expected_revision=1, evaluation_id=outcome.evaluation_id)
+    with pytest.raises(ValidationError):
+        evaluate(candidate, command, outcome)
+
+
 @pytest.mark.parametrize(
     "change",
     [

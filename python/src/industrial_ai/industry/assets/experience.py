@@ -203,6 +203,41 @@ class Receipt(Item):
     asset_revision_id: UUID | None = None
 
 
+def _replay(current: Candidate, request: Propose | Evaluate | Decide, stored: object) -> Receipt:
+    """依据复核过的候选还原原始命令的结果。
+
+    后续评价或审批会推进候选版本。重放只返回该命令实际生成过的阶段，
+    不信任回执中独立保存的状态、资产修订或摘要，也不重复登记资产。
+    """
+    original = Candidate(
+        candidate_id=current.candidate_id, creator=current.creator, source=current.source
+    )
+    if isinstance(request, Propose):
+        if request != original.source.request:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "提案来源与回执不符")
+        historical = original
+    elif isinstance(request, Evaluate):
+        if current.assessment is None:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "评价命令缺少对应记录")
+        historical = evaluate(original, request, current.assessment)
+    else:
+        if (
+            request.expected_revision != 2
+            or current.decision is None
+            or current.decision.proof_id != request.proof_id
+        ):
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "审批依据与回执不符")
+        historical = current
+    expected = historical.summary()
+    try:
+        receipt = Receipt.model_validate(stored)
+    except ValueError as exc:
+        raise DomainError(ErrorCode.VERSION_CONFLICT, "命令回执格式无效") from exc
+    if receipt != expected:
+        raise DomainError(ErrorCode.VERSION_CONFLICT, "命令回执与原始候选版本不符")
+    return expected
+
+
 def check_source(source: Source, request: Propose, tenant: UUID, project: UUID) -> None:
     """项目、目标和反馈来源均需吻合。
 
@@ -232,6 +267,7 @@ def evaluate(candidate: Candidate, request: Evaluate, outcome: Assessment) -> Ca
         or candidate.decision
     ):
         raise DomainError(ErrorCode.VERSION_CONFLICT, "候选已评价或版本发生变化")
+    outcome = Assessment.model_validate(outcome)
     if (
         request.evaluation_id != outcome.evaluation_id
         or outcome.candidate_digest != candidate.fingerprint()
@@ -481,10 +517,12 @@ class Experiences:
                 .first()
             )
             if old:
-                if old["request_digest"] != params["request"]:
+                if old["request_digest"] != params["request"] or (
+                    candidate_id is not None and candidate_id != old["candidate_id"]
+                ):
                     raise DomainError(ErrorCode.VERSION_CONFLICT, "幂等命令冲突")
-                self._load(conn, old["candidate_id"], action)
-                return Receipt.model_validate(old["receipt"])
+                loaded = self._load(conn, old["candidate_id"], action)
+                return _replay(loaded, request, old["receipt"])
             if isinstance(request, Propose):
                 source = self._source(conn, request, action)
                 item = Candidate(candidate_id=uuid4(), creator=self._actor, source=source)
