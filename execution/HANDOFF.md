@@ -1,5 +1,12 @@
 # Python 开发交接（2026-12-30）
 
+## STEP-085 混合检索已实施，尚未验收
+
+- 本地 `python` 分支从 `cdabf2f` 到 `711da20`。在 Windows PowerShell 的独立 Git 工作树提交 Python 改动。`python/.venv/Scripts/ruff.exe format --config python/pyproject.toml` 限本步 11 个源码文件，随后对调整的两个索引文件再次排版。两次格式化、`git add`、代码 `git commit` 均退出 0。按用户要求未运行测试、校验门禁、Docker、数据库、向量服务或外部模型，没有新增验收证据。
+- [工作进程入口](../python/src/industrial_ai/bootstrap/retrieval.py)运行前需要同一请求的智能体注册表、已接索引审批的知识目录、可信问题读取、实时策略和租约检查。清单字段及外发动作见[混合检索说明](../python/README.md#混合检索)。未新增迁移或公开 HTTP 接口。中文按固定词表和连续字面处理，最多三条保留条件的改写。每路上限 40，RRF 取 60，同路子片只贡献一次。返回前回查全部分支命中，空集标记 NO_EVIDENCE。稠密故障仅在已评测且当前获准时显式退回词法。原问和改写不能写日志。
+- [DEF-048 至 DEF-050](DEFECTS.md) 来自源码审阅，均待复测。M04 仅增加批量读取固定依赖的入口，既有发布接口和 M03 网关未改，历史 WP-017、WP-018 证据不覆盖新查询路径。已重开的 WP-037 需覆盖智能体私有空间和目录授权。待验的 WP-041、WP-042 需复核共享嵌入适配器、远端读取和代际切换。STEP-084 未通过，STEP-085 仅记 IMPLEMENTED。STEP-086 未启动，TC-043-POS、NEG 为 NOT_RUN，真实联调与模型轨为 BLOCKED，G-S07-E 未运行。
+- 恢复验证后先从 STEP-073 重审和 STEP-074 复验按图恢复至 STEP-084。可在 `python/` 补查 `uv run --locked pytest tests/unit/test_wp017_verify_core.py tests/unit/test_wp018_verify_core.py tests/unit/test_wp019_models.py tests/wp037 tests/contract/test_wp037_http.py`，专用库准备见[开发验证](../python/README.md#开发验证)。前置通过后审查 STEP-085，再于 STEP-086 补齐并执行策略隔离、条款及量值保护、同义改写、分支重复及并列、查询中撤权、投递漂移、空集和降级反例。真实联调还需 PostgreSQL、远端 Qdrant，模型轨另需 IN02、用途审批与预算。STEP-087 重排和父片回填尚未实施。
+
 ## STEP-083 索引修复与删除已实施，尚未验收
 
 - 本地 `python` 分支基线 `6e16483`，代码 `6671d33`。Windows PowerShell 下使用独立 Git 工作树，`python/.venv/Scripts/ruff.exe format --config python/pyproject.toml` 限本次 16 个 Python 文件，随后对修改的三个文件再次排版。格式化、Git 暂存和代码提交均退出 0。按用户要求未执行测试、门禁、迁移、Docker、外部模型、远端投影或实际删除，无新增通过证据。

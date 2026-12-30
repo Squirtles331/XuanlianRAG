@@ -910,10 +910,15 @@
       "notes": ""
     },
     "STEP-085": {
-      "state": "NOT_STARTED",
+      "state": "IMPLEMENTED",
       "evidence": [],
-      "commit": null,
-      "notes": ""
+      "commit": "711da20da061a5911da9e6a6314d28e826b29de5",
+      "notes": "按用户指示在 python/ 下仅实施混合检索。knowledge/rag、knowledge/indexing/recall.py、qdrant.py、knowledge/catalog/service.py、platform/releases/governed.py 及 bootstrap/retrieval.py、index_embeddings.py 实现查询保护、实时授权、受限分路召回、RRF 与交付前复核。STEP-084 未通过，未进入 STEP-086。未执行测试、门禁、Docker、数据库或模型调用。源码审阅问题待复测，命令与影响见 HANDOFF.md。",
+      "defect_refs": [
+        "DEF-048",
+        "DEF-049",
+        "DEF-050"
+      ]
     },
     "STEP-086": {
       "state": "NOT_STARTED",
@@ -2813,18 +2818,20 @@
       "defect_refs": []
     },
     "TC-043-INTEGRATION-1": {
-      "state": "NOT_RUN",
+      "state": "BLOCKED",
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "STEP-084 尚未验收。按用户要求跳过 Docker、不执行测试，未联调真实 PostgreSQL 与 Qdrant。"
     },
     "TC-043-MODEL-2": {
-      "state": "NOT_RUN",
+      "state": "BLOCKED",
       "evidence": [],
       "commit": null,
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "缺 IN02 批准模型、查询用途外发许可及额度，未发起模型调用。"
     },
     "TC-044-POS": {
       "state": "NOT_RUN",
