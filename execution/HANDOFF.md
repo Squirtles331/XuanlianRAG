@@ -1,5 +1,13 @@
 # Python 开发交接（2026-12-30）
 
+## 最新进展 · 基础业务贯通与连接回收
+
+完整组合已推送至 rehearsal/python-ready6 的 2ac58ad。正式 python 保留原有集成范围，补入测试引擎回收 9481b65 和 API 关闭回收 63b4176。参见[报告](../evidence/20261230-links/report.md)、[逐项前置和提交](../evidence/20261230-links/queue.json)、[远程初测与本机失败](../evidence/20261230-links/ci-retest.json)、[最终 3462 项回归](../evidence/20261230-links/shutdown-retest.json)和[清理记录](../evidence/20261230-links/cleanup.json)。两项资源回收用例在本轮 55 项业务用例之外新增。
+
+恢复先执行 `python tools/validate_starter.py --self-test` 和 `python tools/check_evidence.py`。公共启动与关闭流程需按当前代码版本核对 PG、API 和订阅恢复。待 STEP-048 容器端到端、STEP-082 容器索引和获批 Embedding 分别满足后，再按清单独立复验知识和流程两线。共用 e1f0011 和 766f975，避免重复应用。暂不推进 26 项正式状态，保留 DEF-063-KB、DEF-072-KB 联验，未对外调用模型或进行业务签核。
+
+以下为历史交接。
+
 ## 基础工作台与 26 项组合复验
 
 正式分支仅登记复验和缺陷证据，代码仍为 c8577e7 对应树。受信入口、工作流编辑器、协同恢复、材料预览、历史与反馈的组合装配在 rehearsal/python-ready4 的 2657b70。见[复现和入口说明](../evidence/20261230-basic/report.md)、[逐步候选和直接前置](../evidence/20261230-basic/queue.json)、[最终实测](../evidence/20261230-basic/results.json)、[失败复测](../evidence/20261230-basic/failures.json)及[清理凭据](../evidence/20261230-basic/cleanup.json)。最终 2855 离线与 550 集成测试通过，较 55844f1 净增 59 项。专项和中间结果不再累计。

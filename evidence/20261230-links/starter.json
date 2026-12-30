@@ -1,0 +1,16 @@
+{
+  "runs": [
+    {
+      "name": "graph",
+      "commit": "33adb6d16228014601333b5cfbfc27ef6aa3ca19",
+      "command": "python.exe tools/validate_starter.py --self-test",
+      "exit": 0,
+      "time": "2026-12-30T23:14:12.0759515+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "74bae658a980a00334e2cb9cd938701aa2136d2c4a521c739c048939e3526792",
+      "original_sha256": "a3ceda3f8f90bdf27964b6e9e5e1af0ea990620f8960cf6d1fbaaa3dc1846924",
+      "log": "evidence/20261230-links/20261230-231412-036-graph.txt"
+    }
+  ]
+}

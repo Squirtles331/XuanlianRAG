@@ -1,0 +1,615 @@
+{
+  "initial": {
+    "commit": "c332769fb8561d664eb5537b8b2a518bb22ddfdf",
+    "url": "https://github.com/Squirtles331/XuanlianRAG/actions/runs/52781694514",
+    "jobs": [
+      {
+        "id": 163371944094,
+        "name": "supply-chain",
+        "result": "success"
+      },
+      {
+        "id": 163371944435,
+        "name": "quality",
+        "result": "failure"
+      },
+      {
+        "id": 163371944572,
+        "name": "integration",
+        "result": "failure"
+      },
+      {
+        "id": 163371944591,
+        "name": "Java CI",
+        "result": "success"
+      },
+      {
+        "id": 163371944594,
+        "name": "Web CI",
+        "result": "success"
+      },
+      {
+        "id": 163371944657,
+        "name": "windows-tests",
+        "result": "success"
+      },
+      {
+        "id": 163374379232,
+        "name": "coverage",
+        "result": "skipped"
+      }
+    ],
+    "quality": {
+      "local_error": "FAIL 台账证据核查 STEP-035 存在未复测缺陷",
+      "exit": 1,
+      "command": "python tools/check_evidence.py --output <run>/evidence-digests.json",
+      "original_sha256": "b05daf3004305d5c352728e0fcf41c6496116bf4445bcecf82822e7623bb613f"
+    },
+    "integration": {
+      "job": 163371944572,
+      "exit": 1,
+      "passed": 540,
+      "failed": [
+        "tests/integration/test_wp017_verify_integration.py::test_tc017_integration_2_embedding_estimated_usage_settled_nonzero_pg",
+        "tests/integration/test_wp017_verify_integration.py::test_tc017_integration_2_429_retry_attempt_ledger_and_settle_once_pg",
+        "tests/integration/test_wp017_verify_integration.py::test_tc017_integration_2_rerank_top_n_success_pg_cost",
+        "tests/integration/test_wp017_verify_integration.py::test_tc017_integration_2_rerank_required_failure_blocks_releases_pg",
+        "tests/integration/test_wp017_verify_integration.py::test_tc017_integration_2_rerank_optional_rrf_rrf_degrades_releases_pg"
+      ],
+      "error": "PostgreSQL FATAL: sorry, too many clients already"
+    }
+  },
+  "official": [
+    {
+      "name": "upgrade",
+      "commit": "9481b656d2eea7d9d0857c1bcf58482860009eee",
+      "command": "python.exe -m alembic upgrade head",
+      "exit": 0,
+      "time": "2026-12-30T23:40:28.7600546+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "60a0b4dadc1f7c902a97a3b91712a3e22cccb3783de8b7bf5304a407ebe87f60",
+      "original_sha256": "1c69a47a0a990ab77e83eb3c5fcbd63e7c45cf04112ce4b76acf4766dbecac3a",
+      "log": "evidence/20261230-links/20261230-234026-358-upgrade.txt"
+    },
+    {
+      "name": "pgtest",
+      "commit": "9481b656d2eea7d9d0857c1bcf58482860009eee",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/pgtest.xml tests/integration/test_wp017_verify_integration.py",
+      "exit": 0,
+      "time": "2026-12-30T23:40:30.5457488+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "cdb7f3dd0ca5aa2f18941ab7046221b4df83e6223812a1cb3d5e5d9ebe9326e7",
+      "original_sha256": "e403924a961af07eb16c1d4d26e8b9df83f7bd0a4c1d7dc0966a0adc73ae1c25",
+      "log": "evidence/20261230-links/20261230-234026-358-pgtest.txt",
+      "junit_sha256": "37cb033154dd380ce8ce82514b0eb8e2e4ba07c95ff9248da21f44f35e28da54",
+      "nodes": [
+        "tests.integration.test_wp017_verify_integration::test_temporary_engine_releases_postgres_session",
+        "tests.integration.test_wp017_verify_integration::test_tc017_integration_2_embedding_batch_real_http_pg_settle_cost",
+        "tests.integration.test_wp017_verify_integration::test_tc017_integration_2_embedding_dimension_mismatch_releases_pg",
+        "tests.integration.test_wp017_verify_integration::test_tc017_integration_2_embedding_estimated_usage_settled_nonzero_pg",
+        "tests.integration.test_wp017_verify_integration::test_tc017_integration_2_429_retry_attempt_ledger_and_settle_once_pg",
+        "tests.integration.test_wp017_verify_integration::test_tc017_integration_2_rerank_top_n_success_pg_cost",
+        "tests.integration.test_wp017_verify_integration::test_tc017_integration_2_rerank_required_failure_blocks_releases_pg",
+        "tests.integration.test_wp017_verify_integration::test_tc017_integration_2_rerank_optional_rrf_rrf_degrades_releases_pg",
+        "tests.integration.test_wp017_verify_integration::test_tc017_integration_2_cross_space_excluded_same_space_fallback_pg",
+        "tests.integration.test_wp017_verify_integration::test_tc017_integration_2_pinned_price_revision_pg_reservation_and_receipt",
+        "tests.integration.test_wp017_verify_integration::test_tc017_integration_2_unknown_price_zero_http_zero_pg",
+        "tests.integration.test_wp017_verify_integration::test_tc017_integration_2_invalid_index_responses_release_pg"
+      ],
+      "passed": 12
+    },
+    {
+      "name": "lint-all",
+      "commit": "9481b656d2eea7d9d0857c1bcf58482860009eee",
+      "command": "ruff.exe check --config pyproject.toml src tests tools migrations ../tools",
+      "exit": 0,
+      "time": "2026-12-30T23:40:35.4926795+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+      "original_sha256": "a4443afdcfb6d7363adb285762515ccf7cf50473b1a05c20c1a50f6bed4d26b0",
+      "log": "evidence/20261230-links/20261230-234035-458-lint-all.txt"
+    },
+    {
+      "name": "format-all",
+      "commit": "9481b656d2eea7d9d0857c1bcf58482860009eee",
+      "command": "ruff.exe format --check --config pyproject.toml src tests tools migrations ../tools",
+      "exit": 0,
+      "time": "2026-12-30T23:40:36.0894255+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "b9e37449f6aaa00be770187a1887f067ef465da7e180b55d93bf43a0174ac0b6",
+      "original_sha256": "6267837891ecf47da55d5f0a638933a3753a2df338533603ed6cf8b6a5de5431",
+      "log": "evidence/20261230-links/20261230-234035-458-format-all.txt"
+    },
+    {
+      "name": "secrets",
+      "commit": "9481b656d2eea7d9d0857c1bcf58482860009eee",
+      "command": "python.exe tools/check_secrets.py",
+      "exit": 0,
+      "time": "2026-12-30T23:40:36.3046241+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "90eca1ad392f36a327f3ac7a205e5cd78529f38ab50fd7916c922378142458de",
+      "original_sha256": "e9556bb31e7c13246d22162584dae9e4f9b96e84f62514c374ce6cf2377356d2",
+      "log": "evidence/20261230-links/20261230-234035-458-secrets.txt"
+    },
+    {
+      "name": "comments",
+      "commit": "9481b656d2eea7d9d0857c1bcf58482860009eee",
+      "command": "python.exe tools/check_comments.py",
+      "exit": 0,
+      "time": "2026-12-30T23:40:36.9411539+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "fc85c6f55425edabb690f9f6f3802db2f2b06e07f59388427a61968d6bc9ddef",
+      "original_sha256": "07cb8cee5225da67d95b26b62b5537ec29df3bdf03695330f3c8a0cd5c77b22c",
+      "log": "evidence/20261230-links/20261230-234035-458-comments.txt"
+    },
+    {
+      "name": "arch",
+      "commit": "9481b656d2eea7d9d0857c1bcf58482860009eee",
+      "command": "python.exe tools/check_architecture.py",
+      "exit": 0,
+      "time": "2026-12-30T23:40:39.3242917+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "ca77e8cd698c4ba3bfd2dbcec9f6275ee7c3d34a9be3a0cd9f0633d08f3b62df",
+      "original_sha256": "2c80a7da112b6e092994d388d5a371ea119e167d45f215fa4aa3ca6ccab15a41",
+      "log": "evidence/20261230-links/20261230-234035-458-arch.txt"
+    },
+    {
+      "name": "types",
+      "commit": "9481b656d2eea7d9d0857c1bcf58482860009eee",
+      "command": "python.exe -m mypy --no-error-summary",
+      "exit": 0,
+      "time": "2026-12-30T23:40:40.1892981+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "log": "evidence/20261230-links/20261230-234035-458-types.txt"
+    },
+    {
+      "name": "ledger",
+      "commit": "9481b656d2eea7d9d0857c1bcf58482860009eee",
+      "command": "python.exe tools/check_evidence.py --output <run>/evidence-digests.json",
+      "exit": 0,
+      "time": "2026-12-30T23:40:53.4857398+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "d32138ad0e4c73e1a7beaac2f76c38e631e86bcba25a3f762bbcaaa6cab87549",
+      "original_sha256": "fa41136d650c36761c9c0b9eb239997e4dd0ab7e2563eac16001fae700b70fb2",
+      "log": "evidence/20261230-links/20261230-234035-458-ledger.txt"
+    },
+    {
+      "name": "graph",
+      "commit": "9481b656d2eea7d9d0857c1bcf58482860009eee",
+      "command": "python.exe tools/validate_starter.py --self-test",
+      "exit": 0,
+      "time": "2026-12-30T23:41:01.0411586+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "74bae658a980a00334e2cb9cd938701aa2136d2c4a521c739c048939e3526792",
+      "original_sha256": "a3ceda3f8f90bdf27964b6e9e5e1af0ea990620f8960cf6d1fbaaa3dc1846924",
+      "log": "evidence/20261230-links/20261230-234035-458-graph.txt"
+    }
+  ],
+  "ready": [
+    {
+      "name": "lint-all",
+      "commit": "a2d9cf6b2a8c8c7985e67519c92f67e7e8f7ac87",
+      "command": "ruff.exe check --config pyproject.toml src tests tools migrations ../tools",
+      "exit": 0,
+      "time": "2026-12-30T23:40:35.4677073+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+      "original_sha256": "a4443afdcfb6d7363adb285762515ccf7cf50473b1a05c20c1a50f6bed4d26b0",
+      "log": "evidence/20261230-links/20261230-234035-439-lint-all.txt"
+    },
+    {
+      "name": "format-all",
+      "commit": "a2d9cf6b2a8c8c7985e67519c92f67e7e8f7ac87",
+      "command": "ruff.exe format --check --config pyproject.toml src tests tools migrations ../tools",
+      "exit": 0,
+      "time": "2026-12-30T23:40:36.1185438+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "2f273e9a519f503ff8335505fecd37ead2066eac51232f0dfff68d70ad82debb",
+      "original_sha256": "a6f39be5d80cb9cbae79c031a0788d50741ba8cd4ac3d67f24a5d43a0d9d3be4",
+      "log": "evidence/20261230-links/20261230-234035-439-format-all.txt"
+    },
+    {
+      "name": "secrets",
+      "commit": "a2d9cf6b2a8c8c7985e67519c92f67e7e8f7ac87",
+      "command": "python.exe tools/check_secrets.py",
+      "exit": 0,
+      "time": "2026-12-30T23:40:36.3839749+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "90eca1ad392f36a327f3ac7a205e5cd78529f38ab50fd7916c922378142458de",
+      "original_sha256": "e9556bb31e7c13246d22162584dae9e4f9b96e84f62514c374ce6cf2377356d2",
+      "log": "evidence/20261230-links/20261230-234035-439-secrets.txt"
+    },
+    {
+      "name": "comments",
+      "commit": "a2d9cf6b2a8c8c7985e67519c92f67e7e8f7ac87",
+      "command": "python.exe tools/check_comments.py",
+      "exit": 0,
+      "time": "2026-12-30T23:40:37.0975409+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "fc85c6f55425edabb690f9f6f3802db2f2b06e07f59388427a61968d6bc9ddef",
+      "original_sha256": "07cb8cee5225da67d95b26b62b5537ec29df3bdf03695330f3c8a0cd5c77b22c",
+      "log": "evidence/20261230-links/20261230-234035-439-comments.txt"
+    },
+    {
+      "name": "arch",
+      "commit": "a2d9cf6b2a8c8c7985e67519c92f67e7e8f7ac87",
+      "command": "python.exe tools/check_architecture.py",
+      "exit": 0,
+      "time": "2026-12-30T23:40:40.0741703+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "ca77e8cd698c4ba3bfd2dbcec9f6275ee7c3d34a9be3a0cd9f0633d08f3b62df",
+      "original_sha256": "2c80a7da112b6e092994d388d5a371ea119e167d45f215fa4aa3ca6ccab15a41",
+      "log": "evidence/20261230-links/20261230-234035-439-arch.txt"
+    },
+    {
+      "name": "types",
+      "commit": "a2d9cf6b2a8c8c7985e67519c92f67e7e8f7ac87",
+      "command": "python.exe -m mypy --no-error-summary",
+      "exit": 0,
+      "time": "2026-12-30T23:40:41.3050002+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "log": "evidence/20261230-links/20261230-234035-439-types.txt"
+    },
+    {
+      "name": "ledger",
+      "commit": "a2d9cf6b2a8c8c7985e67519c92f67e7e8f7ac87",
+      "command": "python.exe tools/check_evidence.py --output <run>/evidence-digests.json",
+      "exit": 0,
+      "time": "2026-12-30T23:40:55.5057146+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "d32138ad0e4c73e1a7beaac2f76c38e631e86bcba25a3f762bbcaaa6cab87549",
+      "original_sha256": "fa41136d650c36761c9c0b9eb239997e4dd0ab7e2563eac16001fae700b70fb2",
+      "log": "evidence/20261230-links/20261230-234035-439-ledger.txt"
+    },
+    {
+      "name": "graph",
+      "commit": "a2d9cf6b2a8c8c7985e67519c92f67e7e8f7ac87",
+      "command": "python.exe tools/validate_starter.py --self-test",
+      "exit": 0,
+      "time": "2026-12-30T23:41:03.0715487+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "74bae658a980a00334e2cb9cd938701aa2136d2c4a521c739c048939e3526792",
+      "original_sha256": "a3ceda3f8f90bdf27964b6e9e5e1af0ea990620f8960cf6d1fbaaa3dc1846924",
+      "log": "evidence/20261230-links/20261230-234035-439-graph.txt"
+    }
+  ],
+  "remote_runs": {
+    "python": {
+      "sha": "9481b656d2eea7d9d0857c1bcf58482860009eee",
+      "run": "https://github.com/Squirtles331/XuanlianRAG/actions/runs/52783340323",
+      "jobs": [
+        {
+          "id": 163377626785,
+          "name": "Web CI",
+          "result": "success"
+        },
+        {
+          "id": 163377627355,
+          "name": "quality",
+          "result": "success"
+        },
+        {
+          "id": 163377627395,
+          "name": "windows-tests",
+          "result": "success"
+        },
+        {
+          "id": 163377627422,
+          "name": "Java CI",
+          "result": "success"
+        },
+        {
+          "id": 163377627508,
+          "name": "supply-chain",
+          "result": "success"
+        },
+        {
+          "id": 163377627618,
+          "name": "integration",
+          "result": "success"
+        },
+        {
+          "id": 163379242037,
+          "name": "coverage",
+          "result": "success"
+        }
+      ]
+    },
+    "rehearsal/python-ready6": {
+      "sha": "a2d9cf6b2a8c8c7985e67519c92f67e7e8f7ac87",
+      "run": "https://github.com/Squirtles331/XuanlianRAG/actions/runs/52783256616",
+      "jobs": [
+        {
+          "id": 163377334333,
+          "name": "Java CI",
+          "result": "success"
+        },
+        {
+          "id": 163377334952,
+          "name": "integration",
+          "result": "success"
+        },
+        {
+          "id": 163377335045,
+          "name": "Web CI",
+          "result": "success"
+        },
+        {
+          "id": 163377335056,
+          "name": "quality",
+          "result": "success"
+        },
+        {
+          "id": 163377335115,
+          "name": "supply-chain",
+          "result": "success"
+        },
+        {
+          "id": 163377335208,
+          "name": "windows-tests",
+          "result": "success"
+        },
+        {
+          "id": 163379374259,
+          "name": "coverage",
+          "result": "success"
+        }
+      ]
+    }
+  },
+  "low_connection_failure": {
+    "command": "[workspace]\\python\\.venv\\Scripts\\python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=[workspace]\\deliverables\\python-links\\ready6\\20261230-234023-740/pgtest.xml tests/integration --ignore=tests/integration/kb_slice",
+    "commit": "a2d9cf6b2a8c8c7985e67519c92f67e7e8f7ac87",
+    "exit": 1,
+    "passed": 472,
+    "failed": [
+      "tests.integration.test_wp023_sse_revocation::test_revoke_after_first_frame_closes_stream_and_denies_replay[input]",
+      "tests.integration.test_wp023_sse_revocation::test_revoke_after_first_frame_closes_stream_and_denies_replay[project]",
+      "tests.integration.test_wp023_sse_revocation::test_revoke_after_first_frame_closes_stream_and_denies_replay[jti]",
+      "tests.integration.test_wp023_sse_revocation::test_revoke_after_first_frame_closes_stream_and_denies_replay[policy]",
+      "tests.integration.test_wp023_sse_revocation::test_cross_tenant_identifier_and_identity_change_are_denied",
+      "tests.integration.test_wp023_sse_revocation::test_idle_subscription_rechecks_auth_even_without_events[acl]",
+      "tests.integration.test_wp023_sse_revocation::test_idle_subscription_rechecks_auth_even_without_events[expired]",
+      "tests.integration.test_wp023_sse_revocation::test_unassigned_role_does_not_receive_human_action_identifier",
+      "tests.integration.test_wp023_sse_revocation::test_human_events_redacted_and_historical_subject_rechecked",
+      "tests.integration.test_wp023_sse_revocation::test_history_is_revalidated_and_never_forwarded_verbatim[extra]",
+      "tests.integration.test_wp023_sse_revocation::test_history_is_revalidated_and_never_forwarded_verbatim[foreign]",
+      "tests.integration.test_wp023_sse_revocation::test_history_is_revalidated_and_never_forwarded_verbatim[oversize]",
+      "tests.integration.test_wp024_agent_runs::test_double_agent_restart_and_resume_sse",
+      "tests.integration.test_wp024_agent_runs::test_cancel_slow_external_action_has_no_false_success",
+      "tests.integration.test_wp024_agent_runs::test_bad_input_and_partial_results_are_explicit",
+      "tests.integration.test_wp024_agent_runs::test_task_center_controls_wait_failure_and_replay",
+      "tests.integration.test_wp024_agent_runs::test_task_center_historical_child_is_authorized_and_traced",
+      "tests.integration.test_wp025_editor::test_reopen_and_compile_from_visible_list",
+      "tests.integration.test_wp025_editor::test_reopen_draft_and_repair_without_overwriting_history",
+      "tests.integration.test_wp036_isolation::test_concurrent_assignment_dedup",
+      "tests.integration.test_wp037_catalog::test_optimistic_versions_concurrent_idempotency_and_outbox",
+      "tests.integration.test_wp037_catalog::test_controlled_api_submission_scan_publication_and_removal",
+      "tests.integration.test_wp037_catalog::test_policy_revision_changes_while_checking_generation",
+      "tests.integration.test_wp037_catalog::test_retrieval_blocks_new_policy_during_generation_check[False-document]",
+      "tests.integration.test_wp037_catalog::test_retrieval_blocks_new_policy_during_generation_check[False-project]",
+      "tests.integration.test_wp037_catalog::test_retrieval_blocks_new_policy_during_generation_check[True-document]",
+      "tests.integration.test_wp037_catalog::test_retrieval_blocks_new_policy_during_generation_check[True-project]",
+      "tests.integration.test_wp037_catalog::test_orphan_after_real_rollback_is_not_visible",
+      "tests.integration.test_wp038_b03::test_b03_project_personal_version_retention_and_batch_progress",
+      "tests.integration.test_wp038_b03::test_b03_progress_rejects_ambiguous_unknown_and_revoked",
+      "tests.integration.test_wp038_parser::test_concurrent_redelivery_immutable_parse_and_no_duplicate_events",
+      "tests.integration.test_wp038_parser::test_quality_endpoint_checks_live_acl_and_omits_body",
+      "tests.integration.test_wp039_cleaning::test_field_comparison_is_versioned_and_restricted[txt-  \\xe8\\xaf\\x95\\xe9\\xaa\\x8c\\xe8\\xae\\xbe\\xe5\\xa4\\x87 AX-007 \\xe7\\xac\\xac\\xe4\\xb8\\x89\\xe7\\x89\\x88 -0.50%  -  \\u8bd5\\u9a8c\\u8bbe\\u5907 AX-007 \\u7b2c\\u4e09\\u7248 -0.50%  ]",
+      "tests.integration.test_wp039_cleaning::test_field_comparison_is_versioned_and_restricted[csv-\\xe8\\xae\\xbe\\xe5\\xa4\\x87,\\xe5\\x87\\x80\\xe9\\x87\\x8d\\n\\xe5\\x85\\xb6\\xe5\\xae\\x83\\xe8\\xb5\\x84\\xe6\\x96\\x99,  -0.50 \\xe5\\x8d\\x83\\xe5\\x85\\x8b  \\n-  -0.50 \\u5343\\u514b  ]",
+      "tests.integration.test_wp039_cleaning::test_conflicting_review_commands_are_serialized",
+      "tests.integration.test_wp039_cleaning::test_duplicate_delivery_is_atomic_and_immutable",
+      "tests.integration.test_wp039_cleaning::test_acl_change_during_cleaning_commit_rolls_back_publication",
+      "tests.integration.test_wp039_cleaning::test_missing_original_blocks_review_and_cached_access_until_recovered",
+      "tests.integration.test_wp039_cleaning::test_clean_version_without_anomaly_rejects_review",
+      "tests.integration.test_wp039_cleaning::test_same_bytes_cannot_reuse_another_clean_revision_for_review",
+      "tests.integration.test_wp039_cleaning::test_quality_review_preserves_issues_and_rechecks_permission[acknowledge-acknowledged]",
+      "tests.integration.test_wp039_cleaning::test_quality_review_preserves_issues_and_rechecks_permission[request_correction-correction_required]",
+      "tests.integration.test_wp040_chunking::test_duplicate_delivery_and_immutable_relational_links",
+      "tests.integration.test_wp040_chunking::test_late_cancellation_or_revocation_leaves_no_partial_set[ACL_DENIED]",
+      "tests.integration.test_wp040_chunking::test_identical_bytes_never_share_chunk_ids_or_cursors_across_versions",
+      "tests.integration.test_wp040_chunking::test_missing_original_blocks_reads_and_replay_until_restored",
+      "tests.integration.test_wp040_chunking::test_chunk_preview_paginates_by_parent_and_rechecks_acl",
+      "tests.integration.test_wp047_memory::test_application_reauthorizes_each_memory_command",
+      "tests.integration.test_wp047_memory::test_memory_lifecycle_and_tombstone",
+      "tests.integration.test_wp047_memory::test_policy_upgrade_blocks_current_transaction[extract-source]",
+      "tests.integration.test_wp047_memory::test_policy_upgrade_blocks_current_transaction[confirm-value]",
+      "tests.integration.test_wp047_memory::test_policy_upgrade_blocks_current_transaction[confirm-project]",
+      "tests.integration.test_wp047_memory::test_policy_upgrade_blocks_current_transaction[correct-source]",
+      "tests.integration.test_wp047_memory::test_policy_upgrade_blocks_current_transaction[records-project]",
+      "tests.integration.test_wp047_memory::test_policy_upgrade_blocks_current_transaction[records-value]",
+      "tests.integration.test_wp047_memory::test_policy_upgrade_blocks_current_transaction[candidates-source]",
+      "tests.integration.test_wp048_recall::test_authority_changes_during_memory_io[source-recall]",
+      "tests.integration.test_wp048_recall::test_authority_changes_during_memory_io[source-projection]",
+      "tests.integration.test_wp048_recall::test_authority_changes_during_memory_io[value-recall]",
+      "tests.integration.test_wp048_recall::test_authority_changes_during_memory_io[value-projection]",
+      "tests.integration.test_wp048_recall::test_authority_changes_during_memory_io[project-recall]",
+      "tests.integration.test_wp048_recall::test_authority_changes_during_memory_io[project-projection]",
+      "tests.integration.test_wp049_skills::test_application_uses_request_identity_for_skills",
+      "tests.integration.test_wp049_skills::test_idempotency_and_real_revocation",
+      "tests.integration.test_wp050_tools::test_application_catalog_cannot_invoke_or_cross_project",
+      "tests.integration.test_wp051_b11::test_b11_dispatch_rechecks_authority[expired]",
+      "tests.integration.test_wp051_b11::test_b11_dispatch_rechecks_authority[revoked]",
+      "tests.integration.test_wp051_b11::test_b11_dispatch_rechecks_authority[budget]",
+      "tests.integration.test_wp051_invocation::test_duplicate_request_commits_once",
+      "tests.integration.test_wp052_assets::test_asset_entry_uses_current_project_and_object_acl",
+      "tests.integration.test_wp052_assets::test_dependency_revoked_during_review[resolve]",
+      "tests.integration.test_wp052_assets::test_dependency_revoked_during_review[validate]",
+      "tests.integration.test_wp052_assets::test_dependency_revoked_during_review[validate_bundle]",
+      "tests.integration.test_wp052_assets::test_dependency_revoked_during_review[bind_bundle]"
+    ],
+    "max_connections": 40,
+    "postgres_too_many_clients": 86,
+    "logs": {
+      "pgtest.log": "7d6ab25e6d844027fc94fcd896b1f42c83dba67de462cd7d2226bca00222eb60",
+      "postgres.log": "c29e4e4c7c176179a94f917e3454cd40aaad04e79297a4b2a49ff0adf0f85e28",
+      "pgtest.xml": "1c654b2709004dd1cebe7166d3f6690056a42200fde39364acc174aae484502e",
+      "junit.log": "88259b64ce85c0c12402482b75a8e229e1ca007b5b7a53b708188d04187b4136"
+    }
+  },
+  "shutdown_patch": [
+    {
+      "name": "upgrade",
+      "commit": "63b41766f12aeedba11f170fcd99374b05f0241d",
+      "command": "python.exe -m alembic upgrade head",
+      "exit": 0,
+      "time": "2026-12-30T23:44:31.9549782+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "60a0b4dadc1f7c902a97a3b91712a3e22cccb3783de8b7bf5304a407ebe87f60",
+      "original_sha256": "1c69a47a0a990ab77e83eb3c5fcbd63e7c45cf04112ce4b76acf4766dbecac3a",
+      "log": "evidence/20261230-links/20261230-234429-650-upgrade.txt"
+    },
+    {
+      "name": "pgtest",
+      "commit": "63b41766f12aeedba11f170fcd99374b05f0241d",
+      "command": "python.exe -m pytest -q --tb=short -o addopts=-ra --strict-markers --junitxml=<run>/pgtest.xml tests/integration/test_pg_persistence.py tests/integration/test_wp017_verify_integration.py",
+      "exit": 0,
+      "time": "2026-12-30T23:44:35.0213796+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "e3b90ec87414e831f208d4381e72e8f74eb5eaeb48a6839df8eb8377a672a6ee",
+      "original_sha256": "24d3ea9044b27b68423a5548dc9bd8822ff9b041196f2b640bf4b61fe18a3aaf",
+      "log": "evidence/20261230-links/20261230-234429-650-pgtest.txt",
+      "junit_sha256": "83a6b47ff86973135d806afc33a6a6861ae584e58d531ec2a3203da09f6b4b86",
+      "nodes": [
+        "tests.integration.test_pg_persistence::test_shutdown_releases_only_owned_postgres_pool",
+        "tests.integration.test_pg_persistence::test_pg_migration_upgrade_downgrade_upgrade",
+        "tests.integration.test_pg_persistence::test_pg_concurrent_cas_single_winner",
+        "tests.integration.test_pg_persistence::test_pg_tenant_unique_constraint_real",
+        "tests.integration.test_pg_persistence::test_pg_outbox_relay_real_delivery",
+        "tests.integration.test_wp017_verify_integration::test_temporary_engine_releases_postgres_session",
+        "tests.integration.test_wp017_verify_integration::test_tc017_integration_2_embedding_batch_real_http_pg_settle_cost",
+        "tests.integration.test_wp017_verify_integration::test_tc017_integration_2_embedding_dimension_mismatch_releases_pg",
+        "tests.integration.test_wp017_verify_integration::test_tc017_integration_2_embedding_estimated_usage_settled_nonzero_pg",
+        "tests.integration.test_wp017_verify_integration::test_tc017_integration_2_429_retry_attempt_ledger_and_settle_once_pg",
+        "tests.integration.test_wp017_verify_integration::test_tc017_integration_2_rerank_top_n_success_pg_cost",
+        "tests.integration.test_wp017_verify_integration::test_tc017_integration_2_rerank_required_failure_blocks_releases_pg",
+        "tests.integration.test_wp017_verify_integration::test_tc017_integration_2_rerank_optional_rrf_rrf_degrades_releases_pg",
+        "tests.integration.test_wp017_verify_integration::test_tc017_integration_2_cross_space_excluded_same_space_fallback_pg",
+        "tests.integration.test_wp017_verify_integration::test_tc017_integration_2_pinned_price_revision_pg_reservation_and_receipt",
+        "tests.integration.test_wp017_verify_integration::test_tc017_integration_2_unknown_price_zero_http_zero_pg",
+        "tests.integration.test_wp017_verify_integration::test_tc017_integration_2_invalid_index_responses_release_pg"
+      ],
+      "passed": 17
+    },
+    {
+      "name": "lint-all",
+      "commit": "63b41766f12aeedba11f170fcd99374b05f0241d",
+      "command": "ruff.exe check --config pyproject.toml src tests tools migrations ../tools",
+      "exit": 0,
+      "time": "2026-12-30T23:44:32.6834375+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+      "original_sha256": "a4443afdcfb6d7363adb285762515ccf7cf50473b1a05c20c1a50f6bed4d26b0",
+      "log": "evidence/20261230-links/20261230-234432-655-lint-all.txt"
+    },
+    {
+      "name": "format-all",
+      "commit": "63b41766f12aeedba11f170fcd99374b05f0241d",
+      "command": "ruff.exe format --check --config pyproject.toml src tests tools migrations ../tools",
+      "exit": 0,
+      "time": "2026-12-30T23:44:33.2595476+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "b9e37449f6aaa00be770187a1887f067ef465da7e180b55d93bf43a0174ac0b6",
+      "original_sha256": "6267837891ecf47da55d5f0a638933a3753a2df338533603ed6cf8b6a5de5431",
+      "log": "evidence/20261230-links/20261230-234432-655-format-all.txt"
+    },
+    {
+      "name": "secrets",
+      "commit": "63b41766f12aeedba11f170fcd99374b05f0241d",
+      "command": "python.exe tools/check_secrets.py",
+      "exit": 0,
+      "time": "2026-12-30T23:44:33.6506556+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "90eca1ad392f36a327f3ac7a205e5cd78529f38ab50fd7916c922378142458de",
+      "original_sha256": "e9556bb31e7c13246d22162584dae9e4f9b96e84f62514c374ce6cf2377356d2",
+      "log": "evidence/20261230-links/20261230-234432-655-secrets.txt"
+    },
+    {
+      "name": "comments",
+      "commit": "63b41766f12aeedba11f170fcd99374b05f0241d",
+      "command": "python.exe tools/check_comments.py",
+      "exit": 0,
+      "time": "2026-12-30T23:44:34.7656690+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "fc85c6f55425edabb690f9f6f3802db2f2b06e07f59388427a61968d6bc9ddef",
+      "original_sha256": "07cb8cee5225da67d95b26b62b5537ec29df3bdf03695330f3c8a0cd5c77b22c",
+      "log": "evidence/20261230-links/20261230-234432-655-comments.txt"
+    },
+    {
+      "name": "arch",
+      "commit": "63b41766f12aeedba11f170fcd99374b05f0241d",
+      "command": "python.exe tools/check_architecture.py",
+      "exit": 0,
+      "time": "2026-12-30T23:44:38.0264016+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "ca77e8cd698c4ba3bfd2dbcec9f6275ee7c3d34a9be3a0cd9f0633d08f3b62df",
+      "original_sha256": "2c80a7da112b6e092994d388d5a371ea119e167d45f215fa4aa3ca6ccab15a41",
+      "log": "evidence/20261230-links/20261230-234432-655-arch.txt"
+    },
+    {
+      "name": "types",
+      "commit": "63b41766f12aeedba11f170fcd99374b05f0241d",
+      "command": "python.exe -m mypy --no-error-summary",
+      "exit": 0,
+      "time": "2026-12-30T23:44:39.1817233+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "log": "evidence/20261230-links/20261230-234432-655-types.txt"
+    },
+    {
+      "name": "ledger",
+      "commit": "63b41766f12aeedba11f170fcd99374b05f0241d",
+      "command": "python.exe tools/check_evidence.py --output <run>/evidence-digests.json",
+      "exit": 0,
+      "time": "2026-12-30T23:44:53.7213104+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "d32138ad0e4c73e1a7beaac2f76c38e631e86bcba25a3f762bbcaaa6cab87549",
+      "original_sha256": "fa41136d650c36761c9c0b9eb239997e4dd0ab7e2563eac16001fae700b70fb2",
+      "log": "evidence/20261230-links/20261230-234432-655-ledger.txt"
+    },
+    {
+      "name": "graph",
+      "commit": "63b41766f12aeedba11f170fcd99374b05f0241d",
+      "command": "python.exe tools/validate_starter.py --self-test",
+      "exit": 0,
+      "time": "2026-12-30T23:45:01.5430443+08:00",
+      "environment": "Windows PowerShell 7.7.0",
+      "python": "Python 3.14.5",
+      "sha256": "74bae658a980a00334e2cb9cd938701aa2136d2c4a521c739c048939e3526792",
+      "original_sha256": "a3ceda3f8f90bdf27964b6e9e5e1af0ea990620f8960cf6d1fbaaa3dc1846924",
+      "log": "evidence/20261230-links/20261230-234432-655-graph.txt"
+    }
+  ]
+}

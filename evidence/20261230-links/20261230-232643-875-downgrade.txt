@@ -1,0 +1,7 @@
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running downgrade 0035 -> 0034, 协同计划的共享项及冲突记录。
+INFO  [alembic.runtime.migration] Running downgrade 0034 -> 0033, 协同计划的委派与预算绑定。
+INFO  [alembic.runtime.migration] Running downgrade 0033 -> 0030, 协同计划的不可变修订。
+INFO  [alembic.runtime.migration] Running downgrade 0030 -> 0022, 保存工作流编译件和与 M04 已发布清单的不可变关联。
+INFO  [alembic.runtime.migration] Running downgrade 0022 -> 0024, 工作流定义、节点协议快照、不可变修订与幂等回执。
