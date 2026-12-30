@@ -125,3 +125,35 @@ def test_reject_ambiguity_and_no_executor_registration_api() -> None:
     app = FastAPI()
     app.include_router(workflows_router(lambda *_: pytest.fail("不应建立连接")))
     assert set(app.openapi()["paths"]["/api/v1/node-types"]) == {"get"}
+
+
+@pytest.mark.parametrize("changes", [{"timeout_ms": 0}, {"retries": -1}, {"type_key": ["start"]}])
+def test_handler_revalidates_copied_node(changes):
+    """未校验的内部副本不允许直接取得处理器。
+
+    这里模拟恢复端采用未校验的副本更新，避免类型异常逃逸为服务器错误。
+    """
+    node = Node(node_id="entry", type_key="start", type_version="1")
+    with pytest.raises(DomainError) as exc:
+        NodeCatalog().handler(node.model_copy(update=changes))
+    assert exc.value.code == ErrorCode.FLOW_INVALID
+    assert exc.value.details[0].message == "entry"
+
+
+@pytest.mark.parametrize("corrupt", ["orphan", "nil_budget", "unicode_version"])
+def test_draft_keeps_unconnected_nodes_but_rejects_invalid_references(corrupt):
+    """草稿可以尚未连线，已绘制的边却必须可定位到实际节点。
+
+    空预算标识与混入非 ASCII 数字的语义版本不应进入历史修订。
+    """
+    raw = example()
+    raw["edges"] = []
+    assert not WorkflowRevision.model_validate(raw).edges
+    if corrupt == "orphan":
+        raw["edges"] = [{"edge_id": "e", "source": "entry", "target": "missing"}]
+    elif corrupt == "nil_budget":
+        raw["nodes"][0]["budget_ref"] = "00000000-0000-0000-0000-000000000000"
+    else:
+        raw["semantic_version"] = "1０.0.0"
+    with pytest.raises(ValidationError):
+        WorkflowRevision.model_validate(raw)

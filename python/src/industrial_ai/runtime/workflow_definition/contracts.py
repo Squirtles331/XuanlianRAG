@@ -126,6 +126,17 @@ class Node(Contract):
     retries: int = Field(default=0, strict=True, ge=0, le=3)
     budget_ref: UUID | None = None
 
+    @field_validator("budget_ref")
+    @classmethod
+    def valid_budget(cls, value: UUID | None) -> UUID | None:
+        """显式声明的预算必须是非空引用。
+
+        未指定预算与有效预算分开表达，编译时仍须检查实际授权。
+        """
+        if value is not None and not value.int:
+            raise ValueError("预算引用无效")
+        return value
+
 
 class Edge(Contract):
     """有向控制边及其受限条件数据。
@@ -149,7 +160,9 @@ class WorkflowRevision(Contract):
     """
 
     schema_version: Literal["1.0"] = "1.0"
-    semantic_version: str = Field(strict=True, pattern=r"^(0|[1-9]\d{0,5})(\.(0|[1-9]\d{0,5})){2}$")
+    semantic_version: str = Field(
+        strict=True, pattern=r"^(0|[1-9][0-9]{0,5})(\.(0|[1-9][0-9]{0,5})){2}$"
+    )
     input_schema: dict[str, Any] = Field(repr=False)
     output_schema: dict[str, Any] = Field(repr=False)
     variables: tuple[Variable, ...] = Field(default=(), max_length=256)
@@ -181,6 +194,8 @@ class WorkflowRevision(Contract):
             raise ValueError("节点重复或布局引用未知节点")
         if len({e.edge_id for e in self.edges}) != len(self.edges):
             raise ValueError("边标识重复")
+        if any(edge.source not in ids or edge.target not in ids for edge in self.edges):
+            raise ValueError("边引用未知节点")
         if len({v.name for v in self.variables}) != len(self.variables):
             raise ValueError("变量名重复")
         if (

@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from typing import Any, Literal
 from uuid import UUID
 
+from pydantic import ValidationError
+
 from industrial_ai.contracts.errors import DomainError, ErrorCode, ErrorDetail
 from industrial_ai.runtime.workflow_definition.contracts import (
     Contract,
@@ -360,6 +362,16 @@ class NodeCatalog:
 
         草稿允许登记暂时不可用的专业节点，编译和执行时必须启用。
         """
+        # 恢复端可能经 model_copy 构造副本，冻结模型不会自动验证这些更新。
+        # 先检查类型及上下限，避免错误字段进入目录索引或绕开执行器限额。
+        try:
+            node = Node.model_validate(node)
+        except ValidationError:
+            nid = getattr(node, "node_id", None)
+            details = []
+            if isinstance(nid, str) and nid.isascii() and nid.isidentifier() and len(nid) <= 64:
+                details.append(ErrorDetail(type="node_id", message=nid))
+            raise DomainError(ErrorCode.FLOW_INVALID, "节点声明无效", details) from None
         spec = self._types.get(node.type_key)
         location = [ErrorDetail(type="node_id", message=node.node_id)]
         if spec is None or spec.version != node.type_version:
