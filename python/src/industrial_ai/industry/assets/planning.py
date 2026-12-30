@@ -258,6 +258,12 @@ class Materials[O: BaseModel, F, M: BaseModel, R: BaseModel, T]:
         # 获取依据和模板时可能发生人工改稿。复核全部章节及锁信息，
         # 即使错误的存储端复用了修订号也不能送审被替换的内容。
         latest = self.current(data.material_id)
-        if latest.model_dump() != fields:
+        # 读取当前版本时送审资格也可能失效。复核资格后再比对一遍正文，
+        # 防止资格端口工作期间同一对象被原地更新。
+        if (
+            latest.model_dump() != fields
+            or self.matches(data, latest) is not True
+            or latest.model_dump() != fields
+        ):
             raise DomainError(ErrorCode.VERSION_CONFLICT, "送审期间材料已变化")
         return self.record(latest, report_id)

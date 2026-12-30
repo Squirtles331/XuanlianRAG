@@ -259,7 +259,17 @@ class _ReviewDraft(BaseModel):
 
 
 @pytest.mark.parametrize(
-    "change", ["same", "human_edit", "same_revision", "boolean", "locked", "template"]
+    "change",
+    [
+        "same",
+        "human_edit",
+        "same_revision",
+        "boolean",
+        "locked",
+        "template",
+        "permission",
+        "late_edit",
+    ],
 )
 def test_review_is_bound_to_current_material(change) -> None:
     """依赖检查期间人工修改章节或换版，旧内容不能进入审核。
@@ -282,6 +292,15 @@ def test_review_is_bound_to_current_material(change) -> None:
         material_id=request.material_id, revision=1, text="原文", outline=chapter
     )
     recorded = []
+    reads = []
+
+    def current(*_):
+        """返回同一可见版本并记录再次读取的时机。
+
+        第二次读取后模拟权限收回或重新核对期间发生的人工编辑。
+        """
+        reads.append(True)
+        return document
 
     def changed(*_):
         """模拟编辑端在核对模板快照时提交。
@@ -294,7 +313,9 @@ def test_review_is_bound_to_current_material(change) -> None:
             document.revision = 2
         if change == "locked":
             document.locked = True
-        return True
+        if len(reads) == 2 and change == "late_edit":
+            document.text = "复核期间的人工作业"
+        return not (len(reads) == 2 and change == "permission")
 
     service = Materials(
         SimpleNamespace(
@@ -308,7 +329,7 @@ def test_review_is_bound_to_current_material(change) -> None:
         None,
         None,
         None,
-        lambda _: document,
+        current,
         changed,
         lambda d, ref: recorded.append(ref),
     )
