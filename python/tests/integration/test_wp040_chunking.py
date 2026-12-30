@@ -562,7 +562,7 @@ def test_missing_original_blocks_reads_and_replay_until_restored(env):
 
 @pytest.mark.security
 @pytest.mark.e2e
-def test_chunk_preview_paginates_by_parent_and_rechecks_acl(env, caplog):
+def test_chunk_preview_paginates_by_parent_and_rechecks_acl(env, caplog, monkeypatch):
     """真实 ASGI 请求逐页读取子片，只能得到指定父编号下的结果。
 
     响应不输出内部摘要，撤权后使用此前有效的游标也必须重新鉴权。
@@ -586,6 +586,16 @@ def test_chunk_preview_paginates_by_parent_and_rechecks_acl(env, caplog):
         assert [item["chunk_id"] for item in parents.json()["items"]] == [
             str(parent.chunk_id) for parent in result.parents
         ]
+        # 缩小本地响应目标，仅保留完整的一条父片，使用原游标继续，不能重读首项。
+        with monkeypatch.context() as budget:
+            budget.setattr("industrial_ai.knowledge.chunking.service._PAGE_TARGET_BYTES", 1)
+            first = api.get(path, params={**args, "kind": "parent", "limit": 100}).json()
+            assert [x["chunk_id"] for x in first["items"]] == [str(result.parents[0].chunk_id)]
+            after = api.get(
+                path,
+                params={**args, "kind": "parent", "limit": 100, "cursor": first["next_cursor"]},
+            ).json()
+            assert [x["chunk_id"] for x in after["items"]] == [str(result.parents[1].chunk_id)]
         parent_id = result.parents[0].chunk_id
         children = [child for child in result.children if child.parent_id == parent_id]
         assert 1 < len(children) < len(result.children)
