@@ -2,7 +2,12 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 const gates = ['quality', 'integration', 'Web CI', 'Java CI']
 // 共享契约、迁移和注册表须先评审。门禁本身及冻结文件只能人工合并。
-const manual = /(^|\/)(\.github|specs|contracts?|migrations?)(\/|\.|$)|registry|^(AGENTS\.md|PACKAGE_MANIFEST\.sha256|execution\/(EXECUTION_GRAPH\.json|EXECUTION_RULES\.md|REQUIREMENTS\.json|TEST_CASES\.json))$/i
+const manual = [
+  /(^|\/)(\.github|specs|contracts?|migrations?)(\/|\.|$)/i,
+  /registry/i,
+  /^(AGENTS\.md|PACKAGE_MANIFEST\.sha256)$/i,
+  /^execution\/(EXECUTION_GRAPH\.json|EXECUTION_RULES\.md|REQUIREMENTS\.json|TEST_CASES\.json)$/i,
+]
 
 export async function mergeVerified({ repository, workflow_run: run }, master, api, wait = sleep) {
   if (run.event !== 'pull_request' || run.path !== '.github/workflows/ci.yml' ||
@@ -24,7 +29,8 @@ export async function mergeVerified({ repository, workflow_run: run }, master, a
   }
 
   const files = await api(path + '/files?per_page=100', 'pages')
-  if (files.some(file => manual.test(file.filename) || manual.test(file.previous_filename ?? ''))) {
+  const paths = files.flatMap(file => [file.filename, file.previous_filename].filter(Boolean))
+  if (paths.some(name => manual.some(pattern => pattern.test(name)))) {
     return 'Manual review required for protected paths'
   }
 
@@ -38,8 +44,9 @@ export async function mergeVerified({ repository, workflow_run: run }, master, a
 
   // 重新读取实时状态，避免使用已过期的检查结果；合并 API 再原子校验源提交。
   let pr = await api(path)
-  for (let retry = 0; retry < 5 && (pr.mergeable === null || pr.mergeable_state === 'unknown'); retry++) {
-    await wait(3000)
+  for (let retry = 0; retry < 12; retry++) {
+    if (pr.mergeable !== null && !['unknown', 'unstable'].includes(pr.mergeable_state)) break
+    await wait(5000)
     pr = await api(path)
   }
   if (pr.state !== 'open' || pr.draft || pr.base.ref !== 'master' ||

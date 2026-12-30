@@ -62,6 +62,7 @@ for (const [reason, change] of Object.entries({
   'new master': ({ pr }) => { pr.base.sha = 'later' },
   conflict: ({ pr }) => { pr.mergeable = false },
   unknown: ({ pr }) => { pr.mergeable = null },
+  'other checks failing': ({ pr }) => { pr.mergeable_state = 'unstable' },
   blocked: ({ pr }) => { pr.mergeable_state = 'blocked' },
   'changes requested': ({ reviews }) => reviews.push({ user: { id: 2 }, state: 'CHANGES_REQUESTED' }),
   'pending review': ({ pr }) => pr.requested_reviewers.push({ id: 2 }),
