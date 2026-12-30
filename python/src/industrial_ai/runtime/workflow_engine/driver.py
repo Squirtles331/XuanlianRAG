@@ -117,6 +117,57 @@ class Proposal(Contract):
         )
 
 
+def resolve_service(
+    catalog: NodeCatalog,
+    ir: CompiledIR,
+    proposal: Proposal,
+    node_id: str,
+    run_id: UUID,
+    expected_kind: str,
+) -> tuple[Node, NodeInputSnapshot]:
+    """将专业节点派发与已登记的 M09 批次、固定图和执行器一一对应。
+
+    同一服务不能在一个批次中同时拥有执行结果、子调用或跳过决定。
+    节点的业务输入和当前权限仍由对应领域服务单独核对。
+    """
+    decision = proposal.decision
+    graph = ir.graph
+    nodes = [n for n in graph.nodes if n.node_id == node_id]
+    ready = [item for item in decision.ready if item.node_id == node_id]
+    calls = [call for call in proposal.services if call.node_id == node_id]
+    if (
+        len(nodes) != 1
+        or nodes[0].type_key != expected_kind
+        or len(ready) != 1
+        or len(calls) != 1
+        or node_id in proposal.local
+        or node_id in decision.skip
+        or node_id in decision.cancel
+        or any(c.node_id == node_id for c in proposal.calls)
+        or proposal.resumed is not None
+        or decision.action != "advance"
+        or decision.run_id != run_id
+        or not proposal.pin.manifest_id.int
+        or not proposal.pin.revision_id.int
+        or decision.ir_digest != proposal.pin.ir_digest
+        or decision.ir_digest != ir.fingerprint()
+        or graph.semantic_digest() != ir.semantic_digest
+        or catalog.definitions(graph) != ir.node_digests
+    ):
+        raise DomainError(ErrorCode.VERSION_CONFLICT, "专业节点派发与当前固定图不一致")
+    node, item, service = nodes[0], ready[0], calls[0]
+    spec = catalog.inspect(node, enabled=True)
+    if (
+        service.executor_key != spec.executor_key
+        or service.executor_version != spec.executor_version
+        or service.permission_digest != ir.permission_digests.get(node_id)
+        or service.permission_digest != item.evidence_digest
+        or service.input_digest != digest(item.values)
+    ):
+        raise DomainError(ErrorCode.VERSION_CONFLICT, "执行器、输入或许可与服务派发不符")
+    return node, item
+
+
 class Applied(Contract):
     """已由运行权威确认的检查点提交回执。
 

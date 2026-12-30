@@ -13,8 +13,12 @@ from industrial_ai.runtime.collaboration.node import CollaborationNode, NodeDeci
 from industrial_ai.runtime.collaboration.plans import Authority, PlanRevision
 from industrial_ai.runtime.workflow_definition.catalog import NodeCatalog
 from industrial_ai.runtime.workflow_definition.compiler import CompiledIR
-from industrial_ai.runtime.workflow_definition.contracts import Node, digest
-from industrial_ai.runtime.workflow_engine.driver import Proposal, collaboration_goal
+from industrial_ai.runtime.workflow_definition.contracts import Node
+from industrial_ai.runtime.workflow_engine.driver import (
+    Proposal,
+    collaboration_goal,
+    resolve_service,
+)
 
 type ReadDispatch = Callable[
     [Connection, Authority, PlanRevision, str], tuple[CompiledIR, Proposal]
@@ -34,39 +38,10 @@ def resolve_collaboration(
     运行、发布、输入和权限须同时对应同一次动作。并行批次允许其他节点
     存在，但一个节点不能既是专业派发又有本地提交结果或子调用。
     """
-    decision = proposal.decision
-    graph = ir.graph
-    nodes = [n for n in graph.nodes if n.node_id == node_id]
-    ready = [item for item in decision.ready if item.node_id == node_id]
-    calls = [call for call in proposal.services if call.node_id == node_id]
-    if (
-        len(nodes) != 1
-        or nodes[0].type_key != "collaboration"
-        or len(ready) != 1
-        or len(calls) != 1
-        or node_id in proposal.local
-        or node_id in decision.skip
-        or node_id in decision.cancel
-        or any(c.node_id == node_id for c in proposal.calls)
-        or proposal.resumed is not None
-        or decision.action != "advance"
-        or decision.run_id != auth.parent_run
-        or decision.ir_digest != proposal.pin.ir_digest
-        or decision.ir_digest != ir.fingerprint()
-        or graph.semantic_digest() != ir.semantic_digest
-        or catalog.definitions(graph) != ir.node_digests
-    ):
-        raise DomainError(ErrorCode.VERSION_CONFLICT, "协同派发与当前固定图不一致")
-    node, item, service = nodes[0], ready[0], calls[0]
-    spec = catalog.inspect(node, enabled=True)
+    node, item = resolve_service(catalog, ir, proposal, node_id, auth.parent_run, "collaboration")
     goal = collaboration_goal(item.values)
     if (
-        service.executor_key != spec.executor_key
-        or service.executor_version != spec.executor_version
-        or service.permission_digest != ir.permission_digests.get(node_id)
-        or service.permission_digest != item.evidence_digest
-        or service.input_digest != digest(item.values)
-        or goal != rev.plan.goal_ref
+        goal != rev.plan.goal_ref
         or rev.authority_hash != auth.fingerprint()
         or node.budget_ref != auth.budget_ref
         or node.config.get("plan_profile_ref") != str(auth.profile_id)

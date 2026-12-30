@@ -3,22 +3,27 @@
 使用实际编译、决定和派发路径，仅以合成引用提供服务端固定权限。
 """
 
+from unittest.mock import Mock
 from uuid import UUID, uuid4
 
 import pytest
+from sqlalchemy import Connection
 from tests.unit.test_wp027_decisions import done
 from tests.unit.test_wp030_driver import applied
 from tests.unit.test_wp031_plans import fixture
-from tests.unit.test_wp035_node import binding
+from tests.unit.test_wp035_node import assigned, binding
 from tests.unit.test_wp065_delivery import define, grant
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
+from industrial_ai.runtime.collaboration.aggregate import Outcome
+from industrial_ai.runtime.collaboration.node import decide as decide_team
 from industrial_ai.runtime.collaboration.node import verify_node
 from industrial_ai.runtime.collaboration.plans import compile_plan
 from industrial_ai.runtime.task_engine.contracts import RunStatus
 from industrial_ai.runtime.workflow_definition.catalog import NodeCatalog, Registration
 from industrial_ai.runtime.workflow_definition.compiler import Compiler
 from industrial_ai.runtime.workflow_definition.release import Bound
+from industrial_ai.runtime.workflow_engine import delivery
 from industrial_ai.runtime.workflow_engine.contracts import Snapshot
 from industrial_ai.runtime.workflow_engine.decisions import control_nodes
 from industrial_ai.runtime.workflow_engine.delivery import ServiceRef, prepare_delivery
@@ -188,3 +193,135 @@ def test_dispatch_bound_to_target_and_permission(fault):
     with pytest.raises(DomainError) as exc:
         resolve_collaboration(catalog, ir, proposal, "team", auth, rev)
     assert exc.value.code == ErrorCode.VERSION_CONFLICT
+
+
+@pytest.mark.parametrize(
+    "fault",
+    ["ok", "moved", "material", "permission", "checkpoint", "wrong_step", "outside", "unsigned"],
+)
+def test_dispatch_delivery_returns_authorized_result_to_graph(fault):
+    """协同结果进入撰写后，正式出件回执应直接映射到固定图出口。
+
+    核验和登记间的工作权、材料或计划变化阻止交付。测试回执只在本例可见。
+    """
+    now, auth, plan, compiler = fixture()
+    rev = compile_plan(plan, auth, now, compiler)
+    catalog, ir, view, team = dispatch(auth, rev)
+    work = assigned(auth, rev, now)
+    outcomes = {
+        k: Outcome(
+            item_id=k, child_run=a.child_run, schema_hash=a.item.schema_hash, result_ref=uuid4()
+        )
+        for k, a in work.items()
+    }
+    summary = decide_team(auth, rev, now, work, outcomes)
+    material = uuid4()
+    view.steps.update(
+        team=done(summary.outputs()),
+        author=done({"material": str(material), "facts": []}),
+        review=done({"findings": []}),
+        sign=done({"decision": {"approved": True}}),
+    )
+    view = view.model_copy(update={"revision": 9})
+    batches = []
+
+    def submit(batch):
+        """仅接受 M08 真实调度器发出的批次。
+
+        专业步骤的引用由测试数据产生，不执行模型或业务服务。
+        """
+        batches.append(batch)
+        return applied(batch)
+
+    driver = WorkflowDriver(
+        catalog,
+        load=lambda _: RunView(workflow_id=ir.workflow_id, pin=team.pin, snapshot=view),
+        resolve=lambda *_: ir,
+        submit=submit,
+        probe=lambda _: True,
+    )
+    driver.advance(auth.parent_run)
+    batch = batches[-1]
+    (call,) = batch.services
+    assert call.node_id == "deliver"
+    request = delivery.Delivery(
+        tenant_id=auth.scope.tenant_id,
+        project_id=auth.scope.project_id,
+        run_id=auth.parent_run,
+        step_id=uuid4(),
+        node_id="deliver",
+        ir_digest=ir.fingerprint(),
+        material_id=uuid4() if fault == "material" else material,
+        material_digest="1" * 64,
+        report_id=uuid4(),
+        proof_id=uuid4(),
+        proof_digest="2" * 64,
+        format="docx",
+    )
+    conn = Mock(spec=Connection)
+    conn.in_transaction.return_value = fault != "outside"
+    reads = []
+    registrations = []
+
+    def read(connection, run, step):
+        """按原工作权和步骤恢复已登记批次及精确审核对象。
+
+        字段变动在两次授权之间注入，用于检验最终提交保护。
+        """
+        assert connection is conn and run == auth.parent_run and step == request.step_id
+        reads.append(step)
+        stored = request
+        current = batch
+        if len(reads) == 2:
+            if fault == "moved":
+                stored = request.model_copy(update={"material_digest": "8" * 64})
+            elif fault == "wrong_step":
+                stored = request.model_copy(update={"step_id": uuid4()})
+            elif fault == "permission":
+                current = batch.model_copy(
+                    update={"services": (call.model_copy(update={"permission_digest": "9" * 64}),)}
+                )
+            elif fault == "checkpoint":
+                current = batch.model_copy(
+                    update={"decision": batch.decision.model_copy(update={"expected_revision": 10})}
+                )
+        return ir, current, stored
+
+    def register(connection, request, signature, key):
+        """合成同一事务的已登记回执。
+
+        不写正式成果或外部文件。
+        """
+        registrations.append(key)
+        return delivery.Handover(
+            command_digest=key,
+            decision_digest=signature,
+            publication_id=uuid4(),
+            artifact_id=uuid4(),
+            file_digest="5" * 64,
+            mode="formal",
+        )
+
+    ports = dict(
+        read=read,
+        catalog=catalog,
+        require=lambda *_: "" if fault == "unsigned" else "3" * 64,
+        register=register,
+    )
+    if fault != "ok":
+        with pytest.raises(DomainError) as error:
+            delivery.deliver_dispatch(conn, request, **ports)
+        if fault == "unsigned":
+            assert error.value.code == ErrorCode.REVIEW_BLOCKED
+        assert not registrations
+        return
+    receipt = delivery.deliver_dispatch(conn, request, **ports)
+    assert len(registrations) == 1 and len(reads) == 2
+    view.steps["deliver"] = done(receipt.outputs())
+    view = view.model_copy(update={"revision": 10})
+    driver.advance(auth.parent_run)
+    assert batches[-1].local == {"done": {"artifact": str(receipt.artifact_id)}}
+    view.steps["done"] = done(batches[-1].local["done"])
+    view = view.model_copy(update={"revision": 11})
+    driver.advance(auth.parent_run)
+    assert batches[-1].decision.action == "complete"
