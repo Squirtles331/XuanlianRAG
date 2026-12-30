@@ -130,3 +130,110 @@ def test_parallel_isolation_and_revoke():
             now,
             pinned_policy="a" * 64,
         )
+
+
+def isolated_input(*, debug=False):
+    """生成受信的固定发布和工作权投影，附带显式工具及客户白名单。
+
+    业务主体、输入引用与父计划保持一致，便于只改变一个边界。
+    """
+    now, auth, plan, compiler = fixture()
+    live = auth.scope.model_copy(
+        update={
+            "tools": frozenset() if debug else frozenset({uuid4()}),
+            "customers": frozenset({uuid4()}),
+        }
+    )
+    auth = auth.model_copy(
+        update={
+            "mode": "debug" if debug else "production",
+            "scope": live,
+            "candidates": tuple(c.model_copy(update={"scope": live}) for c in auth.candidates),
+        }
+    )
+    rev = compile_plan(plan, auth, now, compiler)
+    item = plan.items[0]
+    agent = auth.candidate(item.release_id)
+    effect = digest(
+        {"authority": rev.authority_hash, "plan": str(plan.plan_id), "item": str(item.item_id)}
+    )
+    assignment = Assignment(
+        item=item,
+        child_run=uuid4(),
+        authorized_scope=grant(auth, item, live, now),
+        budget_ref=uuid4(),
+        effect=effect,
+    )
+    policy = AgentPolicy(
+        release_id=item.release_id,
+        agent_id=agent.agent_id,
+        policy_ref=uuid4(),
+        policy_hash="d" * 64,
+        memory_profile=uuid4(),
+        scope=live,
+    )
+    receipt = ChildReceipt(
+        root_run=auth.root_run,
+        parent_run=auth.parent_run,
+        child_run=assignment.child_run,
+        release_id=item.release_id,
+        budget_ref=assignment.budget_ref,
+        remaining=item.budget,
+        effect=effect,
+        active=True,
+        debug_namespace=uuid4() if debug else None,
+    )
+    return auth, rev, assignment, policy, receipt, live, now
+
+
+@pytest.mark.parametrize("field", ["customers", "tools"])
+def test_revoked_scope_cannot_read_old_cache(field):
+    """工作权仍有效但授权收窄时，禁止复用原有宽权限下的派生缓存。
+
+    同一作用域的合法重试应获得稳定命名空间。
+    """
+    auth, rev, assignment, policy, receipt, live, now = isolated_input()
+    args = (auth, rev, assignment, policy, receipt)
+    old = isolate(*args, live, now, pinned_policy=policy.policy_hash)
+    restricted = live.model_copy(update={field: frozenset()})
+    current = isolate(*args, restricted, now, pinned_policy=policy.policy_hash)
+    assert not getattr(current.scope, field)
+    assert current.namespace != old.namespace
+    assert isolate(*args, restricted, now, pinned_policy=policy.policy_hash) == current
+
+
+@pytest.mark.parametrize("invalid", ["root", "parent", "negative", "boolean", "active"])
+def test_corrupt_child_receipt_is_denied(invalid):
+    """父级冒充子运行，以及伪造的布尔额度、负数余额或租约均拒绝。
+
+    即使委派和子回执一起出现相同的引用错误，也须依据父运行独立核验。
+    """
+    auth, rev, assignment, policy, receipt, live, now = isolated_input()
+    if invalid in ("root", "parent"):
+        child = auth.root_run if invalid == "root" else auth.parent_run
+        assignment = assignment.model_copy(update={"child_run": child})
+        receipt = receipt.model_copy(update={"child_run": child})
+    else:
+        changes = {
+            "negative": {"remaining": -1},
+            "boolean": {"remaining": True},
+            "active": {"active": 1},
+        }
+        receipt = receipt.model_copy(update=changes[invalid])
+    with pytest.raises(DomainError):
+        isolate(auth, rev, assignment, policy, receipt, live, now, pinned_policy=policy.policy_hash)
+
+
+def test_debug_does_not_inject_production_memory():
+    """调试的真实子账和调试空间都必须匹配。
+
+    即使命中同一已发布策略也不能带入生产记忆。
+    """
+    args = isolated_input(debug=True)
+    policy, receipt = args[3:5]
+    result = isolate(
+        *args, pinned_policy=policy.policy_hash, debug_namespace=receipt.debug_namespace
+    )
+    assert result.memory_profile is None and not result.scope.tools
+    with pytest.raises(DomainError):
+        isolate(*args, pinned_policy=policy.policy_hash, debug_namespace=uuid4())

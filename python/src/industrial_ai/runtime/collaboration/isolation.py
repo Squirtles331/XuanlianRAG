@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, ValidationError
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.runtime.collaboration.delegation import Assignment, grant, intersect
@@ -144,6 +144,13 @@ def isolate(
 
     策略及其摘要须来自受信发布解析器，不按最新版本自动替换。
     """
+    # 复制更新可绕过严格布尔值和整数约束。工作权损坏时直接拒绝，
+    # 不将底层校验异常中的业务投影交给上游日志。
+    try:
+        receipt = ChildReceipt.model_validate(receipt)
+        assignment = Assignment.model_validate(assignment)
+    except ValidationError:
+        raise DomainError(ErrorCode.DELEGATION_DENIED, "委派或子运行回执无效") from None
     item = assignment.item
     candidate = auth.candidate(item.release_id)
     expected = digest(
@@ -159,10 +166,13 @@ def isolate(
         or receipt.root_run != auth.root_run
         or receipt.parent_run != auth.parent_run
         or receipt.child_run != assignment.child_run
+        or not receipt.child_run.int
+        or receipt.child_run in (auth.root_run, auth.parent_run)
         or receipt.release_id != item.release_id
         or not receipt.active
         or receipt.effect != expected
         or receipt.budget_ref != assignment.budget_ref
+        or not receipt.budget_ref.int
         or receipt.budget_ref == auth.budget_ref
         or receipt.remaining > item.budget
         or (auth.mode == "debug") != (debug_namespace is not None)
@@ -175,12 +185,23 @@ def isolate(
         raise DomainError(ErrorCode.DELEGATION_DENIED, "调试不能委派业务工具")
     # 同一项目的两个智能体不会共用上下文，即使使用相同模型和输入。
     # 调试不注入生产记忆，缓存只保存受权引用且重新消费前仍需核准。
+    # 原始委派摘要不随工具或客户权限收窄而变化。将当前授权和私有设置
+    # 绑定到缓存键，防止撤权后从相同工作权读取旧授权下生成的内容。
+    current_scope = scope.model_dump(mode="json")
+    for key in ("objects", "tools", "customers"):
+        current_scope[key].sort()
     namespace = digest(
         {
             "effect": expected,
             "child": str(receipt.child_run),
             "release": str(policy.release_id),
             "policy": pinned_policy,
+            "policy_ref": str(policy.policy_ref),
+            "memory": None
+            if debug or policy.memory_profile is None
+            else str(policy.memory_profile),
+            "scope": current_scope,
+            "budget": str(receipt.budget_ref),
             "debug": str(debug_namespace),
         }
     )
