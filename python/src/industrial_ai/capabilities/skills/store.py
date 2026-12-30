@@ -159,8 +159,11 @@ class SkillStore:
         先检查主体和资源授权，再判断是否重放。旧请求不受行版本自增影响，
         但内容变化必须冲突。发布和停用的当前状态检查由调用方完成。
         """
-        project_action = Action.WRITE if identifier is None else Action.READ
-        with self.transaction(operation, identifier or self.project, project_action) as conn:
+        # 新建、追加、发布和停用都需要项目动作许可。即使是同键重放，
+        # 也不能仅凭旧对象的写入或管理授权放大已被降为只读的项目权限。
+        with self.transaction(operation, identifier or self.project, action) as conn:
+            if identifier is not None and action != Action.READ:
+                self.access.authorize(conn, self.project, Action.READ, "1")
             if (
                 not isinstance(key, str)
                 or not 1 <= len(key) <= 128

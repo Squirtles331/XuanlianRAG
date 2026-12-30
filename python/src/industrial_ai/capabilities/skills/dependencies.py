@@ -12,6 +12,8 @@ from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.platform.releases.contracts import ReleaseManifest, ReleaseState
 from industrial_ai.runtime.agent_registry.contracts import ResourceRef
 
+MAX_SKILL_DEPTH = 16
+
 
 def template(key: str, revision: SkillRevision) -> SkillTemplate:
     """为不可变修订生成最小联合发布模板。
@@ -63,7 +65,7 @@ def closure(
 
         缓存高度确保从更深路径访问已缓存子图时依然检查深度。
         """
-        if len(visiting) >= 16 or len(visiting) + len(resolved) >= 128:
+        if len(visiting) >= MAX_SKILL_DEPTH or len(visiting) + len(resolved) >= 128:
             raise DomainError(ErrorCode.PLAN_LIMIT, "技能依赖图超出限制")
         visiting.add(name)
         height = 1
@@ -91,7 +93,7 @@ def closure(
             ):
                 raise DomainError(ErrorCode.DELEGATION_DENIED, "依赖技能范围不足")
             height = max(height, 1 + depths[target])
-        if height > 16:
+        if height > MAX_SKILL_DEPTH:
             raise DomainError(ErrorCode.PLAN_LIMIT, "技能依赖过深")
         visiting.remove(name)
         return height

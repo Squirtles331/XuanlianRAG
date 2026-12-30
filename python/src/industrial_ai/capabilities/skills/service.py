@@ -5,6 +5,7 @@ M04 持有生效版本和审批。M19 仅登记已批准清单与不可变技能
 """
 
 from collections.abc import Callable, Mapping
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Literal, Protocol
@@ -19,7 +20,12 @@ from industrial_ai.capabilities.skills.contracts import (
     SkillRevision,
     SkillTemplate,
 )
-from industrial_ai.capabilities.skills.dependencies import closure, require_manifest, template
+from industrial_ai.capabilities.skills.dependencies import (
+    MAX_SKILL_DEPTH,
+    closure,
+    require_manifest,
+    template,
+)
 from industrial_ai.capabilities.skills.store import SkillStore
 from industrial_ai.contracts.errors import DomainError, ErrorCode, ErrorDetail
 from industrial_ai.platform.releases.contracts import ReleaseManifest
@@ -73,6 +79,11 @@ class ReleaseReader(Protocol):
 
 
 type Executor = Callable[[RunContext, SkillInvocation, AgentInput], AgentResult]
+
+# 每次压栈都构建不可变副本。并发任务不会互相更改祖先路径，跨注册服务实例
+# 的同步调用仍可看到同一根运行。跨进程委派另由 M09 验证实际父子关系。
+type _Frame = tuple[UUID, UUID, UUID, str]
+_path: ContextVar[tuple[_Frame, ...]] = ContextVar("skill_call_path", default=())
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -248,6 +259,7 @@ class SkillRegistry(SkillStore):
                 or run.project_id != self.project
             ):
                 raise DomainError(ErrorCode.ACL_DENIED, "技能运行身份不符")
+            self.access.authorize(conn, self.project, Action.EXECUTE, "1")
             if datetime.now(UTC) >= run.deadline:
                 raise DomainError(ErrorCode.DEADLINE_EXCEEDED, "技能运行到期")
             agent = self._ports.resolve_agent(
@@ -294,6 +306,24 @@ class SkillRegistry(SkillStore):
         run = RunContext.model_validate(run)
         ref = ResourceRef.model_validate(ref)
         inp = AgentInput.model_validate(inp)
+        frame = (run.principal.tenant_id, run.project_id, run.root_run_id, ref.resource_key)
+        path = _path.get()
+        if frame in path:
+            raise DomainError(ErrorCode.FLOW_INVALID, "运行中的技能不能递归调用")
+        if sum(entry[:3] == frame[:3] for entry in path) >= MAX_SKILL_DEPTH:
+            raise DomainError(ErrorCode.PLAN_LIMIT, "技能调用深度超限")
+        token = _path.set((*path, frame))
+        try:
+            return self._invoke_once(run, ref, inp)
+        finally:
+            # 授权失败、执行器异常或返回值不合规都不能让下一次独立调用继承本帧。
+            _path.reset(token)
+
+    def _invoke_once(self, run: RunContext, ref: ResourceRef, inp: AgentInput) -> AgentResult:
+        """在已经受限的调用路径上只执行一次受信方法。
+
+        返回前复核原输入、权限和固定依赖。任何失败都不能触发替代执行器。
+        """
         ticket = self._authorize(run, ref, inp)
         method = self._method(ticket.revision)
         try:
