@@ -21,6 +21,7 @@ from industrial_ai.industry.assets.contracts import (
     Key,
     Resource,
     digest,
+    revision_digest,
 )
 from industrial_ai.runtime.agent_runtime.schema import check_text
 
@@ -329,19 +330,24 @@ _CARD: TypeAdapter[IndustrialCard] = TypeAdapter(
 )
 
 
-def check_card(item: AssetRevision, body: dict[str, Any]) -> IndustrialCard:
+def check_card(item: AssetRevision, body: dict[str, Any] | IndustrialCard) -> IndustrialCard:
     """核对规范摘要、类型、语义键和跨模块引用。
 
     资源依赖必须来自同一发布清单。策略的旧版回退目标由专业审核端复核，
     不把同名旧版和新版绑定为同一个生效资源。
     """
     try:
+        # 端口可能返回通过复制更新的对象。重新校验来源等必填字段，并用完整
+        # 修订核对摘要，避免替换来源或作用域后继续使用旧签核。
+        item = AssetRevision.model_validate(item)
+        expected = revision_digest(item.asset, item.version, item.content)
         card = _CARD.validate_python(body)
         checksum = digest(card.model_dump(mode="json"))
     except (ValueError, TypeError, OverflowError, RecursionError):
         raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "资产卡结构无效") from None
     if (
-        item.content.card_digest != checksum
+        item.digest != expected
+        or item.content.card_digest != checksum
         or card.kind != item.kind
         or card.asset_key != item.asset.asset_key
     ):
@@ -385,7 +391,13 @@ def require_approval(item: AssetRevision, card: IndustrialCard, proof: ReviewPro
 
     读取端另外负责验签、岗位、人审独立性、案例许可和所有外部依赖。
     """
-    proof = ReviewProof.model_validate(proof)
+    # 单独调用审批函数也必须绑定实卡。签核端口读取期间可能有可变嵌套字段
+    # 被改动，不能把调用前的摘要检查沿用到当前判断。
+    card = check_card(item, card)
+    try:
+        proof = ReviewProof.model_validate(proof)
+    except ValueError:
+        raise DomainError(ErrorCode.APPROVAL_REQUIRED, "资产签核凭证无效") from None
     if (
         proof.tenant_id != item.asset.tenant_id
         or proof.revision_id != item.revision_id
