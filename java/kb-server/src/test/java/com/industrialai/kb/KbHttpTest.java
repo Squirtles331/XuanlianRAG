@@ -447,13 +447,13 @@ class KbHttpTest {
         UUID nextKey = UUID.randomUUID();
         var own = sessionData(SESSION);
         var other = sessionData(UUID.randomUUID());
-        var next = sessionData(UUID.randomUUID());
+        var next = sessionData(UUID.randomUUID()).put("createdAt", "2026-12-26T00:00:01Z");
         try (var script = writeScript(true,
                 writes("POST", path, BROWSER_A, key, "{}", Reply.ok(201, own)),
                 writes("POST", path, BROWSER_A, key, "{}", Reply.ok(201, own)),
                 writes("POST", path, BROWSER_B, key, "{}", Reply.ok(201, other)),
                 writes("POST", path, BROWSER_A, nextKey, "{}", Reply.ok(201, next)),
-                writes("GET", path, BROWSER_A, null, null, Reply.ok(200, page(List.of(own, next)))),
+                writes("GET", path, BROWSER_A, null, null, Reply.ok(200, page(List.of(next, own)))),
                 writes("GET", path, BROWSER_B, null, null, Reply.ok(200, page(List.of(other)))))) {
             var pending = BROWSER.sendAsync(writeRequest("POST", path, "{}", BROWSER_A, key).build(),
                     HttpResponse.BodyHandlers.ofString());
@@ -468,7 +468,7 @@ class KbHttpTest {
             assertThat(isolated.at("/data/sessionId")).isNotEqualTo(first.at("/data/sessionId"));
             var different = writeSuccess(send(writeRequest("POST", path, "{}", BROWSER_A, nextKey)), 201);
             assertThat(different.at("/data/sessionId")).isNotEqualTo(first.at("/data/sessionId"));
-            assertHistory(path, BROWSER_A, List.of(first.path("data"), different.path("data")));
+            assertHistory(path, BROWSER_A, List.of(different.path("data"), first.path("data")));
             assertHistory(path, BROWSER_B, List.of(isolated.path("data")));
         }
     }
@@ -796,7 +796,7 @@ class KbHttpTest {
         UUID key = UUID.randomUUID();
         String question = "{\"question\":\"核对来源\"}";
         var answer = answerData("样例/低压:L1-L2", "旧合成首段").put("appliedTopK", 2);
-        var older = answerData("检修记录:L3-L4", "旧合成第二段");
+        var older = answerData("检修记录:L3-L4", "旧合成第二段").put("createdAt", "2026-12-25T23:59:59Z");
         answer.withArray("segments").add(older.at("/segments/0").deepCopy());
         var upstreamAnswer = answer.deepCopy().put("ownerId", SUBJECT_A.toString());
         ((ObjectNode) upstreamAnswer.at("/segments/0/source")).put("downloadUrl", "/synthetic/internal");
@@ -908,6 +908,48 @@ class KbHttpTest {
             for (String query : List.of("cursor=", "cursor=" + longest + "x")) {
                 assertWriteError(send(writeRequest("GET", path + "?" + query, null, BROWSER_A, null)),
                         KbFailure.Code.BAD_REQUEST);
+            }
+            script.verifyConsumed();
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = KbOperation.class, names = {"LIST_SPACES", "LIST_SESSIONS", "LIST_MESSAGES"})
+    void paginationRejectsNonCanonicalLimitsBeforeDelegation(KbOperation operation) throws Exception {
+        String path = paginationPath(operation);
+        int before = CALLS.get();
+        for (String limit : List.of("01", "0001", "%30%31", "0100", "1000")) {
+            assertWriteError(send(writeRequest("GET", path + "?limit=" + limit, null, BROWSER_A, null)),
+                    KbFailure.Code.PARAM_INVALID);
+        }
+        assertThat(CALLS.get()).isEqualTo(before);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = KbOperation.class, names = {"LIST_SPACES", "LIST_SESSIONS", "LIST_MESSAGES"})
+    void paginationRejectsReversedOrDuplicateItemsWithoutLeakingPartialPages(KbOperation operation) throws Exception {
+        String path = paginationPath(operation);
+        String id = switch (operation) {
+            case LIST_SPACES -> "kbId";
+            case LIST_SESSIONS -> "sessionId";
+            case LIST_MESSAGES -> "messageId";
+            default -> throw new IllegalArgumentException(operation.name());
+        };
+        // 两个 UUID 分列最高位两侧。库按规范文本升序，同刻的会话和问答按标识倒序。
+        String low = "7fffffff-ffff-4fff-8fff-ffffffffffff";
+        String high = "80000000-0000-4000-8000-000000000000";
+        var first = paginationItem(operation, "合成首项").put(id, operation == KbOperation.LIST_SPACES ? low : high);
+        var second = paginationItem(operation, "合成次项").put(id, operation == KbOperation.LIST_SPACES ? high : low);
+        try (var script = writeScript(false,
+                pageRequest(path, BROWSER_A, "limit=2", pageReply(List.of(first, second), PAGE_CURSOR)),
+                pageRequest(path, BROWSER_A, "limit=2", pageReply(List.of(second, first), PAGE_CURSOR)),
+                pageRequest(path, BROWSER_A, "limit=2", pageReply(List.of(first, first), PAGE_CURSOR)))) {
+            var data = writeSuccess(send(writeRequest("GET", path + "?limit=2", null, BROWSER_A, null)), 200).path("data");
+            assertThat(data.path("items")).containsExactly(first, second);
+            assertThat(data.path("nextCursor").textValue()).isEqualTo(PAGE_CURSOR);
+            for (int i = 0; i < 2; i++) {
+                assertNoStaleFields(send(writeRequest("GET", path + "?limit=2", null, BROWSER_A, null)),
+                        KbFailure.Code.UPSTREAM_ERROR, "合成首项", "合成次项", low, high, PAGE_CURSOR);
             }
             script.verifyConsumed();
         }
