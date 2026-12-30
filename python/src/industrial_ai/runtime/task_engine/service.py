@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.infrastructure.outbox import OutboxRelay, payload_hash_of
 from industrial_ai.infrastructure.persistence.models import RunStatus, StepStatus
+from industrial_ai.platform.releases.errors import unavailable_in_list
 from industrial_ai.platform.security.contracts import Action
 from industrial_ai.runtime.task_engine.contracts import (
     TERMINAL,
@@ -601,12 +602,7 @@ class TaskService:
                 try:
                     self._snapshot(conn, run)
                 except DomainError as exc:
-                    if exc.code not in {
-                        ErrorCode.ACL_DENIED,
-                        ErrorCode.REVOKED,
-                        ErrorCode.APPROVAL_REQUIRED,
-                        ErrorCode.NODE_DISABLED,
-                    }:
+                    if not unavailable_in_list(exc):
                         raise
                     self._access.audit(
                         conn, "task.filter", run["id"], allowed=False, reason=exc.code.value
