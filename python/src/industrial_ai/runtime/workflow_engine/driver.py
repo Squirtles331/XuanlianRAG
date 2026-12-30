@@ -13,11 +13,11 @@ from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.runtime.agent_runtime.schema import validate_payload
 from industrial_ai.runtime.task_engine.contracts import StepStatus
 from industrial_ai.runtime.task_engine.leases import Output
-from industrial_ai.runtime.workflow_definition.catalog import NodeCatalog
+from industrial_ai.runtime.workflow_definition.catalog import NodeCatalog, NodeTypeSpec
 from industrial_ai.runtime.workflow_definition.compiler import CompiledIR
 from industrial_ai.runtime.workflow_definition.contracts import Contract, Key, Node, Version, digest
 from industrial_ai.runtime.workflow_definition.expressions import compatible, value_type
-from industrial_ai.runtime.workflow_definition.release import Bound
+from industrial_ai.runtime.workflow_definition.release import Bound, Fingerprint
 from industrial_ai.runtime.workflow_engine.calls import (
     LINK_REFS,
     Frame,
@@ -67,6 +67,19 @@ class Pending(Contract):
     command: LinkCommand
 
 
+class ServiceCall(Contract):
+    """受审业务节点的派发请求。
+
+    M09 校验输入和预算后再投递到固定执行器，M08 不执行任何外部写入。
+    """
+
+    node_id: Key
+    executor_key: str
+    executor_version: str
+    input_digest: Fingerprint
+    permission_digest: Fingerprint
+
+
 class Proposal(Contract):
     """交给 M09 的检查点转换提议。
 
@@ -77,6 +90,7 @@ class Proposal(Contract):
     decision: ExecutionDecision
     local: dict[Key, dict[str, Any]] = Field(default_factory=dict, repr=False)
     calls: tuple[LinkCommand, ...] = ()
+    services: tuple[ServiceCall, ...] = ()
     resumed: Resume | None = None
     resumed_node: Key | None = None
 
@@ -123,6 +137,7 @@ class WorkflowDriver:
         reserve: Callable[[RunView, NodeInputSnapshot], Intent] | None = None,
         authorize: Callable[[Frame, Node, Output], UUID] | None = None,
         mapper: Callable[[UUID, dict[str, Any]], dict[str, Any]] | None = None,
+        probe: Callable[[NodeTypeSpec], bool] | None = None,
     ):
         """装配受权端口，未具备的执行能力拒绝运行。
 
@@ -135,6 +150,7 @@ class WorkflowDriver:
         self._reserve = reserve
         self._authorize = authorize
         self._mapper = mapper
+        self._probe = probe
 
     def _read(self, run_id: UUID) -> tuple[RunView, CompiledIR, ExecutionDecision]:
         """在每次推进和恢复时重查发布、权限、图和节点可用性。
@@ -179,6 +195,7 @@ class WorkflowDriver:
         nodes = {n.node_id: n for n in ir.graph.nodes}
         local = {}
         calls = []
+        services = []
         for item in decision.ready:
             node = nodes[item.node_id]
             if node.type_key in {"agent", "subworkflow", "llm", "human_confirm"}:
@@ -206,6 +223,30 @@ class WorkflowDriver:
                     )
                 )
                 continue
+            if node.type_key in {
+                "collaboration",
+                "retrieval",
+                "parser",
+                "fact_extract",
+                "metric",
+                "skill",
+                "tool",
+                "review",
+                "artifact",
+            }:
+                spec = self._catalog.inspect(node, enabled=True)
+                if not item.evidence_digest or not self._probe or self._probe(spec) is not True:
+                    raise DomainError(ErrorCode.NODE_DISABLED, "业务执行器未接通")
+                services.append(
+                    ServiceCall(
+                        node_id=node.node_id,
+                        executor_key=spec.executor_key,
+                        executor_version=spec.executor_version,
+                        input_digest=digest(item.values),
+                        permission_digest=item.evidence_digest,
+                    )
+                )
+                continue
             output = project(node, item, self._catalog, mapper=self._mapper)
             expected = ir.output_types[node.node_id]
             if node.type_key in {"start", "end"}:
@@ -221,7 +262,13 @@ class WorkflowDriver:
         if len({c.step_id for c in calls}) != len(calls):
             raise DomainError(ErrorCode.STALE_FENCE, "并发节点不能重用步骤工作权")
         return self._apply(
-            Proposal(pin=view.pin, decision=decision, local=local, calls=tuple(calls))
+            Proposal(
+                pin=view.pin,
+                decision=decision,
+                local=local,
+                calls=tuple(calls),
+                services=tuple(services),
+            )
         )
 
     def wake(
