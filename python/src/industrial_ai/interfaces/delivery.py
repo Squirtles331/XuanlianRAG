@@ -18,10 +18,12 @@ from industrial_ai.engines.artifact.delivery import (
     Delivery,
     Publication,
 )
+from industrial_ai.engines.artifact.planning import DraftDelivery, PlannedDelivery
 from industrial_ai.engines.review.gate import ReviewReport
 from industrial_ai.engines.writing.editing import CandidatePatch, MaterialEditor
 from industrial_ai.engines.writing.material import MaterialIR, Reference, RevisionComparison, Value
 from industrial_ai.engines.writing.store import RevisionSummary
+from industrial_ai.industry.assets.planning import WritingRequest
 from industrial_ai.interfaces.http import Credential, IdempotencyKey, ProtectedRoute
 
 
@@ -95,6 +97,29 @@ def _current(svc: Delivery, material_id: UUID, expected: int) -> MaterialIR:
     if doc.revision != expected:
         raise DomainError(ErrorCode.VERSION_CONFLICT, "材料已更新")
     return doc
+
+
+def planned_delivery_router(factory: Callable[[str, UUID], PlannedDelivery]) -> APIRouter:
+    """仅在已具备受信规划和快照端口时开放初稿联办。
+
+    入口只接受固定业务引用，禁止提交正文、签核和正式发布选项。
+    """
+    router = APIRouter(
+        prefix="/api/v1", route_class=ProtectedRoute, responses=ProtectedRoute.error_responses()
+    )
+
+    @router.post("/materials/from-plan", status_code=201)
+    def prepare(
+        request: Request, auth: Credential, key: IdempotencyKey, data: WritingRequest
+    ) -> DraftDelivery:
+        """按受审版本生成初稿并返回审核问题和可下载的草稿标识。
+
+        中途失败时用同一请求和幂等键重试。
+        """
+        svc = factory(auth.credentials, request.state.http_trace)
+        return svc.produce(data, _command(svc.delivery, "from-plan", key))
+
+    return router
 
 
 def delivery_router(factory: Callable[[str, UUID], Delivery]) -> APIRouter:

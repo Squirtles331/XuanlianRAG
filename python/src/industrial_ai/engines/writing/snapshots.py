@@ -63,7 +63,7 @@ class SnapshotBinding:
         """
         self.read, self.check = read, check
 
-    def _facts(self, conn: Connection, access: PgAccess, plan: Outline) -> tuple[Fact, ...]:
+    def facts(self, conn: Connection, access: PgAccess, plan: Outline) -> tuple[Fact, ...]:
         """一次性读取活跃的指定版本。
 
         不会以新版本替换已失效的模板输入。
@@ -80,7 +80,7 @@ class SnapshotBinding:
         操作人取自受信身份。草稿须另经材料存储的版本和权限检查后登记。
         """
         plan = Outline.model_validate(outline)
-        facts = self._facts(conn, access, plan)
+        facts = self.facts(conn, access, plan)
         doc = outline_draft(
             material_id, access.principal.principal_id, plan, {v.key: v for v in facts}.get
         )
@@ -97,7 +97,7 @@ class SnapshotBinding:
         """
         return (
             self.check(conn, access, doc, action) is True
-            and self._facts(conn, access, doc.outline) == doc.facts
+            and self.facts(conn, access, doc.outline) == doc.facts
         )
 
     def review[T](
