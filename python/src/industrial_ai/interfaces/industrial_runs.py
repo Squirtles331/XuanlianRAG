@@ -14,7 +14,11 @@ from industrial_ai.runtime.agent_runtime.workbench import Workbench
 from industrial_ai.runtime.task_engine.contracts import CreateTask
 
 
-def industrial_run_router(factory: Callable[[str, UUID], tuple[Workbench, Submitter]]) -> APIRouter:
+def industrial_run_router(
+    factory: Callable[[str, UUID], tuple[Workbench, Submitter]],
+    *,
+    scenes: frozenset[str] | None = None,
+) -> APIRouter:
     """请求级工厂提供同一授权主体下的工作台和 M06 受理端。
 
     各场景固定，调用者不能替换业务处理器。
@@ -26,7 +30,6 @@ def industrial_run_router(factory: Callable[[str, UUID], tuple[Workbench, Submit
         responses=_RunRoute.error_responses(),
     )
 
-    @router.post("/analyses/runs", status_code=202)
     def analyze(
         request: Request, auth: Credential, data: CreateTask, key: IdempotencyKey
     ) -> RunReceipt:
@@ -38,7 +41,6 @@ def industrial_run_router(factory: Callable[[str, UUID], tuple[Workbench, Submit
         work.require_scene("analysis", data)
         return RunReceipt.model_validate(runtime.submit(data, key))
 
-    @router.post("/diagnoses/runs", status_code=202)
     def diagnose(
         request: Request, auth: Credential, data: CreateTask, key: IdempotencyKey
     ) -> RunReceipt:
@@ -50,7 +52,6 @@ def industrial_run_router(factory: Callable[[str, UUID], tuple[Workbench, Submit
         work.require_scene("diagnosis", data)
         return RunReceipt.model_validate(runtime.submit(data, key))
 
-    @router.post("/plans/runs", status_code=202)
     def plan(
         request: Request, auth: Credential, data: CreateTask, key: IdempotencyKey
     ) -> RunReceipt:
@@ -62,7 +63,6 @@ def industrial_run_router(factory: Callable[[str, UUID], tuple[Workbench, Submit
         work.require_scene("planning", data)
         return RunReceipt.model_validate(runtime.submit(data, key))
 
-    @router.post("/materials/runs", status_code=202)
     def write_material(
         request: Request, auth: Credential, data: CreateTask, key: IdempotencyKey
     ) -> RunReceipt:
@@ -75,4 +75,14 @@ def industrial_run_router(factory: Callable[[str, UUID], tuple[Workbench, Submit
         work.require_scene("writing", data)
         return RunReceipt.model_validate(runtime.submit(data, key))
 
+    # 基础装配只注册实际配置的场景。路由是否出现不代替请求时的发布与权限检查，
+    # 客户端不能借另一场景提交同一智能体或复用旧任务。
+    for scene, path, endpoint in (
+        ("analysis", "/analyses/runs", analyze),
+        ("diagnosis", "/diagnoses/runs", diagnose),
+        ("planning", "/plans/runs", plan),
+        ("writing", "/materials/runs", write_material),
+    ):
+        if scenes is None or scene in scenes:
+            router.add_api_route(path, endpoint, methods=["POST"], status_code=202)
     return router

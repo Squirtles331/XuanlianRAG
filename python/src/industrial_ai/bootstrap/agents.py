@@ -116,5 +116,11 @@ def install_agents(
         if agent_access is None:
             raise ValueError("工业服务需要认证端口")
         install_industrial(
-            app, engine, _authenticate, industrial, _submitter if agent_runs is not None else None
+            app,
+            engine,
+            _authenticate,
+            industrial,
+            _submitter if agent_runs is not None else None,
+            registry_for=_registry,
+            tasks_for=_task_service,
         )

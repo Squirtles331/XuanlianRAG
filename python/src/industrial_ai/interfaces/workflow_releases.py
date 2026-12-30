@@ -22,7 +22,9 @@ from industrial_ai.runtime.workflow_definition.release import (
 )
 
 
-def workflow_releases_router(factory: Callable[[str, UUID], WorkflowPublisher]) -> APIRouter:
+def workflow_releases_router(
+    factory: Callable[[str, UUID], WorkflowPublisher], *, design_only: bool = False
+) -> APIRouter:
     """为已授权的组合根生成工作流发布路由。
 
     不提供直接设置审批、激活或测试结果的接口。
@@ -65,6 +67,9 @@ def workflow_releases_router(factory: Callable[[str, UUID], WorkflowPublisher]) 
         return factory(auth.credentials, request.state.http_trace).compilation(
             workflow_id, revision_id
         )
+
+    if design_only:
+        return router
 
     @router.post("/debug")
     def debug(

@@ -11,6 +11,7 @@ from uuid import UUID
 from fastapi import FastAPI
 from sqlalchemy import Engine
 
+from industrial_ai.bootstrap.basic import BasicWorkbench, FeedbackTarget, designer
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.engines.artifact.delivery import Delivery
 from industrial_ai.engines.fact.service import FactService
@@ -27,10 +28,13 @@ from industrial_ai.interfaces.workflow_releases import workflow_releases_router
 from industrial_ai.interfaces.workflows import workflows_router
 from industrial_ai.platform.releases.governed import GovernedReleases
 from industrial_ai.platform.security.pg_access import PgAccess
-from industrial_ai.runtime.agent_runtime.workbench import Workbench
+from industrial_ai.runtime.agent_registry.service import AgentRegistry
+from industrial_ai.runtime.agent_runtime.workbench import Entry, Workbench
+from industrial_ai.runtime.task_engine.service import TaskService
 from industrial_ai.runtime.workflow_definition.catalog import NodeCatalog
 from industrial_ai.runtime.workflow_definition.release import WorkflowPublisher
 from industrial_ai.runtime.workflow_definition.service import WorkflowRegistry
+from industrial_ai.runtime.workflow_engine.decisions import control_nodes
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +52,25 @@ class IndustrialPorts:
     delivery: Callable[[Engine, PgAccess], Delivery] | None = None
     workbench: Callable[[Engine, PgAccess], Workbench] | None = None
     experience: Callable[[Engine, PgAccess], Ports] | None = None
+    basic_workbench: BasicWorkbench | None = None
+
+    @classmethod
+    def basic(
+        cls,
+        *,
+        entries: tuple[Entry, ...] = (),
+        feedback_target: FeedbackTarget | None = None,
+    ) -> "IndustrialPorts":
+        """用内置控制节点装配设计器及本人近期任务视图。
+
+        有受信运行服务后可添加固定场景入口。需要业务执行器、正式发布或签核时
+        必须单独提供完整服务，基础配置不会补造业务授权。
+        """
+        return cls(
+            nodes=NodeCatalog(control_nodes()),
+            publisher=designer,
+            basic_workbench=BasicWorkbench(entries, feedback_target),
+        )
 
     def __post_init__(self) -> None:
         """拒绝缺少上游服务的配置。
@@ -58,6 +81,8 @@ class IndustrialPorts:
             raise ValueError("工作流发布需要节点目录")
         if self.snapshots is not None and self.facts is None:
             raise ValueError("快照需要事实服务")
+        if self.workbench is not None and self.basic_workbench is not None:
+            raise ValueError("工作台不能同时使用两种身份工厂")
 
 
 def install_industrial(
@@ -66,11 +91,18 @@ def install_industrial(
     authenticate: Callable[[str, UUID], PgAccess],
     ports: IndustrialPorts,
     runs: Callable[[PgAccess], Submitter] | None,
+    *,
+    registry_for: Callable[[PgAccess], AgentRegistry],
+    tasks_for: Callable[[PgAccess, AgentRegistry], TaskService],
 ) -> None:
     """将各工作包现有路由挂到唯一的 FastAPI 应用。
 
     任务事件已由任务模块挂载，此处只包含经验候选本身，避免重复订阅或覆盖。
     """
+
+    basic = ports.basic_workbench
+    if basic is not None and basic.entries and runs is None:
+        raise ValueError("启用业务场景必须提供受信运行工厂")
 
     def bind[T](make: Callable[[PgAccess], T]) -> Callable[[str, UUID], T]:
         """在域服务创建之前核实本次请求拥有项目身份。
@@ -155,6 +187,9 @@ def install_industrial(
 
         场景、智能体与发布版本仍由工作台实时检查。
         """
+        if basic is not None:
+            agents = registry_for(access)
+            return basic.bind(access, agents, tasks_for(access, agents), runs)
         if ports.workbench is None:
             raise DomainError(ErrorCode.NODE_DISABLED, "工作台未配置")
         service = ports.workbench(engine, access)
@@ -165,17 +200,28 @@ def install_industrial(
     if ports.nodes is not None:
         app.include_router(workflows_router(bind(registry)))
     if ports.publisher is not None:
-        app.include_router(workflow_releases_router(bind(publish)))
+        app.include_router(
+            workflow_releases_router(bind(publish), design_only=ports.publisher is designer)
+        )
     if ports.facts is not None:
         app.include_router(fact_router(bind(facts)))
     if ports.snapshots is not None:
         app.include_router(snapshot_router(bind(snapshots)))
     if ports.delivery is not None:
         app.include_router(delivery_router(bind(delivery)))
-    if ports.workbench is not None:
-        app.include_router(workbench_router(bind(workbench)))
+    if ports.workbench is not None or basic is not None:
+        scenes = frozenset(e.scene for e in basic.entries) if basic else None
+        app.include_router(
+            workbench_router(
+                bind(workbench),
+                summaries=scenes is None or "summary" in scenes,
+                feedback_enabled=basic is None or basic.feedback_target is not None,
+            )
+        )
         if runs is not None:
-            app.include_router(industrial_run_router(bind(lambda a: (workbench(a), runs(a)))))
+            app.include_router(
+                industrial_run_router(bind(lambda a: (workbench(a), runs(a))), scenes=scenes)
+            )
     experience = ports.experience
     if experience is not None:
         app.include_router(experience_router(bind(lambda a: Experiences(a, experience(engine, a)))))

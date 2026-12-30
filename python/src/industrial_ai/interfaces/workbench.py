@@ -22,7 +22,12 @@ from industrial_ai.runtime.agent_runtime.workbench import (
 from industrial_ai.runtime.task_engine.contracts import CreateTask
 
 
-def workbench_router(factory: Callable[[str, UUID], Workbench]) -> APIRouter:
+def workbench_router(
+    factory: Callable[[str, UUID], Workbench],
+    *,
+    summaries: bool = True,
+    feedback_enabled: bool = True,
+) -> APIRouter:
     """按请求构造有明确主体和项目的工作台。
 
     不提供配置推理策略或发布版本的 HTTP 入口。
@@ -44,7 +49,6 @@ def workbench_router(factory: Callable[[str, UUID], Workbench]) -> APIRouter:
         """
         return factory(auth.credentials, request.state.http_trace).view(limit)
 
-    @router.post("/sessions/{session_id}/summaries", status_code=202)
     def summarize(
         request: Request, auth: Credential, session_id: UUID, data: CreateTask, key: IdempotencyKey
     ) -> RunReceipt:
@@ -55,6 +59,13 @@ def workbench_router(factory: Callable[[str, UUID], Workbench]) -> APIRouter:
         return RunReceipt.model_validate(
             factory(auth.credentials, request.state.http_trace).summarize(session_id, data, key)
         )
+
+    if summaries:
+        router.add_api_route(
+            "/sessions/{session_id}/summaries", summarize, methods=["POST"], status_code=202
+        )
+    if not feedback_enabled:
+        return router
 
     @router.post("/feedback", status_code=201)
     def feedback(
