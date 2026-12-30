@@ -85,18 +85,18 @@ def build_parser(engine: Engine, access: PgAccess, catalog: "Catalog") -> Parser
     )
 
 
-def _event_locator(
+def _event_locator[T](
     engine: Engine,
     access: PgAccess,
     operation: str,
-    lookup: Callable[[Connection, UUID, UUID, UUID, UUID], tuple[UUID, UUID]],
-) -> Callable[[UUID], tuple[UUID, UUID]]:
+    lookup: Callable[[Connection, UUID, UUID, UUID, UUID], T],
+) -> Callable[[UUID], T]:
     """为文档处理工作单元绑定可信的事件查询与拒绝审计。
 
     不信任队列传入的文档或用户信息。定位失败在事务退出后单独审计。
     """
 
-    def resolve(event_id: UUID) -> tuple[UUID, UUID]:
+    def resolve(event_id: UUID) -> T:
         """从实际投递记录还原原版标识。
 
         当前项目必须仍可访问，读取正文和提交前再逐层复核。

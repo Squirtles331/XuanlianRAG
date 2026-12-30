@@ -1,5 +1,44 @@
 # Python 开发交接（2026-12-30）
 
+## STEP-087 重排与父片回填已实施，尚未验收
+
+- 本地 `python` 分支从 `c2ba7dc` 到 `f6064b7`。Windows PowerShell 下从仓库根执行 `python/.venv/Scripts/ruff.exe format --config python/pyproject.toml` 限本次九个源码文件，随后在独立 Git 工作树执行 `git add` 和代码 `git commit`，均退出 0。按用户指示未运行测试、校验门禁、Docker、数据库、远端投影或外部模型，无新增通过证据。
+- [接入说明](../python/README.md#重排与父片回填)和[工作进程装配](../python/src/industrial_ai/bootstrap/retrieval.py)沿用同一次检索的固定问题和授权快照。通过 `RetrievalProfile.to_manifest()` 生成清单顶层字段。已启用的画像须装配 `EvidenceBindings` 和本次正文额度。M09 提供稳定的 `rerank` 意图及一次性授权票据，M03 只外发原问和至多 40 个受权子片，结果未知须先按 M02 对账。非关键任务只在独立评测和降级审批有效时使用 RRF。
+- **权限变化**　所有画像均需 M01 按切片号和集合版本授予子片读权，包含未进入最终候选的分支命中。只有文档授权的旧配置会被拒绝。重排选出的至多 10 项另查父片读权，拒绝的父片不取正文。预算按 UTF-8 字节保守计量，保留原版、清洗版和片内范围，必要字面或额度不足显式返回 `NO_EVIDENCE`。后续只能引用 `ranking.passages` 中的证据，原问和证据不得写入日志。
+- [DEF-051 至 DEF-054](DEFECTS.md) 来自源码审阅，均待复测。未改 M03 核心、既有切片写入、数据库结构和公开接口。WP-017 的既往证据不覆盖本次多原版外发适配器。WP-040 需复核单片读取与定位，WP-043 需复核旧画像及原始排名轨迹的逐片权限。STEP-086 未验收，本步仅记 IMPLEMENTED。STEP-088 未启动，TC-044-POS、NEG、SECURITY-2 和 X-PARENT-ACL 均为 NOT_RUN，TC-044-MODEL-1 缺 IN02 为 BLOCKED，G-S07-E 未运行。
+- 恢复验证后先按下节从 STEP-073 重审、STEP-074 复验恢复至 STEP-086。可在 `python/` 执行 `uv run --locked pytest tests/unit/test_wp017_embedding_rerank.py tests/security/test_wp017_verify_security.py tests/contract/test_wp040_sets.py tests/integration/test_wp040_chunking.py`，专用库准备见[开发验证](../python/README.md#开发验证)。前置满足后重审 STEP-087，再于 STEP-088 补齐并执行越界及重复下标、停用供应商、未知费用、父片越权、等待中撤销、表格和公式定位、多来源去重、预算不足、关键业务禁止降级等场景。真实重排另需 IN02、逐对象批准与额度。STEP-089 上下文槽位及预算尚未实施。
+
+## STEP-085 混合检索已实施，尚未验收
+
+- 本地 `python` 分支从 `cdabf2f` 到 `711da20`。在 Windows PowerShell 的独立 Git 工作树提交 Python 改动。`python/.venv/Scripts/ruff.exe format --config python/pyproject.toml` 限本步 11 个源码文件，随后对调整的两个索引文件再次排版。两次格式化、`git add`、代码 `git commit` 均退出 0。按用户要求未运行测试、校验门禁、Docker、数据库、向量服务或外部模型，没有新增验收证据。
+- [工作进程入口](../python/src/industrial_ai/bootstrap/retrieval.py)运行前需要同一请求的智能体注册表、已接索引审批的知识目录、可信问题读取、实时策略和租约检查。清单字段及外发动作见[混合检索说明](../python/README.md#混合检索)。未新增迁移或公开 HTTP 接口。中文按固定词表和连续字面处理，最多三条保留条件的改写。每路上限 40，RRF 取 60，同路子片只贡献一次。返回前回查全部分支命中，空集标记 NO_EVIDENCE。稠密故障仅在已评测且当前获准时显式退回词法。原问和改写不能写日志。
+- [DEF-048 至 DEF-050](DEFECTS.md) 来自源码审阅，均待复测。M04 仅增加批量读取固定依赖的入口，既有发布接口和 M03 网关未改，历史 WP-017、WP-018 证据不覆盖新查询路径。已重开的 WP-037 需覆盖智能体私有空间和目录授权。待验的 WP-041、WP-042 需复核共享嵌入适配器、远端读取和代际切换。STEP-084 未通过，STEP-085 仅记 IMPLEMENTED。STEP-086 未启动，TC-043-POS、NEG 为 NOT_RUN，真实联调与模型轨为 BLOCKED，G-S07-E 未运行。
+- 恢复验证后先从 STEP-073 重审和 STEP-074 复验按图恢复至 STEP-084。可在 `python/` 补查 `uv run --locked pytest tests/unit/test_wp017_verify_core.py tests/unit/test_wp018_verify_core.py tests/unit/test_wp019_models.py tests/wp037 tests/contract/test_wp037_http.py`，专用库准备见[开发验证](../python/README.md#开发验证)。前置通过后审查 STEP-085，再于 STEP-086 补齐并执行策略隔离、条款及量值保护、同义改写、分支重复及并列、查询中撤权、投递漂移、空集和降级反例。真实联调还需 PostgreSQL、远端 Qdrant，模型轨另需 IN02、用途审批与预算。STEP-087 重排和父片回填尚未实施。
+
+## STEP-083 索引修复与删除已实施，尚未验收
+
+- 本地 `python` 分支基线 `6e16483`，代码 `6671d33`。Windows PowerShell 下使用独立 Git 工作树，`python/.venv/Scripts/ruff.exe format --config python/pyproject.toml` 限本次 16 个 Python 文件，随后对修改的三个文件再次排版。格式化、Git 暂存和代码提交均退出 0。按用户要求未执行测试、门禁、迁移、Docker、外部模型、远端投影或实际删除，无新增通过证据。
+- [调用说明](../python/README.md#索引修复与删除)和[维护服务](../python/src/industrial_ai/knowledge/indexing/maintenance.py)包含按代际续扫、独立分页、差异清单、延迟复核孤儿、回源修复、条件删除及写后复查。持久化每页游标、首轮与复查报告、逐点批准和完成回执。既有发件箱增加可选的最早投递时间，默认即时领取方式不变。检查点、授权策略、真实批准和周期调度由受信运行时提供。维护使用会话级串行锁，需要保持会话的 PostgreSQL 连接及充足的独立事务连接。
+- [0016](../python/migrations/versions/0016_projection_tombstone.py) 会锁定目录和原版，补录历史撤销和删除墓碑。上线前评估锁等待、历史数量和原件保留条件。[0017](../python/migrations/versions/0017_index_repair.py) 保存对账游标与逐点明细，两次扫描均占用存储。已有记录时不允许直接降级。历史墓碑没有伪造的事件，恢复时以最新墓碑和新的清扫请求号复核。原件仅在整份删除、保留到期、引用和保全核查及真实处置批准均满足后可清理。本机存储保留空标记，备份另行核查。
+- [DEF-045 至 DEF-047](DEFECTS.md) 来自源码审阅，均待复测。WP-042 的九个唯一工程用例全部为 `NOT_RUN`。已重开的 WP-037、B03-E2E 及待验的 WP-040、WP-041 还需覆盖墓碑、消息重投和代际互斥。发件箱既往证据未覆盖新增的延迟领取路径。STEP-082 前置未通过，STEP-083 只登记 `IMPLEMENTED`，未启动 STEP-084，G-S06-E 未通过。
+- 恢复验证后先按下节从 STEP-073 目录重审及 STEP-074 复验开始，按依赖恢复至 STEP-082。补查从 `python/` 执行 `uv run --locked pytest tests/unit/test_outbox.py tests/unit/test_wp010_recovery.py tests/wp037 tests/contract/test_wp037_http.py`，专用库环境要求见[开发验证](../python/README.md#开发验证)。前置通过后再审查 STEP-083，STEP-084 需覆盖三页以上错位、跨页中断、并发换版、等待期撤权、事件冲突、写后丢回执、延迟落点、处置意图恢复及原件缺失。真实 Qdrant 容器联调和 IN02 模型轨仍按原阻塞处理。
+
+## STEP-081 向量索引与对账已实施，尚未验收
+
+- 在本地 `python` 分支的 `e55961f` 基线上提交代码 `ce21c9a`，共 17 个文件。共享目录仍由并行工作使用，未切换分支。Windows PowerShell 下在独立工作树执行 Git 暂存和提交，改动的 Python 文件使用 `python/.venv/Scripts/ruff.exe format --config python/pyproject.toml` 排版，退出码均为 0。按本轮要求未运行测试、门禁、数据库迁移、容器或外部模型，没有新的验收证据。
+- [装配与调用说明](../python/README.md#向量索引与代际切换)和[索引服务](../python/src/industrial_ai/knowledge/indexing/)已覆盖受权消费切片事件、精确版本建代、同空间授权复用、主库词法查询、向量回执、双向分页差异和检索抽查。发布接口只接受指定候选。切换前重新核验投影和审批，文档修订、绑定及事件同事务提交。未确认的模型调用保留意图，核清外部回执和费用前不得自动重发。
+- [0015](../python/migrations/versions/0015_index_generation.py) 新增四张表并调整目录版本触发器。上线前需评估目录写锁与旧外部绑定，迁移不会回填审批。回退要求新增表全部为空。需要受信工作票据、审批与授权策略、远端 Qdrant 及已批准的外部模型和预算。默认应用不会自行启用这些端口。供应商未明示修订时依赖固定画像，词法使用 PostgreSQL simple 和原样子串。跨任务修复、墓碑及清理在 STEP-083，本轮未执行。
+- [台账](LEDGER.json)登记 STEP-081 为 `IMPLEMENTED`。目录发布状态机、路由和访问复核改变，STEP-073 需重审，STEP-074 的 TC-037-POS、TC-037-NEG、TC-037-SECURITY-1、TC-037-INTEGRATION-2、M11-FUNC、M11-EDGE 及 STEP-076 的 B03-E2E 重开，旧证据仅适用于旧提交。解析与清洗算法未变，STEP-075 至 STEP-078 的工程状态待前置恢复。STEP-080、STEP-082 未启动，G-S06-E 未通过。TC-041-POS、TC-041-NEG 未运行，TC-041-INTEGRATION-1 因暂缓 Docker 阻塞，TC-041-MODEL-2 缺 IN02。未替代旧版结果或登记新通过。
+- 恢复验证后先审查目录和迁移，再按前置顺序复核资料、解析、清洗和父子切片。由 `python/` 运行 `uv run --locked pytest tests/wp037 tests/contract/test_wp037_http.py`。仅在[专用隔离环境](../python/README.md#开发验证)执行 `uv run --locked pytest -o "addopts=-ra --strict-markers" tests/integration/test_wp037_catalog.py tests/integration/test_wp038_b03.py tests/integration/test_wp038_parser.py tests/integration/test_wp039_cleaning.py`。切片恢复步骤见下节。满足前置后再审查 STEP-081 并为 STEP-082 补齐用例，重点覆盖维度与空间变更、撤权、未知费用、错页、投影漂移、迟到代际、审批失效及并发切换。
+
+## STEP-079 父子切片已实施，待工程审查和验证
+
+- 基线 `45ad61c`，本地 `python` 分支代码 `a58b7a7`。共享目录有并行开发，使用独立 Git 工作树从最新目录基线快进 Python 分支，仅提交 Python 源码、[使用说明](../python/README.md#父子切片与原文定位)和执行记录。Windows PowerShell 下执行 `git merge --ff-only 45ad61c`、`python/.venv/Scripts/ruff.exe format --config python/pyproject.toml`（限七个改动的 Python 文件）及代码提交，退出码均为 0。按本轮指示未运行测试、门禁、迁移或 Docker，无新增通过证据。
+- [分段规则](../python/src/industrial_ai/knowledge/chunking/)保持策略合同 `m14.1` 和表结构 `0014`。新增 `boundary_revision=2` 区分算法，处理段内条款、带空格的量值和跨页单位。初版集合可用原编号和同一组策略参数回查。新规则的切片须由受权工作进程另行生成，查询不会重建旧记录。
+- [文档接口](../python/src/industrial_ai/interfaces/knowledge.py)的 `GET /api/v1/documents/{document_id}/chunks` 支持指定集合和单片，返回所属集合的父片数、子片数和筛选总数。完整记录累计上限 128 MiB，分页目标 4 MiB，单片完整返回。每次都复核原版访问权和完整集合，分页不能代替集合校验。
+- [DEF-041 至 DEF-044](DEFECTS.md) 来自代码审阅，均待复测。WP-040 的四个工程 Case 仍为 `NOT_RUN`，既往目录迁移的结果仅覆盖旧版。WP-037、WP-038、WP-039 的原有业务实现未改，后续须回归共享文档接口及清洗到切片的授权链。缺 IN03，TC-040-HUMAN-1 阻塞。未启动 STEP-080，G-S06-E 未通过，STEP-081 尚缺前置。
+- 恢复验证时先完成 STEP-079 工程审查，满足前置后再进入 STEP-080。从 `python/` 运行 `uv run --locked pytest tests/contract/test_wp040_text.py tests/contract/test_wp040_tables.py tests/contract/test_wp040_sets.py tests/contract/test_wp037_http.py`。专用回环库和 Redis 的隔离条件见 [Python 开发验证](../python/README.md#开发验证)。届时再单独执行 `uv run --locked pytest -o "addopts=-ra --strict-markers" tests/integration/test_wp040_chunking.py`。须补查旧集合固定回读、单片越权、段内条款、单位切换、定位预算及提前换页。Docker 继续暂缓，STEP-048、TC-024-E2E-1、G-S03-E 保持阻塞。
+
 ## 单仓三端目录迁移（2026-12-30）
 
 - 基线 `a4b656c`，代码 `341aebe`。现在从 [python/](../python/README.md)、[java/](../java/README.md)、[web/](../web/README.md) 独立启动和测试。根级 `tools/` 保留冻结校验、历史证据和测试基线工具。旧交接命令记录其执行时的目录。Docker 仅有[规划](../docker/README.md)。
