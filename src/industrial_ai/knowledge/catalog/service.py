@@ -18,6 +18,7 @@ from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.knowledge.catalog.blobs import BlobStore
 from industrial_ai.knowledge.catalog.contracts import (
     AddVersion,
+    BatchProgress,
     DocumentVersion,
     GenerationRef,
     Original,
@@ -26,6 +27,7 @@ from industrial_ai.knowledge.catalog.contracts import (
     State,
     Upload,
     VersionCommand,
+    VersionProgress,
 )
 from industrial_ai.knowledge.catalog.policy import (
     require_readable,
@@ -552,6 +554,61 @@ class Catalog(Spaces):
                 self._access.authorize(conn, self._project, Action.WRITE, "1")
                 self._get(conn, document_id, version_id, Action.WRITE)
             self._recheck(conn, document_id, version_id, Action.READ)
+
+    def progress(
+        self,
+        versions: tuple[UUID, ...],
+        recorded: Callable[[Connection, UUID, UUID, tuple[UUID, ...]], set[UUID]],
+    ) -> BatchProgress:
+        """在同一授权事务查询指定原版的处理进度。
+
+        原版编号由目录映射至文档。逐项执行与单版查询相同的实时权限检查，
+        任一不可见就拒绝整批，避免部分返回暴露其他主体的资料是否存在。
+        """
+        if not 1 <= len(versions) <= 20 or len(set(versions)) != len(versions):
+            raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "批次长度或原版标识无效")
+        with self._transaction("knowledge.progress", self._project, Action.READ) as conn:
+            documents: dict[UUID, UUID] = dict(
+                conn.execute(
+                    text("""
+                        SELECT id,document_id FROM document_version
+                        WHERE tenant_id=:tenant AND project_id=:project AND id=ANY(:versions)
+                    """),
+                    {**self._scope, "versions": list(versions)},
+                )
+                .tuples()
+                .all()
+            )
+            if len(documents) != len(versions):
+                raise denied()
+            # 在调用解析端口前锁定目录并校验可见性。只查询当前修订有无登记，
+            # 不为统计读取原件、解析正文或触发重试。
+            for version in versions:
+                row = self._get(conn, documents[version], version, Action.READ)
+                if row["state"] == State.PUBLISHED:
+                    self._generation(conn, row)
+            parsed = recorded(conn, self._tenant, self._project, versions)
+            items = []
+            for version in versions:
+                doc = documents[version]
+                row = self._get(conn, doc, version, Action.READ)
+                if row["state"] == State.PUBLISHED:
+                    self._generation(conn, row)
+                    self._recheck(conn, doc, version, Action.READ)
+                state = State(row["state"])
+                items.append(
+                    VersionProgress(
+                        document_id=doc,
+                        version_id=version,
+                        state=state,
+                        parsed=state != State.QUARANTINED and version in parsed,
+                    )
+                )
+            return BatchProgress(
+                items=tuple(items),
+                scanned=sum(item.state != State.QUARANTINED for item in items),
+                parsed=sum(item.parsed for item in items),
+            )
 
     def describe(self, document_id: UUID, version_id: UUID) -> DocumentVersion:
         """按精确版本读取可见的原版元数据。

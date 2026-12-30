@@ -198,6 +198,29 @@ class DocumentVersion(_Contract):
     generation_id: UUID | None
 
 
+class VersionProgress(_Contract):
+    """只列出一个精确原版的已登记事实。
+
+    目录状态与解析修订相互独立，不能由 READY 推断解析、索引或发布成功。
+    """
+
+    document_id: UUID
+    version_id: UUID
+    state: State
+    parsed: bool
+
+
+class BatchProgress(_Contract):
+    """按请求次序返回本批原版的处理进度。
+
+    统计已通过扫描和已有当前解析修订的数量，不推测失败原因或后台运行状态。
+    """
+
+    items: tuple[VersionProgress, ...] = Field(min_length=1, max_length=20)
+    scanned: int
+    parsed: int
+
+
 class Original(_Contract):
     """处理端口必须绑定的原始对象和安全域。
 

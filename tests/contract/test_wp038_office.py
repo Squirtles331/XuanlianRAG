@@ -406,6 +406,67 @@ def test_invalid_word_tables(body: str, code: ErrorCode) -> None:
     assert error.value.code == code and body not in str(error.value)
 
 
+@pytest.mark.parametrize(
+    ("prefix", "suffix"),
+    [
+        ("<w:sdt><w:sdtContent>", "</w:sdtContent></w:sdt>"),
+        ("<w:customXml>", "</w:customXml>"),
+    ],
+    ids=["control", "custom"],
+)
+@pytest.mark.parametrize("level", ["table", "row", "cell"])
+def test_word_wrapped_table_content(level: str, prefix: str, suffix: str) -> None:
+    """拒绝被容器包裹而无法可靠定位的表行、单元格和段落。
+
+    表头和相邻数值保证旧实现仍能输出非空表格。隐藏的空格也占列，
+    忽略整格会让后续数值指向错误表头。
+    """
+    header = "<w:tr><w:trPr><w:tblHeader/></w:trPr>" + _cell("产量") + _cell("库存") + "</w:tr>"
+    if level == "table":
+        wrapped = prefix + "<w:tr>" + _cell("237") + _cell("1") + "</w:tr>" + suffix
+    else:
+        if level == "row":
+            first = prefix + _cell("") + suffix
+        else:
+            first = "<w:tc>" + prefix + _paragraph("237") + suffix + "<w:p/></w:tc>"
+        wrapped = "<w:tr>" + first + _cell("58") + "</w:tr>"
+    data = _document("<w:tbl>" + header + wrapped + "</w:tbl>")
+    validate_upload("样本.docx", _DOCX, data)
+    with pytest.raises(DomainError) as failure:
+        parse_docx(data, Builder())
+    assert failure.value.code == ErrorCode.DOC_UNSUPPORTED
+
+
+def test_word_nested_paragraph_in_textbox() -> None:
+    """文本框内的段落不可并入同一个正文定位。
+
+    文本框及兼容副本可能同时存在，直接拼接会制造重复数字。
+    """
+    body = (
+        "<w:p><w:r><w:t>正文</w:t><w:pict><w:txbxContent>"
+        + _paragraph("237")
+        + "</w:txbxContent></w:pict></w:r></w:p>"
+    )
+    with pytest.raises(DomainError) as failure:
+        parse_docx(_document(body), Builder())
+    assert failure.value.code == ErrorCode.DOC_UNSUPPORTED
+
+
+def test_word_inline_controls_and_tab_positions() -> None:
+    """保留行内控件和真实制表符，忽略制表位格式声明。
+
+    仅含行内内容的控件不影响段落定位，不能与表格包装混淆。
+    """
+    body = (
+        '<w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="720"/></w:tabs></w:pPr>'
+        "<w:sdt><w:sdtContent><w:r><w:t>数量</w:t><w:tab/><w:t>237</w:t></w:r>"
+        "</w:sdtContent></w:sdt></w:p>"
+    )
+    out = Builder()
+    parse_docx(_document(body), out)
+    assert out.finish("docx").blocks[0].text == "数量\t237"
+
+
 @pytest.mark.parametrize("name", ["docx", "xlsx"])
 def test_no_empty_success(name: str) -> None:
     """只有空表格或空白段落时不可成功。

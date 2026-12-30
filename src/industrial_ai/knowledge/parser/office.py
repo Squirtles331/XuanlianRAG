@@ -22,6 +22,7 @@ from industrial_ai.knowledge.parser.contracts import (
 )
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+_WORD_BLOCKS = frozenset(_W + tag for tag in ("tbl", "tr", "tc", "p", "altChunk"))
 _X = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 _PACKAGE = "{http://schemas.openxmlformats.org/package/2006/relationships}"
@@ -345,7 +346,12 @@ def _word_text(paragraph: ET.Element) -> str:
     不读取修订记录中的删除文本，不执行字段，不根据排版猜测物理页。
     """
     parts = []
-    for elem in paragraph.iter():
+    # 段落属性里的 w:tab 仅定义制表位，不能被当成正文制表符。
+    # 文本框等嵌套块需独立定位，也可能同时携带兼容副本，不能拼入外层文字。
+    content = (node for node in paragraph if node.tag != _W + "pPr")
+    for elem in (item for node in content for item in node.iter()):
+        if elem.tag in _WORD_BLOCKS:
+            _fail(ErrorCode.DOC_UNSUPPORTED)
         if elem.tag == _W + "t":
             parts.append(elem.text or "")
         elif elem.tag == _W + "tab":
@@ -392,6 +398,19 @@ def _word_style(para: ET.Element, styles: dict[str, ET.Element]) -> tuple[Kind, 
     return "paragraph", 0
 
 
+def _word_children(parent: ET.Element, tag: str) -> Iterator[ET.Element]:
+    """按原始次序读取可直接定位的表行、单元格或段落。
+
+    仅忽略不含文字或结构的样式和标记。控件可能包裹整行甚至空白单元格，
+    直接跳过会令后续数值错列，展开又会伪造原件路径，因此整份拒绝。
+    """
+    for child in parent:
+        if child.tag == _W + tag:
+            yield child
+        elif any(node.tag in _WORD_BLOCKS or node.tag == _W + "t" for node in child.iter()):
+            _fail(ErrorCode.DOC_UNSUPPORTED)
+
+
 def _word_table(table: ET.Element, path: str, headings: tuple[str, ...], out: Builder) -> None:
     """还原 Word 网格逻辑列号、横向跨度和连续的纵向合并。
 
@@ -402,7 +421,7 @@ def _word_table(table: ET.Element, path: str, headings: tuple[str, ...], out: Bu
     headers: dict[int, str] = {}
     above: dict[int, int] = {}
     chars = header_width = 0
-    for r, row in enumerate(table.findall(_W + "tr"), 1):
+    for r, row in enumerate(_word_children(table, "tr"), 1):
         out.check()
         before = row.find(f"{_W}trPr/{_W}gridBefore")
         col = 1 + (
@@ -414,18 +433,16 @@ def _word_table(table: ET.Element, path: str, headings: tuple[str, ...], out: Bu
             header = True
             out.warn("HEADER_INFERRED", path)
         active: dict[int, int] = {}
-        for n, cell in enumerate(row.findall(_W + "tc"), 1):
+        for n, cell in enumerate(_word_children(row, "tc"), 1):
             origin = f"{path}/tr[{r}]/tc[{n}]"
             props = cell.find(_W + "tcPr")
             span = props.find(_W + "gridSpan") if props is not None else None
             width = _natural(span.get(_W + "val"), _MAX_COL) if span is not None else 1
             if col + width - 1 > _MAX_COL:
                 _fail(ErrorCode.DOC_LIMIT)
-            if cell.find(_W + "tbl") is not None or (
-                props is not None and props.find(_W + "hMerge") is not None
-            ):
+            if props is not None and props.find(_W + "hMerge") is not None:
                 _fail(ErrorCode.DOC_UNSUPPORTED)
-            content = "\n".join(_word_text(p) for p in cell.findall(_W + "p"))
+            content = "\n".join(_word_text(p) for p in _word_children(cell, "p"))
             merge = props.find(_W + "vMerge") if props is not None else None
             if merge is not None:
                 mode = merge.get(_W + "val", "continue")

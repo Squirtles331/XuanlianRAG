@@ -171,7 +171,7 @@ def test_all_revision_commands_require_positive_int64() -> None:
 
 
 def test_knowledge_openapi_exposes_only_protected_catalog_actions() -> None:
-    """M11-FUNC 核对十一项同步操作、分页、命令和受保护二进制下载。
+    """M11-FUNC 核对同步操作、批次进度、分页、命令和受保护二进制下载。
 
     客户端没有直接提交身份、扫描结论或索引就绪标识的字段。
     """
@@ -188,6 +188,7 @@ def test_knowledge_openapi_exposes_only_protected_catalog_actions() -> None:
         (_SPACES, "post"): ("CreateSpace", "201", "KnowledgeSpace"),
         (_BIND, "post"): ("ShareSpace", "200", "Binding"),
         (_UPLOADS, "post"): ("Upload", "201", "DocumentVersion"),
+        ("/api/v1/documents/progress", "get"): (None, "200", "BatchProgress"),
         (_DOC + "/versions", "post"): ("AddVersion", "201", "DocumentVersion"),
         (_DOC + "/process", "post"): ("VersionCommand", "200", "DocumentVersion"),
         (_DOC + "/publish", "post"): ("VersionCommand", "200", "DocumentVersion"),
@@ -233,6 +234,8 @@ def test_knowledge_openapi_exposes_only_protected_catalog_actions() -> None:
     "method,path,data",
     [
         ("GET", _SPACES, None),
+        ("GET", "/api/v1/documents/progress?version_ids={version_id}", None),
+        ("GET", _DOC + "/quality?version_id={version_id}", None),
         ("GET", _VERSION, None),
         ("GET", _VERSION + "/content", None),
         ("POST", _SPACES, _SCOPE),

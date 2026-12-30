@@ -99,6 +99,25 @@ def _keys(src: ParseInput) -> dict[str, UUID | str]:
     )
 
 
+def recorded_versions(
+    conn: Connection, tenant: UUID, project: UUID, versions: tuple[UUID, ...]
+) -> set[UUID]:
+    """供目录在授权事务内批量核对已登记的解析修订。
+
+    只投影当前解析器版本的原版标识。内容与原件完整性仍由实际读取入口核验。
+    """
+    return set(
+        conn.scalars(
+            text("""
+            SELECT version_id FROM parse_revision
+            WHERE tenant_id=:tenant AND project_id=:project AND parser_version=:parser
+            AND version_id=ANY(:versions)
+        """),
+            dict(tenant=tenant, project=project, parser=PARSER_VERSION, versions=list(versions)),
+        )
+    )
+
+
 def _lookup(conn: Connection, src: ParseInput) -> DocumentIR | None:
     """校验存储结构、原版定位及结果摘要。
 

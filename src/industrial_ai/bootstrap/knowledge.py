@@ -15,7 +15,7 @@ from sqlalchemy import Connection, Engine
 from industrial_ai.bootstrap.agents import AgentAccess
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.interfaces.knowledge import knowledge_router
-from industrial_ai.knowledge.parser.service import ParseInput, ParserService
+from industrial_ai.knowledge.parser.service import ParseInput, ParserService, recorded_versions
 from industrial_ai.platform.security.pg_access import PgAccess
 
 if TYPE_CHECKING:
@@ -100,5 +100,8 @@ def install_knowledge(
         knowledge_router(
             lambda token, trace: _resolve(token, trace)[1],
             lambda token, trace: build_parser(engine, *_resolve(token, trace)),
+            lambda token, trace, versions: _resolve(token, trace)[1].progress(
+                versions, recorded_versions
+            ),
         )
     )

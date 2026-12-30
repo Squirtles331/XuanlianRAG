@@ -16,6 +16,7 @@ from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.interfaces.http import Credential, IdempotencyKey, ProtectedRoute
 from industrial_ai.knowledge.catalog.contracts import (
     AddVersion,
+    BatchProgress,
     Binding,
     CreateSpace,
     DocumentVersion,
@@ -110,7 +111,9 @@ class _KnowledgeRoute(ProtectedRoute):
 
 
 def knowledge_router(
-    factory: Callable[[str, UUID], "Catalog"], parser: Callable[[str, UUID], "ParserService"]
+    factory: Callable[[str, UUID], "Catalog"],
+    parser: Callable[[str, UUID], "ParserService"],
+    progress: Callable[[str, UUID, tuple[UUID, ...]], BatchProgress],
 ) -> APIRouter:
     """公开知识目录的同步操作。
 
@@ -165,6 +168,31 @@ def knowledge_router(
         JSON 请求体最大 12 MiB。登记版本后仍需安全扫描。
         """
         return factory(auth.credentials, request.state.http_trace).upload(data, key)
+
+    @router.get("/documents/progress")
+    def batch_progress(
+        request: Request,
+        auth: Credential,
+        version_ids: Annotated[
+            str,
+            Query(
+                min_length=36,
+                max_length=739,
+                description="用英文逗号分隔的 1 至 20 个不重复的标准 UUID",
+            ),
+        ],
+    ) -> BatchProgress:
+        """按原版列表汇总扫描和解析进度。
+
+        仅允许一个查询参数，沿用受保护路由的重复参数拒绝规则。
+        """
+        try:
+            versions = tuple(UUID(item) for item in version_ids.split(","))
+        except ValueError:
+            raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "原版编号无效") from None
+        if ",".join(map(str, versions)) != version_ids.lower():
+            raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "原版编号格式不规范")
+        return progress(auth.credentials, request.state.http_trace, versions)
 
     @router.post("/documents/{document_id}/versions", status_code=201)
     def add_version(
