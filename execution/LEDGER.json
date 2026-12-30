@@ -353,7 +353,7 @@
       "notes": "ce50502 重开 M03-FUNC、M03-EDGE，本轮未执行。 以下为旧提交的历史记录。WP-017 验证：首轮 2 条失败断言原样转绿（D-034-01/02），A04 独立验收 AC-20261226-DS040 PASS（工程轨）；TC-017-MODEL-1 BLOCKED(IN02)"
     },
     "STEP-035": {
-      "state": "ENGINEERING_PASS",
+      "state": "IMPLEMENTED",
       "evidence": [
         "evidence/step-035-wp-018-implementation.md",
         "evidence/step-035-wp-018-remediation-r1.md",
@@ -367,14 +367,14 @@
         "evidence/20261229-s03-6e3139e/results.json"
       ],
       "commit": "6e3139eac8b6378faa475c6ff2b7ba983804da7f",
-      "notes": "2026-12-29 复核。WP-018 在 0006 联合发布与配置基础上补齐正则边界、M01 实时权限和依赖检查、审批有效期、撤权及同事务审计。STEP-026、018、032、034 工程通过。命令、环境和退出码见 results.json。",
+      "notes": "DEF-CI-004：STEP-032、STEP-034 的工程前置尚未恢复，待重审。保留原版本证据，以下为历史记录。2026-12-29 复核。WP-018 在 0006 联合发布与配置基础上补齐正则边界、M01 实时权限和依赖检查、审批有效期、撤权及同事务审计。STEP-026、018、032、034 工程通过。命令、环境和退出码见 results.json。",
       "defect_refs": [
         "DEF-008",
         "DEF-009"
       ]
     },
     "STEP-036": {
-      "state": "ENGINEERING_PASS",
+      "state": "IN_PROGRESS",
       "evidence": [
         "evidence/step-036-wp-018-verification.md",
         "evidence/step-036-wp-018-verification-r1.md",
@@ -388,14 +388,14 @@
         "evidence/20261229-s03-6e3139e/results.json"
       ],
       "commit": "6e3139eac8b6378faa475c6ff2b7ba983804da7f",
-      "notes": "2026-12-29 复核。WP-018 六项必需 Case 全部通过。保留早期整改记录，复验覆盖 73 项可空量词、13 项治理 PG 检查和 0006→0005→0006。审批仅为虚构夹具。命令、环境和退出码见 results.json。",
+      "notes": "DEF-CI-004：STEP-035 的工程前置尚未恢复，待复验。保留原版本证据，以下为历史记录。2026-12-29 复核。WP-018 六项必需 Case 全部通过。保留早期整改记录，复验覆盖 73 项可空量词、13 项治理 PG 检查和 0006→0005→0006。审批仅为虚构夹具。命令、环境和退出码见 results.json。",
       "defect_refs": [
         "DEF-008",
         "DEF-009"
       ]
     },
     "STEP-037": {
-      "state": "ENGINEERING_PASS",
+      "state": "IMPLEMENTED",
       "evidence": [
         "evidence/20261229-s03-36442f3/report.md",
         "evidence/20261229-s03-36442f3/results.json",
@@ -409,13 +409,13 @@
         "evidence/20261229-s06-ce98192/results.json"
       ],
       "commit": "ce98192085b9180ddcd89463ce64d1814d4c1e47",
-      "notes": "M05 采用项目授权、不可变修订和 M04 联合发布。0007 升降级与原有 0006 继承、授权、并发和注销已复测，1275 项通过。 各轨实际命令、环境和退出码见 results.json。 WP-037 新增主体一致的在用智能体绑定核验，已复验注册表、旧接口和新绑定，见 S06 证据。",
+      "notes": "DEF-CI-004：STEP-036 的工程前置尚未恢复，待重审。保留原版本证据，以下为历史记录。M05 采用项目授权、不可变修订和 M04 联合发布。0007 升降级与原有 0006 继承、授权、并发和注销已复测，1275 项通过。 各轨实际命令、环境和退出码见 results.json。 WP-037 新增主体一致的在用智能体绑定核验，已复验注册表、旧接口和新绑定，见 S06 证据。",
       "defect_refs": [
         "DEF-010"
       ]
     },
     "STEP-038": {
-      "state": "ENGINEERING_PASS",
+      "state": "IN_PROGRESS",
       "evidence": [
         "evidence/20261229-s03-36442f3/report.md",
         "evidence/20261229-s03-36442f3/results.json",
@@ -429,13 +429,13 @@
         "evidence/20261229-s06-ce98192/results.json"
       ],
       "commit": "ce98192085b9180ddcd89463ce64d1814d4c1e47",
-      "notes": "M05 采用项目授权、不可变修订和 M04 联合发布。0007 升降级与原有 0006 继承、授权、并发和注销已复测，1275 项通过。 各轨实际命令、环境和退出码见 results.json。 WP-037 新增主体一致的在用智能体绑定核验，已复验注册表、旧接口和新绑定，见 S06 证据。",
+      "notes": "DEF-CI-004：STEP-037 的工程前置尚未恢复，待复验。保留原版本证据，以下为历史记录。M05 采用项目授权、不可变修订和 M04 联合发布。0007 升降级与原有 0006 继承、授权、并发和注销已复测，1275 项通过。 各轨实际命令、环境和退出码见 results.json。 WP-037 新增主体一致的在用智能体绑定核验，已复验注册表、旧接口和新绑定，见 S06 证据。",
       "defect_refs": [
         "DEF-010"
       ]
     },
     "STEP-039": {
-      "state": "ENGINEERING_PASS",
+      "state": "IMPLEMENTED",
       "evidence": [
         "evidence/20261229-s03-6e3139e/report.md",
         "evidence/20261229-s03-6e3139e/results.json",
@@ -447,13 +447,13 @@
         "evidence/20261229-s03-2f1e869/results.json"
       ],
       "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
-      "notes": "M09 任务状态机、受权查询、控制与同事务投递。0008 迁移、故障回滚、并发、权限和前置已复测，共 1387 项。 各轨实际命令、环境和退出码见 results.json。",
+      "notes": "DEF-CI-004：STEP-036 的工程前置尚未恢复，待重审。保留原版本证据，以下为历史记录。M09 任务状态机、受权查询、控制与同事务投递。0008 迁移、故障回滚、并发、权限和前置已复测，共 1387 项。 各轨实际命令、环境和退出码见 results.json。",
       "defect_refs": [
         "DEF-011"
       ]
     },
     "STEP-040": {
-      "state": "ENGINEERING_PASS",
+      "state": "IN_PROGRESS",
       "evidence": [
         "evidence/20261229-s03-6e3139e/report.md",
         "evidence/20261229-s03-6e3139e/results.json",
@@ -465,13 +465,13 @@
         "evidence/20261229-s03-2f1e869/results.json"
       ],
       "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
-      "notes": "M09 任务状态机、受权查询、控制与同事务投递。0008 迁移、故障回滚、并发、权限和前置已复测，共 1387 项。 各轨实际命令、环境和退出码见 results.json。",
+      "notes": "DEF-CI-004：STEP-039 的工程前置尚未恢复，待复验。保留原版本证据，以下为历史记录。M09 任务状态机、受权查询、控制与同事务投递。0008 迁移、故障回滚、并发、权限和前置已复测，共 1387 项。 各轨实际命令、环境和退出码见 results.json。",
       "defect_refs": [
         "DEF-011"
       ]
     },
     "STEP-041": {
-      "state": "ENGINEERING_PASS",
+      "state": "IMPLEMENTED",
       "evidence": [
         "evidence/20261229-s03-28c00f5/report.md",
         "evidence/20261229-s03-28c00f5/results.json",
@@ -481,11 +481,11 @@
         "evidence/20261229-s03-2f1e869/results.json"
       ],
       "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
-      "notes": "真实 PG 和 Redis 执行恢复、取消、续约和迟到提交。杀停专用子进程、断开专用数据库连接、确认未知动作不重试。0009 升降级及 1469 项全量复验通过。 各轨实际命令、环境和退出码见 results.json。",
+      "notes": "DEF-CI-004：STEP-040 的工程前置尚未恢复，待重审。保留原版本证据，以下为历史记录。真实 PG 和 Redis 执行恢复、取消、续约和迟到提交。杀停专用子进程、断开专用数据库连接、确认未知动作不重试。0009 升降级及 1469 项全量复验通过。 各轨实际命令、环境和退出码见 results.json。",
       "defect_refs": []
     },
     "STEP-042": {
-      "state": "ENGINEERING_PASS",
+      "state": "IN_PROGRESS",
       "evidence": [
         "evidence/20261229-s03-28c00f5/report.md",
         "evidence/20261229-s03-28c00f5/results.json",
@@ -495,7 +495,7 @@
         "evidence/20261229-s03-2f1e869/results.json"
       ],
       "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
-      "notes": "真实 PG 和 Redis 执行恢复、取消、续约和迟到提交。杀停专用子进程、断开专用数据库连接、确认未知动作不重试。0009 升降级及 1469 项全量复验通过。 各轨实际命令、环境和退出码见 results.json。",
+      "notes": "DEF-CI-004：STEP-041 的工程前置尚未恢复，待复验。保留原版本证据，以下为历史记录。真实 PG 和 Redis 执行恢复、取消、续约和迟到提交。杀停专用子进程、断开专用数据库连接、确认未知动作不重试。0009 升降级及 1469 项全量复验通过。 各轨实际命令、环境和退出码见 results.json。",
       "defect_refs": []
     },
     "STEP-043": {
@@ -527,7 +527,7 @@
       ]
     },
     "STEP-045": {
-      "state": "ENGINEERING_PASS",
+      "state": "IMPLEMENTED",
       "evidence": [
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
@@ -535,14 +535,14 @@
         "evidence/20261229-s03-2f1e869/results.json"
       ],
       "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
-      "notes": "SSE 续读、历史实时授权、运行级人工待办。0010 迁移和 1663 项复测通过。 各轨实际命令、环境和退出码见 results.json。",
+      "notes": "DEF-CI-004：STEP-040、STEP-042 的工程前置尚未恢复，待重审。保留原版本证据，以下为历史记录。SSE 续读、历史实时授权、运行级人工待办。0010 迁移和 1663 项复测通过。 各轨实际命令、环境和退出码见 results.json。",
       "defect_refs": [
         "DEF-012",
         "DEF-013"
       ]
     },
     "STEP-046": {
-      "state": "ENGINEERING_PASS",
+      "state": "IN_PROGRESS",
       "evidence": [
         "evidence/20261229-s03-c8ec168/report.md",
         "evidence/20261229-s03-c8ec168/results.json",
@@ -550,7 +550,7 @@
         "evidence/20261229-s03-2f1e869/results.json"
       ],
       "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
-      "notes": "SSE 续读、历史实时授权、运行级人工待办。0010 迁移和 1663 项复测通过。 各轨实际命令、环境和退出码见 results.json。",
+      "notes": "DEF-CI-004：STEP-045 的工程前置尚未恢复，待复验。保留原版本证据，以下为历史记录。SSE 续读、历史实时授权、运行级人工待办。0010 迁移和 1663 项复测通过。 各轨实际命令、环境和退出码见 results.json。",
       "defect_refs": [
         "DEF-012",
         "DEF-013"
@@ -4356,14 +4356,15 @@
       "defect_refs": []
     },
     "B12-E2E": {
-      "state": "PASS",
+      "state": "NOT_RUN",
       "evidence": [
         "evidence/20261229-s03-2f1e869/report.md",
         "evidence/20261229-s03-2f1e869/results.json"
       ],
       "commit": "2f1e86902c502340c95611b6173ba1d51be9fdcc",
       "manifest_digest": null,
-      "defect_refs": []
+      "defect_refs": [],
+      "notes": "ce50502、30f2a4c 更改任务上下文绑定、结果摘要和提交检查。原 test_wp024_agent_runs 六例只覆盖旧版本，需在专用测试库复验。"
     },
     "B13-E2E": {
       "state": "NOT_RUN",
