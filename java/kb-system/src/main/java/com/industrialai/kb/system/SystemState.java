@@ -1,0 +1,77 @@
+package com.industrialai.kb.system;
+
+import java.util.List;
+
+/**
+ * 将本机系统数据与外部登记主体绑定。快照不包含任何登录或委派凭据。
+ * 用户 ID 仅作为已认证主体的匹配条件，创建本地资料不能签发身份。
+ */
+record SystemState(int schema, String owner, int revision, Settings settings, List<User> users,
+        List<Role> roles, List<Department> departments, List<Menu> menus, List<Dictionary> dictionaries) {
+
+    static final List<String> SECTIONS =
+            List.of("users", "roles", "departments", "menus", "dictionaries", "settings");
+    static final Settings DEFAULTS = new Settings("工业知识库", "", 10);
+
+    SystemState {
+        users = List.copyOf(users);
+        roles = List.copyOf(roles);
+        departments = List.copyOf(departments);
+        menus = List.copyOf(menus);
+        dictionaries = List.copyOf(dictionaries);
+    }
+
+    static SystemState initial(String owner) {
+        return new SystemState(1, owner, 1, DEFAULTS, List.of(), List.of(), List.of(), List.of(
+                new Menu("users", "用户管理", "", 10, true, "users"),
+                new Menu("roles", "角色管理", "", 20, true, "roles"),
+                new Menu("departments", "部门管理", "", 30, true, "departments"),
+                new Menu("menus", "菜单管理", "", 40, true, "menus"),
+                new Menu("dictionaries", "字典管理", "", 50, true, "dictionaries"),
+                new Menu("settings", "系统配置", "", 60, true, "settings")), List.of());
+    }
+
+    interface Entry {
+        String id();
+        String name();
+        boolean enabled();
+    }
+
+    interface Branch extends Entry {
+        String parentId();
+        int sort();
+    }
+
+    record User(String id, String name, String departmentId, List<String> roleIds, boolean enabled)
+            implements Entry {
+        User {
+            roleIds = List.copyOf(roleIds);
+        }
+    }
+
+    record Role(String id, String name, List<String> menuIds, List<String> writeMenuIds, boolean enabled)
+            implements Entry {
+        Role {
+            menuIds = List.copyOf(menuIds);
+            writeMenuIds = List.copyOf(writeMenuIds);
+        }
+    }
+
+    record Department(String id, String name, String parentId, int sort, boolean enabled) implements Branch {
+    }
+
+    record Menu(String id, String name, String parentId, int sort, boolean enabled, String target) implements Branch {
+    }
+
+    record Dictionary(String id, String name, boolean enabled, List<Item> items) implements Entry {
+        Dictionary {
+            items = List.copyOf(items);
+        }
+    }
+
+    record Item(String label, String value, int sort, boolean enabled) {
+    }
+
+    record Settings(String title, String copyright, int pageSize) {
+    }
+}

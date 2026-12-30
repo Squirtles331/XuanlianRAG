@@ -1,0 +1,251 @@
+package com.industrialai.kb;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.industrialai.kb.common.util.ProtocolJson;
+import com.industrialai.kb.support.RegistryFixture;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.CleanupMode;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+/**
+ * 通过真实环回 HTTP 验证本机管理台的授权、版本控制和停用。
+ *
+ * <p>两名虚构主体使用独立临时凭据，全部状态仅存在本次测试的 Windows 私有目录中。
+ * 只有一次测试会修改授权，按真实操作顺序检查同一凭据的权限变化。
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("dev")
+@DirtiesContext
+@Execution(ExecutionMode.SAME_THREAD)
+class SystemHttpTest {
+
+    private static final String API = "/api/v1/system";
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final HttpClient CLIENT = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
+    private static final UUID ADMIN = UUID.randomUUID();
+    private static final UUID EDITOR = UUID.randomUUID();
+    private static final String ADMIN_TOKEN = token();
+    private static final String EDITOR_TOKEN = token();
+    private static final String ADMIN_DELEGATION = token();
+    private static final String EDITOR_DELEGATION = token();
+    private static final String ROLE = """
+            {"id":"editor","name":"字典维护","menuIds":["dictionaries"],"writeMenuIds":["dictionaries"],"enabled":true}
+            """;
+    private static final String DICTIONARY = """
+            {"id":"status","name":"状态","enabled":true,
+             "items":[{"label":"已启用","value":"enabled","sort":10,"enabled":true},
+                      {"label":"撤下","value":"unused","sort":1,"enabled":false},
+                      {"label":"待确认","value":"pending","sort":5,"enabled":true}]}
+            """;
+
+    // 容器关闭时先释放 system-state.lock，再由 JUnit 一并清理私有登记和快照。
+    @TempDir(cleanup = CleanupMode.ALWAYS)
+    static Path temporary;
+
+    @LocalServerPort
+    private int port;
+
+    @DynamicPropertySource
+    static void registerIdentities(DynamicPropertyRegistry properties) throws IOException {
+        Path directory = RegistryFixture.privateDirectory(temporary, "system");
+        Path registry = directory.resolve("registry.json");
+        Instant now = Instant.now();
+        JSON.writeValue(registry.toFile(), Map.of("users", List.of(
+                identity(ADMIN, ADMIN_TOKEN, ADMIN_DELEGATION, now), identity(EDITOR, EDITOR_TOKEN, EDITOR_DELEGATION, now))));
+        properties.add("KB_DEV_ENABLED", () -> "true");
+        properties.add("KB_JAVA_RUNTIME_DIR", directory::toString);
+        properties.add("KB_JAVA_REGISTRY_FILE", registry::toString);
+        properties.add("KB_SYSTEM_ADMIN", ADMIN::toString);
+    }
+
+    @Test
+    void servesLoginAndItsLocalResourcesWithoutCredentials() throws Exception {
+        var login = send(request("/system/"), 200);
+        assertThat(login.headers().firstValue("Content-Type").orElseThrow()).startsWith("text/html");
+        assertThat(login.body()).contains("console.css", "console.js").containsPattern("(?i)type=[\"']password[\"']");
+        var styles = send(request("/system/console.css"), 200);
+        assertThat(styles.headers().firstValue("Content-Type").orElseThrow()).startsWith("text/css");
+        assertThat(styles.body()).isNotBlank();
+        var script = send(request("/system/console.js"), 200);
+        assertThat(script.headers().firstValue("Content-Type").orElseThrow()).contains("javascript");
+        assertThat(script.body()).contains(API);
+    }
+
+    @Test
+    void rejectsMissingCredentialsForeignOriginAndForgedRoles() throws Exception {
+        api(request(API), 401);
+        String otherOrigin = "http://127.0.0.1:" + (port == 5173 ? 5174 : 5173);
+        api(authenticated("", ADMIN_TOKEN).header("Origin", otherOrigin), 403);
+        api(authenticated("", ADMIN_TOKEN).header("X-Role", "admin"), 400);
+    }
+
+    @Test
+    void requiresOneStrongRevisionAndStrictRequestShape() throws Exception {
+        api(authenticated("/settings", ADMIN_TOKEN).DELETE(), 428);
+        for (String invalid : List.of("*", "1", "W/\"1\"", "\"01\"", "\"2147483648\"")) {
+            api(authenticated("/settings", ADMIN_TOKEN).header("If-Match", invalid).DELETE(), 400);
+        }
+        api(authenticated("/settings", ADMIN_TOKEN).header("If-Match", "\"1\"").header("If-Match", "\"1\"")
+                .DELETE(), 400);
+        api(authenticated("?admin=true", ADMIN_TOKEN), 400);
+        api(authenticated("", ADMIN_TOKEN).header("X-KB-Expected-Subject", EDITOR.toString()), 400);
+        api(authenticated("", ADMIN_TOKEN).header("Sec-Fetch-Site", "cross-site"), 403);
+        api(authenticated("/settings", ADMIN_TOKEN).header("If-Match", "\"1\"")
+                .header("Content-Type", "text/plain").PUT(HttpRequest.BodyPublishers.ofString("{}")), 400);
+    }
+
+    @Test
+    void grantsDictionaryAccessOnlyAndRevokesItImmediatelyWhenDisabled() throws Exception {
+        var initial = api(authenticated("", ADMIN_TOKEN).header("Origin", origin()), 200);
+        assertThat(initial.path("admin").booleanValue()).isTrue();
+        assertThat(initial.path("displayName").textValue()).isEqualTo("本机管理员");
+        assertThat(initial.path("revision").intValue()).isOne();
+        assertThat(initial.path("writable")).extracting(JsonNode::textValue)
+                .containsExactlyInAnyOrder("users", "roles", "departments", "menus", "dictionaries", "settings");
+        assertThat(initial.at("/settings/pageSize").intValue()).isEqualTo(10);
+        assertThat(initial.at("/settings/title").textValue()).isEqualTo("工业知识库");
+        assertThat(initial.at("/settings/copyright").textValue()).isEmpty();
+        assertThat(initial.path("menus")).extracting(menu -> menu.path("id").textValue()).contains("dictionaries");
+        for (String collection : List.of("users", "roles", "departments", "dictionaries")) {
+            assertThat(initial.path(collection)).isEqualTo(JSON.createArrayNode());
+        }
+        api(authenticated("", EDITOR_TOKEN), 403);
+
+        // 重复键和旧版本均不得产生写入，下一次合法提交仍消费原版本。
+        String repeatedKey = ROLE.replace("{", "{\"id\":\"unexpected\",");
+        write(ADMIN_TOKEN, "POST", "/roles", 1, repeatedKey, 400);
+        var roleSaved = write(ADMIN_TOKEN, "POST", "/roles", 1, ROLE, 200);
+        assertThat(roleSaved.path("roles")).containsExactly(JSON.readTree(ROLE));
+        write(ADMIN_TOKEN, "POST", "/users", 1, editor(true), 412);
+        api(authenticated("", EDITOR_TOKEN), 403);
+        var granted = write(ADMIN_TOKEN, "POST", "/users", 2, editor(true), 200);
+        assertThat(granted.path("users").equals(JSON.createArrayNode().add(JSON.readTree(editor(true))))).isTrue();
+
+        // 用户列表在读取及写入回执中都必须隐藏。即使目标是本人，也不能自行改写系统用户。
+        var view = api(authenticated("", EDITOR_TOKEN), 200);
+        assertThat(view.path("admin")).isEqualTo(JSON.getNodeFactory().booleanNode(false));
+        assertThat(view.path("displayName").textValue()).isEqualTo("字典编辑员");
+        assertThat(view.path("writable")).extracting(JsonNode::textValue).containsExactly("dictionaries");
+        assertThat(view.path("menus")).extracting(menu -> menu.path("target").textValue()).containsExactly("dictionaries");
+        assertThat(view.path("users")).isEqualTo(JSON.createArrayNode());
+        assertThat(view.path("roles")).isEqualTo(JSON.createArrayNode());
+        write(EDITOR_TOKEN, "PUT", "/users/" + EDITOR, 3, editor(false), 403);
+        var saved = write(EDITOR_TOKEN, "POST", "/dictionaries", 3, DICTIONARY, 200);
+        assertThat(saved.path("users")).isEqualTo(JSON.createArrayNode());
+        assertThat(saved.path("dictionaries")).containsExactly(JSON.readTree(DICTIONARY));
+        var readBack = api(authenticated("", EDITOR_TOKEN), 200);
+        assertThat(readBack.path("dictionaries")).containsExactly(JSON.readTree(DICTIONARY));
+        var options = api(authenticated("/dictionaries/status/options", EDITOR_TOKEN), 200);
+        assertThat(options.path("items")).isEqualTo(JSON.readTree("""
+                [{"label":"待确认","value":"pending"},{"label":"已启用","value":"enabled"}]
+                """));
+
+        var disabled = write(ADMIN_TOKEN, "PUT", "/users/" + EDITOR, 4, editor(false), 200);
+        assertThat(disabled.path("users").equals(JSON.createArrayNode().add(JSON.readTree(editor(false))))).isTrue();
+        api(authenticated("", EDITOR_TOKEN), 403);
+        api(authenticated("/dictionaries/status/options", EDITOR_TOKEN), 403);
+        write(EDITOR_TOKEN, "DELETE", "/dictionaries/status", 5, null, 403);
+        var finalView = api(authenticated("", ADMIN_TOKEN), 200);
+        assertThat(finalView.path("revision").intValue()).isEqualTo(5);
+        assertThat(finalView.path("dictionaries")).containsExactly(JSON.readTree(DICTIONARY));
+    }
+
+    private String origin() {
+        return "http://127.0.0.1:" + port;
+    }
+
+    private HttpRequest.Builder request(String path) {
+        return HttpRequest.newBuilder(URI.create(origin() + path)).timeout(Duration.ofSeconds(10));
+    }
+
+    private HttpRequest.Builder authenticated(String suffix, String token) {
+        return request(API + suffix).header("Authorization", "Bearer " + token);
+    }
+
+    private JsonNode write(String token, String method, String path, int revision, String body, int status)
+            throws IOException, InterruptedException {
+        var builder = authenticated(path, token).header("Origin", origin()).header("If-Match", "\"" + revision + "\"");
+        if (body != null) {
+            builder.header("Content-Type", "application/json");
+        }
+        builder.method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
+        var data = api(builder, status);
+        if (status == 200) {
+            assertThat(data.path("revision").intValue()).isEqualTo(revision + 1);
+        }
+        return data;
+    }
+
+    private static JsonNode api(HttpRequest.Builder request, int status) throws IOException, InterruptedException {
+        var response = send(request, status);
+        assertThat(response.headers().firstValue("Cache-Control")).contains("no-store");
+        var envelope = JSON.readTree(response.body());
+        assertThat(ProtocolJson.uuid(envelope.path("traceId").textValue())).isNotNull();
+        if (status == 200) {
+            assertThat(envelope.path("code").textValue()).isEqualTo("OK");
+            assertThat(envelope.path("data").isObject()).isTrue();
+        } else {
+            assertThat(envelope.path("code").textValue()).isNotBlank().isNotEqualTo("OK");
+            assertThat(envelope.path("data").isNull()).isTrue();
+        }
+        return envelope.path("data");
+    }
+
+    private static HttpResponse<String> send(HttpRequest.Builder request, int status) throws IOException, InterruptedException {
+        var response = CLIENT.send(request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        assertThat(response.statusCode()).isEqualTo(status);
+        // 凭据比较只断言布尔结果，避免失败消息打印临时凭据。
+        for (String credential : List.of(ADMIN_TOKEN, EDITOR_TOKEN, ADMIN_DELEGATION, EDITOR_DELEGATION)) {
+            assertThat(response.body().contains(credential)).isFalse();
+        }
+        return response;
+    }
+
+    private static String editor(boolean enabled) {
+        return """
+                {"id":"%s","name":"字典编辑员","departmentId":"","roleIds":["editor"],"enabled":%s}
+                """.formatted(EDITOR, enabled);
+    }
+
+    private static Map<String, ?> identity(UUID subject, String browserToken, String delegation, Instant now) {
+        return Map.of("subject", subject, "browser", credential(browserToken, "kb-bff", now),
+                "delegation", credential(delegation, "kb-python", now));
+    }
+
+    private static Map<String, ?> credential(String token, String audience, Instant now) {
+        return Map.of("token", token, "audience", audience, "active", true, "purpose", "kb-local-development",
+                "notBefore", now.minusSeconds(60).toString(), "expiresAt", now.plusSeconds(1800).toString());
+    }
+
+    private static String token() {
+        byte[] bytes = new byte[32];
+        new SecureRandom().nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+}

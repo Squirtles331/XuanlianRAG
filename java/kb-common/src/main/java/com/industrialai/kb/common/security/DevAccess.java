@@ -38,6 +38,11 @@ public final class DevAccess {
         readRegistry();
     }
 
+    /** 仅供启动时校验管理主体的登记关系，不返回任何凭据，也不替代逐请求认证。 */
+    public boolean registered(UUID subject) {
+        return readRegistry().stream().anyMatch(entry -> entry.subject.equals(subject));
+    }
+
     public Identity authenticate(List<String> values) {
         if (values.size() != 1 || !values.get(0).regionMatches(true, 0, "Bearer ", 0, 7)) {
             throw new AccessFailure(AccessFailure.Reason.UNAUTHENTICATED);

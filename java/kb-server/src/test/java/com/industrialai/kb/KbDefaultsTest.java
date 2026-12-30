@@ -8,6 +8,7 @@ import java.math.BigInteger;
 import com.industrialai.kb.config.LoopbackConfiguration;
 import com.industrialai.kb.knowledge.model.req.SettingsRequest;
 import com.industrialai.kb.knowledge.service.KbService;
+import com.industrialai.kb.system.SystemService;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,10 +42,12 @@ class KbDefaultsTest {
         assertThat(getClass().getResource("/openapi.yaml")).isNotNull();
         assertThat(getClass().getResource("/private-registry.ps1")).isNotNull();
         assertThat(context.getBeansOfType(KbService.class)).isEmpty();
+        assertThat(context.getBeansOfType(SystemService.class)).isEmpty();
         var routes = context.getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class);
         assertThat(routes.getHandlerMethods().keySet().stream()
                 .flatMap(mapping -> mapping.getPatternValues().stream()))
-                .noneMatch(path -> path.startsWith("/api/v1/kb"));
+                .noneMatch(path -> path.startsWith("/api/v1/kb") || path.startsWith("/api/v1/system")
+                        || path.startsWith("/system"));
     }
 
     @Test

@@ -1,0 +1,259 @@
+package com.industrialai.kb.system;
+
+import static com.industrialai.kb.system.SystemFailure.conflict;
+import static com.industrialai.kb.system.SystemFailure.invalid;
+import static com.industrialai.kb.system.SystemState.SECTIONS;
+
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+import com.industrialai.kb.common.util.ProtocolJson;
+import com.industrialai.kb.system.SystemState.Branch;
+import com.industrialai.kb.system.SystemState.Department;
+import com.industrialai.kb.system.SystemState.Dictionary;
+import com.industrialai.kb.system.SystemState.Entry;
+import com.industrialai.kb.system.SystemState.Item;
+import com.industrialai.kb.system.SystemState.Menu;
+import com.industrialai.kb.system.SystemState.Role;
+import com.industrialai.kb.system.SystemState.Settings;
+import com.industrialai.kb.system.SystemState.User;
+
+/**
+ * 整体校验候选快照，同时生成当前版本的授权索引。启动恢复与每次写入走同一套检查。
+ * 目录没有业务权限，授予页面也只会开放固定的管理资源，不能传入自定义路由或代码。
+ */
+final class SystemPolicy {
+
+    private static final Pattern KEY = Pattern.compile("[a-z][a-z0-9_-]{0,31}");
+    private static final Set<String> DELEGABLE = Set.of("dictionaries", "settings");
+    private static final Comparator<Branch> ORDER = Comparator.comparingInt(Branch::sort).thenComparing(Branch::id);
+
+    private final SystemState state;
+    private final Map<String, User> users;
+    private final Map<String, Role> roles;
+    private final Map<String, Department> departments;
+    private final Map<String, Menu> menus;
+
+    SystemPolicy(SystemState state, String administrator) {
+        this.state = state;
+        if (state.schema() != 1 || !administrator.equals(state.owner()) || state.revision() < 1) {
+            throw invalid("配置版本或管理主体不匹配");
+        }
+        Settings settings = state.settings();
+        text(settings.title(), 1, 48);
+        text(settings.copyright(), 0, 100);
+        if (settings.pageSize() != 10 && settings.pageSize() != 20 && settings.pageSize() != 50) {
+            throw invalid("每页条数须为 10、20 或 50");
+        }
+        users = index(state.users());
+        roles = index(state.roles());
+        departments = index(state.departments());
+        menus = index(state.menus());
+        index(state.dictionaries());
+        if (users.containsKey(administrator)) {
+            throw conflict("本机管理员由启动配置指定，不可添加到普通用户列表");
+        }
+        checkTree(departments);
+        checkTree(menus);
+        for (Menu menu : state.menus()) {
+            if (!menu.target().isEmpty() && !SECTIONS.contains(menu.target())) {
+                throw invalid("请选择已有管理页面或目录");
+            }
+        }
+        for (Role role : state.roles()) {
+            checkRole(role);
+        }
+        for (User user : state.users()) {
+            if (!user.departmentId().isEmpty() && !departments.containsKey(user.departmentId())) {
+                throw conflict("用户关联的部门不存在，请先调整用户归属");
+            }
+            checkDistinct(user.roleIds());
+            if (!roles.keySet().containsAll(user.roleIds())) {
+                throw conflict("用户关联的角色不存在，请先调整用户角色");
+            }
+        }
+        for (Dictionary dictionary : state.dictionaries()) {
+            checkItems(dictionary);
+        }
+    }
+
+    private static <T extends Entry> Map<String, T> index(List<T> rows) {
+        if (rows.size() > 256) {
+            throw invalid("每类管理对象最多 256 条");
+        }
+        Map<String, T> result = new HashMap<>();
+        for (T row : rows) {
+            text(row.name(), 1, 48);
+            if (row instanceof User) {
+                try {
+                    if (!ProtocolJson.uuid(row.id()).toString().equals(row.id())) {
+                        throw new IllegalArgumentException();
+                    }
+                } catch (IllegalArgumentException badId) {
+                    throw invalid("用户标识须为规范小写 UUID");
+                }
+            } else {
+                key(row.id());
+            }
+            if (result.put(row.id(), row) != null) {
+                throw conflict("标识已存在，请使用其他标识");
+            }
+        }
+        return result;
+    }
+
+    private static void checkTree(Map<String, ? extends Branch> index) {
+        for (Branch start : index.values()) {
+            sort(start.sort());
+            Branch current = start;
+            Set<String> visited = new HashSet<>();
+            while (!current.parentId().isEmpty()) {
+                if (!visited.add(current.id()) || visited.size() >= 12) {
+                    throw conflict("上级关系不能成环，层级不能超过 12 层");
+                }
+                current = index.get(current.parentId());
+                if (current == null || current instanceof Menu menu && !menu.target().isEmpty()) {
+                    throw conflict("上级不存在或不是目录，请先调整下级归属");
+                }
+            }
+        }
+    }
+
+    private void checkRole(Role role) {
+        checkDistinct(role.menuIds());
+        checkDistinct(role.writeMenuIds());
+        if (!role.menuIds().containsAll(role.writeMenuIds())) {
+            throw invalid("编辑权限须同时授予查看权限");
+        }
+        for (String id : role.menuIds()) {
+            Menu menu = menus.get(id);
+            if (menu == null || menu.target().isEmpty()) {
+                throw conflict("角色关联的页面不存在，请先调整角色授权");
+            }
+            if (role.writeMenuIds().contains(id) && !DELEGABLE.contains(menu.target())) {
+                throw invalid("仅可委派字典和系统配置的编辑权限");
+            }
+        }
+    }
+
+    private static void checkDistinct(List<String> ids) {
+        if (ids.size() > 256 || new HashSet<>(ids).size() != ids.size()) {
+            throw invalid("关联标识重复或过多");
+        }
+    }
+
+    private static void checkItems(Dictionary dictionary) {
+        if (dictionary.items().size() > 100) {
+            throw invalid("单个字典最多 100 项");
+        }
+        Set<String> values = new HashSet<>();
+        for (Item item : dictionary.items()) {
+            text(item.label(), 1, 48);
+            key(item.value());
+            sort(item.sort());
+            if (!values.add(item.value())) {
+                throw conflict("同一字典内的选项值不能重复");
+            }
+        }
+    }
+
+    private static void text(String value, int min, int max) {
+        if (!ProtocolJson.textWithin(value, min, max) || !value.equals(ProtocolJson.trimQuestion(value))
+                || value.codePoints().anyMatch(point -> Character.isISOControl(point)
+                        || Character.getType(point) == Character.FORMAT)) {
+            throw invalid("请检查名称、标签或站点文字的长度、首尾空格及控制字符");
+        }
+    }
+
+    private static void key(String key) {
+        if (!KEY.matcher(key).matches()) {
+            throw invalid("标识须以小写字母开头，仅含小写字母、数字、短横线或下划线，最长 32 位");
+        }
+    }
+
+    private static void sort(int sort) {
+        if (sort < 0 || sort > 9999) {
+            throw invalid("排序须为 0 到 9999 的整数");
+        }
+    }
+
+    /** 已分配的菜单如果换绑其他页面，会让原授权隐式转移。要求管理员先解除所有关联。 */
+    void checkTargets(SystemState next) {
+        for (Menu menu : next.menus()) {
+            Menu original = menus.get(menu.id());
+            if (original != null && !original.target().equals(menu.target())
+                    && roles.values().stream().anyMatch(role -> role.menuIds().contains(menu.id()))) {
+                throw conflict("请先解除角色授权，再更换菜单页面");
+            }
+        }
+    }
+
+    private static boolean active(String id, Map<String, ? extends Branch> tree) {
+        while (!id.isEmpty()) {
+            Branch current = tree.get(id);
+            if (!current.enabled()) {
+                return false;
+            }
+            id = current.parentId();
+        }
+        return true;
+    }
+
+    /**
+     * 关闭上级部门使成员失去管理入口，关闭目录则撤销整条下级路径。
+     * 每次访问按当前版本重新计算，角色并集只保留已启用路径上的页面及对应操作。
+     */
+    View view(String subject) {
+        boolean admin = state.owner().equals(subject);
+        Set<String> visible = new HashSet<>();
+        Set<String> readable = new HashSet<>();
+        Set<String> writable = new HashSet<>();
+        String displayName = "本机管理员";
+        if (admin) {
+            readable.addAll(SECTIONS);
+            writable.addAll(SECTIONS);
+            visible.addAll(menus.keySet());
+        } else {
+            User user = users.get(subject);
+            if (user == null || !user.enabled() || !active(user.departmentId(), departments)) {
+                throw SystemFailure.denied();
+            }
+            displayName = user.name();
+            for (String roleId : user.roleIds()) {
+                Role role = roles.get(roleId);
+                if (!role.enabled()) {
+                    continue;
+                }
+                for (String id : role.menuIds()) {
+                    if (!active(id, menus)) {
+                        continue;
+                    }
+                    Menu menu = menus.get(id);
+                    readable.add(menu.target());
+                    if (role.writeMenuIds().contains(id)) {
+                        writable.add(menu.target());
+                    }
+                    for (String node = id; !node.isEmpty(); node = menus.get(node).parentId()) {
+                        visible.add(node);
+                    }
+                }
+            }
+        }
+        return new View(state.revision(), admin, displayName, SECTIONS.stream().filter(writable::contains).toList(),
+                state.settings(), readable.contains("users") ? state.users() : List.of(),
+                readable.contains("roles") ? state.roles() : List.of(),
+                readable.contains("departments") ? state.departments().stream().sorted(ORDER).toList() : List.of(),
+                state.menus().stream().filter(menu -> visible.contains(menu.id())).sorted(ORDER).toList(),
+                readable.contains("dictionaries") ? state.dictionaries() : List.of());
+    }
+
+    record View(int revision, boolean admin, String displayName, List<String> writable, Settings settings,
+            List<User> users, List<Role> roles, List<Department> departments, List<Menu> menus,
+            List<Dictionary> dictionaries) {
+    }
+}

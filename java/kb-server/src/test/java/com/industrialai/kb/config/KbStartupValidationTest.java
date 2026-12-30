@@ -24,7 +24,7 @@ class KbStartupValidationTest {
     private static final String PRIVATE_VALUE = "synthetic-invalid-config";
 
     @ParameterizedTest
-    @ValueSource(strings = {"KB_DEV_ENABLED", "server.port"})
+    @ValueSource(strings = {"KB_DEV_ENABLED", "server.port", "KB_SYSTEM_ADMIN"})
     void rejectsMalformedStartupConfigurationWithAValueFreeError(String key) {
         var environment = new MockEnvironment().withProperty(key, PRIVATE_VALUE);
         var failure = catchThrowable(() -> LoopbackConfiguration.requireDevelopmentMode(environment));
@@ -34,12 +34,23 @@ class KbStartupValidationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"KB_DEV_ENABLED", "server.port"})
+    @ValueSource(strings = {"KB_DEV_ENABLED", "server.port", "KB_SYSTEM_ADMIN"})
     void actualStartupDoesNotLogMalformedSettingValue(String key, CapturedOutput output) {
         assertThatThrownBy(() -> KbApplication.main(new String[]{
                 "--spring.main.banner-mode=off", "--" + key + "=" + PRIVATE_VALUE}))
                 .isInstanceOf(IllegalStateException.class).hasNoCause();
         assertThat(output.getAll()).doesNotContain(PRIVATE_VALUE);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "false", "synthetic-invalid-config", "1-1-1-1-1", "AAAAAAAA-1111-2222-3333-444444444444"})
+    void rejectsInvalidAdminSubjectEvenInDevelopment(String raw) {
+        var environment = new MockEnvironment().withProperty("KB_DEV_ENABLED", "true")
+                .withProperty("KB_SYSTEM_ADMIN", raw);
+        environment.setActiveProfiles("dev");
+        assertThatThrownBy(() -> LoopbackConfiguration.requireDevelopmentMode(environment))
+                .isInstanceOf(IllegalStateException.class).hasMessage("KB_SYSTEM_ADMIN 必须为规范小写 UUID")
+                .hasNoCause();
     }
 
     @Test
