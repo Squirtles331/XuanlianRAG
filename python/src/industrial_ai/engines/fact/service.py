@@ -70,7 +70,16 @@ def require_literal(item: FactCandidate, quotes: tuple[str, ...]) -> None:
         return
     if item.value_type == "decimal":
         unit = r"[ \t]*" + re.escape(item.unit) if item.unit else ""
-        literal = r"(?<![\d.±+−-])" + re.escape(item.value) + unit + r"(?![\dA-Za-z%‰℃]|\.\d)"
+        # 计量值须完整出现。分组尾数、指数及复合量纲的前缀都不是独立事实。
+        # 中文叙述通常不留空格，因此不以单词边界割断前后文。
+        literal = (
+            r"(?<![\d.±+−-])(?<!\d[,eE])"
+            + re.escape(item.value)
+            + unit
+            + r"(?![\dA-Za-z%‰℃⁰¹²³⁴⁵⁶⁷⁸⁹]|[.,]\d|[ \t]*[/／·*^])"
+        )
+    elif item.value_type == "date":
+        literal = r"(?<!\d)" + re.escape(item.value) + r"(?!\d)"
     elif item.value_type == "boolean":
         literal = r"(?<!\w)(?:" + ("true|是" if item.value == "true" else "false|否") + r")(?!\w)"
     else:
@@ -331,7 +340,8 @@ class FactService:
             if item.conflicts(FactCandidate.model_validate(peer["data"])):
                 conn.execute(
                     text("""
-                    INSERT INTO fact_conflict(tenant_id,project_id,fact_id,first_id,second_id,trace_id)
+                    INSERT INTO fact_conflict
+                        (tenant_id,project_id,fact_id,first_id,second_id,trace_id)
                     VALUES (:t,:p,:fact,:other,:candidate,:trace)
                 """),
                     {**params, "other": peer["candidate_id"]},

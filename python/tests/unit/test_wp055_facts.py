@@ -10,7 +10,7 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from industrial_ai.contracts.errors import DomainError
+from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.engines.fact.contracts import (
     Claim,
     Evidence,
@@ -119,3 +119,42 @@ def test_decision_must_cover_entire_conflict():
         decision.require_resolution({a, b})
     with pytest.raises(DomainError):
         decision.require_resolution(set())
+
+
+@pytest.mark.parametrize("quote", ["12.50kg/h", "12.50kg·m", "12.50kg²", "12.50kg／时"])
+def test_complete_measurement_only(quote: str) -> None:
+    """千位分组数字及复合单位不能截取局部。
+
+    完整数值允许常见的中文标点与数字单位间的空格。
+    """
+    require_literal(sample(), ("负荷为12.50 kg，已记录。",))
+    with pytest.raises(DomainError) as exc:
+        require_literal(sample(), (quote,))
+    assert exc.value.code == ErrorCode.CITATION_INVALID
+
+
+@pytest.mark.parametrize(("value", "quote"), [("112.5", "1,112.5kg"), ("2", "1e2kg")])
+def test_reject_partial_number(value: str, quote: str) -> None:
+    """千位分组尾数和科学计数法指数均不是独立测量值。
+
+    普通中文叙述的前置字段仍可匹配。
+    """
+    require_literal(sample(value), (f"设备负荷为{value}kg。",))
+    with pytest.raises(DomainError) as exc:
+        require_literal(sample(value), (quote,))
+    assert exc.value.code == ErrorCode.CITATION_INVALID
+
+
+@pytest.mark.parametrize("quote", ["12025-01-01", "2025-01-011"])
+def test_complete_calendar_day(quote: str) -> None:
+    """日期不可从更长编号中切取。
+
+    可保留中文自然语言的日期前后文。
+    """
+    candidate = FactCandidate.model_validate(
+        {**sample().model_dump(), "value_type": "date", "value": "2025-01-01", "unit": None}
+    )
+    require_literal(candidate, ("于2025-01-01投产",))
+    with pytest.raises(DomainError) as exc:
+        require_literal(candidate, (quote,))
+    assert exc.value.code == ErrorCode.CITATION_INVALID
