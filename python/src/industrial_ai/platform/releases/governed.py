@@ -368,12 +368,6 @@ class GovernedReleases:
                     raise ReleaseError(ErrorCode.VERSION_CONFLICT, "固定依赖摘要漂移")
                 s._assert_manifest_live(item)
                 items.append(item)
-            now = datetime.now(UTC)
-            if any(
-                x.approval_expires_at is not None and x.approval_expires_at <= now
-                for x in (m, *items)
-            ):
-                raise ReleaseError(ErrorCode.APPROVAL_REQUIRED, "发布或依赖审批已过期")
             return tuple(items)
 
         return self._manifest("resolve_dependencies", Action.READ, manifest_id, _resolve, conn=conn)

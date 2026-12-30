@@ -342,6 +342,20 @@ class ReleaseService:
                 visiting.discard(node_id)
 
         visit(manifest)
+        # 审批到期不会改变清单内容摘要。发布前重读和运行时活检都必须检查完整闭包，
+        # 避免只返回直接依赖的调用方漏掉失效的间接版本。未发布的草稿仍允许先验证。
+        now = self._clock.now()
+        if any(
+            item.state == ReleaseState.PUBLISHED
+            and item.approval_expires_at is not None
+            and item.approval_expires_at <= now
+            for item in (manifest, *collected.values())
+        ):
+            raise self._error(
+                ErrorCode.APPROVAL_REQUIRED,
+                "发布或依赖审批已过期",
+                correlation_id=correlation_id,
+            )
         # 清单级 required_capabilities 必须被自身或其依赖闭包提供。
         available: set[str] = set(manifest.capabilities)
         for target in collected.values():
