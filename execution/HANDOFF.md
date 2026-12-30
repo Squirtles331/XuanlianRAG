@@ -1,4 +1,12 @@
-# Python 开发交接（2026-12-29）
+# Python 开发交接（2026-12-30）
+
+## S06 多格式文档解析已通过工程验收
+
+- STEP-075、STEP-076 工程通过。实现 fb4c4bd，最终代码 ed6e82e，归档 bfc16d8，交接前 HEAD 为 bfc16d8。见 [WP-038 报告](../evidence/20261230-s06-ed6e82e/report.md)、[测试及缺陷复测](../evidence/20261230-s06-ed6e82e/results.json)、[DocumentIR、OpenAPI 和实库合同](../evidence/20261230-s06-ed6e82e/contracts.json)。
+- 唯一工程用例 6/6，包括 B03-E2E 的本机真实 HTTP 验证。离线组 1735 项、集成组 308 项，合计 2043 项，零失败、零跳过。行覆盖 93.72%，分支 87.35%。另做 8 次子进程入口验证。DEF-021 至 DEF-031 已复测关闭。WP-011 依赖门禁、私有注册表、WP-037 目录与鉴权均已回归。全项目 368 个 Case 中 96 个通过、6 个阻塞、266 个未执行。
+- M11 扫描分级后由可信工作进程重建原主体授权，使用 build_parser 和 consume 消费 knowledge.ready。质量抽查与批量进度仅提供受权查询。生产身份、扫描端口、常驻调度与真实审批尚待接入。只读原生 PDF 文本，纯扫描件拒绝，文本限 UTF-8，工作簿不执行公式。未使用真实资料、OCR 或付费模型。
+- TC-038-HUMAN-2 需 IN03 授权、脱敏与真实资料，保持 BLOCKED。IN01 和 IN02 仍缺。按用户要求跳过 Docker，STEP-048、TC-024-E2E-1 与 G-S03-E 继续阻塞，STEP-049 的工程前置未满足。S06 有两个工作包工程通过，阶段门禁尚未执行。下一项可实施 STEP-077，按 WP-039 建立确定性清洗规则、转换血缘、质量指标及异常人工处理。
+- 复测须重新创建独占回环测试库和专用 Redis。本次临时服务已关闭。库名含 test，INDUSTRIAL_ENVIRONMENT 设为 test，INDUSTRIAL_DATABASE_URL 和 INDUSTRIAL_TEST_PG_URL 指向同一测试库，INDUSTRIAL_TEST_REDIS_URL 指向专用实例。激活 .venv 后执行 `python -m alembic upgrade head` 到 0012，再执行 `python -m pytest -o "addopts=-ra --strict-markers" -q tests/integration/test_wp038_parser.py tests/integration/test_wp038_b03.py`。全量命令与门禁见报告。以下为历史交接，当前状态以 LEDGER 为准。
 
 ## S06 知识目录及隔离上传已通过工程验收
 
