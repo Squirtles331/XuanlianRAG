@@ -22,6 +22,7 @@ from industrial_ai.knowledge.catalog.contracts import (
     DocumentVersion,
     GenerationRef,
     Original,
+    ReindexCommand,
     ScanReceipt,
     ScopeKind,
     State,
@@ -51,6 +52,11 @@ if TYPE_CHECKING:
 # 发布端口在当前连接复核主库中对应代际、可见性、分类与审批的有效性。
 type Scanner = Callable[[Original, bytes], ScanReceipt | None]
 type VerifyGeneration = Callable[[Connection, Original, DataLevel], GenerationRef | None]
+# 激活端口只在目录持有文档写锁时调用。目标和旧代际分别用于精确选择和并发比较。
+# 端口不得自行提交事务，核验或授权失效时目录和索引绑定必须共同回滚。
+type ActivateGeneration = Callable[
+    [Connection, Original, DataLevel, UUID, UUID | None], GenerationRef
+]
 
 
 def _lock_blob(conn: Connection, tenant: UUID, blob: UUID) -> None:
@@ -120,6 +126,7 @@ class Catalog(Spaces):
         retention: timedelta,
         scanner: Scanner | None = None,
         verify_generation: VerifyGeneration | None = None,
+        activate_generation: ActivateGeneration | None = None,
         share_check: ShareCheck | None = None,
         agent_version: AgentVersion | None = None,
     ) -> None:
@@ -134,6 +141,7 @@ class Catalog(Spaces):
         self._blobs = blobs
         self._scanner = scanner
         self._verify = verify_generation
+        self._activate = activate_generation
 
     def _get(
         self,
@@ -373,6 +381,56 @@ class Catalog(Spaces):
         """
         return self._transition(document_id, data, key, State.PUBLISHED, Action.APPROVE)
 
+    def reindex(self, document_id: UUID, data: ReindexCommand, key: str) -> DocumentVersion:
+        """按明确的目标代际首次发布或原子切换已发布原版。
+
+        只激活通过审核的既有候选，不引发模型调用。重投必须重新验证当前绑定，
+        不能把已经被替换的代际再次设为活动状态。
+        """
+        return self._transition(
+            document_id,
+            data,
+            key,
+            State.PUBLISHED,
+            Action.APPROVE,
+            generation_id=data.target_generation_id,
+        )
+
+    def _publication(
+        self, conn: Connection, row: RowMapping, generation_id: UUID | None
+    ) -> GenerationRef:
+        """核准首次发布或代际切换，拒绝客户端代替核验和审批。
+
+        兼容只提供发布核验端口的目录。启用显式激活端口后，旧发布命令
+        不得再凭同版候选的存在自动选择待发布代际。
+        """
+        if row["expired"] or row["state"] not in (State.READY, State.PUBLISHED):
+            raise DomainError(ErrorCode.SCAN_REQUIRED, "原件尚不可用")
+        if (
+            row["classification"] is None
+            or row["classification"] == DataLevel.D4_PROHIBITED
+            or (
+                self._space(conn, row["space_id"], Action.APPROVE).kind == ScopeKind.PUBLIC
+                and row["classification"] != DataLevel.D1_PUBLIC
+            )
+        ):
+            raise DomainError(ErrorCode.DATA_RESTRICTED, "密级不允许发布")
+        self._bytes(row)
+        if generation_id is None:
+            if self._activate is not None:
+                raise DomainError(ErrorCode.INDEX_NOT_READY, "请指定待激活的索引代际")
+            if row["state"] != State.READY:
+                raise DomainError(ErrorCode.SCAN_REQUIRED, "原件尚不可用")
+            return self._generation(conn, row)
+        if self._activate is None or self._verify is None or not generation_id.int:
+            raise DomainError(ErrorCode.INDEX_NOT_READY, "无法核验或激活索引代际")
+        if row["generation_id"] == generation_id:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "目标代际已生效")
+        original = self._original(row)
+        level = DataLevel(row["classification"])
+        result = self._activate(conn, original, level, generation_id, row["generation_id"])
+        return verified_generation(original, level, result, generation_id, None)
+
     def revoke(self, document_id: UUID, data: VersionCommand, key: str) -> DocumentVersion:
         """撤销精确版本。
 
@@ -388,13 +446,24 @@ class Catalog(Spaces):
         return self._transition(document_id, data, key, State.DELETED, Action.ADMIN)
 
     def _transition(
-        self, doc: UUID, data: VersionCommand, key: str, target: State, action: Action
+        self,
+        doc: UUID,
+        data: VersionCommand,
+        key: str,
+        target: State,
+        action: Action,
+        *,
+        generation_id: UUID | None = None,
     ) -> DocumentVersion:
         """锁文档后检查并发版本和状态，原子提交变更、事件和审计。
 
         重放只能回看仍满足原操作的状态，不触发二次扫描、审批或投递。
         """
-        op = "knowledge." + target.value.lower()
+        op = (
+            "knowledge.reindex"
+            if generation_id is not None
+            else "knowledge." + target.value.lower()
+        )
         with self._command(op, doc, action, data, key) as cmd:
             conn = cmd.conn
             row = self._get(
@@ -406,7 +475,9 @@ class Catalog(Spaces):
                 tombstone=cmd.previous is not None and target == State.DELETED,
             )
             if cmd.previous is not None:
-                if row["state"] != target:
+                if row["state"] != target or (
+                    generation_id is not None and generation_id != row["generation_id"]
+                ):
                     raise DomainError(ErrorCode.VERSION_CONFLICT, "命令结果已失效")
                 if target in (State.READY, State.PUBLISHED):
                     if row["expired"]:
@@ -430,24 +501,27 @@ class Catalog(Spaces):
                     args,
                 )
             elif target == State.PUBLISHED:
-                if row["state"] != State.READY or row["expired"]:
-                    raise DomainError(ErrorCode.SCAN_REQUIRED, "原件尚不可用")
-                if row["classification"] == DataLevel.D4_PROHIBITED or (
-                    self._space(conn, row["space_id"], action).kind == ScopeKind.PUBLIC
-                    and row["classification"] != DataLevel.D1_PUBLIC
-                ):
-                    raise DomainError(ErrorCode.DATA_RESTRICTED, "密级不允许发布")
-                self._bytes(row)
-                generation = self._generation(conn, row)
-                args.update(generation=generation.generation_id, approval=generation.approval_id)
-                conn.execute(
+                generation = self._publication(conn, row, generation_id)
+                args.update(
+                    generation=generation.generation_id,
+                    approval=generation.approval_id,
+                    prior=row["generation_id"],
+                    old_state=row["state"],
+                )
+                # 代际端口已经在同一事务更新绑定。目录只允许从刚锁定的旧值切换，
+                # 条件不满足时回滚绑定、审批引用及本命令的后续副作用。
+                updated = conn.scalar(
                     text("""
                     UPDATE document_version SET state=:state,generation_id=:generation,
                         approval_id=:approval WHERE tenant_id=:tenant AND project_id=:project
                         AND document_id=:doc AND id=:version
+                        AND state=:old_state AND generation_id IS NOT DISTINCT FROM :prior
+                    RETURNING id
                 """),
                     args,
                 )
+                if updated != data.version_id:
+                    raise DomainError(ErrorCode.VERSION_CONFLICT, "原版代际已变化")
             else:
                 if target == State.DELETED:
                     check_revision(row["latest"], row["version"])
@@ -486,6 +560,11 @@ class Catalog(Spaces):
             if current["expired"] and target in (State.READY, State.PUBLISHED):
                 raise denied()
             cmd.save(doc, current["revision"], data.version_id)
+            if generation_id is not None:
+                # 写入事件之后再次从受信端口读取活动绑定和签核，避免把候选
+                # 端口的单次回执当作可见性证明。提交前同时复查实时权限与到期时间。
+                self._generation(conn, current)
+                return self._recheck(conn, doc, data.version_id, action)
             return _view(current)
 
     def _scan(self, row: RowMapping) -> ScanReceipt:
@@ -542,6 +621,10 @@ class Catalog(Spaces):
             "chunk.prepare",
             "chunk.commit",
             "chunk.read",
+            "index.prepare",
+            "index.commit",
+            "index.inspect",
+            "index.read",
         }:
             raise denied()
         # 质量报告只需原件读取权。异常处置与原文对照还要验证项目、空间、
@@ -550,21 +633,27 @@ class Catalog(Spaces):
             "parse.read": Action.READ,
             "clean.read": Action.READ,
             "chunk.read": Action.READ,
+            "index.read": Action.READ,
             "clean.review": Action.APPROVE,
             "clean.compare": Action.APPROVE,
         }.get(operation, Action.WRITE)
         with self._transaction(operation, version_id, Action.READ) as conn:
             row = self._get(conn, document_id, version_id, Action.READ)
             require_readable(State(row["state"]), row["classification"], row["generation_id"], None)
+            if operation == "index.read" and row["state"] != State.PUBLISHED:
+                raise DomainError(ErrorCode.INDEX_NOT_READY, "原版尚未发布")
             if action != Action.READ:
                 self._access.authorize(conn, self._project, action, "1")
                 self._get(conn, document_id, version_id, action)
-            if row["state"] == State.PUBLISHED:
+            # 有权维护原件的所有者需要能够从失效投影恢复。只有写权入口可以
+            # 不依赖旧索引可用性，读取仍须在操作前后核验当前代际和真实批准。
+            maintenance = operation in {"index.prepare", "index.commit", "index.inspect"}
+            if row["state"] == State.PUBLISHED and not maintenance:
                 self._generation(conn, row)
             data = self._bytes(row)
             self._recheck(conn, document_id, version_id, Action.READ)
             yield conn, self._original(row), _view(row), data
-            if row["state"] == State.PUBLISHED:
+            if row["state"] == State.PUBLISHED and not maintenance:
                 self._generation(conn, row)
             if action != Action.READ:
                 self._access.authorize(conn, self._project, action, "1")

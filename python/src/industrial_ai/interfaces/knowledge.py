@@ -21,6 +21,7 @@ from industrial_ai.knowledge.catalog.contracts import (
     CreateSpace,
     DocumentVersion,
     KnowledgeSpace,
+    ReindexCommand,
     ShareSpace,
     SpacePage,
     Upload,
@@ -239,6 +240,21 @@ def knowledge_router(
         未完成索引、核验失败或权限不足时拒绝发布。
         """
         return factory(auth.credentials, request.state.http_trace).publish(document_id, data, key)
+
+    @router.post("/documents/{document_id}/reindex")
+    def reindex(
+        request: Request,
+        auth: Credential,
+        document_id: UUID,
+        data: ReindexCommand,
+        key: IdempotencyKey,
+    ) -> DocumentVersion:
+        """首次启用或切换已经构建的索引代际。
+
+        只接收目标编号和并发前置条件。服务端复核投影和真实审批，
+        本请求不会触发模型调用，也不接受调用者提供签核结论。
+        """
+        return factory(auth.credentials, request.state.http_trace).reindex(document_id, data, key)
 
     @router.post("/documents/{document_id}/revoke")
     def revoke(

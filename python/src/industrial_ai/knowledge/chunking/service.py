@@ -5,18 +5,18 @@
 """
 
 import json
-from collections.abc import Callable
-from contextlib import AbstractContextManager
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import replace
 from hashlib import sha256
 from itertools import batched, chain
 from uuid import UUID, uuid4
 
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, RowMapping, text
 from sqlalchemy.orm import Session
 
 from industrial_ai.contracts.errors import DomainError, ErrorCode
-from industrial_ai.infrastructure.outbox import OutboxRelay
+from industrial_ai.infrastructure.outbox import OutboxRelay, payload_hash_of
 from industrial_ai.knowledge.chunking.contracts import (
     ChildChunk,
     ChunkOrigin,
@@ -85,6 +85,37 @@ def _pin(source: ChunkInput, chunk_set_id: UUID | None) -> ChunkInput:
     raise DomainError(ErrorCode.ACL_DENIED, "无可访问的切片集合")
 
 
+def _metadata(conn: Connection, origin: ChunkOrigin) -> RowMapping | None:
+    """按授权域和已固定策略定位不可变切片集合。
+
+    批次提交只复核该集合仍属于真实清洗版本，不能将元数据视作正文完整性
+    证明。首次读取正文或执行完整性复核时仍须经过全部父子记录校验。
+    """
+    row = (
+        conn.execute(
+            text("""
+        SELECT id,clean_digest,classification,strategy,parent_count,child_count,result_digest
+        FROM chunk_set WHERE tenant_id=:tenant AND project_id=:project
+          AND document_id=:doc AND version_id=:version
+          AND clean_id=:clean AND strategy_digest=:policy
+    """),
+            _scope(origin),
+        )
+        .mappings()
+        .first()
+    )
+    if row is None:
+        return None
+    if (
+        row["id"] != origin.identity()
+        or row["clean_digest"] != origin.clean_digest
+        or row["strategy"] != json.loads(origin.strategy.storage_json())
+        or row["classification"] != origin.classification
+    ):
+        raise DomainError(ErrorCode.RECOVERY_REQUIRED, "切片集合来源异常")
+    return row
+
+
 def _lookup(
     conn: Connection, source: ChunkInput, check: Checkpoint | None = None
 ) -> ChunkSet | None:
@@ -93,24 +124,9 @@ def _lookup(
     无集合才表示未处理。集合存在而切片缺失时不允许返回空页或覆盖历史记录。
     """
     origin = source.origin
-    row = conn.execute(
-        text("""
-        SELECT id,clean_digest,classification,strategy,parent_count,child_count,result_digest
-        FROM chunk_set WHERE tenant_id=:tenant AND project_id=:project
-          AND document_id=:doc AND version_id=:version
-          AND clean_id=:clean AND strategy_digest=:policy
-    """),
-        _scope(origin),
-    ).first()
+    row = _metadata(conn, origin)
     if row is None:
         return None
-    if (
-        row.id != origin.identity()
-        or row.clean_digest != origin.clean_digest
-        or row.strategy != json.loads(origin.strategy.storage_json())
-        or row.classification != origin.classification
-    ):
-        raise DomainError(ErrorCode.RECOVERY_REQUIRED, "切片集合来源异常")
     parents: list[ParentChunk] = []
     children: list[ChildChunk] = []
     statement = text("""
@@ -122,7 +138,9 @@ def _lookup(
         # 服务端游标按批取回，限制驱动缓存的 JSON 记录量。即使预览仅请求一条，
         # 也必须复核集合摘要和完整父子关系，不能让缺失的记录被分页隐藏。
         record_bytes = 0
-        with conn.execute(statement, dict(id=row.id), execution_options={"yield_per": 16}) as rows:
+        with conn.execute(
+            statement, dict(id=row["id"]), execution_options={"yield_per": 16}
+        ) as rows:
             for i, record in enumerate(rows.mappings()):
                 if check is not None and i % 64 == 0:
                     check()
@@ -132,17 +150,17 @@ def _lookup(
                 else:
                     children.append(ChildChunk.model_validate(record))
                     record_bytes = account_record(record_bytes, children[-1])
-                if len(parents) > row.parent_count or len(children) > row.child_count:
+                if len(parents) > row["parent_count"] or len(children) > row["child_count"]:
                     raise ValueError("集合含未登记的切片")
-        if len(parents) != row.parent_count or len(children) != row.child_count:
+        if len(parents) != row["parent_count"] or len(children) != row["child_count"]:
             raise ValueError("切片记录缺失")
         result = ChunkSet(
             **origin.model_dump(),
-            chunk_set_id=row.id,
+            chunk_set_id=row["id"],
             parents=tuple(parents),
             children=tuple(children),
         )
-        if row.result_digest != _digest(result):
+        if row["result_digest"] != _digest(result):
             raise ValueError("集合校验失败")
         verify_source(result, source)
         return result
@@ -273,6 +291,33 @@ def _preview(
     return tuple(items)
 
 
+def chunked_event(
+    conn: Connection, event_id: UUID, tenant: UUID, project: UUID, actor: UUID
+) -> tuple[UUID, UUID, UUID]:
+    """仅从真实投递中还原同一主体、项目和版本的切片集合编号。
+
+    载荷摘要须与主库中不可变集合的编号和结果摘要一致。事件只能定位，
+    不能代替后续处理时的原件授权、数据分级与外发授权。
+    """
+    row = conn.execute(
+        text("""
+        SELECT c.document_id,c.version_id,c.id,c.result_digest,e.payload_hash
+        FROM outbox_event e
+        JOIN outbox_delivery d ON d.event_id=e.event_id AND d.tenant_id=e.tenant_id
+        JOIN chunk_set c ON c.tenant_id=e.tenant_id AND c.id=e.aggregate_id
+        WHERE e.tenant_id=:tenant AND e.event_id=:event AND e.operation='knowledge.chunked'
+          AND e.aggregate_type='chunk_set' AND e.aggregate_version=1 AND d.target='knowledge'
+          AND c.project_id=:project AND c.actor_id=:actor AND c.schema_version=1
+    """),
+        dict(tenant=tenant, project=project, actor=actor, event=str(event_id)),
+    ).first()
+    if row is None or row.payload_hash != payload_hash_of(
+        {"chunk_set_id": str(row.id), "digest": row.result_digest}
+    ):
+        raise DomainError(ErrorCode.ACL_DENIED, "无可访问的切片事件")
+    return row.document_id, row.version_id, row.id
+
+
 class ChunkService:
     """受信工作进程及预览入口共用的切片服务。
 
@@ -334,6 +379,59 @@ class ChunkService:
             if checkpoint is not None:
                 checkpoint()
             return saved
+
+    @contextmanager
+    def _index_source(
+        self, document_id: UUID, version_id: UUID, chunk_set_id: UUID, operation: str
+    ) -> Iterator[tuple[Connection, ChunkInput, UUID, UUID]]:
+        """索引工作单元只能绑定明确指定的集合和允许的处理动作。
+
+        全部事务沿用目录、解析和清洗的授权链，不能在策略切换时默认选择新集合。
+        """
+        if not isinstance(chunk_set_id, UUID) or operation not in (
+            "index.prepare",
+            "index.commit",
+            "index.inspect",
+            "index.read",
+        ):
+            raise DomainError(ErrorCode.ACL_DENIED, "索引来源或操作无效")
+        with self._source(document_id, version_id, operation) as (conn, source, actor, trace):
+            yield conn, _pin(source, chunk_set_id), actor, trace
+
+    @contextmanager
+    def processing_source(
+        self, document_id: UUID, version_id: UUID, chunk_set_id: UUID, operation: str
+    ) -> Iterator[tuple[Connection, ChunkSet, UUID, UUID]]:
+        """在当前授权事务内读取已完整核验的父子切片。
+
+        主体与追踪号只取自受信来源。缺失集合不触发自动重建。
+        """
+        with self._index_source(document_id, version_id, chunk_set_id, operation) as (
+            conn,
+            source,
+            actor,
+            trace,
+        ):
+            yield conn, _required(conn, source), actor, trace
+
+    @contextmanager
+    def processing_scope(
+        self, document_id: UUID, version_id: UUID, chunk_set_id: UUID, operation: str
+    ) -> Iterator[tuple[Connection, UUID, UUID]]:
+        """在每个批次的事务内重新核验授权和不可变集合归属。
+
+        不重复加载全部切片。凭据、保留期或原件状态发生变化时，
+        由同一目录事务拒绝操作并撤销本批写入。
+        """
+        with self._index_source(document_id, version_id, chunk_set_id, operation) as (
+            conn,
+            source,
+            actor,
+            trace,
+        ):
+            if _metadata(conn, source.origin) is None:
+                raise DomainError(ErrorCode.NO_EVIDENCE, "此版本尚无切片")
+            yield conn, actor, trace
 
     def read(
         self, document_id: UUID, version_id: UUID, *, chunk_set_id: UUID | None = None

@@ -38,6 +38,17 @@ uv run --locked uvicorn industrial_ai.bootstrap.app:create_app --factory --host 
 
 响应提供集合的父片数、子片数和筛选后的总数。单页默认 20 条，最多 100 条。定位数据较大时会提前换页，单片始终完整。`spans` 中的 `start/end`、`clean_start/clean_end`、`raw_start/raw_end` 分别是片内、清洗字段和解析原字段的字符区间，从零开始，右端不包含。块序号与格序号从一开始，展示用分隔符不属于原文。表格重复引用依然指向提供表头、单位或数据行的原始位置。
 
+## 向量索引与代际切换
+
+需先具备 [0015 主库结构](migrations/versions/0015_index_generation.py)、经批准的远端 Qdrant、外部嵌入画像和真实审批端口。[索引装配](src/industrial_ai/bootstrap/indexing.py)提供 `build_indexed_catalog` 和 `build_indexer`。默认启动不会连接这些服务，也不会自动建库、外发或发布。已有外部发布记录切换到本地绑定前需单独核对，迁移不回填历史审批。
+
+1. 受信工作进程用 [GatewayEmbeddings](src/industrial_ai/bootstrap/index_embeddings.py) 绑定单一模型画像和安全域。票据加载器逐批核实委派、租约、根预算归属和智能体白名单。只有 D1、D2 在明确获准时才能经 M01、M02、M03 外发。供应商未回传修订号时依赖画像中固定的已观测修订。
+2. 调用 [IndexService](src/industrial_ai/knowledge/indexing/service.py) 的 `consume(event_id, checkpoint=...)` 处理切片完成事件，或以精确原版、切片集合和稳定的 `request_id` 调用 `build`。授权复用仅限同一集合、子片、输入摘要和向量空间的已核验旧代。只将向量及定位元数据写入 Qdrant。主库保存投递意图、向量回执及词法索引。若有意图却没有确定的模型回执，先对账，禁止自动重发计费请求。
+3. 用 `inspect` 查看候选，调用 `reconcile` 独立翻页核对主库子片和目标点，统计缺失、孤儿、重复及不一致，抽查首、中、尾的检索可见性。完整核验失败会阻止该代际继续使用。中断不登记成功，也不自动删除或修复点。
+4. 发布或切换已核验候选时，向 `POST /api/v1/documents/{document_id}/reindex` 提交 `Idempotency-Key` 请求头和 `version_id`、`expected_revision`、`target_generation_id`。服务端复核审批并再次全量对账，随后在同一主库事务更新文档与活动代际。冲突或失败时保留原绑定。此接口不触发嵌入调用。
+
+`lexical` 只查询当前仍获授权且已发布的代际，使用 PostgreSQL 的 `simple` 词典和原样子串匹配，返回子片、父片引用和分数。它不提供中文分词或跨空间回退。
+
 ## 开发验证
 
 仓库级工具读取根目录的规格、执行台账和历史证据。工程级工具在本目录读取 Python 源码和依赖锁。
