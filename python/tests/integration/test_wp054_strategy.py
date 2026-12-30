@@ -19,7 +19,8 @@ pytestmark = pytest.mark.integration
 
 
 @pytest.mark.parametrize(
-    "revocation", ["owner", "peer_replay", "peer_read", "new_subscriber", "binding_version"]
+    "revocation",
+    ["owner", "peer_replay", "peer_read", "new_subscriber", "binding_version", "current"],
 )
 def test_subscription(fx, revocation: str) -> None:
     """A 升级不能改变 B，未完成全量回归前不能升级。
@@ -47,6 +48,11 @@ def test_subscription(fx, revocation: str) -> None:
     )
     for agent in members:
         fx.grant(agent)
+    if revocation == "current":
+        assert service.current(members[0]) is None
+        with pytest.raises(DomainError) as unknown:
+            service.current(uuid4())
+        assert unknown.value.code == ErrorCode.ACL_DENIED
     for version in (1, 2):
         spec = BundleSpec(bundle_key="common", version=version, revisions=(base.revision_id,))
         manifest = fx.manifest(
@@ -78,6 +84,15 @@ def test_subscription(fx, revocation: str) -> None:
     with fx.engine.begin() as conn:
         assert service.resolve(conn, members[1], 1).selection.proposal.bundle_id != bundle.bundle_id
         assert service.resolve(conn, members[0], 2).selection.proposal.bundle_id == bundle.bundle_id
+    if revocation == "current":
+        assert service.current(members[0]) == binding
+        assert service.current(members[1]).revision == 1
+        proofs.remove((members[1], data.fingerprint, data.proof_id))
+        with pytest.raises(DomainError) as revoked:
+            service.current(members[0])
+        assert revoked.value.code == ErrorCode.APPROVAL_REQUIRED
+        assert service.current(members[1]).revision == 1
+        return
     if revocation == "binding_version":
         # v2 的写入以前置 v1 为 CAS 条件，读取必须按实际请求的 v2 授权。
         # 在同一资源上先限制到第一版，再明确切换至第二版。

@@ -263,6 +263,27 @@ class StrategyService:
         with self.catalog.transaction("strategy.analyze", proposal.agent_id, Action.ADMIN) as conn:
             return self._matrix(conn, proposal)
 
+    def current(self, agent: UUID) -> StrategyBinding | None:
+        """查询本项目中该智能体当前获准的订阅，供配置端准备下一次变更。
+
+        有权读取且从未订阅才返回空值。运行端仍须按发布中固定的修订号解析，
+        管理端获取的当前版本只用于变更时的并发检查，不代替审批。
+        """
+        catalog = self.catalog
+        with catalog.transaction("strategy.current", agent, Action.READ) as conn:
+            revision = conn.scalar(
+                text("""
+                    SELECT max(revision) FROM strategy_binding
+                    WHERE tenant_id=:tenant AND project_id=:project AND agent_id=:agent
+                """),
+                {**catalog.params, "agent": agent},
+            )
+            if revision is None:
+                catalog.access.authorize(conn, agent, Action.READ, "1")
+                return None
+            # 仅解析实际最新修订。撤权或回归凭证失效时不能自动降回旧版。
+            return self.resolve(conn, agent, revision)
+
     def resolve(self, conn: Connection, agent: UUID, revision: int) -> StrategyBinding:
         """运行及回放必须指定绑定版本。
 
