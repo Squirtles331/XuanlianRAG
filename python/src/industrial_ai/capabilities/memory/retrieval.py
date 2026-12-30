@@ -545,7 +545,7 @@ class MemoryRetrieval:
                 text("""
                 INSERT INTO memory_reconciliation
                     (scan_id,scope_hash,profile_hash,source_high,target_high,phase,counts,trace_id)
-                VALUES (:scan,:scope,:profile,
+                VALUES (:scan,CAST(:scope AS varchar(64)),:profile,
                     (SELECT memory_id FROM memory_record WHERE scope_hash=:scope AND revision>0
                      ORDER BY memory_id DESC LIMIT 1),
                     (SELECT memory_id FROM memory_projection WHERE scope_hash=:scope
