@@ -218,7 +218,7 @@ jobs:
         working-directory: .
         run: |
           node --check .github/auto-merge/run.mjs
-          node --test .github/auto-merge/policy.test.mjs
+          node --test .github/auto-merge/policy.test.mjs .github/auto-merge/cleanup.test.mjs
       - name: Install locked dependencies
         run: npm ci
       - name: Lint
