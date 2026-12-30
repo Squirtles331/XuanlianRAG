@@ -51,6 +51,16 @@ class Subscription(Data):
         return self
 
 
+class Consumer(Data):
+    """影响分析时的消费者及其原绑定版本。
+
+    首次订阅者版本为零，后续的升级不能改写这个快照。
+    """
+
+    agent_id: UUID
+    revision: int = Field(strict=True, ge=0, lt=2**63)
+
+
 class Impact(Data):
     """按当前绑定和拟订版本标识消费者矩阵。
 
@@ -60,6 +70,7 @@ class Impact(Data):
     bundle_key: Key
     version: Version
     subscribers: tuple[UUID, ...]
+    matrix: tuple[Consumer, ...] = Field(min_length=1, max_length=512)
     added: tuple[UUID, ...]
     removed: tuple[UUID, ...]
     fingerprint: Digest
@@ -85,6 +96,21 @@ class StrategyBinding(Data):
     selection: OptIn
     revision: Version
     bundle_key: Key
+    matrix: tuple[Consumer, ...] = Field(min_length=1, max_length=512, repr=False)
+
+
+def _fingerprint(proposal: Subscription, bundle: AssetBundle, matrix: tuple[Consumer, ...]) -> str:
+    """将不可变的原版本矩阵与提案及授权资产包绑定。
+
+    回放使用批准时的参与人列表，不能使用今天的订阅者集合替代。
+    """
+    return digest(
+        [
+            proposal.model_dump(mode="json"),
+            bundle.digest,
+            [[str(row.agent_id), row.revision] for row in matrix],
+        ]
+    )
 
 
 def check_layers(
@@ -212,20 +238,15 @@ class StrategyService:
                 affected[agent] = version
             if len(affected) > 512:
                 raise DomainError(ErrorCode.PLAN_LIMIT, "消费者数量超限")
-        fingerprint = digest(
-            [
-                s.model_dump(mode="json"),
-                bundle.digest,
-                [[str(agent), affected[agent]] for agent in sorted(affected)],
-            ]
-        )
+        matrix = tuple(Consumer(agent_id=a, revision=affected[a]) for a in sorted(affected))
         return Impact(
+            matrix=matrix,
             bundle_key=bundle.spec.bundle_key,
             version=bundle.spec.version,
             subscribers=tuple(sorted(affected)),
             added=tuple(sorted(after - before)),
             removed=tuple(sorted(before - after)),
-            fingerprint=fingerprint,
+            fingerprint=_fingerprint(s, bundle, matrix),
         )
 
     def analyze(self, proposal: Subscription) -> Impact:
@@ -249,12 +270,25 @@ class StrategyService:
         ):
             raise DomainError(ErrorCode.ACL_DENIED, "策略不可见")
         data = binding.selection
-        self._authorized(conn, data.proposal, Action.READ)
+        bundle = self._authorized(conn, data.proposal, Action.READ)
+        revisions = {row.agent_id: row.revision for row in binding.matrix}
         if (
-            self.regression(conn, self.catalog.access, agent, data.fingerprint, data.proof_id)
-            is not True
+            len(revisions) != len(binding.matrix)
+            or revisions.get(agent) != revision - 1
+            or data.proposal.expected_revision != revision - 1
+            or binding.bundle_key != bundle.spec.bundle_key
+            or data.fingerprint != _fingerprint(data.proposal, bundle, binding.matrix)
         ):
-            raise DomainError(ErrorCode.APPROVAL_REQUIRED, "策略回归凭证已失效")
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "订阅与已批准的回归范围不符")
+        # 历史批准集合必须完整。其他绑定保留自己的独立证据，不能级联套用。
+        for consumer in revisions:
+            if (
+                self.regression(
+                    conn, self.catalog.access, consumer, data.fingerprint, data.proof_id
+                )
+                is not True
+            ):
+                raise DomainError(ErrorCode.APPROVAL_REQUIRED, "策略回归凭证已失效")
         return binding
 
     def subscribe(self, data: OptIn, key: str) -> StrategyBinding:
@@ -283,7 +317,10 @@ class StrategyService:
                 ):
                     raise DomainError(ErrorCode.APPROVAL_REQUIRED, "缺少独立回归")
             item = StrategyBinding(
-                selection=data, revision=s.expected_revision + 1, bundle_key=impact.bundle_key
+                selection=data,
+                revision=s.expected_revision + 1,
+                bundle_key=impact.bundle_key,
+                matrix=impact.matrix,
             )
             conn.execute(
                 text("""

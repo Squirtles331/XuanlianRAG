@@ -17,7 +17,8 @@ from tests.integration.test_wp052_assets import publish
 pytestmark = pytest.mark.integration
 
 
-def test_subscription(fx) -> None:
+@pytest.mark.parametrize("revocation", ["owner", "peer_replay", "peer_read", "new_subscriber"])
+def test_subscription(fx, revocation: str) -> None:
     """A 升级不能改变 B，未完成全量回归前不能升级。
 
     订阅回放重新验证授权，回退保留历史版本。
@@ -74,6 +75,30 @@ def test_subscription(fx) -> None:
     with fx.engine.begin() as conn:
         assert service.resolve(conn, members[1], 1).selection.proposal.bundle_id != bundle.bundle_id
         assert service.resolve(conn, members[0], 2).selection.proposal.bundle_id == bundle.bundle_id
+    if revocation == "new_subscriber":
+        # 后续增加的消费者不在原有矩阵内，不能反向要求补签旧版本。
+        members.append(uuid4())
+        fx.grant(members[-1])
+        extra = sub.model_copy(update={"agent_id": members[-1], "expected_revision": 0})
+        matrix = service.analyze(extra)
+        approval = OptIn(proposal=extra, fingerprint=matrix.fingerprint, proof_id=uuid4())
+        proofs.update((a, matrix.fingerprint, approval.proof_id) for a in matrix.subscribers)
+        assert service.subscribe(approval, "added").revision == 1
+        assert service.subscribe(data, key) == binding
+        return
+    if revocation.startswith("peer"):
+        proofs.remove((members[1], data.fingerprint, data.proof_id))
+        with pytest.raises(DomainError) as revoked:
+            if revocation == "peer_replay":
+                service.subscribe(data, key)
+            else:
+                with fx.engine.begin() as conn:
+                    service.resolve(conn, members[0], 2)
+        assert revoked.value.code == ErrorCode.APPROVAL_REQUIRED
+        # B 的原版具有单独的回归批准，升级 A 的授权撤回不能影响 B。
+        with fx.engine.begin() as conn:
+            assert service.resolve(conn, members[1], 1).revision == 1
+        return
     fx.remove(members[0])
     with pytest.raises(DomainError) as exc:
         service.subscribe(data, key)
