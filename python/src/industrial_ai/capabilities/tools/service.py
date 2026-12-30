@@ -520,6 +520,27 @@ class ToolRegistry:
             )
             return RevisionInfo.model_validate(result)
 
+    def require_description(self, conn: Connection, manifest: ReleaseManifest) -> None:
+        """在 M17 已持有的授权事务中复核 M04 返回的直接工具依赖。
+
+        本地操作被撤销或目录发生漂移时，即便原发布仍有效也不应继续展示参数。
+        不另起事务，审计与回滚由持有连接的调用方管理。
+        """
+        if manifest.resource_kind != "tool" or manifest.tenant_id != self._tenant:
+            raise DomainError(ErrorCode.ACL_DENIED, "工具描述不属于本租户")
+        try:
+            tool_id = UUID(manifest.config["tool_id"])
+            version = Selected(version=int(manifest.version)).version
+        except (ValueError, TypeError, AttributeError, KeyError):
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "工具描述没有固定版本") from None
+        self._access.authorize(conn, self._project, Action.READ, "1")
+        tool = self._lock(conn, tool_id, Action.READ, write=False)
+        row = self._revision(conn, tool, version)
+        if row["manifest_id"] != manifest.manifest_id:
+            raise DomainError(ErrorCode.ACL_DENIED, "工具描述未经本地绑定")
+        _, template = self._checked(conn, tool, row, Action.READ)
+        require_manifest(self._tenant, template, manifest)
+
     def admit(self, call: ToolCall) -> Admission:
         """检查一次 M09 已登记意图，返回受审连接器、版本和参数指纹。
 

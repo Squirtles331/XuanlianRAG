@@ -9,7 +9,7 @@
 - 每个请求重新装配 `ToolRegistry(engine, access, catalog, releases=GovernedReleases(engine, access), authorize_call=guard)`，并通过 `interfaces.tools.tools_router(factory)` 提供路由。工厂仅接收凭据和服务端生成的追踪标识。PG 增量迁移仅在本支独立使用，集成前由主线协调迁移链。
 - HTTP 与运行时授权共用 M01 项目、工具和连接器的 ACL。项目版本为 1，定义版本为 `row_version`，连接器版本为 `connector_version`。创建定义不会自动授予访问权限。绑定与撤销要求项目和工具的管理员权限。发布前后都复核 M04 的相同租户、具体版本、清单摘要和审批有效期。
 - `guard(conn, access, call, connector, release)` 必须在当前短事务独立核实 M09 效果键、调用参数摘要、工作权、固定发布、用途、委派交集、预算及所涉对象的分级和授权。候选写须复核业务审批，出站须复核实际目标摘要、连接器版本和逐对象外发批准。只能明确返回真值或抛出脱敏领域错误。缺失时 `admit` 拒绝调用。准入结果不具备离线执行效力，实际发起前须复查并核对 `arguments_digest`，输出继续通过 `check_output` 和对象级授权。
-- 已经发布的版本通过 M04 暂停或恢复。M20 的 `revoke` 是不可逆的本地禁止调用，若需同时阻止上下文和其他固定发布引用该协议，应在 M04 撤销对应清单。集成前需将 M17 的工具描述读取与本模块的实时可用状态同步。
+- 已经发布的版本通过 M04 暂停或恢复。M20 的 `revoke` 是不可逆的本地禁止调用。集成时在 M17 获取 M04 的实时直接依赖后，须在同一短事务逐条调用 `require_description(conn, manifest)`，撤权后即阻止参数描述进入上下文。后续每次发送前沿用相同检查。
 
 ## 接口
 
