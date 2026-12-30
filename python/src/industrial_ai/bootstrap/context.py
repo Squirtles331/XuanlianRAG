@@ -34,8 +34,8 @@ from industrial_ai.knowledge.context.contracts import (
     Level,
     ModelWindow,
 )
-from industrial_ai.knowledge.rag.contracts import Citation as RetrievalCitation
 from industrial_ai.knowledge.context.planner import plan_context
+from industrial_ai.knowledge.rag.contracts import Citation as RetrievalCitation
 from industrial_ai.platform.model_gateway.contracts import ModelKind, ModelProfile
 from industrial_ai.platform.releases.contracts import ReleaseManifest
 from industrial_ai.platform.releases.governed import GovernedReleases
