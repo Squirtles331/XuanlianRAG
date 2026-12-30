@@ -200,6 +200,7 @@ class ReviewGate:
             dependencies,
             signed,
         )
+        self.project = access.project_id
 
     def _review(
         self, conn: Connection, doc: MaterialIR, report_id: UUID, action: Action
@@ -210,6 +211,7 @@ class ReviewGate:
         """
         if conn.engine is not self.engine or not conn.in_transaction():
             raise DomainError(ErrorCode.ACL_DENIED, "审核事务不匹配")
+        self.access.authorize(conn, self.project, action, "1")
         self.access.authorize(conn, doc.material_id, action, str(doc.revision))
         row = conn.execute(
             text("""
@@ -237,6 +239,7 @@ class ReviewGate:
         """
         with self.engine.begin() as conn:
             report = self._review(conn, doc, report_id, Action.READ)
+            self.access.authorize(conn, self.project, Action.WRITE, "1")
             self.access.authorize(conn, doc.material_id, Action.WRITE, str(doc.revision))
             params = dict(
                 id=report_id,
@@ -279,7 +282,9 @@ class ReviewGate:
         if not row or row.digest != report.digest() or row.body != report.model_dump(mode="json"):
             raise DomainError(ErrorCode.REVIEW_BLOCKED, "报告或审核依据已变化")
 
-    def decide(self, doc: MaterialIR, report_id: UUID, proof: Reference) -> ReviewDecision:
+    def decide(
+        self, doc: MaterialIR, report_id: UUID, proof: Reference, *, command: UUID | None = None
+    ) -> ReviewDecision:
         """只允许真实决定的签署人登记，拒绝或整改不授予发布权。
 
         外部审批系统返回的决定必须与操作者、报告和版本完全一致。
@@ -292,19 +297,29 @@ class ReviewGate:
                 raise DomainError(ErrorCode.ACL_DENIED, "不可代签")
             conn.execute(
                 text("""
-                INSERT INTO review_decision(report_id,proof_ref,digest,reviewer,action,trace_id)
-                VALUES (:id,:proof,:h,:actor,:action,:trace) ON CONFLICT(report_id) DO NOTHING
+                INSERT INTO review_decision(
+                    report_id,proof_ref,digest,reviewer,action,trace_id,command_id)
+                VALUES (:id,:proof,:h,:actor,:action,:trace,:cmd) ON CONFLICT DO NOTHING
             """),
                 dict(
                     id=report_id,
                     proof=proof.ref,
+                    cmd=command or report_id,
                     h=decision.digest(),
                     actor=decision.reviewer,
                     action=decision.action,
                     trace=self.access.trace_id,
                 ),
             )
-            self._registered(conn, report_id, decision)
+            # 并发重复命令由唯一约束收敛。凭据、报告和命令的任意替换均不得复用。
+            if not conn.scalar(
+                text("""
+                SELECT 1 FROM review_decision WHERE report_id=:r AND command_id=:c
+                AND digest=:d FOR SHARE
+            """),
+                dict(r=report_id, c=command or report_id, d=decision.digest()),
+            ):
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "签核命令与原决定冲突")
             self.access.audit(
                 conn,
                 "material.decision",

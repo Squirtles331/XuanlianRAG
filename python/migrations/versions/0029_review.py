@@ -27,6 +27,7 @@ def upgrade() -> None:
     op.execute("""
         CREATE TABLE review_decision (
             report_id uuid PRIMARY KEY REFERENCES review_report(id),
+            command_id uuid NOT NULL UNIQUE,
             proof_ref uuid NOT NULL UNIQUE, digest varchar(64) NOT NULL,
             reviewer uuid NOT NULL, trace_id uuid NOT NULL,
             action varchar(16) NOT NULL CHECK(action IN ('approve','reject','revise')),
