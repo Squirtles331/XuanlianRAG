@@ -289,6 +289,10 @@ class StrategyService:
                 is not True
             ):
                 raise DomainError(ErrorCode.APPROVAL_REQUIRED, "策略回归凭证已失效")
+        # M26 逐项核验可能等待外部依赖。交付和重放均须沿用 M21 的
+        # 实时专业审批及权限，回归报告不能代替当前资源许可。
+        if self._authorized(conn, data.proposal, Action.READ) != bundle:
+            raise DomainError(ErrorCode.VERSION_CONFLICT, "回归期间订阅依据发生变化")
         return binding
 
     def subscribe(self, data: OptIn, key: str) -> StrategyBinding:
@@ -306,7 +310,9 @@ class StrategyService:
             )
             if reply:
                 self._authorized(conn, s, Action.ADMIN)
-                return self.resolve(conn, s.agent_id, reply["revision"])
+                previous = self.resolve(conn, s.agent_id, reply["revision"])
+                c.access.authorize(conn, s.agent_id, Action.ADMIN, str(max(1, s.expected_revision)))
+                return previous
             impact = self._matrix(conn, s)
             if impact.fingerprint != data.fingerprint:
                 raise DomainError(ErrorCode.VERSION_CONFLICT, "回归范围已变化")
@@ -316,6 +322,10 @@ class StrategyService:
                     is not True
                 ):
                     raise DomainError(ErrorCode.APPROVAL_REQUIRED, "缺少独立回归")
+            # 重新计算影响范围时也会重新解析资产包、私有修订和实际签核，
+            # 防止在审批已经过期或被撤回后写入新的订阅版本。
+            if self._matrix(conn, s) != impact:
+                raise DomainError(ErrorCode.VERSION_CONFLICT, "回归期间消费者范围发生变化")
             item = StrategyBinding(
                 selection=data,
                 revision=s.expected_revision + 1,

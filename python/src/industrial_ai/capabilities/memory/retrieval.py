@@ -269,8 +269,12 @@ class MemoryRetrieval:
         # 也可能通过分数、顺序和剩余预算影响本次交付。
         self._bind(conn, scope, "recall")
         for field, value in values:
-            svc._check(conn, scope, "recall", field, value)
-        svc.access.assert_live(conn)
+            svc._check(conn, scope, "recall", field, value, recheck_at_delivery=True)
+        # 后一条策略调用可能令前一条授权失效。外层 Context 事务不经过
+        # MemoryService._tx 的提交检查，因此需要在这里复核项目和全部来源。
+        self._bind(conn, scope, "recall")
+        for _, value in values:
+            svc._authorize_value(conn, scope, value)
         now = _now(conn)
         for _, value in values:
             value.require_live(scope, now)
