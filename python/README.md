@@ -22,6 +22,22 @@ uv run --locked uvicorn industrial_ai.bootstrap.app:create_app --factory --host 
 - 本机知识库联调需要 Windows。按[开发约定](../docs/adr/ADR-KB-0208-workspace.md)准备受限的临时委派登记，在进程环境中设置 `INDUSTRIAL_ENVIRONMENT=dev`、`KB_DEV_ENABLED=true` 和本机绝对路径 `KB_DEV_REGISTRY_PATH`。仅绑定回环地址，使用单进程且关闭热重载。
 - [Java BFF](../java/README.md) 单独管理浏览器凭据及其到 Python 的委派。两端按同一主体和有效期核对，缺少登记时保持开发功能关闭。
 
+## 父子切片与原文定位
+
+在目录、解析和清洗修订均已就绪的 PostgreSQL 环境中，由受信工作进程调用 [build_chunker](src/industrial_ai/bootstrap/knowledge.py) 和 [consume](src/industrial_ai/knowledge/chunking/service.py)。消费清洗成功事件或异常已阅事件时仍需核验原主体权限。待复核、要求更正和撤权的原版均不能继续生成切片。
+
+默认策略按 UTF-8 字节数保守计量。父片目标 1200、子片目标 400、目标重叠 12%。完整量值和合并行组优先，超过目标标记为 `OVERSIZE`，不可拆片段超过 8192 字节时整单返回 `DOC_LIMIT`。策略合同沿用 `m14.1`，分段规则 `boundary_revision=2` 参与集合编号。已有初版记录保留原编号，通过同一策略参数和原集合编号读取，不用新规则重建旧集合。
+
+使用受权的 `GET /api/v1/documents/{document_id}/chunks` 查询。必须提供 `version_id`。查询只读，不启动切片、索引或发布。
+
+| 目的 | 查询参数 |
+| --- | --- |
+| 查看子片 | 默认 `kind=child`，可传 `parent_id` 限定所属父片 |
+| 从子片回查父片 | 传回 `chunk_set_id`，指定 `kind=parent`，将子片的 `parent_id` 作为 `chunk_id` |
+| 继续翻页 | 保持版本、集合、层级和筛选条件，将 `next_cursor` 作为 `cursor`。单片查询不接收游标 |
+
+响应提供集合的父片数、子片数和筛选后的总数。单页默认 20 条，最多 100 条。定位数据较大时会提前换页，单片始终完整。`spans` 中的 `start/end`、`clean_start/clean_end`、`raw_start/raw_end` 分别是片内、清洗字段和解析原字段的字符区间，从零开始，右端不包含。块序号与格序号从一开始，展示用分隔符不属于原文。表格重复引用依然指向提供表头、单位或数据行的原始位置。
+
 ## 开发验证
 
 仓库级工具读取根目录的规格、执行台账和历史证据。工程级工具在本目录读取 Python 源码和依赖锁。

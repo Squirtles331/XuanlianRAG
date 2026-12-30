@@ -7,6 +7,7 @@
 import json
 from collections.abc import Callable
 from contextlib import AbstractContextManager
+from dataclasses import replace
 from hashlib import sha256
 from itertools import batched, chain
 from uuid import UUID, uuid4
@@ -29,6 +30,7 @@ from industrial_ai.knowledge.chunking.contracts import (
 from industrial_ai.knowledge.chunking.engine import (
     Checkpoint,
     ChunkInput,
+    account_record,
     build_chunks,
     verify_source,
 )
@@ -36,6 +38,7 @@ from industrial_ai.knowledge.chunking.engine import (
 type ChunkSource = Callable[
     [UUID, UUID, str], AbstractContextManager[tuple[Connection, ChunkInput, UUID, UUID]]
 ]
+_PAGE_TARGET_BYTES = 4 * 1024 * 1024
 
 
 def _scope(origin: ChunkOrigin) -> dict[str, UUID | str]:
@@ -49,7 +52,7 @@ def _scope(origin: ChunkOrigin) -> dict[str, UUID | str]:
         doc=origin.document_id,
         version=origin.version_id,
         clean=origin.clean_id,
-        policy=digest(origin.strategy.model_dump_json()),
+        policy=digest(origin.strategy.storage_json()),
     )
 
 
@@ -65,7 +68,26 @@ def _digest(result: ChunkSet) -> str:
     return state.hexdigest()
 
 
-def _lookup(conn: Connection, source: ChunkInput) -> ChunkSet | None:
+def _pin(source: ChunkInput, chunk_set_id: UUID | None) -> ChunkInput:
+    """仅允许在同一受权清洗版本、同一组策略参数下定位当前或旧版切片。
+
+    不能按外部传入的集合编号直接取正文。依据已授权来源重算身份，再查询
+    该身份对应的记录，其他版本、租户和策略的编号一律按无权访问处理。
+    """
+    origin = source.origin
+    if chunk_set_id is None or chunk_set_id == origin.identity():
+        return source
+    if origin.strategy.boundary_revision == 2:
+        prior = origin.strategy.model_copy(update={"boundary_revision": 1})
+        legacy = origin.model_copy(update={"strategy": prior})
+        if chunk_set_id == legacy.identity():
+            return replace(source, origin=legacy)
+    raise DomainError(ErrorCode.ACL_DENIED, "无可访问的切片集合")
+
+
+def _lookup(
+    conn: Connection, source: ChunkInput, check: Checkpoint | None = None
+) -> ChunkSet | None:
     """对照清洗修订重新核验保存的父子关系、数量、内容和位置。
 
     无集合才表示未处理。集合存在而切片缺失时不允许返回空页或覆盖历史记录。
@@ -85,26 +107,33 @@ def _lookup(conn: Connection, source: ChunkInput) -> ChunkSet | None:
     if (
         row.id != origin.identity()
         or row.clean_digest != origin.clean_digest
-        or row.strategy != origin.strategy.model_dump()
+        or row.strategy != json.loads(origin.strategy.storage_json())
         or row.classification != origin.classification
     ):
         raise DomainError(ErrorCode.RECOVERY_REQUIRED, "切片集合来源异常")
     parents: list[ParentChunk] = []
     children: list[ChildChunk] = []
+    statement = text("""
+        SELECT chunk_set_id,chunk_id,kind,ordinal,parent_id,content_hash,token_count,
+            body AS text,locator AS spans,headings,warnings
+        FROM chunk WHERE chunk_set_id=:id ORDER BY kind DESC,ordinal
+    """)
     try:
-        records = conn.execute(
-            text("""
-            SELECT chunk_set_id,chunk_id,kind,ordinal,parent_id,content_hash,token_count,
-                body AS text,locator AS spans,headings,warnings
-            FROM chunk WHERE chunk_set_id=:id ORDER BY kind DESC,ordinal
-        """),
-            dict(id=row.id),
-        ).mappings()
-        for record in records:
-            if record["kind"] == "parent":
-                parents.append(ParentChunk.model_validate(record))
-            else:
-                children.append(ChildChunk.model_validate(record))
+        # 服务端游标按批取回，限制驱动缓存的 JSON 记录量。即使预览仅请求一条，
+        # 也必须复核集合摘要和完整父子关系，不能让缺失的记录被分页隐藏。
+        record_bytes = 0
+        with conn.execute(statement, dict(id=row.id), execution_options={"yield_per": 16}) as rows:
+            for i, record in enumerate(rows.mappings()):
+                if check is not None and i % 64 == 0:
+                    check()
+                if record["kind"] == "parent":
+                    parents.append(ParentChunk.model_validate(record))
+                    record_bytes = account_record(record_bytes, parents[-1])
+                else:
+                    children.append(ChildChunk.model_validate(record))
+                    record_bytes = account_record(record_bytes, children[-1])
+                if len(parents) > row.parent_count or len(children) > row.child_count:
+                    raise ValueError("集合含未登记的切片")
         if len(parents) != row.parent_count or len(children) != row.child_count:
             raise ValueError("切片记录缺失")
         result = ChunkSet(
@@ -121,12 +150,12 @@ def _lookup(conn: Connection, source: ChunkInput) -> ChunkSet | None:
         raise DomainError(ErrorCode.RECOVERY_REQUIRED, "切片数据不完整") from None
 
 
-def _required(conn: Connection, source: ChunkInput) -> ChunkSet:
+def _required(conn: Connection, source: ChunkInput, check: Checkpoint | None = None) -> ChunkSet:
     """按精确版本取回切片。
 
     查询不得隐式创建切片或触发索引。
     """
-    result = _lookup(conn, source)
+    result = _lookup(conn, source, check)
     if result is None:
         raise DomainError(ErrorCode.NO_EVIDENCE, "此版本尚无切片")
     return result
@@ -160,7 +189,7 @@ def _persist(
             "id": result.chunk_set_id,
             "origin": result.clean_digest,
             "classification": result.classification,
-            "strategy": result.strategy.model_dump_json(),
+            "strategy": result.strategy.storage_json(),
             "actor": actor,
             "trace": trace,
             "signature": signature,
@@ -169,7 +198,7 @@ def _persist(
         },
     )
     if inserted is None:
-        existing = _required(conn, source)
+        existing = _required(conn, source, check)
         if existing != result:
             raise DomainError(ErrorCode.VERSION_CONFLICT, "相同输入已有不同切片集合")
         return existing
@@ -225,6 +254,25 @@ def _persist(
     return result
 
 
+def _preview(
+    rows: tuple[ParentChunk | ChildChunk, ...], start: int, limit: int
+) -> tuple[ChunkView, ...]:
+    """返回不含内部摘要的切片页，宽表按字节提前换页。
+
+    页大小是目标值。单个已通过集合上限检查的片段必须能完整返回，
+    否则可能产生空页、游标不前进或一个单元格被截断的问题。
+    """
+    size = 0
+    items: list[ChunkView] = []
+    for item in rows[start : start + limit]:
+        view = ChunkView.model_validate({k: getattr(item, k) for k in ChunkView.model_fields})
+        size += len(view.model_dump_json().encode())
+        if items and size > _PAGE_TARGET_BYTES:
+            break
+        items.append(view)
+    return tuple(items)
+
+
 class ChunkService:
     """受信工作进程及预览入口共用的切片服务。
 
@@ -262,7 +310,7 @@ class ChunkService:
         with self._source(document_id, version_id, "chunk.prepare") as (conn, source, actor, trace):
             if checkpoint is not None:
                 checkpoint()
-            existing = _lookup(conn, source)
+            existing = _lookup(conn, source, checkpoint)
             if existing is not None:
                 if checkpoint is not None:
                     checkpoint()
@@ -287,13 +335,15 @@ class ChunkService:
                 checkpoint()
             return saved
 
-    def read(self, document_id: UUID, version_id: UUID) -> ChunkSet:
+    def read(
+        self, document_id: UUID, version_id: UUID, *, chunk_set_id: UUID | None = None
+    ) -> ChunkSet:
         """向受权内部调用方交付核验过的完整集合。
 
         读取不产生投递事件，不代表索引或发布成功。
         """
         with self._source(document_id, version_id, "chunk.read") as (conn, source, _, _):
-            return _required(conn, source)
+            return _required(conn, _pin(source, chunk_set_id))
 
     def page(
         self,
@@ -301,6 +351,8 @@ class ChunkService:
         version_id: UUID,
         *,
         kind: Level = "child",
+        chunk_set_id: UUID | None = None,
+        chunk_id: UUID | None = None,
         parent_id: UUID | None = None,
         cursor: UUID | None = None,
         limit: int = 20,
@@ -313,15 +365,18 @@ class ChunkService:
             if (
                 not 1 <= limit <= 100
                 or kind not in ("parent", "child")
-                or (parent_id and kind != "child")
+                or (parent_id is not None and kind != "child")
+                or (chunk_id is not None and cursor is not None)
             ):
                 raise DomainError(ErrorCode.MODEL_SCHEMA_INVALID, "切片分页参数无效")
-            result = _required(conn, source)
+            result = _required(conn, _pin(source, chunk_set_id))
             rows: tuple[ParentChunk | ChildChunk, ...] = (
                 result.parents if kind == "parent" else result.children
             )
             if parent_id is not None:
                 rows = tuple(c for c in rows if c.parent_id == parent_id)
+            if chunk_id is not None:
+                rows = tuple(c for c in rows if c.chunk_id == chunk_id)
             start = (
                 0
                 if cursor is None
@@ -329,16 +384,16 @@ class ChunkService:
             )
             if not rows or start < 0:
                 raise DomainError(ErrorCode.ACL_DENIED, "无可访问的切片位置")
-            selected = rows[start : start + limit]
+            selected = _preview(rows, start, limit)
             return ChunkPage(
                 chunk_set_id=result.chunk_set_id,
                 document_id=document_id,
                 version_id=version_id,
                 clean_id=result.clean_id,
                 strategy=result.strategy,
-                items=tuple(
-                    ChunkView.model_validate(c.model_dump(exclude={"content_hash"}))
-                    for c in selected
-                ),
-                next_cursor=selected[-1].chunk_id if start + limit < len(rows) else None,
+                parent_count=len(result.parents),
+                child_count=len(result.children),
+                matched_count=len(rows),
+                items=selected,
+                next_cursor=selected[-1].chunk_id if start + len(selected) < len(rows) else None,
             )

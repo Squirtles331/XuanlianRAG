@@ -4,6 +4,7 @@
 不返回部分集合，也不触发任何存储、索引或模型调用。
 """
 
+from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from itertools import groupby
@@ -15,12 +16,14 @@ from industrial_ai.contracts.document import Block
 from industrial_ai.contracts.errors import DomainError, ErrorCode
 from industrial_ai.knowledge.chunking.contracts import (
     MAX_CHUNKS,
+    MAX_RECORD_BYTES,
     MAX_SPANS,
     MAX_TEXT_BYTES,
     MAX_WINDOW_PARTS,
     ChildChunk,
     ChunkOrigin,
     ChunkSet,
+    ChunkView,
     ParentChunk,
     Span,
     chunk_identifier,
@@ -167,6 +170,17 @@ def _assemble(
     )
 
 
+def account_record(used: int, item: ChunkView) -> int:
+    """累计正文、标题和全部定位的实际序列化字节数。
+
+    建立及读取集合时逐条记账，避免先把所有记录拼接为一份大对象。
+    """
+    total = used + len(item.model_dump_json().encode())
+    if total > MAX_RECORD_BYTES:
+        raise DomainError(ErrorCode.DOC_LIMIT, "切片及定位记录总量超限")
+    return total
+
+
 def verify_source(result: ChunkSet, source: ChunkInput) -> None:
     """逐片还原来源并检查父片覆盖所有正文和单元格。
 
@@ -177,9 +191,26 @@ def verify_source(result: ChunkSet, source: ChunkInput) -> None:
         raise ValueError("切片来源不匹配")
     blocks = {b.order: b for b in source.blocks}
     coverage: dict[_Key, int] = {}
+    # 稀疏表只统计解析器实际保存的锚点，不按最大列号展开空格或合并区域。
+    row_sizes = Counter((b.order, cell.row) for b in source.blocks for cell in b.cells)
+    # 两层各自保留一次真实单元格。后续跨页继承和行组重叠只允许重复
+    # 对应原位置，不得把继承值登记成新证据或把新值误标为旧证据。
+    table_fields: dict[str, set[_Key]] = {"parent": set(), "child": set()}
     for chunk in (*result.parents, *result.children):
+        seen = table_fields[chunk.kind]
+        anchor = next((s for s in chunk.spans if not s.repeated), chunk.spans[0])
+        if chunk.headings != blocks[anchor.order].headings:
+            raise ValueError("切片标题路径与原件不符")
+        row_counts: Counter[tuple[int, int]] = Counter()
         for span in chunk.spans:
             block = blocks[span.order]
+            key = (span.order, span.cell)
+            if block.kind == "table":
+                if span.repeated != (key in seen):
+                    raise ValueError("表格重复标记与原位置不符")
+                seen.add(key)
+                if span.row is not None:
+                    row_counts[span.order, span.row] += 1
             value = block.text if span.cell is None else cell_text(block.cells[span.cell - 1])
             part = Part(
                 span.order, span.clean_start, span.clean_end, span.cell, repeated=span.repeated
@@ -190,11 +221,12 @@ def verify_source(result: ChunkSet, source: ChunkInput) -> None:
             ):
                 raise ValueError("来源与切片不符")
             if chunk.kind == "parent":
-                key = (span.order, span.cell)
                 cursor = coverage.get(key, 0)
                 if span.clean_start > cursor:
                     raise ValueError("父块之间存在空洞")
                 coverage[key] = max(cursor, span.clean_end)
+        if any(row_sizes[key] != n for key, n in row_counts.items()):
+            raise ValueError("切片丢失同一表格行中的单元格")
     for block in source.blocks:
         if block.text and coverage.get((block.order, None)) != len(block.text):
             raise ValueError("正文或表格标题不完整")
@@ -222,6 +254,8 @@ def build_chunks(source: ChunkInput, *, checkpoint: Checkpoint | None = None) ->
             raise DomainError(ErrorCode.DEADLINE_EXCEEDED, "切片计算超时")
 
     check()
+    if source.origin.strategy.boundary_revision != 2:
+        raise DomainError(ErrorCode.VERSION_CONFLICT, "旧版切片仅允许按原集合读取")
     blocks = {b.order: b for b in source.blocks}
     if not blocks or tuple(blocks) != tuple(sorted(b.order for b in source.blocks)):
         raise DomainError(ErrorCode.DOC_CORRUPT, "切片来源为空或块序错误")
@@ -245,20 +279,21 @@ def build_chunks(source: ChunkInput, *, checkpoint: Checkpoint | None = None) ->
         set_id = source.origin.identity()
         parents: list[ParentChunk] = []
         children: list[ChildChunk] = []
+        record_bytes = 0
         for group in groups:
             check()
             parent = ParentChunk(
                 **_assemble(source, blocks, group.parent, set_id, len(parents) + 1, None)
             )
             parents.append(parent)
+            record_bytes = account_record(record_bytes, parent)
             for child in group.children:
-                children.append(
-                    ChildChunk(
-                        **_assemble(
-                            source, blocks, child, set_id, len(children) + 1, parent.chunk_id
-                        )
-                    )
+                check()
+                item = ChildChunk(
+                    **_assemble(source, blocks, child, set_id, len(children) + 1, parent.chunk_id)
                 )
+                record_bytes = account_record(record_bytes, item)
+                children.append(item)
         result = ChunkSet(
             **source.origin.model_dump(),
             chunk_set_id=set_id,
