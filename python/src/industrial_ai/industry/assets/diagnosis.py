@@ -256,4 +256,7 @@ class Diagnosis:
             current = self._project(conn, scope)
             if current.fingerprint() != expected:
                 raise DomainError(ErrorCode.VERSION_CONFLICT, "签核期间诊断依据已变化")
+            # 重新汇总证据期间签核可能撤回或换人，原有确认不得继续使用。
+            if self.signed(conn, self.catalog.access, decision, scope, expected) != signer:
+                raise DomainError(ErrorCode.APPROVAL_REQUIRED, "诊断签核已撤销或变更")
             return current, signer
