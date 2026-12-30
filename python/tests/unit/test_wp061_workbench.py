@@ -1,0 +1,80 @@
+"""工作台与问答入口离线行为。
+
+只用虚构的联合发布与主体，不接入模型。
+"""
+
+from uuid import uuid4
+
+import pytest
+from pydantic import ValidationError
+from tests.unit.test_wp019_models import _revision
+
+from industrial_ai.contracts.errors import DomainError
+from industrial_ai.contracts.qa import answer_schema
+from industrial_ai.interfaces.workbench import workbench_router
+from industrial_ai.runtime.agent_runtime.workbench import Entry, Feedback, Shortcut, eligible
+
+
+def test_entry() -> None:
+    """问答入口必须匹配相同项目、发布和配置摘要。
+
+    缺少知识绑定的发布不允许承接资料提要。
+    """
+    project = uuid4()
+    ref = {"resource_key": "unit", "version": "1"}
+    for valid in (True, False):
+        spec = _revision(
+            output_schema=answer_schema(),
+            knowledge_bindings=[ref] if valid else [],
+            context_profile_ref=ref,
+            retrieval_profile_ref=ref,
+        )
+        item = Entry(
+            scene="summary",
+            agent_id=uuid4(),
+            release_id=uuid4(),
+            label="提要",
+            purpose="summary",
+            profile_digest=spec.digest(),
+        )
+        binding = dict(
+            agent_id=str(item.agent_id),
+            release_id=str(item.release_id),
+            purpose=item.purpose,
+            scope_id=str(project),
+            digest=spec.digest(),
+            definition=spec.model_dump(mode="json"),
+        )
+        if valid:
+            eligible(item, project, binding)
+        else:
+            with pytest.raises(DomainError):
+                eligible(item, project, binding)
+        with pytest.raises(DomainError):
+            eligible(item, uuid4(), binding)
+
+
+def test_routing_and_limits() -> None:
+    """仅显式注册既定工作台资源。
+
+    用户不能向反馈注入审批字段，异常必须对应真实运行。
+    """
+    router = workbench_router(lambda *_: None)
+    assert {route.path for route in router.routes} == {
+        "/api/v1/workbench",
+        "/api/v1/sessions/{session_id}/summaries",
+        "/api/v1/feedback",
+    }
+    with pytest.raises(ValidationError):
+        Feedback.model_validate(
+            dict(
+                run_id=uuid4(),
+                result_id=uuid4(),
+                expected_revision=1,
+                rating=5,
+                category="wrong",
+                approve=True,
+            )
+        )
+    with pytest.raises(ValidationError):
+        Shortcut(kind="pending", ref=uuid4(), revision=1)
