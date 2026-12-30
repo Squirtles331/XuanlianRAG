@@ -277,6 +277,42 @@ def test_acl_rechecked_on_pinned_dependency_and_revoked_token(fx: _Fixture) -> N
     assert revoked.value.code == ErrorCode.REVOKED
 
 
+def test_resolve_direct_dependency_requires_transitive_approval(fx: _Fixture) -> None:
+    """TC-018-INTEGRATION-1：直接依赖集合不能过滤掉间接依赖的实时审批。
+
+    测试引用同一租户下的三层独立清单，只有叶子审批过期。
+    """
+    leaf = fx.draft(key="leaf")
+    fx.publish(leaf)
+    middle = fx.draft(
+        key="middle",
+        dependencies=(
+            ManifestDependency(resource_kind="agent", resource_key="leaf", required_version="1"),
+        ),
+    )
+    fx.publish(middle)
+    root = fx.draft(
+        dependencies=(
+            ManifestDependency(resource_kind="agent", resource_key="middle", required_version="1"),
+        )
+    )
+    fx.publish(root)
+    client = fx.client()
+    with fx.engine.begin() as conn:
+        items = client.resolve_dependencies(root.manifest_id, frozenset({"agent"}), conn=conn)
+        assert [item.manifest_id for item in items] == [middle.manifest_id]
+        conn.execute(
+            sa.text("""
+            UPDATE release_manifest SET approval_expires_at=clock_timestamp()
+            WHERE tenant_id=:tenant AND id=:id
+        """),
+            dict(tenant=fx.tenant, id=leaf.manifest_id),
+        )
+    with pytest.raises(DomainError) as expired, fx.engine.begin() as conn:
+        client.resolve_dependencies(root.manifest_id, frozenset({"agent"}), conn=conn)
+    assert expired.value.code == ErrorCode.APPROVAL_REQUIRED
+
+
 def test_failed_pg_audit_rolls_back_release(fx: _Fixture) -> None:
     """TC-018-NEG 用独立连接创建的临时约束触发真实数据库写入失败。
 
